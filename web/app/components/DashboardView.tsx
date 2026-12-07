@@ -899,10 +899,16 @@ export default function DashboardView({
                     <td className="px-4 py-3 text-ink-500 font-mono text-[0.72rem]">
                       {relative(act.at)}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-verified-50 px-2 py-0.5 text-[0.6875rem] font-medium text-verified-700 ring-1 ring-inset ring-verified-200">
-                        <IconCheck className="h-3 w-3 text-verified-600" /> Anchored
-                      </span>
+                    {/* **Never assert integrity from an activity row.** This rendered
+                        a green "Anchored" check on every row unconditionally - the row
+                        is an audit entry, which records that something happened, not
+                        that the bytes still match their anchor. A verdict is computed
+                        per VERSION by GET /versions/{id}/integrity, which this table
+                        does not call. The same claim was removed from the case page
+                        once already; it came back here when the dashboard was
+                        rewritten. */}
+                    <td className="px-4 py-3 text-right text-[0.6875rem] text-ink-500">
+                      {act.action.replace(/_/g, " ")}
                     </td>
                   </tr>
                 ))}

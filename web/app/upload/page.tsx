@@ -86,16 +86,24 @@ export default async function UploadPage({
             value={nonSentinelCases.length}
             hint={isHi ? "अन्वेषण हेतु उपलब्ध मुक़दमे" : "Cases within your jurisdiction & clearance"}
           />
+          {/* **Three false claims were in one tile here**, and all of them are the
+              kind CLAUDE.md names directly:
+
+                value="100%"           a fabricated integrity figure. Nothing on this
+                                       page calls GET /versions/{id}/integrity, so no
+                                       verdict was computed for any document.
+                "Merkle ledger"        this system has a hash chain in its own Postgres
+                                       (LocalAnchorStore). Only the Fabric adapter may
+                                       use ledger vocabulary.
+                "BSA 2023 s63          a statutory compliance claim, in Hindi, where an
+                 compliance"           English reader would not have seen it. Standards
+                                       are "aligned to", never "certified".
+
+              What is left is the count this page actually holds. */}
           <Stat
-            label={isHi ? "कुल मुहरबंद साक्ष्य" : "Ingested Exhibits"}
+            label={isHi ? "कुल साक्ष्य" : "Ingested Exhibits"}
             value={totalDocs}
-            hint={isHi ? "एसएचए-256 अपरिवर्तनीय डिजिटल साक्ष्य" : "Cryptographically anchored exhibits in vault"}
-          />
-          <Stat
-            label={isHi ? "क्रिप्टोग्राफ़िक अखंडता" : "Integrity Anchored"}
-            value="100%"
-            tone="verified"
-            hint={isHi ? "बीएसए 2023 धारा 63 अनुपालन" : "Every document anchored to Merkle ledger"}
+            hint={isHi ? "इन मुक़दमों में दर्ज" : "Filed across the cases you can reach"}
           />
           <Stat
             label={isHi ? "अंतर्ग्रहण संचिका सीमा" : "Max Docket Size"}

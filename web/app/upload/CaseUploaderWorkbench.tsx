@@ -207,8 +207,11 @@ export default function CaseUploaderWorkbench({
               </p>
             </div>
           </div>
-          <span className="chip-verified text-[0.6875rem]">
-            {isHi ? "क्रिप्टोग्राफ़िक रूप से मुहरबंद" : "100% SHA-256 Anchored"}
+          {/* "100% SHA-256 Anchored" was a quantified claim about cryptographic
+              state, rendered unconditionally for every case. The count of documents
+              is a fact this component actually holds. */}
+          <span className="chip-draft text-[0.6875rem]">
+            {caseDocs.length} {isHi ? "दस्तावेज़" : caseDocs.length === 1 ? "document" : "documents"}
           </span>
         </div>
 
@@ -250,10 +253,14 @@ export default function CaseUploaderWorkbench({
                       <td className="px-4 py-3.5 font-mono text-[0.72rem] text-ink-500">
                         {latest?.sha256 ? `${latest.sha256.slice(0, 18)}…` : "—"}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-verified-50 px-2 py-0.5 text-[0.6875rem] font-medium text-verified-700 ring-1 ring-inset ring-verified-200">
-                          <IconCheck className="h-3 w-3 text-verified-600" /> {isHi ? "मुहरबंद" : "Anchored"}
-                        </span>
+                      {/* The lifecycle state, which this row actually carries, rather
+                          than an integrity verdict it never computed. */}
+                      <td className="px-4 py-3.5 text-[0.6875rem] text-ink-600">
+                        {latest?.lifecycle_state === "disposed"
+                          ? isHi ? "निपटाया गया" : "Disposed"
+                          : latest?.is_derivative
+                            ? isHi ? "संपादित" : "Redacted"
+                            : isHi ? "मूल" : "Original"}
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         <a
