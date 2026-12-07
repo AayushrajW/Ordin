@@ -127,7 +127,10 @@ export default function CaseUploaderWorkbench({
               </span>
             </h3>
             <span className="text-xs text-ink-400">
-              {isHi ? "अधिकतम आकार: 25 एमबी" : "Statutory PDF limit: 25 MB"}
+              {/* "Statutory PDF limit" was a claim about law. 25 MB is a number in
+                  this application's own config (MAX_UPLOAD_BYTES), chosen so the
+                  demo stays inside 8 GB of RAM. No statute says it. */}
+              {isHi ? "अधिकतम आकार: 25 एमबी" : "PDF, up to 25 MB"}
             </span>
           </div>
 
@@ -139,14 +142,19 @@ export default function CaseUploaderWorkbench({
         </div>
       )}
 
-      {/* Ingestion Pipeline Architecture & Statutory Admissibility */}
+      {/* What the intake stage does. **This panel used to cite two statutes it does
+          not implement** — "Statutory Evidence Ingestion Protocol (BSA 2023 § 63 &
+          BNSS § 193)" — and CLAUDE.md is explicit on both counts: never guess section
+          numbers, and no fabricated compliance claims in UI copy. The four steps below
+          are real and each one is a function in `infra/intake.py`; describing them as a
+          statutory protocol was the only false part. */}
       <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-paper-50/60 p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
           <IconShield className="h-5 w-5 text-brass-600" />
           <h3 className="font-serif text-sm font-bold text-ink-900">
             {isHi
-              ? "विधिक साक्ष्य अंतर्ग्रहण मानक (BSA § 63 एवं BNSS § 193)"
-              : "Statutory Evidence Ingestion Protocol (BSA 2023 § 63 & BNSS § 193)"}
+              ? "अपलोड के समय प्रत्येक संचिका पर क्या होता है"
+              : "What happens to a file when you upload it"}
           </h3>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
@@ -172,22 +180,34 @@ export default function CaseUploaderWorkbench({
           </div>
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              3. {isHi ? "एसएचए-256 अंकन" : "SHA-256 Hash Digest"}
+              3. {isHi ? "एसएचए-256 अंकन" : "SHA-256 Digest"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
+              {/* **"anchored to the station Merkle audit chain" was two claims, both
+                  false.** There is no station chain — the anchor store is a hash chain
+                  in this system's own Postgres, which CLAUDE.md requires be called
+                  `LocalAnchorStore` and never a ledger — and it is not a Merkle tree.
+                  Anchoring is also not part of intake: it is a separate retryable
+                  stage, which is exactly why PENDING is one of the five states. */}
               {isHi
-                ? "प्रत्येक साक्ष्य का क्रिप्टोग्राफ़िक हैश तुरंत निकाल कर अपरिवर्तनीय बनाया जाता है।"
-                : "Computes 256-bit cryptographic digest anchored to the station Merkle audit chain."}
+                ? "दोनों डाइजेस्ट दर्ज होते हैं — जो आया और जो संचित हुआ। एंकरिंग एक पृथक चरण है।"
+                : "Records a 256-bit digest of what arrived and of what was stored. Anchoring is a separate stage, so a new upload reads PENDING until it runs."}
             </p>
           </div>
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              4. {isHi ? "धारा 63 साक्ष्य प्रमाणपत्र" : "BSA § 63 Certification"}
+              {/* **This tile promised a court document.** "BSA § 63 Certification" over
+                  "Form BSA-63-A Schedule Part A & B generated with DSC signature for
+                  trial admissibility" — a form number, a statutory section and an
+                  admissibility claim, none of which this system produces, signed by
+                  `SimulatedESignProvider`, which is an HMAC and not a DSC. What intake
+                  genuinely does as its last step is refuse and rebuild. */}
+              4. {isHi ? "पुनर्निर्माण एवं अस्वीकृति" : "Rebuild, or Refuse"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
               {isHi
-                ? "न्यायालय में पूर्ण विधिक ग्राह्यता हेतु अनुसूची भाग क व ख स्वतः तैयार होती है।"
-                : "Form BSA-63-A Schedule Part A & B generated with DSC signature for trial admissibility."}
+                ? "कूटबद्ध अथवा 200 पृष्ठ से अधिक संचिका अस्वीकृत होती है; शेष मेटाडेटा रहित पुनर्निर्मित होती है।"
+                : "Encrypted files and anything over 200 pages are refused outright. The rest is rebuilt with metadata and embedded files removed."}
             </p>
           </div>
         </div>

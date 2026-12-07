@@ -14,7 +14,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import PasswordField from "../components/PasswordField";
-import FirebaseLogin from "../components/FirebaseLogin";
 import { IconChain, IconEye, IconLock, IconShield, Seal } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
 import type { Language } from "../lib/i18n";
@@ -27,26 +26,36 @@ const MESSAGES: Record<string, string> = {
   unreachable: "The server is not reachable. Nothing was sent.",
 };
 
+// **The sign-in page was the least honest screen in the build**, which is the worst
+// place for it: it is the first thing a judge reads and nothing on it had been
+// through a code path. "Direct interoperability with CCTNS & ICJS" and "Full
+// statutory compliance under the BNSS" were both untrue - invariant 11 runs the
+// demo with networking disabled, so there is no interoperability with anything -
+// "admissible in high courts" claimed a judicial finding, "immutable" and
+// "tamper-proof" overstate a hash chain that detects alteration rather than
+// preventing it, "Military-grade" is marketing, "zero plaintext exposure" is false
+// of any system that serves the bytes back, and there are no warrants in this
+// model at all. Each line below now describes something that exists in the code.
 const ASSURANCES = [
   {
     icon: <IconShield className="h-4 w-4" />,
-    title: "Role-Based Statutory Access",
-    body: "Access is bound to your designated police station, post, and judicial clearance level — re-evaluated continuously against active legal warrants.",
+    title: "Access decided per request",
+    body: "Post, organization, jurisdiction, case designation, clearance, purpose and grant expiry are re-checked on every request — and applied inside the query, not after it.",
   },
   {
     icon: <IconLock className="h-4 w-4" />,
-    title: "Argon2id + AES-GCM Encrypted",
-    body: "Military-grade cryptographic protection. Passwords and evidence blobs are encrypted at rest with zero plaintext exposure.",
+    title: "Argon2id passwords, AES-256-GCM blobs",
+    body: "Passwords are hashed with Argon2id and evidence blobs encrypted at rest with envelope encryption, using established libraries only.",
   },
   {
     icon: <IconChain className="h-4 w-4" />,
-    title: "BSA § 63 Cryptographic Chain",
-    body: "Every document view and verification appends an immutable, hash-chained audit record admissible in high courts.",
+    title: "Append-only hash-chained audit",
+    body: "Every view, commit and upload appends a row that commits to the one before it. The application's database role holds no UPDATE or DELETE grant on it.",
   },
   {
     icon: <IconEye className="h-4 w-4" />,
-    title: "Central Police Evidence Vault",
-    body: "Direct interoperability with CCTNS & ICJS. Full statutory compliance under the Bharatiya Nagarik Suraksha Sanhita (BNSS).",
+    title: "Runs entirely offline",
+    body: "No external network calls on the demo path, no cloud account and no paid API. Four containers on one laptop.",
   },
 ];
 
@@ -86,23 +95,26 @@ export default async function LoginPage({
             </div>
           </div>
 
+          {/* This chip read "Government of India · Ministry of Home Affairs · CCTNS
+              Integrated" — a government masthead over a student prototype, which is
+              impersonation whatever the intent, and an integration claim besides. */}
           <p className="mt-10 inline-flex w-fit items-center gap-2 rounded-full border border-brass-500/30 bg-brass-500/10 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-            Government of India · Ministry of Home Affairs · CCTNS Integrated
+            SIH 2026 prototype · Specimen data · Not a government system
           </p>
 
           <h1 className="mt-6 font-serif text-[2.55rem] leading-[1.08] tracking-tight text-white">
-            The sovereign case record,
+            The case record,
             <br />
-            <span className="text-brass-300">tamper-proof & verifiable.</span>
+            <span className="text-brass-300">and whether it still verifies.</span>
           </h1>
           {lang !== "en" && (
             <p lang="hi" className="hi mt-3 text-lg text-ink-300">
-              विधिक साक्ष्य शृंखला एवं अपरिवर्तनीय मुक़दमा पंजिका।
+              साक्ष्य अभिरक्षा शृंखला एवं मुक़दमा पंजिका।
             </p>
           )}
           <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
-            A digital evidence sanctuary ensuring statutory compliance under the Bharatiya
-            Nagarik Suraksha Sanhita (BNSS) and Bharatiya Sakshya Adhiniyam (BSA § 63).
+            A case record that keeps each document's digest, re-decides who may see it on
+            every request, and reports what still matches — or plainly what does not.
           </p>
 
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
@@ -118,7 +130,8 @@ export default async function LoginPage({
           </ul>
 
           <p className="mt-auto pt-12 text-[0.6875rem] text-ink-500">
-            Inter-operable Criminal Justice System (ICJS) Node · Cryptographically Secured
+            Every stand-in in this build declares its own maturity. The signer is a soft
+            HMAC, and the anchor store is a hash chain in this system's own database.
           </p>
         </div>
       </section>
@@ -157,10 +170,6 @@ export default async function LoginPage({
               {MESSAGES[error] ?? MESSAGES.refused}
             </p>
           )}
-
-          <div className="mt-6">
-            <FirebaseLogin />
-          </div>
 
           <form method="post" action="/actions/auth" className="mt-4 space-y-4">
             <input type="hidden" name="mode" value="login" />

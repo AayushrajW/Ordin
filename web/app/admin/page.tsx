@@ -127,9 +127,12 @@ export default async function AdminPage({
           <p className="mt-1 text-xs text-ink-500">{access?.designations.length ?? 0} designations · {access?.grants.length ?? 0} grants</p>
         </div>
         <div className="surface p-4 border-l-4 border-ink-600">
-          <p className="eyebrow text-ink-400">Statutory Audit Ledger</p>
+          <p className="eyebrow text-ink-400">Audit Trail</p>
           <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.length ?? 0}</p>
-          <p className="mt-1 text-xs text-ink-500">Immutable SHA-256 Merkle chain</p>
+          {/* Was "Immutable SHA-256 Merkle chain": not a Merkle tree, and not
+              immutable — append-only, enforced by the app role holding no UPDATE or
+              DELETE grant, which is a property worth stating accurately. */}
+          <p className="mt-1 text-xs text-ink-500">Append-only, SHA-256 hash-chained</p>
         </div>
       </div>
 
@@ -140,7 +143,7 @@ export default async function AdminPage({
             <IconCases className="h-5 w-5 text-brass-600" />
             Register New Case Docket
           </h2>
-          <span className="text-xs text-ink-500">Statutory Docket Filing</span>
+          <span className="text-xs text-ink-500">Case Registration</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
           Register an official criminal case docket bound to a police station jurisdiction and designate an initial Investigating Officer.
@@ -547,12 +550,14 @@ export default async function AdminPage({
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
             <IconPulse className="h-5 w-5 text-verified-600" />
-            Live Statutory Audit Trail
+            Live Audit Trail
           </h2>
-          <span className="text-xs text-ink-500">Hash-Chained Events (BSA § 63)</span>
+          <span className="text-xs text-ink-500">Hash-chained events</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
-          Every institutional administrative action, designation, and grant commit is appended to an immutable, cryptographically anchored audit ledger.
+          Every administrative action, designation and grant is appended as a row that
+          commits to the row before it. The application's database role holds no UPDATE
+          or DELETE grant on these tables, which is what makes append-only mean anything.
         </p>
 
         <div className="surface mt-4 overflow-hidden">

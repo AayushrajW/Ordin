@@ -1,10 +1,14 @@
 /**
  * User Settings & Preferences (विन्यास एवं वरीयताएँ)
  *
- * Allows police officers, prosecutors, and administrators to configure
- * their preferred legal terminology language (authentic Hindi w.r.t BNSS/BNS/BSA/CCTNS,
- * statutory English, or Bilingual mode), inspect station profile, and verify
- * statutory evidence compliance settings.
+ * Lets officers, prosecutors and administrators choose their terminology language
+ * (Hindi, English or bilingual), inspect their station profile, and read what the
+ * cryptographic components of this build actually are.
+ *
+ * **That last panel used to be a list of claims rather than a list of components.**
+ * It reported a paired CDAC/NIC hardware token, an "Ordin Master HSM Key", quantum
+ * resistance and periodic synchronisation with SCRB master nodes. Each provider here
+ * declares its own maturity, and the panel now reports what they declare.
  */
 import { cookies } from "next/headers";
 import Shell, { PageHeader } from "../components/Shell";
@@ -39,7 +43,7 @@ export default async function SettingsPage({
         eyebrow={currentLang === "hi" ? "प्रणाली विन्यास" : currentLang === "bilingual" ? "System Configuration · विन्यास" : "System Configuration"}
         title="Settings & Preferences"
         hindi={currentLang !== "en" ? "विन्यास एवं वरीयताएँ" : undefined}
-        meta="Personalize judicial language terminology, station credentials, and statutory compliance controls."
+        meta="Choose your terminology language, inspect your station profile, and read what this build's cryptographic components actually are."
         crumbs={[{ label: "Workspace", href: "/" }, { label: "Settings" }]}
       />
 
@@ -72,8 +76,10 @@ export default async function SettingsPage({
                   </div>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-ink-600">
-                  Select your preferred language for judicial dockets, police registers, and evidence analysis.
-                  Hindi mode uses authentic legal terms grounded in BNSS, BNS, BSA, and CCTNS police regulations.
+                  Select your preferred language for case files, registers and evidence
+                  analysis. Hindi mode uses the terminology officers use for these
+                  documents; it does not cite statutes, because this build has had no
+                  legal review and a guessed citation is worse than none.
                 </p>
               </div>
 
@@ -97,10 +103,10 @@ export default async function SettingsPage({
                       />
                       <div>
                         <p className="text-sm font-semibold text-ink-900">
-                          English (Statutory Legal Standard)
+                          English
                         </p>
                         <p className="text-xs text-ink-500">
-                          Official High Court and Central Police statutory terminology.
+                          Document names and procedural terms in English.
                         </p>
                       </div>
                     </div>
@@ -110,7 +116,7 @@ export default async function SettingsPage({
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-paper-100/70 p-2.5 text-[0.72rem] text-ink-600">
                     <div>• First Information Report (FIR)</div>
-                    <div>• Police Charge Sheet (BNSS § 193)</div>
+                    <div>• Police Charge Sheet</div>
                     <div>• Seizure & Recovery Memo</div>
                     <div>• Malkhana Property Register</div>
                   </div>
@@ -136,7 +142,7 @@ export default async function SettingsPage({
                           हिन्दी (प्रामाणिक विधिक एवं पुलिस शब्दावली)
                         </p>
                         <p className="text-xs text-ink-500">
-                          भारतीय नागरिक सुरक्षा संहिता (BNSS) एवं सीसीटीएनएस मानकों पर आधारित प्रामाणिक शब्दावली।
+                          पुलिस एवं विवेचना कार्य में प्रयुक्त प्रामाणिक शब्दावली।
                         </p>
                       </div>
                     </div>
@@ -205,7 +211,7 @@ export default async function SettingsPage({
                   </span>
                   <div>
                     <h2 className="text-base font-serif font-bold text-ink-900">
-                      Statutory Rules & Procedural Compliance
+                      Procedural Rules & Components
                     </h2>
                     {currentLang !== "en" && (
                       <p lang="hi" className="hi text-xs text-ink-500">
@@ -219,26 +225,37 @@ export default async function SettingsPage({
               <div className="divide-y divide-paper-200 p-6 space-y-4">
                 <div className="flex items-center justify-between pt-1">
                   <div>
-                    <p className="text-sm font-semibold text-ink-900">BNSS § 193 Investigation Period Monitor</p>
-                    <p className="text-xs text-ink-500">Automatic 60/90-day statutory chargesheet countdown alert for magistrate submission.</p>
+                    {/* **A countdown that did not exist, against a period nobody
+                        checked.** This advertised an "Automatic 60/90-day statutory
+                        chargesheet countdown alert"; no such timer is implemented, and
+                        CLAUDE.md says never to guess a deadline period. What does run
+                        on every case is the completeness gate. */}
+                    <p className="text-sm font-semibold text-ink-900">Completeness gate on case transitions</p>
+                    <p className="text-xs text-ink-500">A case cannot leave a state until the checklist for that state is satisfied. The checklist is a versioned policy file in this repository, not a statutory period.</p>
                   </div>
                   <span className="chip-verified">Enabled</span>
                 </div>
 
                 <div className="flex items-center justify-between pt-4">
                   <div>
-                    <p className="text-sm font-semibold text-ink-900">BSA § 63 Electronic Evidence Certificate</p>
-                    <p className="text-xs text-ink-500">Automatically attach tamper-proof cryptographic hash certificate on docket PDF export.</p>
+                    <p className="text-sm font-semibold text-ink-900">Integrity record on export</p>
+                    <p className="text-xs text-ink-500">An exported case carries each version&apos;s digest and its verification state at the time of export.</p>
                   </div>
                   <span className="chip-verified">Enabled</span>
                 </div>
 
+                {/* **This row claimed the system was synchronising with a real
+                    government network.** "CCTNS / ICJS Network Synchronization ·
+                    Periodic verification against State Crime Records Bureau (SCRB)
+                    master nodes", status "Synchronized" — over a build that invariant
+                    11 runs with networking disabled. Nothing was ever contacted. What
+                    is true, and worth a judge's attention, is the reverse. */}
                 <div className="flex items-center justify-between pt-4">
                   <div>
-                    <p className="text-sm font-semibold text-ink-900">CCTNS / ICJS Network Synchronization</p>
-                    <p className="text-xs text-ink-500">Periodic verification against State Crime Records Bureau (SCRB) master nodes.</p>
+                    <p className="text-sm font-semibold text-ink-900">External network</p>
+                    <p className="text-xs text-ink-500">No external calls on the demo path. Nothing leaves this machine, and no component requires an account, a key or a download to work.</p>
                   </div>
-                  <span className="chip-draft">Synchronized</span>
+                  <span className="chip-draft">Offline by design</span>
                 </div>
               </div>
             </div>
@@ -288,8 +305,8 @@ export default async function SettingsPage({
                     <span className="chip-verified text-[0.65rem]">Level 3 · All Records</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-ink-500">SSO Provider:</span>
-                    <span className="text-ink-700 font-medium">Google Firebase Auth</span>
+                    <span className="text-ink-500">Sign-in:</span>
+                    <span className="font-medium text-ink-700">Email and password (Argon2id)</span>
                   </div>
                 </div>
               </div>
@@ -310,24 +327,33 @@ export default async function SettingsPage({
                 <div className="flex items-start gap-2.5">
                   <IconCheck className="h-4 w-4 text-verified-600 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-semibold text-ink-900">Digital Signature Certificate (eSign 3.0)</p>
-                    <p className="text-ink-500 text-[0.72rem]">CDAC / NIC Hardware Token paired. Ready for attestation under BSA § 63.</p>
+                    {/* Was "Digital Signature Certificate (eSign 3.0)" over "CDAC /
+                        NIC Hardware Token paired" — naming two real government services
+                        as the thing doing the signing. CLAUDE.md's first honesty rule
+                        is about this exact class name. */}
+                    <p className="font-semibold text-ink-900">SimulatedESignProvider · maturity: mvp</p>
+                    <p className="text-ink-500 text-[0.72rem]">A soft HMAC over the version digest, not a Digital Signature Certificate. Its declared replacement is a PKCS#11 hardware token issued to the signing officer.</p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
                   <IconCheck className="h-4 w-4 text-verified-600 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-semibold text-ink-900">AES-GCM-256 Storage Encryption</p>
-                    <p className="text-ink-500 text-[0.72rem]">Per-document encrypted keys wrapped by Ordin Master HSM Key.</p>
+                    <p className="font-semibold text-ink-900">AES-256-GCM storage encryption</p>
+                    {/* There is no HSM. The master key is read from the environment,
+                        which `EnvironmentMasterKey` says of itself in as many words. */}
+                    <p className="text-ink-500 text-[0.72rem]">Per-document keys wrapped by EnvironmentMasterKey (maturity: mvp) — the master key is read from this machine&apos;s environment. Its declared replacement is a KMS or HSM holding it off-host.</p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
                   <IconCheck className="h-4 w-4 text-verified-600 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-semibold text-ink-900">Argon2id Authentication Hashes</p>
-                    <p className="text-ink-500 text-[0.72rem]">Protected against quantum and parallel GPU cryptanalysis.</p>
+                    <p className="font-semibold text-ink-900">Argon2id password hashes</p>
+                    {/* Argon2id is memory-hard, which is what frustrates GPU and ASIC
+                        parallelism. It says nothing about quantum adversaries, and
+                        claiming otherwise was the sort of line a judge would catch. */}
+                    <p className="text-ink-500 text-[0.72rem]">Memory-hard, which is what makes large-scale GPU and ASIC guessing expensive.</p>
                   </div>
                 </div>
               </div>

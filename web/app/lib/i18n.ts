@@ -1,7 +1,18 @@
 /**
- * Ordin Authentic Legal & Police Terminology Dictionary (प्रामाणिक विधिक एवं पुलिस शब्दावली)
- * Grounded in the Bharatiya Nagarik Suraksha Sanhita (BNSS), Bharatiya Nyaya Sanhita (BNS),
- * Bharatiya Sakshya Adhiniyam (BSA), and Police Regulations / CCTNS Standards.
+ * Hindi and English terminology for the interface (विधिक एवं पुलिस शब्दावली).
+ *
+ * **This file used to claim it was "grounded in" four statutes and CCTNS standards,
+ * and it was not.** It carried section numbers that were guessed, and one of them
+ * disagreed with itself: `doc_fir` read "FIR · BNS § 154" in English and "धारा 154
+ * बी.एन.एस.एस." in Hindi - two different statutes for the same label, which is only
+ * possible if neither was checked. BNS is the penal code and has no FIR provision;
+ * § 154 is the superseded CrPC number.
+ *
+ * So the citations are gone and the document names stay. "First Information Report"
+ * and "Charge Sheet" are what officers actually call these things and need no
+ * statute beside them. CLAUDE.md is explicit that a statutory reference must cite a
+ * source and must never be guessed; the honest option, for a build with no legal
+ * reviewer, is to name the document and stop.
  */
 
 export type Language = "en" | "hi" | "bilingual";
@@ -13,12 +24,17 @@ export const DICTIONARY = {
     hi: "डिजिटल साक्ष्य अभिलेखागार",
   },
   app_subtitle: {
-    en: "Statutory Chain of Custody & Evidence Vault",
-    hi: "विधिक साक्ष्य शृंखला एवं अपरिवर्तनीय अभिलेख",
+    en: "Chain of Custody & Evidence Register",
+    hi: "साक्ष्य अभिरक्षा शृंखला एवं अभिलेख",
   },
+  // **The key named `specimen_notice` asserted the opposite of a specimen notice.**
+  // It read "OFFICIAL POLICE EVIDENCE REPOSITORY · CCTNS INTEGRATED": a claim to be
+  // an official repository, integrated with a real MHA system that invariant 11
+  // forbids this build from reaching at all. CLAUDE.md asks for the opposite - the
+  // synthetic corpus is to be visibly synthetic - so the key now says what it is.
   specimen_notice: {
-    en: "OFFICIAL POLICE EVIDENCE REPOSITORY · CCTNS INTEGRATED",
-    hi: "अधिकृत पुलिस साक्ष्य भंडार · सीसीटीएनएस एकीकृत",
+    en: "SPECIMEN DATA — NOT A REAL RECORD",
+    hi: "नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं",
   },
 
   // Navigation
@@ -93,20 +109,20 @@ export const DICTIONARY = {
 
   // Evidence Types
   doc_fir: {
-    en: "First Information Report (FIR · BNS § 154)",
-    hi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि. · धारा 154 बी.एन.एस.एस.)",
+    en: "First Information Report (FIR)",
+    hi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)",
   },
   doc_victim_statement: {
-    en: "Victim Statement (BNSS § 180)",
-    hi: "पीड़िता / शिकायतकर्ता का बयान (धारा 180 बी.एन.एस.एस.)",
+    en: "Victim Statement",
+    hi: "पीड़िता / शिकायतकर्ता का बयान",
   },
   doc_witness_statement: {
-    en: "Independent Witness Statement (BNSS § 180)",
-    hi: "स्वतंत्र साक्षी / गवाह बयान (धारा 180 बी.एन.एस.एस.)",
+    en: "Independent Witness Statement",
+    hi: "स्वतंत्र साक्षी / गवाह बयान",
   },
   doc_seizure: {
-    en: "Seizure & Physical Recovery Memo (BNSS § 105)",
-    hi: "जब्ती एवं बरामदगी पंचनामा (धारा 105 बी.एन.एस.एस.)",
+    en: "Seizure & Physical Recovery Memo",
+    hi: "जब्ती एवं बरामदगी पंचनामा",
   },
   doc_property: {
     en: "Malkhana Property Register Extract",
@@ -117,8 +133,8 @@ export const DICTIONARY = {
     hi: "विधि विज्ञान प्रयोगशाला (FSL) रासायनिक परीक्षण आख्या",
   },
   doc_chargesheet: {
-    en: "Police Final Report / Charge Sheet (BNSS § 193)",
-    hi: "अंतिम पुलिस आरोप पत्र / चालान (धारा 193 बी.एन.एस.एस.)",
+    en: "Police Final Report / Charge Sheet",
+    hi: "अंतिम पुलिस आरोप पत्र / चालान",
   },
 
   // Integrity & Trust
@@ -126,9 +142,13 @@ export const DICTIONARY = {
     en: "Cryptographically Anchored",
     hi: "क्रिप्टोग्राफिक मुहरबंद व सत्यापित",
   },
-  bsa_compliance: {
-    en: "Admissible Evidence under BSA § 63",
-    hi: "भारतीय साक्ष्य अधिनियम (धारा 63) अनुसार विधिक ग्राह्य",
+  // Was `bsa_compliance`: "Admissible Evidence under BSA § 63". Admissibility is a
+  // finding a court makes about a particular record in a particular proceeding. No
+  // system can label its own output admissible, and CLAUDE.md puts this out of scope
+  // twice over - it forbids compliance claims, and it forbids deciding outcomes.
+  integrity_basis: {
+    en: "Digest recorded and anchored at intake",
+    hi: "अंतर्ग्रहण पर डाइजेस्ट दर्ज एवं एंकर किया गया",
   },
   human_attestation: {
     en: "Human Attestation Mandatory",
@@ -169,8 +189,8 @@ export const DICTIONARY = {
     hi: "सक्रिय मुक़दमा पंजिका",
   },
   cases_subtitle: {
-    en: "Bharatiya Nagarik Suraksha Sanhita (BNSS) · Digital Investigation Lifecycle",
-    hi: "भारतीय नागरिक सुरक्षा संहिता (बी.एन.एस.एस.) · डिजिटल विवेचना एवं साक्ष्य शृंखला",
+    en: "Digital Investigation Lifecycle",
+    hi: "डिजिटल विवेचना एवं साक्ष्य शृंखला",
   },
   stat_cases: {
     en: "Cases within jurisdiction",
@@ -201,12 +221,12 @@ export const DICTIONARY = {
     hi: "साक्ष्य अभिरक्षा शृंखला",
   },
   filter_access: {
-    en: "Statutory Access Basis",
-    hi: "विधिक पहुँच आधार",
+    en: "Access Basis",
+    hi: "पहुँच आधार",
   },
   filter_checklist: {
-    en: "Charge Sheet Checklist (BNSS § 193)",
-    hi: "आरोप पत्र जाँच सूची (धारा 193 बी.एन.एस.एस.)",
+    en: "Charge Sheet Checklist",
+    hi: "आरोप पत्र जाँच सूची",
   },
 } as const;
 

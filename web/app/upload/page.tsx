@@ -56,13 +56,17 @@ export default async function UploadPage({
       returnTo="/upload"
       active="upload"
       voice={{
-        briefing: `Evidence Ingestion Center. Select a case docket and upload PDF exhibits for BSA Section 63 hash-chaining.`,
+        // **Spoken statutory claims are the worst kind**, because nobody can re-read
+        // them. This said "for BSA Section 63 hash-chaining": a section number this
+        // build does not implement, read aloud as fact. What it does is hash and
+        // anchor, so that is what it now says.
+        briefing: `Evidence intake. Choose a case, then upload a PDF. Each file is sanitised, hashed and queued for anchoring.`,
       }}
     >
       <PageHeader
-        eyebrow={isHi ? "विधिक साक्ष्य अंतर्ग्रहण केंद्र" : "Statutory Evidence Ingestion & Repository Intake"}
-        title={isHi ? "साक्ष्य अंतर्ग्रहण व विधिक दस्तावेज़ पंजीकरण" : isBi ? "Evidence Intake Center · साक्ष्य अंतर्ग्रहण" : "Evidence Intake & Ingestion Center"}
-        hindi={isHi ? "भारतीय साक्ष्य अधिनियम (BSA 2023 § 63) अनुपालन" : isBi ? "साक्ष्य अंतर्ग्रहण केंद्र" : undefined}
+        eyebrow={isHi ? "साक्ष्य अंतर्ग्रहण केंद्र" : "Evidence Ingestion & Repository Intake"}
+        title={isHi ? "साक्ष्य अंतर्ग्रहण व दस्तावेज़ पंजीकरण" : isBi ? "Evidence Intake Center · साक्ष्य अंतर्ग्रहण" : "Evidence Intake & Ingestion Center"}
+        hindi={isHi ? "दस्तावेज़ सफ़ाई, हैशिंग एवं एंकरिंग" : isBi ? "साक्ष्य अंतर्ग्रहण केंद्र" : undefined}
         meta={
           <span className="flex flex-wrap items-center gap-3">
             <span className="font-semibold text-ink-800">{subject.display_name}</span>
@@ -72,7 +76,7 @@ export default async function UploadPage({
             </span>
             <span className="text-ink-400">·</span>
             <span className="chip-verified py-0 px-2 text-[0.6875rem]">
-              {isHi ? "सीसीटीएनएस 2.0 नोड सक्रिय" : "CCTNS 2.0 Ingestion Active"}
+              {isHi ? "नमूना अभिलेख" : "Specimen data"}
             </span>
           </span>
         }

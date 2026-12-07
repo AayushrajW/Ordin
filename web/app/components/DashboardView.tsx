@@ -90,19 +90,19 @@ export default function DashboardView({
 
         if (title.includes("fir") || title.includes("complaint") || title.includes("first information")) {
           docClass = "fir";
-          classLabel = isHi ? "प्राथमिकी (प्र.सू.रि. BNS § 154)" : "FIR (BNS § 154)";
+          classLabel = isHi ? "प्राथमिकी (प्र.सू.रि.)" : "First Information Report";
         } else if (title.includes("fsl") || title.includes("forensic") || title.includes("chemical") || title.includes("ballistic") || title.includes("medical")) {
           docClass = "forensic";
           classLabel = isHi ? "विधि विज्ञान आख्या (FSL/MLC)" : "FSL Forensic Report";
         } else if (title.includes("memo") || title.includes("recovery") || title.includes("seizure") || title.includes("panchnama")) {
           docClass = "panchnama";
-          classLabel = isHi ? "जब्ती / बरामदगी पंचनामा (§ 105)" : "Seizure Panchnama (§ 105)";
+          classLabel = isHi ? "जब्ती / बरामदगी पंचनामा" : "Seizure Panchnama";
         } else if (title.includes("charge") || title.includes("final report") || title.includes("193")) {
           docClass = "charge_sheet";
-          classLabel = isHi ? "अंतिम पुलिस आरोप पत्र (§ 193)" : "Charge Sheet (BNSS § 193)";
+          classLabel = isHi ? "अंतिम पुलिस आरोप पत्र" : "Charge Sheet";
         } else {
           docClass = "statement";
-          classLabel = isHi ? "साक्षी / पीड़िता बयान (§ 180)" : "Statement (BNSS § 180)";
+          classLabel = isHi ? "साक्षी / पीड़िता बयान" : "Statement";
         }
 
         list.push({
@@ -197,7 +197,7 @@ export default function DashboardView({
             {isHi ? "त्वरित अन्वेषण कार्यवाही" : isBi ? "Quick Action Launcher · त्वरित कार्यवाही" : "Quick Action Launcher"}
           </span>
           <span className="text-[0.6875rem] font-mono text-ink-500">
-            {isHi ? "सीसीटीएनएस एकीकृत कार्यक्षेत्र" : "CCTNS 2.0 Station Hub"}
+            {isHi ? "नमूना अभिलेख" : "Specimen data"}
           </span>
         </div>
 
@@ -215,7 +215,7 @@ export default function DashboardView({
                 <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
               </h4>
               <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                {isHi ? "नया विधिक दस्तावेज़ अंतर्ग्रहण एवं मुहरबन्दी" : "File & anchor PDF exhibits under BSA § 63"}
+                {isHi ? "नया दस्तावेज़ अंतर्ग्रहण एवं एंकरिंग" : "File a PDF exhibit, hash it and queue the anchor"}
               </p>
             </div>
           </a>
@@ -240,7 +240,7 @@ export default function DashboardView({
 
           {caseItems[0] ? (
             <a
-              href={`/cases/${caseItems[0].case.id}/certificate`}
+              href={`/cases/${caseItems[0].case.id}/integrity`}
               className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-verified-400 hover:bg-verified-50/30 hover:shadow-xs"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-verified-100 text-verified-700 transition group-hover:bg-verified-600 group-hover:text-white">
@@ -248,11 +248,11 @@ export default function DashboardView({
               </span>
               <div className="min-w-0">
                 <h4 className="font-semibold text-xs text-ink-900 group-hover:text-verified-700 flex items-center gap-1">
-                  {isHi ? "धारा 63 साक्ष्य प्रमाणपत्र" : "BSA § 63 Certificate"}
+                  {isHi ? "अखंडता अभिलेख" : "Integrity record"}
                   <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
                 </h4>
                 <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                  {isHi ? "न्यायालयीन साक्ष्य अनुसूची क व ख तैयार करें" : "Generate Schedule Part A & B for trial court"}
+                  {isHi ? "प्रत्येक दस्तावेज़ की अखंडता स्थिति देखें" : "Check each document against its anchored digest"}
                 </p>
               </div>
             </a>
@@ -386,10 +386,10 @@ export default function DashboardView({
             <div>
               <span className="eyebrow flex items-center gap-1.5">
                 <IconShield className="h-3.5 w-3.5 text-brass-600" />
-                {isHi ? "दाखिल साक्ष्य एवं डिजिटल अंतर्ग्रहण पंजिका" : "Evidence Repository & Ingested Exhibits Ledger"}
+                {isHi ? "दाखिल साक्ष्य एवं अंतर्ग्रहण पंजिका" : "Evidence Repository & Ingested Exhibits"}
               </span>
               <h3 className="font-serif text-sm font-bold text-ink-900 mt-0.5">
-                {isHi ? "प्रमाणित साक्ष्य संचिका (भारतीय साक्ष्य अधिनियम § 63)" : "Digital Evidence Repository (BSA 2023 § 63 / BNSS § 193)"}
+                {isHi ? "साक्ष्य संचिका" : "Digital Evidence Repository"}
               </h3>
             </div>
           </div>
@@ -472,7 +472,7 @@ export default function DashboardView({
             {allExhibits.length === 0
               ? isHi
                 ? "अभी तक कोई साक्ष्य अंतर्ग्रहीत नहीं किया गया है। मुक़दमे में साक्ष्य अपलोड करने के लिए 'साक्ष्य अपलोड करें' चुनें।"
-                : "No evidence exhibits ingested yet. Ingest your first FIR, seizure memo, or statement to anchor it under BSA § 63."
+                : "No evidence exhibits ingested yet. Upload your first FIR, seizure memo, or statement to have it hashed and anchored."
               : isHi
               ? "कोई साक्ष्य मेल नहीं खाता।"
               : "No exhibits matched your filter or search criteria."}
@@ -484,7 +484,7 @@ export default function DashboardView({
                 <tr>
                   <th className="px-4 py-3">{isHi ? "साक्ष्य दस्तावेज़" : "Evidence Exhibit"}</th>
                   <th className="px-4 py-3">{isHi ? "मुक़दमा संदर्भ" : "Case Docket"}</th>
-                  <th className="px-4 py-3">{isHi ? "हैश / अखंडता (BSA § 63)" : "SHA-256 Digest & Hash-Chain"}</th>
+                  <th className="px-4 py-3">{isHi ? "हैश / अखंडता" : "SHA-256 Digest & Hash-Chain"}</th>
                   <th className="px-4 py-3">{isHi ? "ओसीआर एवं विधिक सत्यापन" : "OCR Extraction & Versions"}</th>
                   <th className="px-4 py-3 text-right">{isHi ? "कार्यवाही" : "Action"}</th>
                 </tr>
@@ -739,7 +739,7 @@ export default function DashboardView({
                       <div className="px-6 pb-4 pl-7">
                         <div className="flex items-center justify-between text-xs mb-1.5">
                           <span className="text-ink-600 font-medium">
-                            {isHi ? "जाँच पूर्णता (BNSS § 193)" : "Charge Sheet Completeness"}
+                            {isHi ? "जाँच पूर्णता" : "Charge Sheet Completeness"}
                           </span>
                           <span className="tabular-nums font-semibold text-ink-900">{comp.percent}%</span>
                         </div>
@@ -822,12 +822,12 @@ export default function DashboardView({
                           {isHi ? "अपलोड" : "Upload"}
                         </a>
                         <a
-                          href={`/cases/${c.id}/certificate`}
+                          href={`/cases/${c.id}/integrity`}
                           className="btn-quiet py-1 px-2.5 text-[0.6875rem] font-semibold text-ink-700 hover:text-ink-900"
-                          title="BSA § 63 certificate"
+                          title="Integrity record"
                         >
                           <IconShield className="h-3 w-3 inline mr-1 text-verified-600" />
-                          {isHi ? "प्रमाणपत्र" : "Certificate"}
+                          {isHi ? "अखंडता" : "Integrity"}
                         </a>
                         <a
                           href={`/cases/${c.id}`}
@@ -845,7 +845,10 @@ export default function DashboardView({
         )}
       </section>
 
-      {/* Real-time Chain of Custody & Tamper-Proof Audit Stream */}
+      {/* Chain of custody. **"Tamper-proof" and "ledger" were both wrong**, and
+          CLAUDE.md names each: a hash chain makes alteration detectable rather than
+          impossible, and only the Fabric adapter may use ledger vocabulary — this is
+          `LocalAnchorStore`, a chain of rows in our own Postgres. */}
       {activities && activities.length > 0 && (
         <div className="surface overflow-hidden rounded-xl border border-paper-300 shadow-sm">
           <div className="flex items-center justify-between border-b border-paper-200 bg-paper-50/80 px-6 py-4">
@@ -855,15 +858,15 @@ export default function DashboardView({
               </span>
               <div>
                 <h3 className="font-serif font-bold text-ink-900 text-sm">
-                  {isHi ? "हालिया साक्ष्य अभिरक्षा एवं अपरिवर्तनीय ऑडिट ट्रेल" : "Recent Chain of Custody & Audit Stream"}
+                  {isHi ? "हालिया साक्ष्य अभिरक्षा एवं ऑडिट ट्रेल" : "Recent Chain of Custody & Audit Stream"}
                 </h3>
                 <p className="text-xs text-ink-500">
-                  {isHi ? "भारतीय साक्ष्य अधिनियम (BSA 2023 § 63) अनुपालन" : "Tamper-proof append-only ledger commit log"}
+                  {isHi ? "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ" : "Append-only, hash-chained audit rows"}
                 </p>
               </div>
             </div>
             <span className="chip-verified text-[0.6875rem]">
-              <IconCheck className="h-3 w-3" /> {isHi ? "अपरिवर्तनीय डिजिटल शृंखला" : "Tamper-Proof Ledger"}
+              <IconCheck className="h-3 w-3" /> {isHi ? "छेड़छाड़ पता लगाने योग्य" : "Tamper-evident"}
             </span>
           </div>
 

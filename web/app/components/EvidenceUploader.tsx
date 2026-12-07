@@ -10,19 +10,24 @@ interface EvidenceUploaderProps {
   onUploadSuccess?: (documentId?: string) => void;
 }
 
+// Document names, without the section numbers that used to follow them. The one on
+// the FIR was wrong twice over — the penal code cited for a procedural provision,
+// with the superseded CrPC number — and CLAUDE.md forbids guessing the rest.
 const LEGAL_DOC_CLASSES = [
-  { value: "fir", label: "First Information Report (FIR · BNS § 154)", hindi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)" },
-  { value: "statement", label: "Victim / Complainant Statement (BNSS § 180)", hindi: "पीड़िता / शिकायतकर्ता बयान" },
-  { value: "statement", label: "Independent Witness Statement (BNSS § 180)", hindi: "स्वतंत्र साक्षी बयान" },
-  { value: "statement", label: "Seizure & Physical Recovery Memo (BNSS § 105)", hindi: "जब्ती एवं बरामदगी पंचनामा" },
+  { value: "fir", label: "First Information Report (FIR)", hindi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)" },
+  { value: "statement", label: "Victim / Complainant Statement", hindi: "पीड़िता / शिकायतकर्ता बयान" },
+  { value: "statement", label: "Independent Witness Statement", hindi: "स्वतंत्र साक्षी बयान" },
+  { value: "statement", label: "Seizure & Physical Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा" },
   { value: "forensic_report", label: "Forensic Science Lab (FSL) Chemical Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या" },
   { value: "other", label: "Malkhana Property Register Extract", hindi: "मालखाना संपत्ति रजिस्टर इंद्राज" },
-  { value: "charge_sheet", label: "Police Final Report / Charge Sheet (BNSS § 193)", hindi: "अंतिम पुलिस आरोप पत्र / चालान" },
+  { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस आरोप पत्र / चालान" },
 ];
 
 const ERROR_MESSAGES: Record<string, string> = {
-  notpdf: "The file content is not a valid PDF document. Statutory evidence requires standardized PDF exhibits.",
-  toolarge: "The file exceeds the 25 MB statutory ingestion limit.",
+  // "Statutory evidence requires" and "statutory ingestion limit" described this
+  // application's own config as law. 25 MB is MAX_BYTES in `infra/intake.py`.
+  notpdf: "The file content is not a valid PDF document. This repository accepts PDFs only.",
+  toolarge: "The file exceeds this repository's 25 MB upload limit.",
   encrypted: "The PDF is encrypted. Encrypted evidence cannot be cryptographically verified.",
   unreadable: "The PDF could not be parsed. The file may be corrupt.",
   unsafe: "Active content (JavaScript/launch macros) detected and could not be sanitized.",
@@ -76,11 +81,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
     setUploadError(null);
     setUploadSuccess(null);
     if (file.size > 25 * 1024 * 1024) {
-      setUploadError(isHi ? "फ़ाइल 25 एमबी विधिक सीमा से अधिक है।" : "File exceeds 25 MB statutory ingestion limit.");
+      setUploadError(isHi ? "फ़ाइल 25 एमबी की सीमा से अधिक है।" : "File exceeds this repository's 25 MB upload limit.");
       return;
     }
     if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
-      setUploadError(isHi ? "केवल पीडीएफ़ प्रारूप साक्ष्य ही स्वीकार्य हैं।" : "Statutory requirement: Evidence exhibits must be valid PDF documents (BSA 2023 § 63).");
+      setUploadError(isHi ? "केवल पीडीएफ़ प्रारूप साक्ष्य ही स्वीकार्य हैं।" : "This repository accepts PDF documents only.");
       return;
     }
     setSelectedFile(file);
@@ -113,7 +118,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
     }
 
     if (selectedFile.size > 25 * 1024 * 1024) {
-      setUploadError("File exceeds 25 MB statutory ingestion limit.");
+      setUploadError("File exceeds this repository's 25 MB upload limit.");
       return;
     }
 
@@ -136,7 +141,9 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
 
       const t2 = setTimeout(() => {
         setUploadProgress(75);
-        setUploadStage(isHi ? "एसएचए-256 हैश पाचन एवं साक्ष्य शृंखला अंकन..." : "Computing SHA-256 Merkle leaf & chain anchor...");
+        // Not a Merkle leaf: the anchor chain is linear, one row committing to the
+        // row before it. Anchoring is also a separate stage, not part of this request.
+        setUploadStage(isHi ? "एसएचए-256 डाइजेस्ट की गणना..." : "Computing the SHA-256 digest...");
       }, 700);
 
       const res = await fetch("/actions/upload", {
@@ -178,7 +185,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
       if (redirectUrl && redirectUrl.includes("error=")) {
         const match = redirectUrl.match(/error=([^&]+)/);
         const errCode = match ? decodeURIComponent(match[1]) : "refused";
-        setUploadError(ERROR_MESSAGES[errCode] ?? "Upload refused by statutory intake pipeline.");
+        setUploadError(ERROR_MESSAGES[errCode] ?? "The intake pipeline refused this file.");
       } else {
         setUploadError("The request was refused by the evidence server.");
       }
@@ -209,13 +216,13 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
               </h3>
               {lang !== "en" && (
                 <p lang="hi" className="hi text-xs text-ink-500">
-                  {isHi ? "भारतीय साक्ष्य अधिनियम (BSA 2023) अनुपालन" : "साक्ष्य अंतर्ग्रहण एवं विधिक दस्तावेज़ पंजीकरण"}
+                  {isHi ? "दस्तावेज़ सफ़ाई, हैशिंग एवं एंकरिंग" : "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण"}
                 </p>
               )}
             </div>
           </div>
           <span className="chip-verified text-[0.6875rem]">
-            BSA § 63 Auto-Chain
+            {isHi ? "हैश एवं एंकर" : "Hashed & anchored"}
           </span>
         </div>
       </div>
@@ -246,7 +253,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           <div>
             <label className="block">
               <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
-                {isHi ? "साक्ष्य प्रकार" : isBi ? "Statutory Evidence Class · दस्तावेज़ प्रकार" : "Statutory Evidence Class"}
+                {isHi ? "साक्ष्य प्रकार" : isBi ? "Evidence Class · दस्तावेज़ प्रकार" : "Evidence Class"}
               </span>
               <select
                 name="doc_class"
@@ -264,8 +271,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
             </label>
             <p className="mt-1.5 text-[0.6875rem] text-ink-400">
               {isHi
-                ? "यह प्रकार बीएनएसएस धारा 193 आरोप पत्र पूर्णता मानक निर्धारित करता है।"
-                : "Class determines completeness rules under BNSS § 193 charge-sheet requirements."}
+                ? "यह प्रकार इस भंडार की जाँच-सूची नीति में पूर्णता नियम तय करता है।"
+                : "The class selects which completeness rule applies, from this repository's own checklist policy."}
             </p>
           </div>
 
@@ -331,7 +338,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                 {selectedFile.name}
               </p>
               <p className="text-xs text-ink-500">
-                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for BSA § 63 hash-chain ingestion"}
+                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for sanitising and hashing"}
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <span className="inline-flex items-center gap-1 rounded-full bg-verified-100 px-2.5 py-0.5 text-[0.6875rem] font-semibold text-verified-800">
@@ -413,15 +420,15 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           </div>
           <div className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
             <IconCheck className="h-3.5 w-3.5 text-verified-600 shrink-0" />
-            <span>{isHi ? "अपरिवर्तनीय अंकन" : "Audit chain anchor"}</span>
+            <span>{isHi ? "ऑडिट शृंखला एंकर" : "Audit chain anchor"}</span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-paper-200">
           <p className="text-[0.6875rem] text-ink-400">
             {isHi
-              ? "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं बीएसए धारा 63 अंकन हेतु पंक्तिबद्ध होगा।"
-              : "Uploaded document will be queued for OCR extraction and BSA § 63 hash-chain anchoring."}
+              ? "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं एंकरिंग हेतु पंक्तिबद्ध होगा।"
+              : "The uploaded document is queued for OCR extraction and anchoring."}
           </p>
           <button
             type="submit"

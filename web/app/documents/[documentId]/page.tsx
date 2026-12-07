@@ -557,11 +557,11 @@ export default async function DocumentPage({
           <div className="flex flex-wrap items-center gap-2">
             {document.case_id && (
               <a
-                href={`/cases/${document.case_id}/certificate?docId=${documentId}`}
+                href={`/cases/${document.case_id}/integrity?docId=${documentId}`}
                 className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
               >
                 <IconShield className="h-3.5 w-3.5 text-brass-300" />
-                {lang === "hi" ? "धारा 63 साक्ष्य प्रमाणपत्र" : lang === "bilingual" ? "BSA § 63 Certificate · धारा 63 प्रमाणपत्र" : "BSA § 63 Certificate"}
+                {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
               </a>
             )}
             <a href={`/takeaway/version/${version.id}`} className="btn-quiet">

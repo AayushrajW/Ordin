@@ -4,11 +4,12 @@
  * Without a session this redirects to `/login`, which is a real login (ADR 0024) — or
  * to `/awaiting-placement` when the account is authenticated but holds no post.
  *
- * Provides a modern judicial & law enforcement command dashboard:
- *  - Quick Action Launcher (Upload Evidence, Search Vault, BSA § 63 Certificate, Sentinel)
- *  - Evidence Ingestion Analytics & Classification
- *  - Real-time Audit Ledger & Custody Trail
- *  - Interactive Case Status Tabs & Fast Search
+ * Holds the quick-action launcher (upload, search, integrity record, Sentinel), the
+ * exhibit classification table, the custody trail and the case status tabs.
+ *
+ * The integrity record used to be called a "BSA § 63 Certificate" here and on every
+ * screen that linked to it. It is a report of what each document's digest is and
+ * whether it still matches — not a certificate, and not a statement about any statute.
  */
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -48,9 +49,14 @@ const PROMISES = [
     body: "Every commit, upload and view is an append-only audit row that commits to the one before it.",
   },
   {
+    // Was "Statutory Admissibility (BSA § 63)" over "anchored to a cryptographic
+    // Merkle root for legal admissibility in judicial trials". Three errors in one
+    // tile: admissibility is a court's finding and not a feature, there is no Merkle
+    // tree (the chain is linear), and "root" implied an external commitment that
+    // does not exist. The five states below are the thing that is actually built.
     icon: <IconEye className="h-4 w-4" />,
-    title: "Statutory Admissibility (BSA § 63)",
-    body: "Every digital artifact is anchored to a cryptographic Merkle root for legal admissibility in judicial trials.",
+    title: "Verification returns a state, not a tick",
+    body: "VERIFIED, MISMATCH, PENDING, DISPOSED_ANCHOR_ONLY or UNAVAILABLE — because a lawfully disposed document is not a tampered one, and one awaiting its anchor is not missing.",
   },
 ];
 
@@ -118,7 +124,7 @@ export default async function Home() {
             </span>
             <span className="text-ink-300">·</span>
             <span className="chip-verified py-0 px-2 text-[0.6875rem]">
-              {isHi ? "सीसीटीएनएस 2.0 नोड सक्रिय" : "CCTNS 2.0 Station Connected"}
+              {isHi ? "नमूना अभिलेख" : "Specimen data"}
             </span>
           </span>
         }
@@ -156,7 +162,7 @@ export default async function Home() {
               <p className="text-xs text-ink-600">
                 {isHi
                   ? `अधिकारी ${subject.display_name} (${subject.title}) · सुरक्षा स्तर ${subject.clearance_level} के अंतर्गत अधिकृत मुक़दमे।`
-                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. All actions hash-chained under BSA § 63.`}
+                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. Every action appends a hash-chained audit row.`}
               </p>
             </div>
           </div>

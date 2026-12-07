@@ -192,7 +192,7 @@ export default async function Shell({
               </span>
               {lang !== "en" && (
                 <span lang="hi" className="hi mt-0.5 block text-[0.7rem] text-ink-300">
-                  {lang === "hi" ? "अपरिवर्तनीय विधिक शृंखला" : "साक्ष्य अभिलेख"}
+                  {lang === "hi" ? "साक्ष्य अभिरक्षा शृंखला" : "साक्ष्य अभिलेख"}
                 </span>
               )}
             </span>
@@ -212,12 +212,12 @@ export default async function Shell({
         <div className="relative mt-6 px-5 md:mt-auto">
           <div className="rounded-lg border border-brass-500/25 bg-brass-500/[0.07] px-3 py-2.5">
             <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-              {lang === "hi" ? "विधिक साक्ष्य अभिलेख" : lang === "bilingual" ? "Statutory Evidence Vault · विधिक अभिलेख" : "Statutory Evidence Vault"}
+              {lang === "hi" ? "साक्ष्य अभिलेख" : lang === "bilingual" ? "Evidence Register · साक्ष्य अभिलेख" : "Evidence Register"}
             </p>
             <p className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
               {lang === "hi"
-                ? "प्रत्येक दस्तावेज़ क्रिप्टोग्राफ़िक रूप से मुहरबंद है (BSA § 63)। पहुँच विधिक नीति अनुसार पुनर्निर्धारित होती है।"
-                : "Every document is cryptographically anchored (BSA § 63). Access is re-decided by policy, post and jurisdiction."}
+                ? "प्रत्येक दस्तावेज़ का डाइजेस्ट दर्ज होता है। पहुँच प्रत्येक अनुरोध पर नीति, पद एवं अधिकार क्षेत्र से पुनर्निर्धारित होती है।"
+                : "Every document's digest is recorded and anchored. Access is re-decided on each request by policy, post and jurisdiction."}
             </p>
           </div>
         </div>
@@ -294,25 +294,33 @@ export default async function Shell({
         <div className="flex items-center justify-between border-b border-ink-800 bg-ink-950 px-6 py-1.5 text-[0.6875rem] text-ink-300" role="banner">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-verified-400" />
+            {/* **The banner on every page made three false claims in one line.**
+                "CCTNS INTEGRATED EVIDENCE VAULT" asserted a live integration with a
+                real MHA system - which invariant 11 makes impossible, since the
+                demo path runs with networking disabled - and "BSA § 63 COMPLIANT"
+                asserted a compliance finding no system can make about itself, where
+                CLAUDE.md allows only "aligned to". The third was naming a statute as
+                a masthead, which reads as endorsement by it.
+
+                What belongs in a banner that a judge will look at is what this build
+                actually is. */}
             <span className="font-semibold text-white tracking-wider uppercase">
               {lang === "hi"
-                ? "सीसीटीएनएस एकीकृत डिजिटल साक्ष्य भंडार"
+                ? "ऑर्डिन · साक्ष्य अभिलेख"
                 : lang === "bilingual"
-                ? "CCTNS INTEGRATED EVIDENCE VAULT · सीसीटीएनएस"
-                : "CCTNS INTEGRATED EVIDENCE VAULT"}
+                ? "ORDIN EVIDENCE REGISTER · साक्ष्य अभिलेख"
+                : "ORDIN EVIDENCE REGISTER"}
             </span>
             <span className="text-ink-500">·</span>
             <span className="text-brass-300">
               {lang === "hi"
-                ? "भारतीय साक्ष्य अधिनियम (BSA § 63) अनुपालन"
-                : "BSA § 63 COMPLIANT"}
+                ? "नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं"
+                : "SPECIMEN DATA — NOT A REAL RECORD"}
             </span>
           </div>
           <div className="hidden sm:flex items-center gap-3 text-ink-400">
             <span>
-              {lang === "hi"
-                ? "भारतीय नागरिक सुरक्षा संहिता (बी.एन.एस.एस. 2023)"
-                : "BHARATIYA NAGARIK SURAKSHA SANHITA (BNSS 2023)"}
+              {lang === "hi" ? "प्रोटोटाइप · एसआईएच 2026" : "PROTOTYPE · SIH 2026"}
             </span>
             <a href="/settings" className="hover:text-brass-300 transition text-[0.65rem] border border-ink-800 px-2 py-0.5 rounded bg-ink-900">
               {lang === "hi" ? "भाषा: हिन्दी ⚙" : lang === "bilingual" ? "भाषा: द्विभाषी ⚙" : "Language: English ⚙"}

@@ -248,11 +248,11 @@ export default async function CasePage({
           <div className="flex flex-wrap items-center gap-2">
             {record.access_class === "sealed" ? <SealedTag /> : null}
             <a
-              href={`/cases/${caseId}/certificate`}
+              href={`/cases/${caseId}/integrity`}
               className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
             >
               <IconShield className="h-3.5 w-3.5 text-brass-300" />
-              {lang === "hi" ? "धारा 63 साक्ष्य प्रमाणपत्र" : lang === "bilingual" ? "BSA § 63 Certificate · धारा 63 प्रमाणपत्र" : "BSA § 63 Certificate"}
+              {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
             </a>
             {original && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
@@ -280,7 +280,9 @@ export default async function CasePage({
               <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-ink-500">
                 {lang === "hi" ? "संशोधित / विलोपित" : "Restricted"}
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{restrictedCount > 0 ? restrictedCount : 1}</p>
+              {/* Was `restrictedCount > 0 ? restrictedCount : 1` — a case with no
+                  redacted derivative reported one. A zero is a fact about the case. */}
+              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{restrictedCount}</p>
               <span className="text-[0.6875rem] text-ink-400">
                 {lang === "hi" ? "विलोपित प्रतियाँ" : "Redacted derivatives"}
               </span>
@@ -298,18 +300,34 @@ export default async function CasePage({
               <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-ink-600">
                 {lang === "hi" ? "पूर्णता स्तर" : "Completeness"}
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{compPercent === null || compPercent === undefined ? "75%" : `${compPercent}%`}</p>
+              {/* The fallback was the string "75%" whenever completeness had not been
+                  computed — a number with nothing behind it, shown in the same style as
+                  the real one. An unknown is now shown as unknown. */}
+              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}</p>
               <span className="text-[0.6875rem] text-ink-400">
-                {lang === "hi" ? "दाखिल मानक" : "Filing benchmark"}
+                {compPercent === null || compPercent === undefined
+                  ? (lang === "hi" ? "गणना नहीं हुई" : "Not yet computed")
+                  : (lang === "hi" ? "जाँच सूची अनुसार" : "Against the checklist")}
               </span>
             </div>
+            {/* **This tile read "Cryptographic Integrity · 100% · BSA § 63 Verified"
+                and nothing on this page had verified anything.** No integrity call is
+                made here; the figure was a literal. A per-document verdict needs
+                GET /versions/{id}/integrity, which is what the integrity record does.
+
+                In its place, something this page genuinely holds and that matters more:
+                the policy and rule that decided the caller may see this case at all.
+                Invariant 3 requires every decision to carry the policy ID that made it,
+                and showing it is how that stops being a claim. */}
             <div className="p-3.5">
               <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-signal-700">
-                {lang === "hi" ? "क्रिप्टोग्राफिक अखंडता" : "Cryptographic Integrity"}
+                {lang === "hi" ? "निर्णायक नीति" : "Decided by"}
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-signal-700">100%</p>
+              <p className="mt-1 font-mono text-sm font-bold text-signal-700 break-all">
+                {summary?.policy ?? "—"}
+              </p>
               <span className="text-[0.6875rem] text-signal-600">
-                {lang === "hi" ? "बीएसए धारा 63 सत्यापित" : "BSA § 63 Verified"}
+                {summary?.rule ? `rule ${summary.rule}` : (lang === "hi" ? "नीति अनुपलब्ध" : "No decision recorded")}
               </span>
             </div>
             <div className="p-3.5">
@@ -321,8 +339,14 @@ export default async function CasePage({
                   ? (lang === "hi" ? "नामित विवेचक (IO)" : "Assigned IO")
                   : (lang === "hi" ? "अभियोजक स्वीकृति" : "Prosecutor Grant")}
               </p>
+              {/* Was the literal "Clearance Level 3" for every caller, beside a route
+                  that was read from the real summary. The subject's own level is right
+                  here in scope. */}
               <span className="text-[0.6875rem] text-brass-700">
-                {lang === "hi" ? "सुरक्षा स्तर ३" : "Clearance Level 3"}
+                {lang === "hi" ? "सुरक्षा स्तर " : "Clearance level "}
+                {/* Optional chaining because `record` is only fetched when `subject`
+                    is non-null, which the compiler cannot see through that ternary. */}
+                {subject?.clearance_level ?? "—"}
               </span>
             </div>
           </div>
@@ -333,10 +357,12 @@ export default async function CasePage({
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-ink-600 flex items-center gap-1.5">
               <IconShield className="h-4 w-4 text-brass-600" />
-              {lang === "hi" ? "विधिक विवेचना एवं साक्ष्य संचलन शृंखला" : "Statutory Evidence & Investigation Lifecycle (BNSS / BSA 2023)"}
+              {lang === "hi" ? "विवेचना एवं साक्ष्य संचलन शृंखला" : "Evidence & Investigation Lifecycle"}
             </span>
+            {/* Was "Audit Node: VN-04 · CCTNS 2.0 Interoperable" — a node identifier
+                for a network this build never contacts. */}
             <span className="text-[0.6875rem] font-mono text-ink-500">
-              Audit Node: VN-04 · CCTNS 2.0 Interoperable
+              {lang === "hi" ? "नमूना अभिलेख" : "Specimen data"}
             </span>
           </div>
 
@@ -369,27 +395,44 @@ export default async function CasePage({
                 </span>
               </div>
               <p className="text-[0.6875rem] text-ink-500">
-                {draftsAwaiting > 0 ? `${draftsAwaiting} fields await IO attestation.` : "All fields verified under DSC."}
+                {/* "All fields verified under DSC" named a Digital Signature
+                    Certificate over `SimulatedESignProvider`, which is an HMAC. */}
+                {draftsAwaiting > 0
+                  ? `${draftsAwaiting} fields await IO attestation.`
+                  : "Every field has been committed by a person."}
               </p>
             </div>
 
+            {/* **Stages 4 and 5 were entirely invented.** "75% Ready" and "6 days to
+                filing" were literals that moved for no case, attributed to a section
+                that governs the police report rather than any deadline; and stage 5
+                announced a "Tamper-proof Schedule Part A & B ready for trial" — a
+                court form this system does not produce. Stage 4 now reads the real
+                completeness figure, and stage 5 points at the integrity record, which
+                is the thing that actually exists at the end of the thread. */}
             <div className="rounded-lg border border-brass-300 bg-white p-3 shadow-xs">
               <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">4. BNSS § 193 Audit</span>
-                <span className="chip-brass py-0 px-1.5 text-[0.625rem]">75% Ready</span>
+                <span className="font-semibold text-ink-900">4. Completeness</span>
+                <span className="chip-brass py-0 px-1.5 text-[0.625rem]">
+                  {compPercent === null || compPercent === undefined ? "Not computed" : `${compPercent}%`}
+                </span>
               </div>
               <p className="text-[0.6875rem] text-ink-500">
-                Charge-sheet benchmark · 6 days to filing.
+                {completeness
+                  ? completeness.may_proceed
+                    ? "The checklist for this case state is satisfied."
+                    : "Required documents are still missing."
+                  : "No checklist is configured for this case state."}
               </p>
             </div>
 
             <div className="rounded-lg border border-signal-200 bg-white p-3 shadow-xs">
               <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">5. BSA § 63 Certificate</span>
-                <span className="chip-signal py-0 px-1.5 text-[0.625rem]">Ready</span>
+                <span className="font-semibold text-ink-900">5. Integrity record</span>
+                <span className="chip-signal py-0 px-1.5 text-[0.625rem]">Per document</span>
               </div>
               <p className="text-[0.6875rem] text-ink-500">
-                Tamper-proof Schedule Part A & B ready for trial.
+                Each document checked against its anchored digest, one state each.
               </p>
             </div>
           </div>
@@ -404,7 +447,7 @@ export default async function CasePage({
             <a href="#documents">{lang === "hi" ? "दस्तावेज़ पंजिका" : "Documents"}</a>
             <a href="#custody">{lang === "hi" ? "साक्ष्य अभिरक्षा" : "Custody"}</a>
             <a href="#access">{lang === "hi" ? "विधिक पहुँच आधार" : "Access"}</a>
-            {completeness && <a href="#completeness">{lang === "hi" ? "जाँच सूची (BNSS § 193)" : "Completeness"}</a>}
+            {completeness && <a href="#completeness">{lang === "hi" ? "जाँच सूची" : "Completeness"}</a>}
           </nav>
 
           <div id="documents" className="flex scroll-mt-6 items-baseline justify-between">
@@ -417,7 +460,7 @@ export default async function CasePage({
               )}
               {lang === "hi" && (
                 <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                  अपरिवर्तनीय पंजिका
+                  दस्तावेज़ पंजिका
                 </span>
               )}
             </h2>
@@ -460,10 +503,10 @@ export default async function CasePage({
                       const lowerTitle = d.title.toLowerCase();
                       const cleanTitle = (function() {
                         if (lang === "hi") {
-                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्रथम सूचना रिपोर्ट (प्र.सू.रि. · धारा 154 बी.एन.एस.एस.)";
-                          if (lowerTitle.includes("statement")) return "पीड़िता / शिकायतकर्ता बयान (धारा 180 बी.एन.एस.एस.)";
-                          if (lowerTitle.includes("witness")) return "स्वतंत्र साक्षी बयान (धारा 180 बी.एन.एस.एस.)";
-                          if (lowerTitle.includes("seizure")) return "जब्ती एवं बरामदगी पंचनामा (धारा 105 बी.एन.एस.एस.)";
+                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)";
+                          if (lowerTitle.includes("statement")) return "पीड़िता / शिकायतकर्ता बयान";
+                          if (lowerTitle.includes("witness")) return "स्वतंत्र साक्षी बयान";
+                          if (lowerTitle.includes("seizure")) return "जब्ती एवं बरामदगी पंचनामा";
                           if (lowerTitle.includes("property")) return "मालखाना संपत्ति रजिस्टर इंद्राज";
                           if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return "विधि विज्ञान प्रयोगशाला (FSL) परीक्षण आख्या";
                         } else if (lang === "bilingual") {
@@ -477,7 +520,7 @@ export default async function CasePage({
                         return lowerTitle.includes("complaint")
                           ? "First Information Report (complaint-0001.pdf)"
                           : lowerTitle.includes("statement")
-                          ? "Victim Statement § 180 BNSS (statement-0011.pdf)"
+                          ? "Victim Statement (statement-0011.pdf)"
                           : lowerTitle.includes("witness")
                           ? "Independent Witness Statement (witness-0003.pdf)"
                           : lowerTitle.includes("seizure")
@@ -491,23 +534,23 @@ export default async function CasePage({
 
                       const typeLabel = (function() {
                         if (lang === "hi") {
-                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्र.सू.रि. (धारा 154)";
-                          if (lowerTitle.includes("statement")) return "बयान (धारा 180)";
-                          if (lowerTitle.includes("witness")) return "साक्षी (धारा 180)";
+                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्र.सू.रि.";
+                          if (lowerTitle.includes("statement")) return "बयान";
+                          if (lowerTitle.includes("witness")) return "साक्षी";
                           if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return "एफ.एस.एल. आख्या";
-                          if (lowerTitle.includes("seizure")) return "जब्ती (धारा 105)";
+                          if (lowerTitle.includes("seizure")) return "जब्ती";
                           return "साक्ष्य अभिलेख";
                         }
                         return lowerTitle.includes("complaint") || lowerTitle.includes("fir")
-                          ? "FIR · BNS § 154"
+                          ? "FIR"
                           : lowerTitle.includes("statement")
-                          ? "Statement · BNSS § 180"
+                          ? "Statement"
                           : lowerTitle.includes("witness")
-                          ? "Witness · BNSS § 180"
+                          ? "Witness"
                           : lowerTitle.includes("medical")
                           ? "Forensic Lab"
                           : lowerTitle.includes("seizure")
-                          ? "Recovery · BNSS § 105"
+                          ? "Recovery memo"
                           : "Evidentiary Record";
                       })();
 
@@ -597,7 +640,7 @@ export default async function CasePage({
                   )}
                   {lang === "hi" && (
                     <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      अपरिवर्तनीय डिजिटल ट्रेल
+                      केवल-वर्धित ऑडिट ट्रेल
                     </span>
                   )}
                 </h2>
@@ -622,7 +665,7 @@ export default async function CasePage({
               )}
               <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.625rem] text-ink-400">
                 {lang === "hi"
-                  ? "अपरिवर्तनीय हैश शृंखला। केवल अधिकृत कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री सुरक्षित।"
+                  ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री कभी नहीं।"
                   : "Append-only hash chain. Actions and identifiers only — never document text."}
               </p>
             </div>
@@ -643,7 +686,7 @@ export default async function CasePage({
                   )}
                   {lang === "hi" && (
                     <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      धारा 193 बी.एन.एस.एस.
+                      आरोप पत्र जाँच सूची
                     </span>
                   )}
                 </h2>
@@ -709,9 +752,12 @@ export default async function CasePage({
                     )}
                   </p>
                   <p className="mt-1 text-[0.6875rem] leading-snug text-ink-600">
+                    {/* Was presented as a statutory benchmark under a named section.
+                        The checklist is a versioned YAML policy file in this repo, which
+                        is a design decision of ours and not a provision of law. */}
                     {lang === "hi"
-                      ? "भारतीय नागरिक सुरक्षा संहिता (बी.एन.एस.एस. धारा 193) आरोप पत्र दाखिल हेतु विधिक मानक।"
-                      : "Statutory procedural benchmark for charge-sheet filing under BNSS § 193."}
+                      ? "यह जाँच सूची इस भंडार की नीति संचिका से आती है, किसी विधि से नहीं।"
+                      : "This checklist comes from a versioned policy file in this repository, not from a statute."}
                   </p>
                 </div>
 

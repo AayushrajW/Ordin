@@ -4,7 +4,9 @@
 token, no signature, no check — the `uid` field was declared and never read. Verified
 against the running app: an address alone returned 200 and a valid `ordin_session`
 cookie. Every control here begins with *who is asking*; that endpoint let the caller
-answer.
+answer. The route, its client and the dependency behind it have since been removed
+entirely — nothing offline could verify such a token, and a route that can only refuse
+is one somebody later "fixes" into working.
 
 **`/auth/signup` auto-promoted the first account** to the administrative post with
 clearance 3 whenever no placed user existed, "so the system can be configured from
@@ -47,11 +49,45 @@ async def api(live_settings):
     await engine.dispose()
 
 
-# --- the bypass -----------------------------------------------------------------
+# --- the bypass, closed by removal ------------------------------------------------
 
 
-async def test_an_email_address_does_not_open_a_session(api):
-    """The bypass itself. An address is a username, not a credential."""
+async def test_there_is_no_sso_endpoint_to_bypass(api):
+    """The hole is gone because the route is.
+
+    `/auth/firebase` accepted an email address in the request body and issued a session
+    for it — no token, no signature, `uid` declared and never read. Proven against the
+    running app before it was fixed: an address alone returned 200 and a valid
+    `ordin_session` cookie, and because signup was simultaneously promoting the first
+    account to administrator, knowing one address was full administrative control.
+
+    It was first repaired to demand a verified token and refuse (503) because nothing
+    offline can verify one — real verification means an RS256 check against the
+    provider's rotating keys over the network, which invariant 11 forbids on the demo
+    path, plus a cloud account and an SDK that CLAUDE.md rules out. A route that can
+    only ever refuse is not a feature; it is a thing somebody later "fixes" by making it
+    work. So it was removed, along with the client, the action route and the dependency.
+
+    Asserted against the **route table**, not with a request. A 404 proves nothing here:
+    Starlette answers 404 for any unknown path, so a request-based test would pass
+    whether the route was removed or merely renamed.
+    """
+    client, _ = api
+    app = client._transport.app
+    sso = [
+        getattr(r, "path", "")
+        for r in app.routes
+        if "firebase" in getattr(r, "path", "") or "/sso" in getattr(r, "path", "")
+    ]
+    assert not sso, f"an SSO route is registered again: {sso}"
+
+
+async def test_no_route_authenticates_an_identity_taken_from_the_body(api):
+    """The general form of the bug, so it cannot come back under another name.
+
+    Any POST that accepts an email and opens a session is the same hole. These are the
+    plausible paths somebody would reach for.
+    """
     client, _ = api
     address = _address()
     await client.post(
@@ -59,74 +95,28 @@ async def test_an_email_address_does_not_open_a_session(api):
         json={"email": address, "password": GOOD, "display_name": "Target"},
     )
 
-    refused = await client.post(
-        "/auth/firebase", json={"email": address, "display_name": "attacker"}
-    )
-    assert refused.status_code != 200, (
-        "an email address in the request body opened a session: anyone who knows an "
-        "officer's address can become them"
-    )
-    assert "ordin_session" not in refused.cookies
+    for path in ("/auth/firebase", "/auth/sso", "/auth/google", "/auth/exchange"):
+        response = await client.post(
+            path, json={"email": address, "display_name": "attacker", "uid": "x"}
+        )
+        assert response.status_code != 200, f"{path} opened a session from an email"
+        assert "ordin_session" not in response.cookies, f"{path} set a cookie"
 
 
-async def test_no_session_cookie_is_issued_without_a_verified_token(api):
-    """Belt and braces: whatever the status, nothing may hand out a session."""
+async def test_the_password_path_is_the_only_way_in(api):
+    """And it still works, so the removal did not take the login with it."""
     client, _ = api
-    for payload in (
-        {"email": "anyone@specimen.invalid", "display_name": "x"},
-        {"email": "anyone@specimen.invalid", "display_name": "x", "uid": "whatever"},
-        {"id_token": "not-a-real-token-but-long-enough"},
-        {},
-    ):
-        response = await client.post("/auth/firebase", json=payload)
-        assert response.status_code != 200, f"{payload} opened a session"
-        assert "ordin_session" not in response.cookies, f"{payload} set a cookie"
-
-
-async def test_an_unverifiable_token_is_a_503_not_a_401(api):
-    """An absent verifier is the deployment's problem, not the caller's.
-
-    Collapsing the two would have an operator reading 401s and concluding their users
-    were typing the wrong thing, while nothing was wrong with any credential.
-    """
-    client, _ = api
-    response = await client.post(
-        "/auth/firebase", json={"id_token": "a" * 64}
+    address = _address()
+    await client.post(
+        "/auth/signup",
+        json={"email": address, "password": GOOD, "display_name": "Officer"},
     )
-    assert response.status_code == 503
-    assert response.json()["detail"] == "sso_not_configured"
-
-
-async def test_the_endpoint_will_not_accept_an_identity_from_the_caller(api):
-    """The shape of the request is the control.
-
-    A body carrying `email` is now rejected by the schema before any handler runs, so
-    the hole cannot be reopened by someone restoring 'just the email field'.
-    """
-    client, _ = api
-    response = await client.post(
-        "/auth/firebase", json={"email": "x@specimen.invalid", "display_name": "x"}
-    )
-    assert response.status_code == 422, (
-        "the endpoint still accepts a caller-supplied identity"
-    )
-
-
-async def test_a_verified_token_is_the_only_route_in():
-    """The seam, unit-tested: nothing shipped here can verify, and it says so.
-
-    A verifier that returned the token's unvalidated payload would be the original
-    bypass wearing a verifier's name, so the one implementation refuses and declares
-    what would have to replace it.
-    """
-    from infra.sso import IdTokenVerifier, NoVerifierConfigured, VerifierUnavailable
-
-    verifier = NoVerifierConfigured()
-    with pytest.raises(VerifierUnavailable):
-        verifier.verify("any token at all")
-
-    assert verifier.maturity == "mvp"
-    assert IdTokenVerifier.production_adapter, "the seam does not name its replacement"
+    assert (
+        await client.post("/auth/login", json={"email": address, "password": GOOD})
+    ).status_code == 200
+    assert (
+        await client.post("/auth/login", json={"email": address, "password": "wrong-one"})
+    ).status_code == 401
 
 
 # --- the auto-promotion ---------------------------------------------------------
