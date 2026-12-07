@@ -346,18 +346,35 @@ async def list_recent_audit(
         rows = (
             await conn.execute(
                 sa.text(
-                    "SELECT a.id, a.case_id, a.actor_id, a.action, a.object_type, a.object_id, a.utc_ts, "
+                    # **This read `a.id ... FROM audit_log`, and neither exists.** The
+                    # table is `audit_event` and its primary key is `seq`, so every
+                    # request raised `relation "audit_log" does not exist` and answered
+                    # 500. The screen showed an empty panel and a count of zero, which
+                    # is indistinguishable from a system where nothing has happened -
+                    # on the one screen whose purpose is to show that it has.
+                    #
+                    # `seq` is carried through as the entry id deliberately: it is the
+                    # row's position in the chain, which is what lets a reader line an
+                    # entry up against the chain itself. Ordering is by seq rather than
+                    # utc_ts for the same reason - the chain's claim is order, not time
+                    # (threat EVD-05), and two rows can share a timestamp.
+                    #
+                    # The ids are text columns here, joined to uuid columns elsewhere,
+                    # so the joins cast rather than relying on an implicit coercion
+                    # Postgres does not perform.
+                    "SELECT a.seq, a.case_id, a.actor_id, a.action, a.object_type, "
+                    "       a.object_id, a.utc_ts, "
                     "       u.display_name AS actor_name, c.reference AS case_reference "
-                    "  FROM audit_log a "
-                    "  LEFT JOIN app_user u ON u.id = a.actor_id "
-                    "  LEFT JOIN case_record c ON c.id = a.case_id "
-                    " ORDER BY a.utc_ts DESC LIMIT 30"
+                    "  FROM audit_event a "
+                    "  LEFT JOIN app_user u ON u.id::text = a.actor_id "
+                    "  LEFT JOIN case_record c ON c.id::text = a.case_id "
+                    " ORDER BY a.seq DESC LIMIT 30"
                 )
             )
         ).mappings().all()
     return [
         AuditEntryOut(
-            id=str(r["id"]),
+            id=str(r["seq"]),
             case_id=str(r["case_id"]) if r["case_id"] else None,
             actor_id=str(r["actor_id"]) if r["actor_id"] else None,
             actor_name=r["actor_name"],
