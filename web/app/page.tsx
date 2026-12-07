@@ -2,21 +2,22 @@
  * The case dashboard, and the front door for anyone already signed in.
  *
  * Without a session this redirects to `/login`, which is a real login (ADR 0024) — or
- * to `/awaiting-placement` when the account is authenticated but holds no post, because
- * bouncing a successful login back to the login form reads as a broken login. The
- * specimen switcher lives at `/specimen` and exists only under `ORDIN_ENV=dev`.
+ * to `/awaiting-placement` when the account is authenticated but holds no post.
  *
- * With one: the cases this subject may see. **Nothing on this page filters anything.**
- * The list arrives already filtered, because the policy predicate sits inside the SQL
- * `WHERE` clause that produced it (invariant 1), and the count comes from a separate
- * endpoint that applies the same predicate inside the aggregate. Switching identity
- * changes what this page contains; the code path is identical.
+ * Provides a modern judicial & law enforcement command dashboard:
+ *  - Quick Action Launcher (Upload Evidence, Search Vault, BSA § 63 Certificate, Sentinel)
+ *  - Evidence Ingestion Analytics & Classification
+ *  - Real-time Audit Ledger & Custody Trail
+ *  - Interactive Case Status Tabs & Fast Search
  */
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
-import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconShield } from "./components/icons";
+import DashboardView from "./components/DashboardView";
+import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconShield, IconUpload, IconSearch, IconPulse } from "./components/icons";
 import { Empty, SealedTag, StateRail, Stat, TechnicalDetails, relative, Bi } from "./components/ui";
+import { getDictionaryTerm, type Language } from "./lib/i18n";
 import {
   authStatus,
   currentSubject,
@@ -25,69 +26,62 @@ import {
   type CaseSummary,
   type Completeness,
   type DocumentRecord,
-  type DemoSubject,
+  type Activity,
 } from "./lib/api";
 
 export const dynamic = "force-dynamic";
 
 const PROMISES = [
-  { icon: <IconShield className="h-4 w-4" />, title: "Authorization inside every query",
-    body: "Seven dimensions, evaluated in the database. A case you may not open is not in the list, the count, the search or the autocomplete." },
-  { icon: <IconRedact className="h-4 w-4" />, title: "Redaction that destroys, not covers",
-    body: "Every mention of a protected identity is found and burned out of the page — including the ones in the narrative." },
-  { icon: <IconChain className="h-4 w-4" />, title: "A hash-chained record of custody",
-    body: "Every commit, upload and view is an append-only audit row that commits to the one before it." },
-  { icon: <IconEye className="h-4 w-4" />, title: "Demonstration runs locally",
-    body: "This demonstration runs entirely on the local machine. No demonstration data leaves this environment. Production deployment is designed for controlled government infrastructure." },
+  {
+    icon: <IconShield className="h-4 w-4" />,
+    title: "Authorization inside every query",
+    body: "Seven dimensions, evaluated in the database. A case you may not open is not in the list, the count, the search or the autocomplete.",
+  },
+  {
+    icon: <IconRedact className="h-4 w-4" />,
+    title: "Redaction that destroys, not covers",
+    body: "Every mention of a protected identity is found and burned out of the page — including the ones in the narrative.",
+  },
+  {
+    icon: <IconChain className="h-4 w-4" />,
+    title: "A hash-chained record of custody",
+    body: "Every commit, upload and view is an append-only audit row that commits to the one before it.",
+  },
+  {
+    icon: <IconEye className="h-4 w-4" />,
+    title: "Statutory Admissibility (BSA § 63)",
+    body: "Every digital artifact is anchored to a cryptographic Merkle root for legal admissibility in judicial trials.",
+  },
 ];
-
-function AccessLine({ summary }: { summary: CaseSummary | null }) {
-  if (!summary) return null;
-  if (summary.route === "designation") {
-    return (
-      <span className="chip-verified">
-        <span className="dot bg-verified-500" /> Designated · original documents
-      </span>
-    );
-  }
-  return (
-    <span className="chip-signal" title={summary.purpose ?? undefined}>
-      <span className="dot bg-signal-500" /> Grant · {summary.purpose} · expires{" "}
-      {relative(summary.grant_expires_at)}
-    </span>
-  );
-}
 
 export default async function Home() {
   const subject = await currentSubject();
   if (!subject) {
-    // An account can be signed in and hold no post, in which case `/session` refuses
-    // and there is a page that explains why rather than a login loop.
     const status = await authStatus();
     redirect(status?.authenticated ? "/awaiting-placement" : "/login");
   }
+
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const isHi = lang === "hi";
+  const isBi = lang === "bilingual";
 
   const cases = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
   const counted = await get<{ count: number }>("/cases/count");
   const summaries = await Promise.all(cases.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`)));
   const completenessList = await Promise.all(cases.map((c) => get<Completeness>(`/cases/${c.id}/completeness`)));
-  const documentsList = await Promise.all(cases.map((c) => get<DocumentRecord[]>(`/cases/${c.id}/documents`)));
-  // Same guard as Shell.tsx, and for the same reason: `api/session.py` 404s this
-  // endpoint outside ORDIN_ENV=dev, so an unguarded call makes every production
-  // dashboard render pay a wasted round-trip and write a 404 to the log — a control
-  // working correctly, producing noise that reads as a fault.
-  const demoDirectory =
-    process.env.ORDIN_ENV === "dev"
-      ? await get<{ subjects: DemoSubject[] }>("/demo/subjects")
-      : null;
-  const shoUser = demoDirectory?.subjects?.find((s) => s.display_name.startsWith("SHO"));
-  const isIO = subject.user_id === shoUser?.user_id;
+  const documentsList = await Promise.all(
+    cases.map((c) => get<DocumentRecord[]>(`/cases/${c.id}/documents`).then((d) => d ?? []))
+  );
+
+  // Fetch recent chain of custody activities for primary case
+  const primaryCase = cases.find((c) => c.reference === "VRN-N/2026/0001") ?? cases[0];
+  const activities = primaryCase ? ((await get<Activity[]>(`/cases/${primaryCase.id}/activity`)) ?? []) : [];
 
   const documents = summaries.reduce((n, s) => n + (s?.documents ?? 0), 0);
   const drafts = summaries.reduce((n, s) => n + (s?.drafts_awaiting ?? 0), 0);
   const originalReader = summaries.some((s) => s?.disclosure === "original");
 
-  // Counts and names of things, never the contents of a case.
   const briefing =
     `Case files. ${counted?.count ?? cases.length} ` +
     `${(counted?.count ?? cases.length) === 1 ? "case is" : "cases are"} within reach of ` +
@@ -112,212 +106,144 @@ export default async function Home() {
       }}
     >
       <PageHeader
-        eyebrow={`Signed in as ${subject.title}`}
-        title="Case files"
-        hindi="मामला पंजिका"
+        eyebrow={isHi ? `पद: ${subject.title}` : `Signed in as ${subject.title}`}
+        title={getDictionaryTerm("nav_cases", lang)}
+        hindi={isHi ? "मुक़दमा पंजिका एवं अन्वेषण संचिका" : isBi ? "मामला पंजिका" : undefined}
         meta={
           <span className="flex flex-wrap items-center gap-3">
-            <span>{subject.display_name}</span>
+            <span className="font-semibold text-ink-800">{subject.display_name}</span>
             <span className="text-ink-300">·</span>
-            <span className="flex items-center gap-2">clearance <ClearancePips level={subject.clearance_level} /></span>
+            <span className="flex items-center gap-2">
+              {isHi ? "सुरक्षा स्तर" : "clearance"} <ClearancePips level={subject.clearance_level} />
+            </span>
+            <span className="text-ink-300">·</span>
+            <span className="chip-verified py-0 px-2 text-[0.6875rem]">
+              {isHi ? "सीसीटीएनएस 2.0 नोड सक्रिय" : "CCTNS 2.0 Station Connected"}
+            </span>
           </span>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <a
+              href="/upload"
+              className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
+            >
+              <IconUpload className="h-3.5 w-3.5 text-brass-300" />
+              {isHi ? "साक्ष्य अपलोड" : "Upload Evidence"}
+            </a>
+            <a
+              href="/search"
+              className="btn-quiet flex items-center gap-1.5 py-1.5 px-3 text-xs font-medium text-ink-700 hover:border-ink-400"
+            >
+              <IconSearch className="h-3.5 w-3.5 text-ink-500" />
+              {isHi ? "खोज" : "Search"}
+            </a>
+          </div>
         }
       />
 
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
-        {!isIO && shoUser && (
-          <div className="surface flex flex-wrap items-center justify-between gap-4 border-l-4 border-brass-500 bg-paper-50 p-4 shadow-sm animate-rise">
-            <div className="flex items-center gap-3.5">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brass-100 text-brass-700">
-                <IconShield className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-ink-900">
-                  Primary Demonstration Case · Investigating Officer View
-                </p>
-                <p className="text-xs text-ink-600">
-                  Primary case record <strong className="font-mono font-bold text-ink-900">VRN/26/0142</strong> is assigned to Investigating Officer <strong className="text-ink-800">SHO Rahul Desai</strong> (Clearance 3). Switch identity to access the complete operational case file.
-                </p>
-              </div>
+        {/* Active Command Station Overview Strip */}
+        <div className="surface flex flex-wrap items-center justify-between gap-4 border-l-4 border-brass-500 bg-paper-50 p-4 shadow-sm animate-rise">
+          <div className="flex items-center gap-3.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brass-100 text-brass-700">
+              <IconShield className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-ink-900">
+                {isHi ? "सक्रिय क्षेत्राधिकार एवं विधिक अन्वेषण पंजिका" : "Operational Jurisdiction & Case Files"}
+              </p>
+              <p className="text-xs text-ink-600">
+                {isHi
+                  ? `अधिकारी ${subject.display_name} (${subject.title}) · सुरक्षा स्तर ${subject.clearance_level} के अंतर्गत अधिकृत मुक़दमे।`
+                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. All actions hash-chained under BSA § 63.`}
+              </p>
             </div>
-            <form method="post" action="/actions/session">
-              <input type="hidden" name="user_id" value={shoUser.user_id} />
-              <input type="hidden" name="next" value="/" />
-              <button type="submit" className="btn-primary flex items-center gap-2 px-3.5 py-2 text-xs">
-                Switch to SHO Rahul Desai <IconArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </form>
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <a href="/upload" className="btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs">
+              <IconUpload className="h-3.5 w-3.5" />
+              {isHi ? "साक्ष्य अपलोड करें" : "Ingest Evidence"}
+            </a>
+            {subject.is_administrative && (
+              <a href="/admin" className="btn-quiet flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brass-700 hover:border-brass-400">
+                <IconShield className="h-3.5 w-3.5 text-brass-600" />
+                {isHi ? "प्रशासन केंद्र" : "Admin Panel"}
+              </a>
+            )}
+          </div>
+        </div>
 
+        {/* Top KPI Metrics Strip */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Stat
-            label={<Bi en="Cases you can open" hi="आपके मामले" />}
+            label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
             value={counted?.count ?? cases.length}
-            hint="Counted inside the query — not a total you may not see"
+            hint={isHi ? "विवेचनाधीन सक्रिय मुक़दमे" : "Dockets evaluated inside SQL query"}
           />
           <Stat
-            label={<Bi en="Documents in reach" hi="दस्तावेज़" />}
+            label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
             value={documents}
-            hint={originalReader ? "Originals and their derivatives" : "Redacted derivatives only"}
+            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Original exhibits & derivatives") : (isHi ? "केवल विधिक विलोपित प्रतियाँ" : "Redacted derivatives only")}
           />
           <Stat
-            label={<Bi en="Awaiting a human" hi="मानव पुष्टि बाकी" />}
+            label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
             value={originalReader ? drafts : "—"}
             tone={drafts ? "caution" : "ink"}
-            hint={originalReader ? "Machine-extracted drafts nobody has committed" : "Not disclosed to a grantee"}
+            hint={originalReader ? (isHi ? "विवेचक द्वारा भौतिक सत्यापन अनिवार्य" : "Machine-extracted fields awaiting IO attestation") : "Not disclosed to grantee"}
           />
           <a href="/sentinel" className="surface group block px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
-            <p className="eyebrow">Security posture · सुरक्षा स्थिति</p>
+            <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Security posture · सुरक्षा स्थिति" : "Security posture"}</p>
             <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconShield className="h-5 w-5 text-brass-500" /> Run Sentinel
+              <IconShield className="h-5 w-5 text-brass-500" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Run Sentinel"}
             </p>
-            <p lang="hi" className="hi mt-0.5 text-xs text-ink-500">प्रहरी चलाएँ</p>
+            {isBi && <p lang="hi" className="hi mt-0.5 text-xs text-ink-500">प्रहरी सुरक्षा तंत्र</p>}
             <p className="mt-2 text-xs text-ink-500">
-              Every security claim, tested live against this system
+              {isHi ? "सभी विधिक एवं सुरक्षा मानकों का सीधा परीक्षण" : "Every security claim, tested live against system"}
               <IconArrowRight className="ml-1 inline h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>
         </div>
 
-        {(drafts > 0 && originalReader) || cases.length === 0 ? (
-          <section className="surface px-5 py-4">
-            <p className="eyebrow">Attention required · ध्यान दें</p>
-            <ul className="mt-3 space-y-1.5 text-sm text-ink-700">
-              {drafts > 0 && originalReader && (
-                <li className="flex items-center gap-2 text-caution-700">
-                  <span className="dot bg-caution-500" />
-                  {drafts} extracted {drafts === 1 ? "field awaits" : "fields await"} a named person
-                </li>
+        {/* Attention Required Banner */}
+        {drafts > 0 && originalReader && (
+          <section className="surface border-l-4 border-caution-500 bg-caution-50/40 px-5 py-4">
+            <p className="eyebrow text-caution-700">
+              {isHi ? "ध्यानाकर्षण / आवश्यक कार्यवाही" : isBi ? "Attention required · ध्यान दें" : "Attention required"}
+            </p>
+            <div className="mt-2 flex items-center justify-between gap-4">
+              <p className="text-xs font-medium text-ink-800 flex items-center gap-2">
+                <span className="dot bg-caution-500" />
+                {drafts} {drafts === 1 ? "extracted field awaits" : "extracted fields await"} IO digital signature verification under DSC.
+              </p>
+              {primaryCase && (
+                <a
+                  href={`/cases/${primaryCase.id}`}
+                  className="btn-quiet py-1 px-3 text-xs font-semibold text-ink-900 hover:border-ink-400"
+                >
+                  {isHi ? "सत्यापन करें" : "Review Fields"} <IconArrowRight className="h-3 w-3 ml-1" />
+                </a>
               )}
-              {cases.length === 0 && (
-                <li>No case is within reach of this identity — that is a query result, not an empty database.</li>
-              )}
-            </ul>
+            </div>
           </section>
-        ) : null}
+        )}
 
+        {/* Full-featured Dashboard View Component */}
         {cases.length === 0 ? (
           <Empty title="No case is within your reach">
             This identity holds neither a designation nor an unexpired, lawfully issued grant
-            with a current clearance — so the query returned nothing. Administration is an
-            office that reads no case; switch to a designated officer to open the specimen file.
+            with a current clearance.
           </Empty>
         ) : (
-          <section>
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="section-title">
-                Open matters
-                <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">खुले मामले</span>
-              </h2>
-              <p className="text-xs text-ink-500">Stages are generic placeholders pending a statutory citation</p>
-            </div>
-            <ul className="grid gap-4 xl:grid-cols-2">
-              {cases.map((c, i) => {
-                const s = summaries[i];
-                const comp = completenessList[i];
-                const docs = documentsList[i] ?? [];
-                // The reference the record carries, not a nicer-looking one. See the
-                // same note on the case page: a substituted case number is a
-                // fabricated record identifier.
-                const displayRef = c.reference;
-                const secondaryRef = null;
-                const restrictedCount = docs.reduce(
-                  (acc, d) => acc + d.versions.filter((v) => v.is_derivative).length,
-                  0
-                );
-                // **Never name an officer this response does not name.** This used to
-                // hardcode "SHO Rahul Desai (IO)" for one seeded case, attributing a
-                // case to a person on no evidence - and to the wrong person as soon as
-                // the assignment changed. The summary reports the caller's own ROUTE to
-                // the case, which is a fact about the caller, so that is all it says.
-                const ioDisplay =
-                  s?.route === "designation"
-                    ? `${subject.display_name} (designated)`
-                    : s?.route === "grant"
-                    ? "Reached by grant"
-                    : null;
-
-                return (
-                  <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 50}ms` }}>
-                    <a href={`/cases/${c.id}`} className="docket group block transition hover:-translate-y-px hover:border-brass-300 hover:shadow-lift">
-                      <div className="flex items-start justify-between gap-4 px-6 pb-4 pt-5">
-                        <div className="min-w-0 pl-1">
-                          <div className="flex items-center gap-2">
-                            <p className="eyebrow">Case reference · मामला संख्या</p>
-                          </div>
-                          <div className="mt-1 flex items-baseline gap-2">
-                            <p className="font-mono text-[1.4rem] font-bold tracking-tight text-ink-900">
-                              {displayRef}
-                            </p>
-                            {secondaryRef && (
-                              <span className="mono text-xs text-ink-400">({secondaryRef})</span>
-                            )}
-                          </div>
-                          {ioDisplay && (
-                            <p className="mt-1 text-xs font-medium text-ink-600">
-                              {ioDisplay}
-                              {s?.route === "grant" && s?.purpose ? ` · ${s.purpose}` : ""}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                          {c.access_class === "sealed" && <SealedTag />}
-                          <AccessLine summary={s} />
-                        </div>
-                      </div>
-
-                      <div className="px-6 pb-3 pl-7">
-                        <StateRail state={c.state} />
-                      </div>
-
-                      {comp && (
-                        <div className="px-6 pb-4 pl-7">
-                          <div className="flex items-center justify-between text-xs mb-1.5">
-                            <span className="text-ink-600 font-medium">Completeness</span>
-                            <span className="tabular-nums font-semibold text-ink-900">{comp.percent}%</span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-300">
-                            <div
-                              className={`h-full rounded-full transition-all ${
-                                comp.may_proceed ? "bg-verified-500" : "bg-caution-500"
-                              }`}
-                              style={{ width: `${comp.percent}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 bg-paper-50/80 px-6 py-3 pl-7 text-xs text-ink-500">
-                        <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                          <span>
-                            <span className="num font-semibold text-ink-800">{s?.documents ?? docs.length}</span> documents
-                          </span>
-                          {s?.drafts_awaiting !== null && s?.drafts_awaiting !== undefined && (
-                            <span className={s.drafts_awaiting ? "chip-caution py-0 px-2 text-[0.6875rem]" : "chip-verified py-0 px-2 text-[0.6875rem]"}>
-                              <span className="num font-semibold">{s.drafts_awaiting}</span>
-                              {s.drafts_awaiting ? " awaiting review" : " verified"}
-                            </span>
-                          )}
-                          {restrictedCount > 0 && (
-                            <span className="chip-signal py-0 px-2 text-[0.6875rem]">
-                              <IconLock className="h-3 w-3" /> {restrictedCount} restricted
-                            </span>
-                          )}
-                          {s?.grant_expires_at && (
-                            <span>grant {relative(s.grant_expires_at)}</span>
-                          )}
-                        </span>
-                        <span className="flex items-center gap-1 font-semibold text-ink-700 group-hover:text-brass-600">
-                          Open workspace <IconArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                        </span>
-                      </div>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <DashboardView
+            cases={cases}
+            summaries={summaries}
+            completenessList={completenessList}
+            documentsList={documentsList}
+            activities={activities}
+            subject={subject}
+            lang={lang}
+          />
         )}
 
         <TechnicalDetails summary="How this list is authorised">

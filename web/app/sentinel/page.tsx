@@ -95,7 +95,7 @@ export default async function SentinelPage() {
   const critical = results.filter((r) => r.severity === "critical").length;
 
   const briefing = !run || !run.ok
-    ? "Sentinel did not run. Choose a specimen identity first."
+    ? "Sentinel did not run. Authenticate as an officer first."
     : failing.length === 0
       ? `Sentinel. All ${run.data.total} security claims held against the running system, ` +
         `including ${critical} critical scenarios. Nothing stored, nothing cached.`
@@ -119,8 +119,8 @@ export default async function SentinelPage() {
 
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
         {!subject || !run ? (
-          <Notice tone="signal" title="Choose a specimen identity first">
-            Sentinel exercises authorization boundaries, so it is not reachable without a session.
+          <Notice tone="signal" title="Authenticate as an officer first">
+            Sentinel exercises authorization boundaries, so it is not reachable without an active session.
           </Notice>
         ) : !run.ok ? (
           <Notice tone="danger" title="The scenarios did not run">
@@ -147,16 +147,20 @@ export default async function SentinelPage() {
                   </p>
                 </div>
               </div>
-              <dl className="relative grid gap-2 border-t border-ink-700 px-8 py-5 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="relative grid gap-3 border-t border-ink-700/70 px-8 py-6 sm:grid-cols-2 lg:grid-cols-4">
                   {families.map(([family, rows]) => {
                     const ok = rows.filter((r) => r.outcome === "pass").length;
                     return (
-                      <div key={family} className="rounded-lg border border-ink-700 bg-ink-900/40 px-3 py-2">
-                        <dt className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-300">
-                          {FAMILY[family] ?? family}
-                        </dt>
-                        <dd className={`num mt-1 font-display text-lg font-semibold ${ok === rows.length ? "text-brass-300" : "text-white"}`}>
-                          {ok}/{rows.length}
+                      <div key={family} className="rounded-xl border border-ink-700/60 bg-ink-900/60 p-3.5 backdrop-blur-sm transition-all hover:border-ink-600 hover:bg-ink-900/90">
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[0.6875rem] font-medium tracking-wider text-ink-300 uppercase">
+                            {FAMILY[family] ?? family}
+                          </dt>
+                          <span className={`inline-block h-2 w-2 rounded-full ${ok === rows.length ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]"}`} />
+                        </div>
+                        <dd className="num mt-2 font-mono text-xl font-bold text-white flex items-baseline gap-1">
+                          <span className={ok === rows.length ? "text-emerald-400" : "text-rose-400"}>{ok}</span>
+                          <span className="text-xs text-ink-500">/ {rows.length}</span>
                         </dd>
                       </div>
                     );

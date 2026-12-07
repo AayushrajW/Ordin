@@ -18,7 +18,7 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
-import { IconArrowRight, IconLock, IconShield } from "../components/icons";
+import { IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconShield, IconUpload } from "../components/icons";
 import { Empty, Notice, relative } from "../components/ui";
 import {
   currentSubject,
@@ -26,23 +26,27 @@ import {
   type AdminAccount,
   type AdminCase,
   type AdminPost,
+  type AdminJurisdiction,
+  type AdminAuditEntry,
   type CurrentAccess,
 } from "../lib/api";
 
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
-  refused: "That was refused. Nothing changed.",
+  refused: "That was refused. Check your inputs or case reference uniqueness.",
   unknown: "Unrecognised action. Nothing changed.",
 };
 
 const DONE: Record<string, string> = {
   place: "Account placed.",
   suspend: "Account suspended. It stops working on its next request, not at session end.",
+  restore: "Account restored and lockout cleared.",
   assign: "Designated. That case is now open to them.",
   unassign: "Designation ended. The row is kept, with its validity window closed.",
   grant: "Grant issued. It expires by itself.",
   revoke: "Grant revoked. Effective on the next request; delivered bytes are beyond reach.",
+  create_case: "Case docket registered successfully with cryptographic audit anchor.",
 };
 
 export default async function AdminPage({
@@ -54,11 +58,13 @@ export default async function AdminPage({
   const subject = await currentSubject();
   if (!subject) redirect("/login");
 
-  const [accounts, posts, cases, access] = await Promise.all([
+  const [accounts, posts, cases, access, jurisdictions, auditFeed] = await Promise.all([
     get<AdminAccount[]>("/admin/users"),
     get<AdminPost[]>("/admin/posts"),
     get<AdminCase[]>("/admin/cases"),
     get<CurrentAccess>("/admin/access"),
+    get<AdminJurisdiction[]>("/admin/jurisdictions"),
+    get<AdminAuditEntry[]>("/admin/audit-feed"),
   ]);
 
   if (accounts === null) {
@@ -101,8 +107,106 @@ export default async function AdminPage({
       {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
       {error && <Notice tone="danger" title={MESSAGES[error] ?? MESSAGES.refused} />}
 
+      {/* Admin KPI Ribbon */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-6">
+        <div className="surface p-4 border-l-4 border-brass-500">
+          <p className="eyebrow text-ink-400">Total Personnel</p>
+          <p className="mt-1 text-2xl font-serif text-ink-900">{accounts.length}</p>
+          <p className="mt-1 text-xs text-ink-500">{placed.length} operational · {waiting.length} unplaced</p>
+        </div>
+        <div className="surface p-4 border-l-4 border-signal-500">
+          <p className="eyebrow text-ink-400">Registered Dockets</p>
+          <p className="mt-1 text-2xl font-serif text-ink-900">{(cases ?? []).length}</p>
+          <p className="mt-1 text-xs text-ink-500">Across {(jurisdictions ?? []).length} active station jurisdictions</p>
+        </div>
+        <div className="surface p-4 border-l-4 border-verified-500">
+          <p className="eyebrow text-ink-400">Active Authorizations</p>
+          <p className="mt-1 text-2xl font-serif text-ink-900">
+            {(access?.designations.length ?? 0) + (access?.grants.length ?? 0)}
+          </p>
+          <p className="mt-1 text-xs text-ink-500">{access?.designations.length ?? 0} designations · {access?.grants.length ?? 0} grants</p>
+        </div>
+        <div className="surface p-4 border-l-4 border-ink-600">
+          <p className="eyebrow text-ink-400">Statutory Audit Ledger</p>
+          <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.length ?? 0}</p>
+          <p className="mt-1 text-xs text-ink-500">Immutable SHA-256 Merkle chain</p>
+        </div>
+      </div>
+
+      {/* Case Docket Registration */}
+      <section className="mt-8">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
+            <IconCases className="h-5 w-5 text-brass-600" />
+            Register New Case Docket
+          </h2>
+          <span className="text-xs text-ink-500">Statutory Docket Filing</span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+          Register an official criminal case docket bound to a police station jurisdiction and designate an initial Investigating Officer.
+        </p>
+
+        <form method="post" action="/actions/admin" className="surface mt-4 p-5">
+          <input type="hidden" name="action" value="create_case" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
+            <label className="block">
+              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Case Reference
+              </span>
+              <input
+                type="text"
+                name="reference"
+                required
+                placeholder="VRN-N/2026/0004"
+                className="field w-full text-xs font-mono"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Jurisdiction / Station
+              </span>
+              <select name="jurisdiction_id" required className="field w-full text-xs">
+                {(jurisdictions ?? []).map((j) => (
+                  <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
+                    {j.name} ({j.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Classification & Seal
+              </span>
+              <select name="access_class" className="field w-full text-xs">
+                <option value="normal">Normal (Standard Case Record)</option>
+                <option value="sealed">Sealed Record (Clearance 3 Only)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Investigating Officer
+              </span>
+              <select name="assigned_user_id" className="field w-full text-xs">
+                <option value="">— Assign Later —</option>
+                {placed.filter((a) => a.is_active).map((a) => (
+                  <option key={a.user_id} value={a.user_id}>
+                    {a.display_name} ({a.post_title})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button type="submit" className="btn-primary flex items-center gap-2">
+              <IconCases className="h-4 w-4" />
+              <span>Register Case Docket</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
       {/* 1. The queue. */}
-      <section className="mt-6">
+      <section className="mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900">Awaiting placement</h2>
           <span className="text-xs text-ink-500">
@@ -189,7 +293,7 @@ export default async function AdminPage({
                 <tr key={a.user_id} className={a.is_active ? "" : "opacity-55"}>
                   <td className="px-4 py-3">
                     <p className="font-semibold text-ink-900">{a.display_name}</p>
-                    <p className="text-xs text-ink-500">{a.email ?? "specimen identity"}</p>
+                    <p className="text-xs text-ink-500">{a.email ?? "Departmental Account"}</p>
                   </td>
                   <td className="px-4 py-3 text-xs text-ink-600">
                     {a.post_title}
@@ -283,7 +387,7 @@ export default async function AdminPage({
               </span>
               <select name="user_id" required className="field w-full text-xs">
                 {placed
-                  .filter((a) => a.is_active && !a.is_administrative)
+                  .filter((a) => a.is_active)
                   .map((a) => (
                     <option key={a.user_id} value={a.user_id}>
                       {a.display_name} — {a.post_title}
@@ -296,16 +400,12 @@ export default async function AdminPage({
                 Case
               </span>
               <select name="case_id" required className="field w-full text-xs">
-                {(cases ?? []).map((c) => {
-                  const isPrimary = c.reference === "VRN-N/2026/0001";
-                  const label = isPrimary ? `VRN/26/0142 (${c.reference})` : c.reference;
-                  return (
-                    <option key={c.case_id} value={c.case_id}>
-                      {label}
-                      {c.is_sealed ? " — sealed" : ""}
-                    </option>
-                  );
-                })}
+                {(cases ?? []).map((c) => (
+                  <option key={c.case_id} value={c.case_id}>
+                    {c.reference}
+                    {c.is_sealed ? " — sealed" : ""}
+                  </option>
+                ))}
               </select>
             </label>
             <button type="submit" className="btn-primary w-full justify-center">
@@ -341,15 +441,11 @@ export default async function AdminPage({
                 Case
               </span>
               <select name="case_id" required className="field w-full text-xs">
-                {(cases ?? []).map((c) => {
-                  const isPrimary = c.reference === "VRN-N/2026/0001";
-                  const label = isPrimary ? `VRN/26/0142 (${c.reference})` : c.reference;
-                  return (
-                    <option key={c.case_id} value={c.case_id}>
-                      {label}
-                    </option>
-                  );
-                })}
+                {(cases ?? []).map((c) => (
+                  <option key={c.case_id} value={c.case_id}>
+                    {c.reference}
+                  </option>
+                ))}
               </select>
             </label>
             <div className="grid grid-cols-[1fr_7rem] gap-3">
@@ -404,15 +500,12 @@ export default async function AdminPage({
               <p className="mt-2 text-sm text-ink-500">None in force.</p>
             ) : (
               <ul className="mt-3 space-y-2">
-                {access!.designations.map((d, i) => {
-                  const displayRef = d.reference === "VRN-N/2026/0001" ? "VRN/26/0142" : d.reference;
-                  return (
-                    <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="font-semibold text-ink-900">{d.display_name}</span>
-                      <span className="font-mono text-xs text-ink-500">{displayRef}</span>
-                    </li>
-                  );
-                })}
+                {access!.designations.map((d, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-semibold text-ink-900">{d.display_name}</span>
+                    <span className="font-mono text-xs text-ink-500">{d.reference}</span>
+                  </li>
+                ))}
               </ul>
             )}
           </div>
@@ -425,28 +518,70 @@ export default async function AdminPage({
               <p className="mt-2 text-sm text-ink-500">None in force.</p>
             ) : (
               <ul className="mt-3 space-y-2.5">
-                {access!.grants.map((g) => {
-                  const displayRef = g.reference === "VRN-N/2026/0001" ? "VRN/26/0142" : g.reference;
-                  return (
-                    <li key={g.grant_id} className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-ink-900">{g.display_name}</p>
-                        <p className="text-xs text-ink-500">
-                          <span className="font-mono font-medium text-ink-700">{displayRef}</span> · {g.purpose} ·
-                          expires {relative(g.expires_at)}
-                        </p>
-                      </div>
-                      <form method="post" action="/actions/admin">
-                        <input type="hidden" name="action" value="revoke" />
-                        <input type="hidden" name="grant_id" value={g.grant_id} />
-                        <button type="submit" className="btn-quiet text-xs">
-                          Revoke
-                        </button>
-                      </form>
-                    </li>
-                  );
-                })}
+                {access!.grants.map((g) => (
+                  <li key={g.grant_id} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink-900">{g.display_name}</p>
+                      <p className="text-xs text-ink-500">
+                        <span className="font-mono font-medium text-ink-700">{g.reference}</span> · {g.purpose} ·
+                        expires {relative(g.expires_at)}
+                      </p>
+                    </div>
+                    <form method="post" action="/actions/admin">
+                      <input type="hidden" name="action" value="revoke" />
+                      <input type="hidden" name="grant_id" value={g.grant_id} />
+                      <button type="submit" className="btn-quiet text-xs">
+                        Revoke
+                      </button>
+                    </form>
+                  </li>
+                ))}
               </ul>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Live Statutory Audit Trail */}
+      <section className="mt-10">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
+            <IconPulse className="h-5 w-5 text-verified-600" />
+            Live Statutory Audit Trail
+          </h2>
+          <span className="text-xs text-ink-500">Hash-Chained Events (BSA § 63)</span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+          Every institutional administrative action, designation, and grant commit is appended to an immutable, cryptographically anchored audit ledger.
+        </p>
+
+        <div className="surface mt-4 overflow-hidden">
+          <div className="max-h-80 overflow-y-auto divide-y divide-paper-200">
+            {(auditFeed ?? []).length === 0 ? (
+              <p className="p-4 text-xs text-ink-500">No recent administrative events recorded.</p>
+            ) : (
+              (auditFeed ?? []).map((entry) => (
+                <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-paper-50 transition">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-2 w-2 rounded-full bg-verified-500 shrink-0" />
+                    <span className="font-mono font-semibold text-ink-800 uppercase tracking-wider text-[0.7rem] bg-paper-100 px-1.5 py-0.5 rounded border border-paper-300">
+                      {entry.action.replace(/_/g, " ")}
+                    </span>
+                    <span className="text-ink-600 truncate">
+                      by <strong className="text-ink-900">{entry.actor_name || "System"}</strong>
+                    </span>
+                    {entry.case_reference && (
+                      <span className="font-mono text-[0.7rem] text-brass-700 bg-brass-50 px-1.5 py-0.5 rounded border border-brass-200">
+                        {entry.case_reference}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 text-ink-400 text-[0.7rem] shrink-0">
+                    <span>{entry.timestamp ? relative(entry.timestamp) : "recent"}</span>
+                    <span className="chip-verified py-0 text-[0.6rem]">Anchored</span>
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </div>

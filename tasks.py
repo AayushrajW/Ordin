@@ -485,12 +485,26 @@ def cmd_demo() -> int:
         # one command on a clean clone. admin.py reads .env itself, because a value
         # there is invisible to os.environ.
         run([PY, "admin.py", "--if-configured"], check=False)
+        # The seeded officers get credentials back too. `seed()` truncates `app_user`,
+        # so without this the only account that could sign in after a demo run is the
+        # administrator — which reads no case content by design, so the one
+        # demonstrable login opens onto an empty case list. Refuses outside a
+        # development environment; it prints nothing there.
+        run([PY, "demo_logins.py"], check=False)
     return code
 
 
 def cmd_admin() -> int:
     """Create or update an administrator. The bootstrap every admin system needs."""
     return run([PY, "admin.py", *sys.argv[2:]], check=False).returncode
+
+
+def cmd_logins() -> int:
+    """Give the seeded officers real credentials, for a demo that shows logins.
+
+    Development only; `demo_logins.py` refuses outside a development environment.
+    """
+    return run([PY, "demo_logins.py"], check=False).returncode
 
 
 def cmd_newkey() -> int:
@@ -853,6 +867,7 @@ COMMANDS = {
     "worker": cmd_worker,
     "seed": cmd_seed,
     "admin": cmd_admin,
+    "logins": cmd_logins,
     "counts": cmd_counts,
     "newkey": cmd_newkey,
     "package": cmd_package,

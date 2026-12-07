@@ -63,12 +63,11 @@ export default async function SearchPage({
   const found = (results?.cases.length ?? 0) + (results?.documents.length ?? 0);
 
   const SAMPLE_QUERIES = [
-    { label: "forensic", desc: "Chemical / Medical report" },
-    { label: "complaint", desc: "First Information Report" },
-    { label: "statement", desc: "Witness & Section 161 statements" },
-    { label: "seizure", desc: "Seizure memo & panchnama" },
-    { label: "VRN/26/0142", desc: "Primary station case" },
-    { label: "VRN-N/2026/0001", desc: "System reference" },
+    { label: "complaint", desc: "First Information Reports" },
+    { label: "seizure", desc: "Seizure & recovery memos" },
+    { label: "forensic", desc: "Chemical / Medical / FSL report" },
+    { label: "statement", desc: "Witness or victim statement" },
+    { label: "charge sheet", desc: "Final police report (§ 193)" },
   ];
 
   return (
@@ -120,7 +119,7 @@ export default async function SearchPage({
           </button>
         </form>
 
-        {/* Quick demonstration search queries */}
+        {/* Operational query suggestions */}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-400">
             Suggested searches:
@@ -163,7 +162,7 @@ export default async function SearchPage({
           <div className="mt-6">
             <Empty title="Type at least two characters">
               Searching for one letter would return most of the corpus. Type a case
-              reference, or a word from a document you are designated to read. Click any suggested term above to demonstrate.
+              reference, or a word from a document you are designated to read. Click any suggested term above to search.
             </Empty>
           </div>
         )}
@@ -239,7 +238,7 @@ export default async function SearchPage({
                         <IconDoc className="h-4 w-4 shrink-0 text-ink-700" />
                         <p className="text-[0.9rem] font-semibold text-ink-900">{d.title}</p>
                         <span className="font-mono text-xs text-ink-500">
-                          {d.case_reference === "VRN-N/2026/0001" ? "VRN/26/0142" : d.case_reference}
+                          {d.case_reference}
                         </span>
                       </div>
                       <span className="rounded bg-paper-100 px-2 py-0.5 text-[0.7rem] text-ink-600 ring-1 ring-inset ring-paper-200">

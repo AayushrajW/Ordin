@@ -2,6 +2,7 @@
  * Small presentational pieces shared by the screens. Server components, no state.
  */
 import { IconAlert, IconCheck, IconClock, IconLock, IconX } from "./icons";
+import type { Language } from "../lib/i18n";
 
 /** Generic procedural stages — placeholders pending a statutory citation (ADR 0008). */
 export const STATES = [
@@ -113,8 +114,10 @@ export function Notice({
   );
 }
 
-/** English primary, Hindi secondary — the convention on Indian government portals. */
-export function Bi({ en, hi, className = "" }: { en: string; hi: string; className?: string }) {
+/** English primary, Hindi secondary — honors the chosen language mode. */
+export function Bi({ en, hi, lang = "en", className = "" }: { en: string; hi: string; lang?: Language; className?: string }) {
+  if (lang === "en") return <span className={className}>{en}</span>;
+  if (lang === "hi") return <span lang="hi" className={`hi ${className}`}>{hi}</span>;
   return (
     <span className={`inline-flex flex-col ${className}`}>
       <span>{en}</span>

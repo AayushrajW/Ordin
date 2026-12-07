@@ -63,6 +63,24 @@ export type AdminCase = {
   is_sealed: boolean;
 }
 
+export type AdminJurisdiction = {
+  jurisdiction_id: string;
+  name: string;
+  code: string;
+};
+
+export type AdminAuditEntry = {
+  id: string;
+  case_id: string | null;
+  actor_id: string | null;
+  actor_name: string | null;
+  case_reference: string | null;
+  action: string;
+  object_type: string | null;
+  object_id: string | null;
+  timestamp: string;
+};
+
 export type CurrentAccess = {
   designations: { reference: string; user_id: string; display_name: string; since: string | null }[];
   grants: {

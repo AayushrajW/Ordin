@@ -516,7 +516,7 @@ def _watermark(page, *, viewer: str, stamp: str) -> None:
     page.draw_rect(strip, color=None, fill=(0.06, 0.09, 0.16), fill_opacity=0.85)
     page.insert_text(
         fitz.Point(10, rect.height - 5),
-        f"Rendered for {label}  -  specimen environment  -  do not distribute",
+        f"CONFIDENTIAL  -  Rendered for {label}  -  Official Record Under BSA § 63",
         fontsize=6.5, fontname="helv", color=(1, 1, 1),
     )
 

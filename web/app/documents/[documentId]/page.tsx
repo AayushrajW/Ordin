@@ -17,6 +17,7 @@
  * it; the system proposes and a person commits (invariant 9). The page works with
  * scripting disabled: selection and mode live in the URL.
  */
+import { cookies } from "next/headers";
 import Shell, { PageHeader } from "../../components/Shell";
 import {
   IconAlert,
@@ -33,6 +34,7 @@ import {
   IconX,
 } from "../../components/icons";
 import { Confidence, Empty, Notice, TechnicalDetails, TrustStrip, relative, when } from "../../components/ui";
+import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import {
   currentSubject,
   get,
@@ -143,18 +145,36 @@ function Box({ b, w, h, className, style }: {
 }
 
 function FieldCard({
-  f, selected, href, here, versionId,
-}: { f: ExtractedField; selected: boolean; href: string; here: string; versionId: string }) {
+  f, selected, href, here, versionId, lang = "en",
+}: { f: ExtractedField; selected: boolean; href: string; here: string; versionId: string; lang?: Language }) {
   const warnings = f.anomalies.filter((a) => a.severity === "warning");
   const infos = f.anomalies.filter((a) => a.severity === "info");
   const verified = f.status === "verified";
+
+  const fieldLabel = (function() {
+    const k = f.field_key.toLowerCase();
+    if (lang === "hi") {
+      if (k.includes("fir") || k.includes("complaint")) return "प्रथम सूचना रिपोर्ट (FIR) संख्या";
+      if (k.includes("police_station") || k.includes("ps")) return "संबंधित थाना";
+      if (k.includes("act") || k.includes("section")) return "विधिक धाराएँ (बी.एन.एस. / बी.एन.एस.एस.)";
+      if (k.includes("complainant")) return "वादी / शिकायतकर्ता";
+      if (k.includes("victim")) return "पीड़िता / आहत";
+      if (k.includes("accused")) return "नामित अभियुक्त / आरोपी";
+      if (k.includes("witness")) return "स्वतंत्र गवाह / साक्षी";
+      if (k.includes("date") || k.includes("time")) return "घटना दिनांक व समय";
+      if (k.includes("place") || k.includes("location") || k.includes("seizure")) return "घटना स्थल / बरामदगी स्थान";
+      if (k.includes("io") || k.includes("officer")) return "विवेचना अधिकारी (IO)";
+    }
+    return humanKey(f.field_key);
+  })();
+
   if (f.superseded) {
     // Kept, not deleted: the machine's reading is the evidence the extractor erred.
     return (
       <li className="rounded-xl border border-dashed border-paper-300 bg-paper-50/70 px-4 py-2.5">
         <p className="flex items-center justify-between gap-3 text-[0.6875rem] text-ink-400">
-          <span>Machine read <span className="mono text-ink-500 line-through decoration-ink-300">{f.value}</span></span>
-          <span className="shrink-0">superseded by a person</span>
+          <span>{lang === "hi" ? "मशीन द्वारा पठित" : "Machine read"} <span className="mono text-ink-500 line-through decoration-ink-300">{f.value}</span></span>
+          <span className="shrink-0">{lang === "hi" ? "मानव द्वारा संशोधित" : "superseded by a person"}</span>
         </p>
       </li>
     );
@@ -163,13 +183,13 @@ function FieldCard({
     <li className={`surface overflow-hidden transition ${selected ? "border-brass-300 shadow-lift ring-1 ring-brass-300/60" : "hover:border-ink-200"}`}>
       <a href={href} className="block px-4 pb-3 pt-3.5">
         <div className="flex items-start justify-between gap-3">
-          <p className="eyebrow">{humanKey(f.field_key)}</p>
+          <p className="eyebrow">{fieldLabel}</p>
           {verified ? (
-            <span className="chip-verified"><IconCheck className="h-3 w-3" /> Verified</span>
+            <span className="chip-verified"><IconCheck className="h-3 w-3" /> {lang === "hi" ? "सत्यापित" : "Verified"}</span>
           ) : warnings.length ? (
-            <span className="chip-caution"><IconAlert className="h-3 w-3" /> Check</span>
+            <span className="chip-caution"><IconAlert className="h-3 w-3" /> {lang === "hi" ? "जाँचें" : "Check"}</span>
           ) : (
-            <span className="chip-draft">Draft</span>
+            <span className="chip-draft">{lang === "hi" ? "प्रारूप" : "Draft"}</span>
           )}
         </div>
         <p className={`mt-1.5 break-words text-[0.95rem] font-semibold leading-snug ${warnings.length && !verified ? "text-caution-700" : "text-ink-900"}`}>
@@ -177,7 +197,7 @@ function FieldCard({
         </p>
         <div className="mt-2 flex items-center justify-between gap-2">
           {f.source === "human" ? (
-            <span className="flex items-center gap-1 text-[0.6875rem] text-ink-500"><IconPen className="h-3 w-3" /> Entered by a person</span>
+            <span className="flex items-center gap-1 text-[0.6875rem] text-ink-500"><IconPen className="h-3 w-3" /> {lang === "hi" ? "व्यक्ति द्वारा प्रविष्ट" : "Entered by a person"}</span>
           ) : (
             <Confidence value={f.ocr_confidence} />
           )}
@@ -198,7 +218,7 @@ function FieldCard({
               <input type="hidden" name="value" value={a.suggestion} />
               <input type="hidden" name="next" value={here} />
               <button type="submit" className="btn-quiet w-full justify-between py-1.5 text-xs">
-                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-brass-500" /> Commit suggested value</span>
+                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-brass-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Commit suggested value"}</span>
                 <span className="mono font-semibold text-ink-900">{a.suggestion}</span>
               </button>
             </form>
@@ -214,13 +234,13 @@ function FieldCard({
       {selected && (
         <div className="border-t border-paper-200 bg-paper-50/80 px-4 py-3">
           <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-[0.6875rem]">
-            <dt className="text-ink-400">Provider</dt>
+            <dt className="text-ink-400">{lang === "hi" ? "प्रदाता" : "Provider"}</dt>
             <dd className="mono text-ink-700">{f.provider ?? "—"}{f.model ? ` · ${f.model}` : ""}</dd>
-            <dt className="text-ink-400">Source span</dt>
+            <dt className="text-ink-400">{lang === "hi" ? "मूल स्थान" : "Source span"}</dt>
             <dd className="mono text-ink-700">
-              {f.source_span_start === null ? "none — typed by a person" : `chars ${f.source_span_start}–${f.source_span_end}`}
+              {f.source_span_start === null ? (lang === "hi" ? "मानव प्रविष्टि" : "none — typed by a person") : `chars ${f.source_span_start}–${f.source_span_end}`}
             </dd>
-            <dt className="text-ink-400">Pattern</dt>
+            <dt className="text-ink-400">{lang === "hi" ? "पैटर्न" : "Pattern"}</dt>
             <dd className="text-ink-700">{f.confidence === null ? "—" : "deterministic match"}</dd>
           </dl>
           {!verified ? (
@@ -235,7 +255,7 @@ function FieldCard({
                     warnings.length ? "border-caution-500 bg-caution-600 hover:bg-caution-700" : ""
                   }`}
                 >
-                  <IconCheck className="h-4 w-4" /> Confirm & Sign
+                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें एवं ई-हस्ताक्षर करें" : lang === "bilingual" ? "Confirm & eSign · ई-हस्ताक्षर" : "Confirm & eSign"}
                 </button>
               </form>
 
@@ -247,7 +267,7 @@ function FieldCard({
                   <input type="hidden" name="value" value={f.value} />
                   <input type="hidden" name="next" value={here} />
                   <button type="submit" className="btn-quiet w-full flex items-center justify-center gap-1.5 py-1.5 text-xs">
-                    <IconPen className="h-3.5 w-3.5" /> Edit
+                    <IconPen className="h-3.5 w-3.5" /> {lang === "hi" ? "संशोधन" : "Edit"}
                   </button>
                 </form>
 
@@ -258,21 +278,21 @@ function FieldCard({
                   <input type="hidden" name="value" value="[DISCARDED / REJECTED]" />
                   <input type="hidden" name="next" value={here} />
                   <button type="submit" className="btn-quiet w-full flex items-center justify-center gap-1.5 py-1.5 text-xs text-danger-700 hover:bg-danger-50">
-                    <IconX className="h-3.5 w-3.5" /> Reject
+                    <IconX className="h-3.5 w-3.5" /> {lang === "hi" ? "अस्वीकार" : "Reject"}
                   </button>
                 </form>
               </div>
 
               <a href={here} className="block text-center text-[0.6875rem] text-ink-500 hover:text-ink-800">
-                Save as draft (remain uncommitted)
+                {lang === "hi" ? "प्रारूप के रूप में रखें (अपुष्ट)" : "Save as draft (remain uncommitted)"}
               </a>
               <p className="text-center text-[0.625rem] text-ink-400">
-                Confirming appends eSign cryptographic commitment and verified audit row.
+                {lang === "hi" ? "पुष्टि करने पर ई-हस्ताक्षर एवं क्रिप्टोग्राफिक ऑडिट प्रविष्टि संलग्न होगी।" : "Confirming appends eSign cryptographic commitment and verified audit row."}
               </p>
             </div>
           ) : (
             <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-verified-50 px-3 py-2 text-[0.6875rem] text-verified-700">
-              <IconShield className="h-3.5 w-3.5" /> Committed by a named person. The database refuses this state without one.
+              <IconShield className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित विवेचक द्वारा प्रमाणित एवं ई-हस्ताक्षरित। डेटाबेस इस स्थिति को बिना नाम के अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
             </p>
           )}
         </div>
@@ -359,6 +379,8 @@ export default async function DocumentPage({
   const { documentId } = await params;
   const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
   const subject = await currentSubject();
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
   const document = subject ? await get<DocumentRecord>(`/documents/${documentId}`) : null;
 
   if (!document) {
@@ -505,22 +527,22 @@ export default async function DocumentPage({
            voice={{ briefing, commands: voiceCommands }}>
       <PageHeader
         crumbs={[
-          { label: "Case files", href: "/" },
+          { label: lang === "hi" ? "मुक़दमा पंजिका" : "Case files", href: "/" },
           ...(document.case_id
-            ? [{ label: "Case", href: `/cases/${document.case_id}` }]
+            ? [{ label: lang === "hi" ? "मामला" : "Case", href: `/cases/${document.case_id}` }]
             : []),
           { label: document.title },
         ]}
-        eyebrow={version.is_derivative ? "Evidence passport · redacted" : "Evidence passport"}
+        eyebrow={version.is_derivative ? (lang === "hi" ? "साक्ष्य पासपोर्ट · संपादित प्रति" : "Evidence passport · redacted") : (lang === "hi" ? "साक्ष्य पासपोर्ट" : "Evidence passport")}
         title={document.title}
-        hindi={version.is_derivative ? "संपादित प्रति" : "मूल दस्तावेज़"}
+        hindi={lang === "hi" ? (version.is_derivative ? "संपादित प्रति · विलोपित" : "मूल दस्तावेज़ · विधिक अभिलेख") : lang === "bilingual" ? (version.is_derivative ? "संपादित प्रति" : "मूल दस्तावेज़") : undefined}
         meta={
           <div className="space-y-2">
             <span className="flex flex-wrap items-center gap-2">
               {versions.map((v) => (
                 <a key={v.id} href={`/documents/${documentId}?version=${v.id}`}
                    className={`chip transition ${v.id === version.id ? "bg-ink-900 text-white" : "bg-white text-ink-600 ring-1 ring-inset ring-paper-300 hover:ring-ink-300"}`}>
-                  v{v.version_no} · {v.is_derivative ? "redacted" : "original"}
+                  v{v.version_no} · {v.is_derivative ? (lang === "hi" ? "संपादित" : "redacted") : (lang === "hi" ? "मूल" : "original")}
                 </a>
               ))}
             </span>
@@ -533,20 +555,29 @@ export default async function DocumentPage({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {document.case_id && (
+              <a
+                href={`/cases/${document.case_id}/certificate?docId=${documentId}`}
+                className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
+              >
+                <IconShield className="h-3.5 w-3.5 text-brass-300" />
+                {lang === "hi" ? "धारा 63 साक्ष्य प्रमाणपत्र" : lang === "bilingual" ? "BSA § 63 Certificate · धारा 63 प्रमाणपत्र" : "BSA § 63 Certificate"}
+              </a>
+            )}
             <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
-              Export this version
+              {lang === "hi" ? "यह संस्करण निर्यात करें" : lang === "bilingual" ? "Export Version · संचिका निर्यात" : "Export this version"}
             </a>
             {original && !version.is_derivative ? (
               <nav className="flex rounded-lg bg-paper-200 p-1" aria-label="Mode">
                 <a href={`${base}`} className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
-                  Review fields{drafts ? ` · ${drafts}` : ""}
+                  {lang === "hi" ? "क्षेत्र सत्यापन" : lang === "bilingual" ? "Review Fields · क्षेत्र सत्यापन" : "Review fields"}{drafts ? ` · ${drafts}` : ""}
                 </a>
                 <a href={`${base}&mode=redact`} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${mode === "redact" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
-                  <IconRedact className="h-3.5 w-3.5" /> Redact
+                  <IconRedact className="h-3.5 w-3.5" /> {lang === "hi" ? "निजता विलोपन" : lang === "bilingual" ? "Redact · निजता विलोपन" : "Redact"}
                 </a>
               </nav>
             ) : (
-              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original ? "Derivative" : "You receive the redacted derivative only"}</span>
+              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original ? (lang === "hi" ? "संपादित प्रति" : "Derivative") : (lang === "hi" ? "केवल संपादित प्रति उपलब्ध" : "You receive the redacted derivative only")}</span>
             )}
           </div>
         }
@@ -561,15 +592,17 @@ export default async function DocumentPage({
               </span>
               <div>
                 <p className="text-sm font-bold text-ink-900">
-                  AI output is a draft. Verify before commit.
+                  {lang === "hi" ? "एआई निष्कर्षण प्राथमिक प्रारूप है — विवेचक सत्यापन अनिवार्य" : "AI output is a draft. Verify before commit."}
                 </p>
                 <p className="text-xs text-ink-600">
-                  Extracted values, field boundaries, and anomalies are machine drafts. Confirmation requires explicit human verification and signature.
+                  {lang === "hi"
+                    ? "निष्कर्षित मान, फ़ील्ड सीमाएं एवं विसंगतियाँ मशीन प्रारूप हैं। न्यायालय में प्रस्तुत करने से पूर्व विवेचक द्वारा भौतिक सत्यापन एवं डिजिटल हस्ताक्षर आवश्यक हैं।"
+                    : "Extracted values, field boundaries, and anomalies are machine drafts. Confirmation requires explicit human verification and signature."}
                 </p>
               </div>
             </div>
             <span className="chip-brass shrink-0 text-[0.6875rem]">
-              Human Attestation Mandatory
+              {lang === "hi" ? "विवेचक मानव सत्यापन अनिवार्य" : "Human Attestation Mandatory"}
             </span>
           </div>
         )}
@@ -659,28 +692,31 @@ export default async function DocumentPage({
               <>
                 <div className="flex items-baseline justify-between px-1">
                   <h2 className="section-title">
-                    Extracted fields
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">निकाले गए क्षेत्र</span>
+                    {lang === "hi" ? "निष्कर्षित विधिक क्षेत्र" : "Extracted fields"}
+                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
+                      {lang === "hi" ? "विवेचना अभिलेख" : "निकाले गए क्षेत्र"}
+                    </span>
                   </h2>
                   <span className="text-xs text-ink-400">
-                    {drafts} awaiting{flagged ? <span className="text-caution-600"> · {flagged} flagged</span> : null}
+                    {drafts} {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-600"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
                   </span>
                 </div>
                 {ocr?.requires_manual_entry && (
-                  <Notice tone="caution" title="OCR confidence too low to extract">
-                    A page a human must read is not a page to run patterns over. Enter the
-                    values by hand below.
+                  <Notice tone="caution" title={lang === "hi" ? "ओसीआर विश्वसनीयता कम — हस्तलिखित प्रविष्टि अपेक्षित" : "OCR confidence too low to extract"}>
+                    {lang === "hi"
+                      ? "जिस पृष्ठ को मानव द्वारा पढ़ा जाना अनिवार्य है, उस पर स्वचालित निष्कर्ष नहीं निकाला जाता। कृपया मान नीचे स्वयं दर्ज करें।"
+                      : "A page a human must read is not a page to run patterns over. Enter the values by hand below."}
                   </Notice>
                 )}
                 {fields.length === 0 && !ocr?.requires_manual_entry && (
-                  <Empty title={ocr ? "No fields extracted" : "Processing"}>
+                  <Empty title={ocr ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
                     {ocr ? "No labelled value was found on this page." : "The worker has not processed this version yet. Reload in a few seconds."}
                   </Empty>
                 )}
                 <ul className="space-y-2.5">
                   {fields.map((f) => (
                     <FieldCard key={f.id} f={f} selected={selected?.id === f.id}
-                               href={`${base}&field=${f.id}`} here={here} versionId={version.id} />
+                               href={`${base}&field=${f.id}`} here={here} versionId={version.id} lang={lang} />
                   ))}
                 </ul>
                 <form method="post" action="/actions/field" className="surface-quiet space-y-2 border-dashed px-4 py-4">

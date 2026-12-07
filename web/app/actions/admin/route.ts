@@ -76,6 +76,15 @@ export async function POST(request: Request) {
       result = await apiPost(`/admin/grants/${text(form, "grant_id", 64)}/revoke`);
       break;
 
+    case "create_case":
+      result = await apiPost("/admin/cases", {
+        reference: text(form, "reference", 64),
+        jurisdiction_id: text(form, "jurisdiction_id", 64),
+        access_class: text(form, "access_class", 16) || "normal",
+        assigned_user_id: text(form, "assigned_user_id", 64) || undefined,
+      });
+      break;
+
     default:
       return seeOther(`${back}?error=unknown`);
   }

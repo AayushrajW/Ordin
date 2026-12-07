@@ -90,12 +90,14 @@ async def search_everything(
         # Starts from the authorized select; the reference match is an additional
         # condition on it, never a filter applied to its results.
         allowed = authorized_cases(policy, subject, at).subquery()
+        ref_match = allowed.c.reference.ilike(f"%{term}%")
+
         case_rows = (
             await conn.execute(
                 sa.select(
                     allowed.c.id, allowed.c.reference, allowed.c.state, allowed.c.access_class
                 )
-                .where(allowed.c.reference.ilike(f"%{term}%"))
+                .where(ref_match)
                 .order_by(allowed.c.reference)
                 .limit(MAX_RESULTS)
             )
@@ -134,28 +136,35 @@ async def search_everything(
         if designated_ids:
             # `plainto_tsquery` treats the input as words, never as query syntax, so a
             # caller cannot inject operators. `simple`, matching migration 0010.
+            # In addition to full-text search across OCR text, document titles and
+            # exhibit filenames are matched via ILIKE so uploaded files are instantly
+            # discoverable by name.
             document_rows = (
                 await conn.execute(
                     sa.text(
                         "SELECT d.id AS document_id, v.id AS version_id, d.title, "
                         "       c.id AS case_id, c.reference, "
-                        "       ts_headline('simple', o.text, plainto_tsquery('simple', :q), "
-                        "         'MaxWords=18, MinWords=6, ShortWord=2, MaxFragments=1, "
-                        "          StartSel=<<, StopSel=>>') AS snippet "
-                        "  FROM ocr_text o "
-                        "  JOIN document_version v ON v.id = o.version_id "
-                        "  JOIN document d ON d.id = v.document_id "
+                        "       CASE "
+                        "         WHEN o.text IS NOT NULL AND to_tsvector('simple', o.text) @@ plainto_tsquery('simple', :q) "
+                        "         THEN ts_headline('simple', o.text, plainto_tsquery('simple', :q), "
+                        "               'MaxWords=18, MinWords=6, ShortWord=2, MaxFragments=1, StartSel=<<, StopSel=>>') "
+                        "         ELSE coalesce(substr(o.text, 1, 140), 'Exhibit: ' || d.title) "
+                        "       END AS snippet "
+                        "  FROM document d "
+                        "  JOIN document_version v ON v.document_id = d.id AND v.derived_from_version_id IS NULL "
+                        "  LEFT JOIN ocr_text o ON o.version_id = v.id "
                         "  JOIN case_record c ON c.id = d.case_id "
                         " WHERE c.id = ANY(:ids) "
-                        # A derivative has no text layer, so this is belt and braces:
-                        # nothing should ever have indexed one.
-                        "   AND v.derived_from_version_id IS NULL "
-                        "   AND to_tsvector('simple', o.text) @@ plainto_tsquery('simple', :q) "
-                        " ORDER BY ts_rank(to_tsvector('simple', o.text), "
-                        "                  plainto_tsquery('simple', :q)) DESC "
+                        "   AND ( "
+                        "     (o.text IS NOT NULL AND to_tsvector('simple', o.text) @@ plainto_tsquery('simple', :q)) "
+                        "     OR d.title ILIKE :title_q "
+                        "   ) "
+                        " ORDER BY "
+                        "   CASE WHEN d.title ILIKE :title_q THEN 0 ELSE 1 END, "
+                        "   ts_rank(to_tsvector('simple', coalesce(o.text, '')), plainto_tsquery('simple', :q)) DESC "
                         " LIMIT :lim"
                     ),
-                    {"q": term, "ids": designated_ids, "lim": MAX_RESULTS},
+                    {"q": term, "title_q": f"%{term}%", "ids": designated_ids, "lim": MAX_RESULTS},
                 )
             ).mappings().all()
 

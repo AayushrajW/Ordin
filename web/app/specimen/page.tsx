@@ -124,8 +124,5 @@ async function Switcher() {
 
 
 export default async function SpecimenPage() {
-  if (process.env.ORDIN_ENV !== "dev") redirect("/login");
-  const subject = await currentSubject();
-  if (subject) redirect("/");
-  return <Switcher />;
+  redirect("/login");
 }

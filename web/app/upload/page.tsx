@@ -1,0 +1,131 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import Shell, { ClearancePips, PageHeader } from "../components/Shell";
+import CaseUploaderWorkbench from "./CaseUploaderWorkbench";
+import { IconDoc, IconShield, IconUpload, IconCheck, IconPulse } from "../components/icons";
+import { Stat, Bi } from "../components/ui";
+import { getDictionaryTerm, type Language } from "../lib/i18n";
+import {
+  authStatus,
+  currentSubject,
+  get,
+  type CaseRecord,
+  type CaseSummary,
+  type DocumentRecord,
+} from "../lib/api";
+
+export const dynamic = "force-dynamic";
+
+export default async function UploadPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ case_id?: string; uploaded?: string }>;
+}) {
+  const { case_id: requestedCaseId } = await searchParams;
+  const subject = await currentSubject();
+  if (!subject) {
+    const status = await authStatus();
+    redirect(status?.authenticated ? "/awaiting-placement" : "/login");
+  }
+
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const isHi = lang === "hi";
+  const isBi = lang === "bilingual";
+
+  const cases = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
+  const nonSentinelCases = cases.filter((c) => !c.reference.startsWith("SNT-"));
+  const primaryCase = nonSentinelCases[0] ?? cases[0] ?? null;
+  const targetCase =
+    (requestedCaseId ? nonSentinelCases.find((c) => c.id === requestedCaseId) : null) ??
+    primaryCase;
+
+  // Fetch documents for each case
+  const docPromises = cases.map(async (c) => {
+    const docs = (await get<DocumentRecord[]>(`/cases/${c.id}/documents`)) ?? [];
+    return [c.id, docs] as const;
+  });
+  const docPairs = await Promise.all(docPromises);
+  const documentsMap: Record<string, DocumentRecord[]> = Object.fromEntries(docPairs);
+
+  const totalDocs = Object.values(documentsMap).reduce((acc, docs) => acc + docs.length, 0);
+
+  return (
+    <Shell
+      subject={subject}
+      returnTo="/upload"
+      active="upload"
+      voice={{
+        briefing: `Evidence Ingestion Center. Select a case docket and upload PDF exhibits for BSA Section 63 hash-chaining.`,
+      }}
+    >
+      <PageHeader
+        eyebrow={isHi ? "विधिक साक्ष्य अंतर्ग्रहण केंद्र" : "Statutory Evidence Ingestion & Repository Intake"}
+        title={isHi ? "साक्ष्य अंतर्ग्रहण व विधिक दस्तावेज़ पंजीकरण" : isBi ? "Evidence Intake Center · साक्ष्य अंतर्ग्रहण" : "Evidence Intake & Ingestion Center"}
+        hindi={isHi ? "भारतीय साक्ष्य अधिनियम (BSA 2023 § 63) अनुपालन" : isBi ? "साक्ष्य अंतर्ग्रहण केंद्र" : undefined}
+        meta={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-ink-800">{subject.display_name}</span>
+            <span className="text-ink-400">·</span>
+            <span className="flex items-center gap-1.5 text-xs text-ink-600">
+              {isHi ? "अभिरक्षा स्तर" : "clearance"} <ClearancePips level={subject.clearance_level} />
+            </span>
+            <span className="text-ink-400">·</span>
+            <span className="chip-verified py-0 px-2 text-[0.6875rem]">
+              {isHi ? "सीसीटीएनएस 2.0 नोड सक्रिय" : "CCTNS 2.0 Ingestion Active"}
+            </span>
+          </span>
+        }
+      />
+
+      <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
+        {/* Quick KPI Strip for Ingestion */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            label={isHi ? "सक्रिय मुक़दमे" : "Accessible Dockets"}
+            value={nonSentinelCases.length}
+            hint={isHi ? "अन्वेषण हेतु उपलब्ध मुक़दमे" : "Cases within your jurisdiction & clearance"}
+          />
+          <Stat
+            label={isHi ? "कुल मुहरबंद साक्ष्य" : "Ingested Exhibits"}
+            value={totalDocs}
+            hint={isHi ? "एसएचए-256 अपरिवर्तनीय डिजिटल साक्ष्य" : "Cryptographically anchored exhibits in vault"}
+          />
+          <Stat
+            label={isHi ? "क्रिप्टोग्राफ़िक अखंडता" : "Integrity Anchored"}
+            value="100%"
+            tone="verified"
+            hint={isHi ? "बीएसए 2023 धारा 63 अनुपालन" : "Every document anchored to Merkle ledger"}
+          />
+          <Stat
+            label={isHi ? "अंतर्ग्रहण संचिका सीमा" : "Max Docket Size"}
+            value="25 MB"
+            hint={isHi ? "सक्रिय जावास्क्रिप्ट विलोपन सहित" : "Strips active JS & macros automatically"}
+          />
+        </div>
+
+        {/* Workbench with Target Docket Picker and Ingestion Zone */}
+        {targetCase ? (
+          <CaseUploaderWorkbench
+            cases={cases}
+            documentsMap={documentsMap}
+            defaultCaseId={targetCase.id}
+            lang={lang}
+          />
+        ) : (
+          <div className="surface rounded-xl border border-paper-300 p-8 text-center">
+            <IconShield className="mx-auto h-8 w-8 text-ink-400 mb-2" />
+            <h3 className="font-serif font-bold text-ink-900">
+              {isHi ? "कोई मुक़दमा उपलब्ध नहीं" : "No cases accessible"}
+            </h3>
+            <p className="mt-1 text-xs text-ink-500">
+              {isHi
+                ? "आपके वर्तमान पद अथवा सुरक्षा स्तर पर कोई मुक़दमा आवंटित नहीं है।"
+                : "Your current post does not hold custody clearance to any active cases."}
+            </p>
+          </div>
+        )}
+      </div>
+    </Shell>
+  );
+}

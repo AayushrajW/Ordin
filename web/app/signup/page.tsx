@@ -12,10 +12,12 @@
  * account is an enumeration oracle.
  */
 import Link from "next/link";
+import { cookies } from "next/headers";
 
 import PasswordField from "../components/PasswordField";
 import { Seal } from "../components/icons";
 import { MIN_PASSWORD } from "../lib/constants";
+import type { Language } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,8 @@ export default async function SignupPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
 
   return (
     <main className="min-h-screen bg-paper-100">
@@ -43,7 +47,7 @@ export default async function SignupPage({
           <p className="text-[0.7rem] uppercase tracking-[0.18em] text-ink-500">
             Evidence registry
           </p>
-          <p lang="hi" className="hi text-sm text-ink-500">साक्ष्य अभिलेख</p>
+          {lang !== "en" && <p lang="hi" className="hi text-sm text-ink-500">साक्ष्य अभिलेख</p>}
         </div>
       </div>
 
@@ -51,7 +55,7 @@ export default async function SignupPage({
         <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink-900">
           Request an account
         </h1>
-        <p lang="hi" className="hi mt-1 text-sm text-ink-500">खाता अनुरोध</p>
+        {lang !== "en" && <p lang="hi" className="hi mt-1 text-sm text-ink-500">खाता अनुरोध</p>}
         <p className="mt-1.5 text-xs leading-relaxed text-ink-500">
           This creates an account and nothing else. It holds no post, so it can open no
           case until an administrator places it. You cannot choose your own organization

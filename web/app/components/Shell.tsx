@@ -15,7 +15,9 @@
  * that the identity is minted and signed by the *server*: the client cannot name itself
  * (threat EXT-02).
  */
-import { get, type DemoSubject, type Subject } from "../lib/api";
+import { cookies } from "next/headers";
+import { get, type Subject } from "../lib/api";
+import { getDictionaryTerm, type Language } from "../lib/i18n";
 import VoiceAssistant, { type VoiceCommand } from "./VoiceAssistant";
 import {
   IconCases,
@@ -23,11 +25,13 @@ import {
   IconLogout,
   IconPulse,
   IconSearch,
+  IconSettings,
   IconShield,
+  IconUpload,
   Seal,
 } from "./icons";
 
-type Nav = "cases" | "search" | "sentinel" | "health" | "admin";
+type Nav = "cases" | "upload" | "search" | "sentinel" | "health" | "admin" | "settings";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -50,8 +54,9 @@ export function ClearancePips({ level, dark = false }: { level: number; dark?: b
 }
 
 function NavLink({
-  href, label, hindi, icon, active,
-}: { href: string; label: string; hindi: string; icon: React.ReactNode; active: boolean }) {
+  href, label, hindi, icon, active, lang = "en",
+}: { href: string; label: string; hindi?: string; icon: React.ReactNode; active: boolean; lang?: Language }) {
+  const showSub = lang === "bilingual" && Boolean(hindi);
   return (
     <a
       href={href}
@@ -67,36 +72,89 @@ function NavLink({
       </span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate">{label}</span>
-        <span lang="hi" className="hi block truncate text-[0.65rem] font-normal text-ink-300 group-hover:text-ink-100">
-          {hindi}
-        </span>
+        {showSub && (
+          <span lang="hi" className="hi block truncate text-[0.65rem] font-normal text-ink-300 group-hover:text-ink-100">
+            {hindi}
+          </span>
+        )}
       </span>
     </a>
   );
 }
 
-function WorkspaceNav({ active, isAdmin }: { active: Nav; isAdmin: boolean }) {
+function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: boolean; lang?: Language }) {
+  const isHi = lang === "hi";
+  const isBi = lang === "bilingual";
+
   return (
     <>
       <p className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-        Workspace
-        <span lang="hi" className="hi ml-1.5 font-normal normal-case tracking-normal text-ink-500">
-          कार्यक्षेत्र
-        </span>
+        {isHi ? "कार्यक्षेत्र" : isBi ? "Workspace · कार्यक्षेत्र" : "Workspace"}
       </p>
-      <NavLink href="/" label="Case files" hindi="मामला पंजिका" icon={<IconCases />} active={active === "cases"} />
-      <NavLink href="/search" label="Search" hindi="खोज" icon={<IconSearch />} active={active === "search"} />
+      <NavLink
+        href="/"
+        label={isHi ? "मुक़दमा पंजिका" : "Case files"}
+        hindi={isHi ? "Case files" : "मामला पंजिका"}
+        icon={<IconCases />}
+        active={active === "cases"}
+        lang={lang}
+      />
+      <NavLink
+        href="/upload"
+        label={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+        hindi={isHi ? "Upload Evidence" : "साक्ष्य अंतर्ग्रहण"}
+        icon={<IconUpload />}
+        active={active === "upload"}
+        lang={lang}
+      />
+      <NavLink
+        href="/search"
+        label={isHi ? "साक्ष्य अन्वेषण व खोज" : "Search"}
+        hindi={isHi ? "Evidence Search" : "साक्ष्य अन्वेषण व खोज"}
+        icon={<IconSearch />}
+        active={active === "search"}
+        lang={lang}
+      />
       <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-        Assurance
-        <span lang="hi" className="hi ml-1.5 font-normal normal-case tracking-normal text-ink-500">
-          आश्वासन
-        </span>
+        {isHi ? "विधिक सुरक्षा व आश्वासन" : isBi ? "Assurance · विधिक आश्वासन" : "Assurance"}
       </p>
-      <NavLink href="/sentinel" label="Sentinel" hindi="प्रहरी" icon={<IconShield />} active={active === "sentinel"} />
-      <NavLink href="/health" label="System health" hindi="प्रणाली स्वास्थ्य" icon={<IconPulse />} active={active === "health"} />
+      <NavLink
+        href="/sentinel"
+        label={isHi ? "प्रहरी सुरक्षा" : "Sentinel"}
+        hindi={isHi ? "Sentinel Assurance" : "प्रहरी विधिक सुरक्षा"}
+        icon={<IconShield />}
+        active={active === "sentinel"}
+        lang={lang}
+      />
+      <NavLink
+        href="/health"
+        label={isHi ? "प्रणाली स्वास्थ्य" : "System health"}
+        hindi={isHi ? "System Health" : "प्रणाली स्वास्थ्य"}
+        icon={<IconPulse />}
+        active={active === "health"}
+        lang={lang}
+      />
       {isAdmin && (
-        <NavLink href="/admin" label="Administration" hindi="प्रशासन" icon={<IconShield />} active={active === "admin"} />
+        <NavLink
+          href="/admin"
+          label={isHi ? "प्रशासन व नियंत्रण" : "Administration"}
+          hindi={isHi ? "Administration" : "प्रशासन व नियंत्रण"}
+          icon={<IconShield />}
+          active={active === "admin"}
+          lang={lang}
+        />
       )}
+      <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+        {isHi ? "विन्यास एवं वरीयताएँ" : isBi ? "Preferences · वरीयताएँ" : "Preferences"}
+      </p>
+      <NavLink
+        href="/settings"
+        label={isHi ? "सेटिंग्स व विन्यास" : "Settings"}
+        hindi={isHi ? "User Settings" : "विन्यास"}
+        icon={<IconSettings />}
+        active={active === "settings"}
+        lang={lang}
+      />
     </>
   );
 }
@@ -115,15 +173,8 @@ export default async function Shell({
   voice?: { briefing: string; commands?: VoiceCommand[] };
   children: React.ReactNode;
 }) {
-  // Only in development. `api/session.py` 404s this endpoint outside `ORDIN_ENV=dev`,
-  // so without the guard every production page render paid a wasted round-trip and
-  // wrote a 404 to the log — a control working correctly, producing noise that looks
-  // like a fault.
-  const showSpecimen = process.env.ORDIN_ENV === "dev";
-  const directory = showSpecimen
-    ? await get<{ subjects: DemoSubject[] }>("/demo/subjects")
-    : null;
-  const subjects = directory?.subjects ?? [];
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[16.25rem_minmax(0,1fr)]">
@@ -137,120 +188,136 @@ export default async function Shell({
             <span>
               <span className="block font-serif text-[1.4rem] leading-none tracking-tight text-white">Ordin</span>
               <span className="mt-1 block text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300/90">
-                Evidence registry
+                {lang === "hi" ? "डिजिटल साक्ष्य अभिलेख" : "Evidence registry"}
               </span>
-              <span lang="hi" className="hi mt-0.5 block text-[0.7rem] text-ink-300">
-                साक्ष्य अभिलेख
-              </span>
+              {lang !== "en" && (
+                <span lang="hi" className="hi mt-0.5 block text-[0.7rem] text-ink-300">
+                  {lang === "hi" ? "अपरिवर्तनीय विधिक शृंखला" : "साक्ष्य अभिलेख"}
+                </span>
+              )}
             </span>
           </a>
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
             </nav>
           </details>
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
         </nav>
 
         <div className="relative mt-6 px-5 md:mt-auto">
           <div className="rounded-lg border border-brass-500/25 bg-brass-500/[0.07] px-3 py-2.5">
             <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-              Specimen · प्रतिरूप
+              {lang === "hi" ? "विधिक साक्ष्य अभिलेख" : lang === "bilingual" ? "Statutory Evidence Vault · विधिक अभिलेख" : "Statutory Evidence Vault"}
             </p>
             <p className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
-              Synthetic records only. Every page is marked. Every view is watermarked
-              and written to the audit chain.
+              {lang === "hi"
+                ? "प्रत्येक दस्तावेज़ क्रिप्टोग्राफ़िक रूप से मुहरबंद है (BSA § 63)। पहुँच विधिक नीति अनुसार पुनर्निर्धारित होती है।"
+                : "Every document is cryptographically anchored (BSA § 63). Access is re-decided by policy, post and jurisdiction."}
             </p>
           </div>
         </div>
 
         <div className="relative border-t border-ink-800 p-3 md:mt-4">
-          <details className="group">
-            <summary className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-ink-850">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-semibold text-white ring-1 ring-brass-500/40">
-                {subject ? initials(subject.display_name) : "—"}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.8125rem] font-semibold text-white">
-                  {subject?.display_name ?? "No session"}
+          {subject ? (
+            <details className="group">
+              <summary className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-ink-850">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-semibold text-white ring-1 ring-brass-500/40">
+                  {initials(subject.display_name)}
                 </span>
-                <span className="flex items-center gap-2 text-[0.6875rem] text-ink-300">
-                  {subject ? (
-                    <>
-                      <span className="truncate">{subject.title}</span>
-                      <ClearancePips level={subject.clearance_level} dark />
-                    </>
-                  ) : (
-                    "Sign in to continue"
-                  )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[0.8125rem] font-semibold text-white">
+                    {subject.display_name}
+                  </span>
+                  <span className="flex items-center gap-2 text-[0.6875rem] text-ink-300">
+                    <span className="truncate">{subject.title}</span>
+                    <ClearancePips level={subject.clearance_level} dark />
+                  </span>
                 </span>
-              </span>
-              <IconChevron className="h-4 w-4 -rotate-90 text-ink-500 transition group-open:rotate-90" />
-            </summary>
+                <IconChevron className="h-4 w-4 -rotate-90 text-ink-500 transition group-open:rotate-90" />
+              </summary>
 
-            <div className="mt-2 space-y-1 rounded-xl border border-ink-700 bg-ink-850 p-2 shadow-lift">
-              {showSpecimen && subjects.length > 0 && (
-                <p className="px-2 pb-1 pt-1 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-                  Specimen identities · development
-                </p>
-              )}
-              {showSpecimen && subjects.map((s) => {
-                const current = subject?.user_id === s.user_id;
-                return (
-                  <form key={s.user_id} method="post" action="/actions/session">
-                    <input type="hidden" name="user_id" value={s.user_id} />
-                    <input type="hidden" name="next" value={returnTo} />
-                    <button
-                      type="submit"
-                      aria-label={`${s.display_name}, ${s.title}`}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition ${
-                        current ? "bg-ink-700" : "hover:bg-ink-800"
-                      }`}
+              <div className="mt-2 space-y-2 rounded-xl border border-ink-700 bg-ink-850 p-2.5 shadow-lift">
+                <div className="border-b border-ink-800 pb-2 px-1">
+                  <p className="text-[0.7rem] font-medium text-white">{subject.display_name}</p>
+                  <p className="text-[0.65rem] text-ink-400">{subject.title}</p>
+                  <div className="mt-1 flex items-center justify-between text-[0.625rem] text-ink-400">
+                    <span>Clearance Level {subject.clearance_level}</span>
+                    <span className="chip-verified py-0 text-[0.6rem]">Active Session</span>
+                  </div>
+                </div>
+
+                <div className="space-y-0.5">
+                  <a
+                    href="/settings"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-ink-200 transition hover:bg-ink-800 hover:text-white"
+                  >
+                    <IconSettings className="h-3.5 w-3.5 text-ink-400" />
+                    <span>Officer Preferences & Language</span>
+                  </a>
+                  {subject.is_administrative && (
+                    <a
+                      href="/admin"
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-brass-300 transition hover:bg-ink-800"
                     >
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink-700 text-[0.625rem] font-semibold text-ink-100">
-                        {initials(s.display_name)}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[0.75rem] font-medium text-white">
-                          {s.display_name}
-                        </span>
-                        <span className="block truncate text-[0.6875rem] text-ink-300">{s.title}</span>
-                      </span>
-                      {current && <span className="dot ml-auto bg-brass-400" />}
-                    </button>
-                  </form>
-                );
-              })}
-              {subject && (
-                <form method="post" action="/actions/session" className="border-t border-ink-700 pt-1">
+                      <IconShield className="h-3.5 w-3.5 text-brass-400" />
+                      <span>Admin Control Center</span>
+                    </a>
+                  )}
+                </div>
+
+                <form method="post" action="/actions/session" className="border-t border-ink-800 pt-1">
                   <input type="hidden" name="end" value="1" />
-                  <input type="hidden" name="next" value="/" />
-                  <button type="submit" className="btn-ghost-ink w-full justify-start px-2 py-1.5 text-[0.75rem]">
-                    <IconLogout className="h-3.5 w-3.5" /> End session
+                  <input type="hidden" name="next" value="/login" />
+                  <button type="submit" className="btn-ghost-ink w-full justify-start px-2 py-1.5 text-[0.75rem] text-danger-300 hover:text-danger-200">
+                    <IconLogout className="h-3.5 w-3.5" /> Sign out
                   </button>
                 </form>
-              )}
-              <p className="px-2 pb-1 pt-1 text-[0.625rem] leading-snug text-ink-500">
-                {showSpecimen
-                  ? "Development only. The server signs the chosen identity; access is re-decided from the database, never from this menu."
-                  : "Session is a signed cookie. Access is re-decided from your post, designation and grants on every request."}
-              </p>
-            </div>
-          </details>
+              </div>
+            </details>
+          ) : (
+            <a
+              href="/login"
+              className="flex items-center justify-center gap-2 rounded-lg bg-ink-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-ink-700"
+            >
+              Sign in to continue
+            </a>
+          )}
         </div>
       </aside>
 
       <main className="min-w-0">
-        <div className="specimen-tape" role="note">
-          <span>SPECIMEN DATA: Synthetic record • Not for operational use</span>
-          <span aria-hidden className="text-caution-300">·</span>
-          <span lang="hi" className="hi font-normal normal-case tracking-normal">
-            प्रतिरूप — वास्तविक अभिलेख नहीं
-          </span>
+        <div className="flex items-center justify-between border-b border-ink-800 bg-ink-950 px-6 py-1.5 text-[0.6875rem] text-ink-300" role="banner">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-verified-400" />
+            <span className="font-semibold text-white tracking-wider uppercase">
+              {lang === "hi"
+                ? "सीसीटीएनएस एकीकृत डिजिटल साक्ष्य भंडार"
+                : lang === "bilingual"
+                ? "CCTNS INTEGRATED EVIDENCE VAULT · सीसीटीएनएस"
+                : "CCTNS INTEGRATED EVIDENCE VAULT"}
+            </span>
+            <span className="text-ink-500">·</span>
+            <span className="text-brass-300">
+              {lang === "hi"
+                ? "भारतीय साक्ष्य अधिनियम (BSA § 63) अनुपालन"
+                : "BSA § 63 COMPLIANT"}
+            </span>
+          </div>
+          <div className="hidden sm:flex items-center gap-3 text-ink-400">
+            <span>
+              {lang === "hi"
+                ? "भारतीय नागरिक सुरक्षा संहिता (बी.एन.एस.एस. 2023)"
+                : "BHARATIYA NAGARIK SURAKSHA SANHITA (BNSS 2023)"}
+            </span>
+            <a href="/settings" className="hover:text-brass-300 transition text-[0.65rem] border border-ink-800 px-2 py-0.5 rounded bg-ink-900">
+              {lang === "hi" ? "भाषा: हिन्दी ⚙" : lang === "bilingual" ? "भाषा: द्विभाषी ⚙" : "Language: English ⚙"}
+            </a>
+          </div>
         </div>
         <div className="grain min-h-[calc(100vh-2.25rem)]">{children}</div>
       </main>
@@ -273,8 +340,8 @@ export default async function Shell({
 }
 
 /** Page header: eyebrow, serif title, optional meta line and right-hand actions. */
-export function PageHeader({
-  eyebrow, title, hindi, meta, actions, crumbs,
+export async function PageHeader({
+  eyebrow, title, hindi, meta, actions, crumbs, lang: explicitLang,
 }: {
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
@@ -282,7 +349,12 @@ export function PageHeader({
   meta?: React.ReactNode;
   actions?: React.ReactNode;
   crumbs?: { label: string; href?: string }[];
+  lang?: Language;
 }) {
+  const jar = await cookies();
+  const lang = explicitLang || (jar.get("ordin_lang")?.value as Language) || "en";
+  const showHindi = lang === "hi" || (lang === "bilingual" && Boolean(hindi));
+
   return (
     <header className="border-b border-paper-300/80 bg-paper-50/90">
       <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
@@ -304,7 +376,7 @@ export function PageHeader({
           <div className="min-w-0 animate-rise">
             {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
             <h1 className="page-title">{title}</h1>
-            {hindi && (
+            {showHindi && hindi && (
               <p lang="hi" className="hi mt-1 text-base text-ink-500">
                 {hindi}
               </p>

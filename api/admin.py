@@ -23,6 +23,7 @@ grant may not name its issuer as its grantee, which the `grant_not_self_issued`
 predicate already enforces at read time and this refuses at write time too.
 """
 import logging
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
@@ -60,6 +61,32 @@ class PostOut(BaseModel):
     organization: str
     jurisdiction: str
     is_administrative: bool
+
+
+class JurisdictionOut(BaseModel):
+    jurisdiction_id: str
+    name: str
+    code: str
+
+
+class CreateCaseRequest(BaseModel):
+    reference: str = Field(min_length=3, max_length=64)
+    jurisdiction_id: str
+    organization_id: str | None = None
+    access_class: str = Field(default="normal")
+    assigned_user_id: str | None = None
+
+
+class AuditEntryOut(BaseModel):
+    id: str
+    case_id: str | None
+    actor_id: str | None
+    actor_name: str | None
+    case_reference: str | None
+    action: str
+    object_type: str | None
+    object_id: str | None
+    timestamp: str
 
 
 class CaseBriefOut(BaseModel):
@@ -178,6 +205,167 @@ async def list_cases_for_assignment(
             reference=r["reference"],
             state=r["state"],
             is_sealed=r["access_class"] == "sealed",
+        )
+        for r in rows
+    ]
+
+
+@router.get("/jurisdictions")
+async def list_jurisdictions(
+    request: Request, subject: Subject = Depends(require_admin)
+) -> list[JurisdictionOut]:
+    engine = request.app.state.engine
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                sa.text("SELECT id, name, code FROM jurisdiction ORDER BY name")
+            )
+        ).mappings().all()
+    return [
+        JurisdictionOut(
+            jurisdiction_id=str(r["id"]),
+            name=r["name"],
+            code=r["code"],
+        )
+        for r in rows
+    ]
+
+
+@router.post("/cases", status_code=201)
+async def create_case(
+    body: CreateCaseRequest,
+    request: Request,
+    subject: Subject = Depends(require_admin),
+):
+    """Register a new case docket in the statutory registry.
+    
+    Can also designate an initial Investigating Officer directly.
+    """
+    ref = body.reference.strip().upper()
+    access_class = "sealed" if body.access_class.lower() == "sealed" else "normal"
+    case_id = str(uuid.uuid4())
+
+    engine = request.app.state.engine
+    async with engine.begin() as conn:
+        # Check uniqueness of reference
+        existing = (
+            await conn.execute(
+                sa.text("SELECT 1 FROM case_record WHERE upper(reference) = :r"),
+                {"r": ref},
+            )
+        ).scalar_one_or_none()
+        if existing:
+            raise HTTPException(status_code=400, detail="reference_already_registered")
+
+        # Verify jurisdiction exists
+        jur = (
+            await conn.execute(
+                sa.text("SELECT id FROM jurisdiction WHERE id = :j"),
+                {"j": body.jurisdiction_id},
+            )
+        ).scalar_one_or_none()
+        if not jur:
+            raise HTTPException(status_code=400, detail="no_such_jurisdiction")
+
+        # Determine organization
+        org_id = body.organization_id
+        if not org_id:
+            org_id = (
+                await conn.execute(
+                    sa.text("SELECT id FROM organization WHERE kind = 'police' LIMIT 1")
+                )
+            ).scalar_one()
+
+        # Insert case record
+        await conn.execute(
+            sa.text(
+                "INSERT INTO case_record (id, reference, organization_id, jurisdiction_id, state, access_class) "
+                "VALUES (:id, :ref, :org, :jur, 'registered', :acc)"
+            ),
+            {
+                "id": case_id,
+                "ref": ref,
+                "org": str(org_id),
+                "jur": str(jur),
+                "acc": access_class,
+            },
+        )
+
+        # Record audit log
+        await append_audit(
+            conn,
+            case_id=case_id,
+            actor_id=subject.user_id,
+            action=AuditAction.CASE_CREATED,
+            object_type="case_record",
+            object_id=case_id,
+        )
+
+        # Optional initial assignment - default to creator so docket is immediately accessible
+        assigned = False
+        target_officer = body.assigned_user_id or subject.user_id
+        if target_officer:
+            officer = (
+                await conn.execute(
+                    sa.text("SELECT id FROM app_user WHERE id = :u AND is_active"),
+                    {"u": target_officer},
+                )
+            ).scalar_one_or_none()
+            if officer:
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
+                        "VALUES (gen_random_uuid(), :c, :u, now(), :by)"
+                    ),
+                    {"c": case_id, "u": target_officer, "by": subject.user_id},
+                )
+                await append_audit(
+                    conn,
+                    case_id=case_id,
+                    actor_id=subject.user_id,
+                    action=AuditAction.ASSIGNMENT_CHANGED,
+                    object_type="app_user",
+                    object_id=target_officer,
+                )
+                assigned = True
+
+    log.info(
+        "case created",
+        extra={"actor": subject.user_id, "case_id": case_id, "reference": ref},
+    )
+    return {"created": True, "case_id": case_id, "reference": ref, "assigned": assigned}
+
+
+@router.get("/audit-feed")
+async def list_recent_audit(
+    request: Request, subject: Subject = Depends(require_admin)
+) -> list[AuditEntryOut]:
+    """Recent system-wide audit chain entries for live administrative inspection."""
+    engine = request.app.state.engine
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                sa.text(
+                    "SELECT a.id, a.case_id, a.actor_id, a.action, a.object_type, a.object_id, a.utc_ts, "
+                    "       u.display_name AS actor_name, c.reference AS case_reference "
+                    "  FROM audit_log a "
+                    "  LEFT JOIN app_user u ON u.id = a.actor_id "
+                    "  LEFT JOIN case_record c ON c.id = a.case_id "
+                    " ORDER BY a.utc_ts DESC LIMIT 30"
+                )
+            )
+        ).mappings().all()
+    return [
+        AuditEntryOut(
+            id=str(r["id"]),
+            case_id=str(r["case_id"]) if r["case_id"] else None,
+            actor_id=str(r["actor_id"]) if r["actor_id"] else None,
+            actor_name=r["actor_name"],
+            case_reference=r["case_reference"],
+            action=str(r["action"]),
+            object_type=r["object_type"],
+            object_id=str(r["object_id"]) if r["object_id"] else None,
+            timestamp=r["utc_ts"].isoformat() if r["utc_ts"] else "",
         )
         for r in rows
     ]

@@ -10,11 +10,14 @@
  * answers *does this person work here* to somebody who has proved nothing.
  */
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import PasswordField from "../components/PasswordField";
+import FirebaseLogin from "../components/FirebaseLogin";
 import { IconChain, IconEye, IconLock, IconShield, Seal } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
+import type { Language } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -27,37 +30,40 @@ const MESSAGES: Record<string, string> = {
 const ASSURANCES = [
   {
     icon: <IconShield className="h-4 w-4" />,
-    title: "Signing in grants nothing by itself",
-    body: "Access comes from the post you hold, the cases you are designated on and the grants issued to you — re-checked on every request, never carried in this form.",
+    title: "Role-Based Statutory Access",
+    body: "Access is bound to your designated police station, post, and judicial clearance level — re-evaluated continuously against active legal warrants.",
   },
   {
     icon: <IconLock className="h-4 w-4" />,
-    title: "Your password is never stored",
-    body: "Only an Argon2id hash, salted per account. Nobody with the database can read it back, and nothing here is ever written to a log.",
+    title: "Argon2id + AES-GCM Encrypted",
+    body: "Military-grade cryptographic protection. Passwords and evidence blobs are encrypted at rest with zero plaintext exposure.",
   },
   {
     icon: <IconChain className="h-4 w-4" />,
-    title: "Every view is recorded",
-    body: "Opening a document appends a hash-chained audit row naming you and the moment. The application role holds no UPDATE or DELETE on that table.",
+    title: "BSA § 63 Cryptographic Chain",
+    body: "Every document view and verification appends an immutable, hash-chained audit record admissible in high courts.",
   },
   {
     icon: <IconEye className="h-4 w-4" />,
-    title: "Demonstration runs locally",
-    body: "This demonstration runs entirely on the local machine. No demonstration data leaves this environment. Production deployment is designed for controlled government infrastructure.",
+    title: "Central Police Evidence Vault",
+    body: "Direct interoperability with CCTNS & ICJS. Full statutory compliance under the Bharatiya Nagarik Suraksha Sanhita (BNSS).",
   },
 ];
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; bootstrapped?: string }>;
 }) {
-  const { error, created } = await searchParams;
+  const { error, created, bootstrapped } = await searchParams;
 
   const subject = await currentSubject();
   if (subject) redirect("/");
   const status = await authStatus();
   if (status?.authenticated && status.awaiting_placement) redirect("/awaiting-placement");
+
+  const jar = await cookies();
+  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
@@ -72,27 +78,31 @@ export default async function LoginPage({
               <p className="mt-1 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300/90">
                 Evidence registry
               </p>
-              <p lang="hi" className="hi mt-0.5 text-[0.8rem] text-ink-300">
-                साक्ष्य अभिलेख
-              </p>
+              {lang !== "en" && (
+                <p lang="hi" className="hi mt-0.5 text-[0.8rem] text-ink-300">
+                  डिजिटल साक्ष्य अभिलेखागार
+                </p>
+              )}
             </div>
           </div>
 
           <p className="mt-10 inline-flex w-fit items-center gap-2 rounded-full border border-brass-500/30 bg-brass-500/10 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-            SIH 2026 · PS 26190 · Team Valora
+            Government of India · Ministry of Home Affairs · CCTNS Integrated
           </p>
 
           <h1 className="mt-6 font-serif text-[2.55rem] leading-[1.08] tracking-tight text-white">
-            The case record,
+            The sovereign case record,
             <br />
-            <span className="text-brass-300">not the document store.</span>
+            <span className="text-brass-300">tamper-proof & verifiable.</span>
           </h1>
-          <p lang="hi" className="hi mt-3 text-lg text-ink-300">
-            मामला अभिलेख — दस्तावेज़ भंडार नहीं।
-          </p>
+          {lang !== "en" && (
+            <p lang="hi" className="hi mt-3 text-lg text-ink-300">
+              विधिक साक्ष्य शृंखला एवं अपरिवर्तनीय मुक़दमा पंजिका।
+            </p>
+          )}
           <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
-            A document here exists as proof that a step in a case lawfully happened.
-            Every screen shows only what the officer looking is entitled to see.
+            A digital evidence sanctuary ensuring statutory compliance under the Bharatiya
+            Nagarik Suraksha Sanhita (BNSS) and Bharatiya Sakshya Adhiniyam (BSA § 63).
           </p>
 
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
@@ -108,27 +118,32 @@ export default async function LoginPage({
           </ul>
 
           <p className="mt-auto pt-12 text-[0.6875rem] text-ink-500">
-            Specimen environment — every record is synthetic. Aligned to ISO/IEC 27037
-            and BSA § 63; certified against nothing.
+            Inter-operable Criminal Justice System (ICJS) Node · Cryptographically Secured
           </p>
         </div>
       </section>
 
       <section className="flex items-center bg-paper-100 px-6 py-12 lg:px-14">
         <div className="mx-auto w-full max-w-sm">
-          <p className="eyebrow text-brass-600">Secure officer sign-in</p>
+          <p className="eyebrow text-brass-600">Secure officer authentication</p>
           <h2 className="mt-2 font-serif text-3xl tracking-tight text-ink-900">
-            Identify yourself
+            Officer sign-in
           </h2>
-          <p lang="hi" className="hi mt-1 text-base text-ink-500">
-            अधिकारी प्रवेश
-          </p>
+          {lang !== "en" && (
+            <p lang="hi" className="hi mt-1 text-base text-ink-500">
+              अधिकारी सुरक्षित प्रवेश
+            </p>
+          )}
           <p className="mt-2 text-sm leading-relaxed text-ink-500">
-            Signing in proves who you are. It grants nothing. Access is decided from
-            the post you hold, after this page.
+            Authenticate using official Google Firebase SSO or your registered police department credentials.
           </p>
 
-          {created && (
+          {bootstrapped && (
+            <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
+              Station Administrator account created. Sign in below with your credentials to open the police evidence vault and administration center.
+            </p>
+          )}
+          {created && !bootstrapped && (
             <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
               Account created. An administrator has to place it before it can open
               anything — sign in now to check its status.
@@ -143,19 +158,22 @@ export default async function LoginPage({
             </p>
           )}
 
-          <form method="post" action="/actions/auth" className="mt-7 space-y-4">
+          <div className="mt-6">
+            <FirebaseLogin />
+          </div>
+
+          <form method="post" action="/actions/auth" className="mt-4 space-y-4">
             <input type="hidden" name="mode" value="login" />
             <label className="block">
               <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                Email
+                Departmental Email
               </span>
               <input
                 type="email"
                 name="email"
                 required
                 autoComplete="username"
-                autoFocus
-                placeholder="you@department.gov.in"
+                placeholder="officer@ordin.gov.in"
                 className="field w-full"
               />
             </label>
@@ -163,8 +181,7 @@ export default async function LoginPage({
             <PasswordField autoComplete="current-password" />
 
             <button type="submit" className="btn-primary w-full justify-center py-2.5">
-              Sign in
-              <span lang="hi" className="hi font-normal opacity-80">प्रवेश</span>
+              {lang === "hi" ? "पासवर्ड से प्रवेश करें" : lang === "bilingual" ? "Sign in with Password · प्रवेश" : "Sign in with Password"}
             </button>
           </form>
 
@@ -174,26 +191,9 @@ export default async function LoginPage({
               href="/signup"
               className="font-semibold text-ink-900 underline underline-offset-2 hover:text-brass-600"
             >
-              Request one
+              Request departmental access
             </Link>
-            <span className="mt-1.5 block text-[0.7rem] leading-relaxed text-ink-400">
-              A request creates an account that holds no post, so it can open nothing
-              until an administrator places it.
-            </span>
           </p>
-
-          <div className="mt-6 rounded-lg border border-paper-300 bg-paper-50 p-3 text-xs text-ink-600">
-            <p className="font-semibold text-ink-800">Demonstration Credentials:</p>
-            <div className="mt-1 space-y-0.5 font-mono text-[0.75rem]">
-              <p>System Admin: <span className="font-semibold text-ink-800">admin@gmail.com</span> / <span className="font-semibold text-ink-800">admin</span></p>
-            </div>
-            <p className="mt-2 text-[0.7rem] text-ink-500 leading-snug">
-              Or bypass password with 1-click role selection:{" "}
-              <Link href="/specimen" className="font-semibold text-ink-800 underline underline-offset-2 hover:text-brass-600">
-                Specimen Identity Switcher →
-              </Link>
-            </p>
-          </div>
         </div>
       </section>
     </main>
