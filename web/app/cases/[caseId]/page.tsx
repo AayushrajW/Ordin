@@ -198,7 +198,11 @@ export default async function CasePage({
     (acc, d) => acc + d.versions.filter((v) => v.is_derivative).length,
     0
   );
-  const draftsAwaiting = summary?.drafts_awaiting ?? 0;
+  // **Null is kept distinct from zero.** The API withholds this count from a reader who
+  // receives only derivatives (api/cases.py: "Counted only for an original reader"), and
+  // `?? 0` turned "you may not know" into "nothing is waiting" - so a prosecutor on a
+  // case full of unreviewed machine drafts was told every field had been committed.
+  const draftsAwaiting: number | null = summary?.drafts_awaiting ?? null;
   // `totalDocs * 2 - draftsAwaiting` was presented to the reader as "Verified ·
   // Committed fields". Two fields per document is not a fact about anything; the
   // number simply looked like a plausible count. The API reports the drafts still
@@ -234,7 +238,7 @@ export default async function CasePage({
             {secondaryRef && <span className="mono text-sm text-ink-400">({secondaryRef})</span>}
           </div>
         }
-        hindi={lang === "hi" ? "मामला अभिलेख · विधिक पंजिका" : lang === "bilingual" ? "मामला अभिलेख" : undefined}
+        hindi={lang === "hi" ? "मामला अभिलेख" : lang === "bilingual" ? "मामला अभिलेख" : undefined}
         meta={
           <div className="space-y-2">
             <StateRail state={record.state} />
@@ -256,7 +260,7 @@ export default async function CasePage({
             </a>
             {original && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
-                {lang === "hi" ? "विधिक संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
+                {lang === "hi" ? "संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
               </a>
             )}
           </div>
@@ -291,9 +295,13 @@ export default async function CasePage({
               <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-caution-700">
                 {lang === "hi" ? "सत्यापन शेष" : "Awaiting Review"}
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-caution-700">{draftsAwaiting}</p>
+              <p className="mt-1 font-mono text-xl font-bold text-caution-700">{draftsAwaiting ?? "—"}</p>
+              {/* The Hindi read "IO e-signature pending". Committing a field signs
+                  nothing; it is an attributed database write. */}
               <span className="text-[0.6875rem] text-caution-600">
-                {lang === "hi" ? "विवेचक ई-हस्ताक्षर शेष" : "Pending IO attestation"}
+                {draftsAwaiting === null
+                  ? (lang === "hi" ? "मूल प्रति पाठकों को ही दिखता है" : "Shown to readers of the originals")
+                  : (lang === "hi" ? "विवेचक पुष्टि शेष" : "Pending IO attestation")}
               </span>
             </div>
             <div className="p-3.5">
@@ -304,10 +312,16 @@ export default async function CasePage({
                   computed — a number with nothing behind it, shown in the same style as
                   the real one. An unknown is now shown as unknown. */}
               <p className="mt-1 font-mono text-xl font-bold text-ink-900">{compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}</p>
+              {/* `completeness` is null when the endpoint refused (it answers 404 to a
+                  reader without the originals) or the fetch failed - never because the
+                  figure is still being worked out. "Not yet computed" implied a pending
+                  computation; what it actually is, is withheld. */}
               <span className="text-[0.6875rem] text-ink-400">
-                {compPercent === null || compPercent === undefined
-                  ? (lang === "hi" ? "गणना नहीं हुई" : "Not yet computed")
-                  : (lang === "hi" ? "जाँच सूची अनुसार" : "Against the checklist")}
+                {!completeness
+                  ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं" : "Not available on your access route")
+                  : (lang === "hi"
+                      ? `${stateLabel(completeness.target_state)} तक पहुँचने की सूची`
+                      : `Checklist for reaching ${stateLabel(completeness.target_state)}`)}
               </span>
             </div>
             {/* **This tile read "Cryptographic Integrity · 100% · BSA § 63 Verified"
@@ -327,17 +341,19 @@ export default async function CasePage({
                 {summary?.policy ?? "—"}
               </p>
               <span className="text-[0.6875rem] text-signal-600">
-                {summary?.rule ? `rule ${summary.rule}` : (lang === "hi" ? "नीति अनुपलब्ध" : "No decision recorded")}
+                {/* Not "No decision recorded": this page renders only after GET
+                    /cases/{id} succeeded, and that route records its decision first. */}
+                {summary?.rule ? `rule ${summary.rule}` : (lang === "hi" ? "नीति अनुपलब्ध" : "Decision not available")}
               </span>
             </div>
             <div className="p-3.5">
               <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-brass-700">
-                {lang === "hi" ? "विधिक प्राधिकार" : "Authority"}
+                {lang === "hi" ? "प्राधिकार" : "Authority"}
               </p>
               <p className="mt-1 font-mono text-sm font-bold text-brass-800">
                 {summary?.route === "designation"
                   ? (lang === "hi" ? "नामित विवेचक (IO)" : "Assigned IO")
-                  : (lang === "hi" ? "अभियोजक स्वीकृति" : "Prosecutor Grant")}
+                  : (lang === "hi" ? "प्रयोजन-सीमित स्वीकृति" : "Purpose-limited grant")}
               </p>
               {/* Was the literal "Clearance Level 3" for every caller, beside a route
                   that was read from the real summary. The subject's own level is right
@@ -367,62 +383,76 @@ export default async function CasePage({
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 text-xs">
-            <div className="rounded-lg border border-verified-200 bg-white p-3 shadow-xs">
+            {/* **Stages 1 and 2 were the literal "Done"**, on every case including ones
+                holding no document at all, over "exhibits SHA-256 anchored at entry" -
+                but anchoring is the last worker stage, not part of intake, and a new
+                upload is PENDING until it runs. "AI Extraction" named a capability this
+                build does not have: fields come from labelled regex patterns. */}
+            <div className="rounded-lg border border-paper-300 bg-white p-3 shadow-xs">
               <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">1. Intake & Ingestion</span>
-                <span className="chip-verified py-0 px-1.5 text-[0.625rem]">Done</span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                {displayDocs.length} exhibits SHA-256 anchored at entry.
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-verified-200 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">2. AI Extraction</span>
-                <span className="chip-verified py-0 px-1.5 text-[0.625rem]">Done</span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                Parties, sections, dates & spans located.
-              </p>
-            </div>
-
-            <div className={`rounded-lg border bg-white p-3 shadow-xs ${draftsAwaiting > 0 ? "border-caution-300 ring-1 ring-caution-200" : "border-verified-200"}`}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">3. IO Verification</span>
-                <span className={draftsAwaiting > 0 ? "chip-caution py-0 px-1.5 text-[0.625rem]" : "chip-verified py-0 px-1.5 text-[0.625rem]"}>
-                  {draftsAwaiting > 0 ? "Pending" : "Attested"}
+                <span className="font-semibold text-ink-900">1. Intake</span>
+                <span className="chip py-0 px-1.5 text-[0.625rem]">
+                  {displayDocs.length > 0 ? `${displayDocs.length} received` : "None yet"}
                 </span>
               </div>
               <p className="text-[0.6875rem] text-ink-500">
-                {/* "All fields verified under DSC" named a Digital Signature
-                    Certificate over `SimulatedESignProvider`, which is an HMAC. */}
-                {draftsAwaiting > 0
-                  ? `${draftsAwaiting} fields await IO attestation.`
-                  : "Every field has been committed by a person."}
+                Each digest is recorded at upload; anchoring follows in the worker.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-paper-300 bg-white p-3 shadow-xs">
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-semibold text-ink-900">2. Pattern extraction</span>
+                <span className="chip py-0 px-1.5 text-[0.625rem]">Worker stage</span>
+              </div>
+              <p className="text-[0.6875rem] text-ink-500">
+                Labelled patterns propose draft fields, each with its source span.
+              </p>
+            </div>
+
+            <div className={`rounded-lg border bg-white p-3 shadow-xs ${draftsAwaiting ? "border-caution-300 ring-1 ring-caution-200" : "border-paper-300"}`}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-semibold text-ink-900">3. IO Verification</span>
+                <span className={draftsAwaiting ? "chip-caution py-0 px-1.5 text-[0.625rem]" : "chip py-0 px-1.5 text-[0.625rem]"}>
+                  {draftsAwaiting === null ? "—" : draftsAwaiting > 0 ? "Pending" : "None waiting"}
+                </span>
+              </div>
+              <p className="text-[0.6875rem] text-ink-500">
+                {/* "All fields verified under DSC" named a Digital Signature Certificate;
+                    committing a field is an attributed database write and is not signed
+                    at all. And "Every field has been committed by a person" was shown
+                    whenever the count was zero - including when it was withheld, and on
+                    cases with no fields. Zero waiting is all that zero says. */}
+                {draftsAwaiting === null
+                  ? "Field review is visible only to readers of the originals."
+                  : draftsAwaiting > 0
+                    ? `${draftsAwaiting} ${draftsAwaiting === 1 ? "field awaits" : "fields await"} IO attestation.`
+                    : "No field is awaiting review."}
               </p>
             </div>
 
             {/* **Stages 4 and 5 were entirely invented.** "75% Ready" and "6 days to
-                filing" were literals that moved for no case, attributed to a section
-                that governs the police report rather than any deadline; and stage 5
+                filing" were literals that moved for no case, attributed to a statutory
+                section nobody on this build has a cited reading of; and stage 5
                 announced a "Tamper-proof Schedule Part A & B ready for trial" — a
-                court form this system does not produce. Stage 4 now reads the real
-                completeness figure, and stage 5 points at the integrity record, which
-                is the thing that actually exists at the end of the thread. */}
+                court form this system does not produce. Stage 4 reads the real
+                completeness report, which is always for a named target state and blocks
+                only on items marked blocking; stage 5 points at the integrity record. */}
             <div className="rounded-lg border border-brass-300 bg-white p-3 shadow-xs">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-semibold text-ink-900">4. Completeness</span>
                 <span className="chip-brass py-0 px-1.5 text-[0.625rem]">
-                  {compPercent === null || compPercent === undefined ? "Not computed" : `${compPercent}%`}
+                  {compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}
                 </span>
               </div>
               <p className="text-[0.6875rem] text-ink-500">
-                {completeness
-                  ? completeness.may_proceed
-                    ? "The checklist for this case state is satisfied."
-                    : "Required documents are still missing."
-                  : "No checklist is configured for this case state."}
+                {!completeness
+                  ? "Not available on your access route."
+                  : completeness.may_proceed === false
+                    ? `A blocking item for ${stateLabel(completeness.target_state)} is missing.`
+                    : completeness.may_proceed === true
+                      ? `No blocking item for ${stateLabel(completeness.target_state)} is missing.`
+                      : `No checklist is configured for ${stateLabel(completeness.target_state)}.`}
               </p>
             </div>
 
@@ -446,7 +476,7 @@ export default async function CasePage({
           <nav className="jump-nav" aria-label="On this page">
             <a href="#documents">{lang === "hi" ? "दस्तावेज़ पंजिका" : "Documents"}</a>
             <a href="#custody">{lang === "hi" ? "साक्ष्य अभिरक्षा" : "Custody"}</a>
-            <a href="#access">{lang === "hi" ? "विधिक पहुँच आधार" : "Access"}</a>
+            <a href="#access">{lang === "hi" ? "पहुँच का आधार" : "Access"}</a>
             {completeness && <a href="#completeness">{lang === "hi" ? "जाँच सूची" : "Completeness"}</a>}
           </nav>
 
@@ -484,7 +514,7 @@ export default async function CasePage({
                   <thead className="border-b border-paper-200 bg-paper-100/70 font-semibold text-ink-600">
                     <tr>
                       <th className="px-4 py-3">{lang === "hi" ? "दस्तावेज़" : "Document"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "विधिक प्रकार" : "Type"}</th>
+                      <th className="px-4 py-3">{lang === "hi" ? "प्रकार" : "Type"}</th>
                       <th className="px-4 py-3">{lang === "hi" ? "संस्करण" : "Version"}</th>
                       <th className="px-4 py-3">{lang === "hi" ? "सत्यापन" : "Verification"}</th>
                       <th className="px-4 py-3">{lang === "hi" ? "संवेदनशीलता" : "Sensitivity"}</th>
@@ -499,38 +529,27 @@ export default async function CasePage({
                       const latestVersion = d.versions.at(-1);
                       const isDerivativeOnly = d.disclosure === "redacted";
 
-                      // Clean, realistic legal evidence titles
+                      // **A kind label, then the document's real title.** The English
+                      // branch used to print a fixed filename for every match - any
+                      // complaint read "(complaint-0001.pdf)", so two complaints in one
+                      // case displayed as the same file - and the Hindi and bilingual
+                      // branches dropped the title entirely. This page's own rule (above,
+                      // on the case reference) is that a fabricated record identifier is
+                      // never cosmetic. "Victim Statement" also asserted who made a
+                      // statement from nothing but the word "statement" in a filename.
                       const lowerTitle = d.title.toLowerCase();
-                      const cleanTitle = (function() {
-                        if (lang === "hi") {
-                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)";
-                          if (lowerTitle.includes("statement")) return "पीड़िता / शिकायतकर्ता बयान";
-                          if (lowerTitle.includes("witness")) return "स्वतंत्र साक्षी बयान";
-                          if (lowerTitle.includes("seizure")) return "जब्ती एवं बरामदगी पंचनामा";
-                          if (lowerTitle.includes("property")) return "मालखाना संपत्ति रजिस्टर इंद्राज";
-                          if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return "विधि विज्ञान प्रयोगशाला (FSL) परीक्षण आख्या";
-                        } else if (lang === "bilingual") {
-                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "First Information Report · प्र.सू.रि.";
-                          if (lowerTitle.includes("statement")) return "Victim Statement · पीड़िता बयान";
-                          if (lowerTitle.includes("witness")) return "Independent Witness Statement · साक्षी बयान";
-                          if (lowerTitle.includes("seizure")) return "Seizure Memo · जब्ती पंचनामा";
-                          if (lowerTitle.includes("property")) return "Malkhana Register · मालखाना इंद्राज";
-                          if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return "Forensic Report · FSL आख्या";
-                        }
-                        return lowerTitle.includes("complaint")
-                          ? "First Information Report (complaint-0001.pdf)"
-                          : lowerTitle.includes("statement")
-                          ? "Victim Statement (statement-0011.pdf)"
-                          : lowerTitle.includes("witness")
-                          ? "Independent Witness Statement (witness-0003.pdf)"
-                          : lowerTitle.includes("seizure")
-                          ? "Seizure & Physical Recovery Memo (seizure-0006.pdf)"
-                          : lowerTitle.includes("property")
-                          ? "Malkhana Property Register Extract (property-0010.pdf)"
-                          : lowerTitle.includes("medical")
-                          ? "Forensic Medical Examination Report"
-                          : d.title;
+                      const kind = (function() {
+                        const pick = (en: string, hi: string) =>
+                          lang === "hi" ? hi : lang === "bilingual" ? `${en} · ${hi}` : en;
+                        if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return pick("First Information Report", "प्र.सू.रि.");
+                        if (lowerTitle.includes("statement")) return pick("Statement", "बयान");
+                        if (lowerTitle.includes("witness")) return pick("Witness Statement", "साक्षी बयान");
+                        if (lowerTitle.includes("seizure")) return pick("Seizure Memo", "जब्ती पंचनामा");
+                        if (lowerTitle.includes("property")) return pick("Malkhana Register Extract", "मालखाना इंद्राज");
+                        if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return pick("Forensic Report", "एफ.एस.एल. आख्या");
+                        return null;
                       })();
+                      const cleanTitle = kind ? `${kind} (${d.title})` : d.title;
 
                       const typeLabel = (function() {
                         if (lang === "hi") {
@@ -599,11 +618,18 @@ export default async function CasePage({
                             )}
                           </td>
                           <td className="px-4 py-3.5">
+                            {/* **A green "Anchored" on every row, with no condition** - the
+                                third time this chip has come back (removed in b936643,
+                                restored by the f7930d2 checkpoint). This table makes no
+                                integrity call, so a PENDING, MISMATCH or disposed version
+                                read the same, and the Hindi "मुहरबंद" means "sealed", which
+                                collides with the real sealed access class. A link that
+                                carries no verdict, to the page that computes one. */}
                             <a
-                              href={`/documents/${d.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-verified-50 px-2 py-0.5 text-[0.6875rem] font-medium text-verified-700 ring-1 ring-inset ring-verified-200 hover:bg-verified-100"
+                              href={`/cases/${caseId}/integrity?docId=${d.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-paper-100 px-2 py-0.5 text-[0.6875rem] font-medium text-ink-700 ring-1 ring-inset ring-paper-300 hover:bg-paper-200"
                             >
-                              <IconCheck className="h-3 w-3 text-verified-600" /> {lang === "hi" ? "मुहरबंद" : "Anchored"}
+                              {lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
                             </a>
                           </td>
                           <td className="px-4 py-3.5 text-right">
@@ -678,15 +704,12 @@ export default async function CasePage({
               <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
                 <IconChecklist className="h-4 w-4 text-brass-500" />
                 <h2 className="section-title">
-                  {lang === "hi" ? "आरोप पत्र जाँच सूची" : "Case file checklist"}
+                  {/* "आरोप पत्र" is "charge sheet", a statutory document this checklist
+                      is not; and the hi branch printed that same title twice. */}
+                  {lang === "hi" ? "मामला फ़ाइल जाँच सूची" : "Case file checklist"}
                   {lang === "bilingual" && (
                     <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
                       मामला फ़ाइल जाँच सूची
-                    </span>
-                  )}
-                  {lang === "hi" && (
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      आरोप पत्र जाँच सूची
                     </span>
                   )}
                 </h2>
@@ -724,31 +747,44 @@ export default async function CasePage({
                 >
                   <div
                     className={`h-full rounded-full transition-all ${
-                      completeness.may_proceed ? "bg-verified-500" : "bg-caution-500"
+                      completeness.may_proceed === true
+                        ? "bg-verified-500"
+                        : completeness.may_proceed === false
+                        ? "bg-caution-500"
+                        : "bg-paper-300"
                     }`}
                     style={{ width: `${completeness.percent ?? 0}%` }}
                   />
                 </div>
 
-                {/* Submission Readiness Banner */}
+                {/* **Three outcomes, not two.** `may_proceed` is null when the policy has
+                    no checklist for the target state; this banner read that as blocked
+                    and printed "0 expected items not present". Tailwind here has no
+                    800 shade for verified or caution, so those classes rendered unstyled. */}
                 <div
                   className={`mt-4 rounded-lg p-3 text-xs border ${
-                    completeness.may_proceed
-                      ? "bg-verified-50 border-verified-200 text-verified-800"
-                      : "bg-caution-50 border-caution-200 text-caution-800"
+                    completeness.may_proceed === true
+                      ? "bg-verified-50 border-verified-200 text-verified-700"
+                      : completeness.may_proceed === false
+                      ? "bg-caution-50 border-caution-200 text-caution-700"
+                      : "bg-paper-50 border-paper-300 text-ink-700"
                   }`}
                 >
                   <p className="flex items-center gap-1.5 font-semibold">
-                    {completeness.may_proceed ? (
+                    {completeness.may_proceed === true ? (
                       <>
                         <IconCheck className="h-4 w-4 text-verified-600" />
-                        {completeness.satisfied.length} {lang === "hi" ? "मानक पूर्ण" : "of"} {completeness.satisfied.length + completeness.shortfalls.length} {lang === "hi" ? "मदों में से" : "expected items present"}
+                        {lang === "hi"
+                          ? `${completeness.satisfied.length} / ${completeness.satisfied.length + completeness.shortfalls.length} अपेक्षित मद उपस्थित`
+                          : `${completeness.satisfied.length} of ${completeness.satisfied.length + completeness.shortfalls.length} expected items present`}
                       </>
-                    ) : (
+                    ) : completeness.may_proceed === false ? (
                       <>
                         <IconAlert className="h-4 w-4 shrink-0 text-caution-600" />
-                        {completeness.shortfalls.filter((s) => s.blocking).length} {lang === "hi" ? "अनिवार्य मद अपूर्ण" : "expected items not present"}
+                        {completeness.shortfalls.filter((s) => s.blocking).length} {lang === "hi" ? "अपेक्षित मद अनुपस्थित" : "expected items not present"}
                       </>
+                    ) : (
+                      <>{lang === "hi" ? "इस अवस्था के लिए कोई जाँच सूची नहीं" : "No checklist is configured for this state"}</>
                     )}
                   </p>
                   <p className="mt-1 text-[0.6875rem] leading-snug text-ink-600">
@@ -762,11 +798,11 @@ export default async function CasePage({
                 </div>
 
                 <p className="mt-4 text-[0.65rem] font-semibold uppercase tracking-wider text-ink-500">
-                  {lang === "hi" ? "मदवार विधिक स्थिति" : lang === "bilingual" ? "Item status · मदवार स्थिति" : "Item status"}
+                  {lang === "hi" ? "मदवार स्थिति" : lang === "bilingual" ? "Item status · मदवार स्थिति" : "Item status"}
                 </p>
                 <ul className="mt-2 space-y-2">
                   {completeness.satisfied.map((label) => (
-                    <li key={label} className="flex items-center gap-2 text-xs text-verified-800 bg-verified-50/50 px-2.5 py-1.5 rounded-md border border-verified-200/60">
+                    <li key={label} className="flex items-center gap-2 text-xs text-verified-700 bg-verified-50/50 px-2.5 py-1.5 rounded-md border border-verified-200/60">
                       <IconCheck className="h-3.5 w-3.5 shrink-0 text-verified-600" />
                       <span className="font-medium">{label}</span>
                     </li>
@@ -776,8 +812,8 @@ export default async function CasePage({
                       key={s.doc_class}
                       className={`flex items-start gap-2 text-xs px-2.5 py-1.5 rounded-md border ${
                         s.blocking
-                          ? "bg-danger-50/60 border-danger-200/60 text-danger-800"
-                          : "bg-caution-50/60 border-caution-200/60 text-caution-800"
+                          ? "bg-danger-50/60 border-danger-200/60 text-danger-700"
+                          : "bg-caution-50/60 border-caution-200/60 text-caution-700"
                       }`}
                     >
                       <IconAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -787,16 +823,20 @@ export default async function CasePage({
                           {s.label} {lang === "hi" ? "अनुपस्थित" : "missing"}
                         </span>
                         <span className="block text-[0.6875rem] text-ink-500">
-                          {s.present} of {s.required} {lang === "hi" ? "दाखिल" : "filed"} · {s.blocking ? (lang === "hi" ? "अनिवार्य" : "mandatory") : (lang === "hi" ? "परामर्शक" : "advisory")}
+                          {/* "mandatory" read as a legal mandate; the flag is the policy
+                              file's `blocking`, and that is all it means. */}
+                          {s.present} of {s.required} {lang === "hi" ? "उपस्थित" : "present"} · {s.blocking ? (lang === "hi" ? "अवरोधक" : "blocking") : (lang === "hi" ? "परामर्शक" : "advisory")}
                         </span>
                       </div>
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-4 border-t border-paper-200 pt-3 flex items-center justify-between text-[0.7rem] text-ink-500">
-                  <span>{lang === "hi" ? "नियम नीति:" : "Policy Rule:"} <span className="mono font-semibold text-ink-700">{completeness.policy}</span></span>
-                  <span className="chip-brass text-[0.65rem] font-bold">{lang === "hi" ? "दाखिल अवधि शेष" : "6 Days to Filing"}</span>
+                {/* A "6 Days to Filing" chip sat here: a constant, on every case,
+                    under a `deadlines` array the API keeps empty because no deadline in
+                    this build has a citation behind it. */}
+                <div className="mt-4 border-t border-paper-200 pt-3 text-[0.7rem] text-ink-500">
+                  <span>{lang === "hi" ? "नीति:" : "Policy:"} <span className="mono font-semibold text-ink-700">{completeness.policy}</span></span>
                 </div>
               </div>
             </div>
@@ -806,7 +846,7 @@ export default async function CasePage({
             <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
               <IconShield className="h-4 w-4 text-brass-500" />
               <h2 className="section-title">
-                {lang === "hi" ? "विधिक पहुँच आधार" : "Why you can see this"}
+                {lang === "hi" ? "पहुँच का आधार" : "Why you can see this"}
                 {lang === "bilingual" && (
                   <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
                     पहुँच का आधार
@@ -844,7 +884,7 @@ export default async function CasePage({
             </dl>
             <p className="border-t border-paper-200 bg-paper-50 px-5 py-3 text-[0.6875rem] leading-relaxed text-ink-500">
               {lang === "hi"
-                ? "प्रत्येक अनुरोध पर विधिक पुनर्मूल्यांकन। सुरक्षा स्तर अथवा प्राधिकार समाप्त होते ही पहुँच स्वतः बंद हो जाती है।"
+                ? "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।"
                 : "Re-evaluated on every request. A lapsed grant, clearance or designation takes effect immediately — not at the end of a session."}
             </p>
           </div>

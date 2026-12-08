@@ -42,20 +42,42 @@ export default {
           200: "#F1F5F9",
           300: "#E2E8F0",
           400: "#CBD5E1",
+          // 600 was used (DashboardView) and never defined, so it rendered nothing.
+          600: "#94A3B8",
         },
+        // **Every shade the app's classes name is defined.** Tailwind emits no CSS for
+        // a class whose shade is missing, silently: 33 uses (text-verified-800,
+        // ring-caution-200, brass-900 ...) rendered as no colour at all, so banners
+        // and borders lost their meaning without any build error. 200-400 are
+        // interpolated between 100 and 500; 800-900 continue past 700.
         brass: {
           50: "#FFFBEB",
           100: "#FEF3C7",
+          200: "#FDE68A",
           300: "#F59E0B",
           400: "#D97706",
           500: "#B45309",
           600: "#92400E",
           700: "#78350F",
+          800: "#5C2A0C",
+          900: "#451A03",
         },
-        verified: { 50: "#ECF7F2", 100: "#CFEBDF", 500: "#1F8A63", 600: "#15724F", 700: "#0F5B3F" },
-        caution: { 50: "#FDF6E8", 100: "#F8E6BE", 500: "#C07A12", 600: "#9A5F0B", 700: "#744608" },
-        danger: { 50: "#FCEFED", 100: "#F6D3CE", 500: "#C2412F", 600: "#A33322", 700: "#7E2517" },
-        signal: { 50: "#EEF1FD", 100: "#D7DEFA", 500: "#4459D6", 600: "#3346B8", 700: "#263591" },
+        verified: {
+          50: "#ECF7F2", 100: "#CFEBDF", 200: "#A6DAC4", 300: "#73C2A0", 400: "#3FA67E",
+          500: "#1F8A63", 600: "#15724F", 700: "#0F5B3F", 800: "#0A4630", 900: "#063322",
+        },
+        caution: {
+          50: "#FDF6E8", 100: "#F8E6BE", 200: "#F1D08C", 300: "#E5B055", 400: "#D2942E",
+          500: "#C07A12", 600: "#9A5F0B", 700: "#744608", 800: "#593505", 900: "#3F2503",
+        },
+        danger: {
+          50: "#FCEFED", 100: "#F6D3CE", 200: "#EDB0A7", 300: "#E0877A", 400: "#D2604F",
+          500: "#C2412F", 600: "#A33322", 700: "#7E2517", 800: "#621C11", 900: "#46130B",
+        },
+        signal: {
+          50: "#EEF1FD", 100: "#D7DEFA", 200: "#B6C2F5", 300: "#8D9EEC", 400: "#677BE2",
+          500: "#4459D6", 600: "#3346B8", 700: "#263591", 800: "#1C2870", 900: "#141C50",
+        },
       },
       fontFamily: {
         sans: [

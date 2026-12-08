@@ -35,7 +35,7 @@ export async function GET(
       detail = "";
     }
     const reason = detail.startsWith("not_exportable:DISPOSED")
-      ? "This version was lawfully disposed. Its bytes are not retained, so there is nothing to export. The anchor and the disposal record remain."
+      ? "This version was disposed. Its bytes are not retained, so there is nothing to export. The anchor and the disposal record remain."
       : detail.startsWith("not_exportable:MISMATCH") || detail === "integrity_mismatch"
       ? "This document does not match its anchored digest and was NOT exported. An altered document is never handed over as evidence."
       : detail.startsWith("not_exportable:PENDING")

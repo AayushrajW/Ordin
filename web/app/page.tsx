@@ -36,17 +36,23 @@ const PROMISES = [
   {
     icon: <IconShield className="h-4 w-4" />,
     title: "Authorization inside every query",
-    body: "Seven dimensions, evaluated in the database. A case you may not open is not in the list, the count, the search or the autocomplete.",
+    // "Seven dimensions, evaluated in the database" - purpose is the seventh, and no
+    // predicate reads it: a grant admits on being unexpired, unrevoked and not
+    // self-issued. Its purpose is stored and shown, not tested.
+    body: "Designation, organization, jurisdiction, clearance, seal and grant expiry are evaluated in the database; a grant's purpose is recorded and shown, not tested. A case you may not open is not in the list, the count, the search or the autocomplete.",
   },
   {
     icon: <IconRedact className="h-4 w-4" />,
     title: "Redaction that destroys, not covers",
-    body: "Every mention of a protected identity is found and burned out of the page — including the ones in the narrative.",
+    // An absolute detection claim the detector disclaims (domain/pii.py, AR-6):
+    // there is no entity recognition, so a name nobody recorded is not found.
+    body: "Every recorded party and labelled value, and any phone, ID or e-mail pattern, is found wherever it appears — including the narrative — and burned out of the page. A name nobody recorded is not found.",
   },
   {
     icon: <IconChain className="h-4 w-4" />,
     title: "A hash-chained record of custody",
-    body: "Every commit, upload and view is an append-only audit row that commits to the one before it.",
+    // "Every view" was false: the OCR-text and field reads write no row.
+    body: "Uploads, rendered page views, field commits, exports, redactions and case changes each append an audit row that commits to the one before it.",
   },
   {
     // Was "Statutory Admissibility (BSA § 63)" over "anchored to a cryptographic
@@ -56,7 +62,7 @@ const PROMISES = [
     // does not exist. The five states below are the thing that is actually built.
     icon: <IconEye className="h-4 w-4" />,
     title: "Verification returns a state, not a tick",
-    body: "VERIFIED, MISMATCH, PENDING, DISPOSED_ANCHOR_ONLY or UNAVAILABLE — because a lawfully disposed document is not a tampered one, and one awaiting its anchor is not missing.",
+    body: "VERIFIED, MISMATCH, PENDING, DISPOSED_ANCHOR_ONLY or UNAVAILABLE — because a disposed document is not a tampered one, and one awaiting its anchor is not missing.",
   },
 ];
 
@@ -72,7 +78,11 @@ export default async function Home() {
   const isHi = lang === "hi";
   const isBi = lang === "bilingual";
 
-  const cases = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
+  // **null is a failure, [] is an answer.** `get` returns null on any error, and
+  // this used to coalesce it to [] - so an unreachable API told the user they held
+  // no designation and no grant.
+  const fetchedCases = await get<CaseRecord[]>("/cases?limit=50");
+  const cases = fetchedCases ?? [];
   const counted = await get<{ count: number }>("/cases/count");
   const summaries = await Promise.all(cases.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`)));
   const completenessList = await Promise.all(cases.map((c) => get<Completeness>(`/cases/${c.id}/completeness`)));
@@ -85,6 +95,9 @@ export default async function Home() {
   const activities = primaryCase ? ((await get<Activity[]>(`/cases/${primaryCase.id}/activity`)) ?? []) : [];
 
   const documents = summaries.reduce((n, s) => n + (s?.documents ?? 0), 0);
+  // The banner sums drafts across every case; its button opens a case that has some,
+  // not the hard-picked primary case, which may have none.
+  const draftCase = cases[summaries.findIndex((s) => (s?.drafts_awaiting ?? 0) > 0)] ?? primaryCase;
   const drafts = summaries.reduce((n, s) => n + (s?.drafts_awaiting ?? 0), 0);
   const originalReader = summaries.some((s) => s?.disclosure === "original");
 
@@ -157,12 +170,12 @@ export default async function Home() {
             </span>
             <div>
               <p className="text-sm font-semibold text-ink-900">
-                {isHi ? "सक्रिय क्षेत्राधिकार एवं विधिक अन्वेषण पंजिका" : "Operational Jurisdiction & Case Files"}
+                {isHi ? "सक्रिय क्षेत्राधिकार एवं अन्वेषण पंजिका" : "Operational Jurisdiction & Case Files"}
               </p>
               <p className="text-xs text-ink-600">
                 {isHi
-                  ? `अधिकारी ${subject.display_name} (${subject.title}) · सुरक्षा स्तर ${subject.clearance_level} के अंतर्गत अधिकृत मुक़दमे।`
-                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. Every action appends a hash-chained audit row.`}
+                  ? `अधिकारी ${subject.display_name} (${subject.title}) · सुरक्षा स्तर ${subject.clearance_level}। अपलोड, पृष्ठ-दृश्य, क्षेत्र-पुष्टि, निर्यात, विलोपन एवं मामले के परिवर्तन हैश-शृंखलित ऑडिट पंक्ति जोड़ते हैं।`
+                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. Uploads, page views, field commits, exports, redactions and case changes each append a hash-chained audit row.`}
               </p>
             </div>
           </div>
@@ -185,18 +198,22 @@ export default async function Home() {
           <Stat
             label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
             value={counted?.count ?? cases.length}
-            hint={isHi ? "विवेचनाधीन सक्रिय मुक़दमे" : "Dockets evaluated inside SQL query"}
+            hint={isHi ? "SQL क्वेरी के भीतर मूल्यांकित मुक़दमे" : "Dockets evaluated inside SQL query"}
           />
           <Stat
             label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
             value={documents}
-            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Original exhibits & derivatives") : (isHi ? "केवल विधिक विलोपित प्रतियाँ" : "Redacted derivatives only")}
+            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Original exhibits & derivatives") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
           />
           <Stat
             label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
             value={originalReader ? drafts : "—"}
             tone={drafts ? "caution" : "ink"}
-            hint={originalReader ? (isHi ? "विवेचक द्वारा भौतिक सत्यापन अनिवार्य" : "Machine-extracted fields awaiting IO attestation") : "Not disclosed to grantee"}
+            hint={
+              originalReader
+                ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, विवेचक की पुष्टि की प्रतीक्षा में" : "Machine-extracted fields awaiting IO attestation")
+                : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed to grantee")
+            }
           />
           <a href="/sentinel" className="surface group block px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
             <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Security posture · सुरक्षा स्थिति" : "Security posture"}</p>
@@ -205,7 +222,7 @@ export default async function Home() {
             </p>
             {isBi && <p lang="hi" className="hi mt-0.5 text-xs text-ink-500">प्रहरी सुरक्षा तंत्र</p>}
             <p className="mt-2 text-xs text-ink-500">
-              {isHi ? "सभी विधिक एवं सुरक्षा मानकों का सीधा परीक्षण" : "Every security claim, tested live against system"}
+              {isHi ? "प्रत्येक सुरक्षा दावे का चालू प्रणाली पर सीधा परीक्षण" : "Every security claim, tested live against system"}
               <IconArrowRight className="ml-1 inline h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>
@@ -220,11 +237,15 @@ export default async function Home() {
             <div className="mt-2 flex items-center justify-between gap-4">
               <p className="text-xs font-medium text-ink-800 flex items-center gap-2">
                 <span className="dot bg-caution-500" />
-                {drafts} {drafts === 1 ? "extracted field awaits" : "extracted fields await"} IO digital signature verification under DSC.
+                {/* Was "awaits IO digital signature verification under DSC". No field
+                    is ever signed: committing one is an attributed status update. */}
+                {isHi
+                  ? `${drafts} निकाले गए क्षेत्र विवेचक की पुष्टि की प्रतीक्षा में हैं।`
+                  : `${drafts} ${drafts === 1 ? "extracted field awaits" : "extracted fields await"} a named person's review before it is marked verified.`}
               </p>
-              {primaryCase && (
+              {draftCase && (
                 <a
-                  href={`/cases/${primaryCase.id}`}
+                  href={`/cases/${draftCase.id}`}
                   className="btn-quiet py-1 px-3 text-xs font-semibold text-ink-900 hover:border-ink-400"
                 >
                   {isHi ? "सत्यापन करें" : "Review Fields"} <IconArrowRight className="h-3 w-3 ml-1" />
@@ -235,10 +256,14 @@ export default async function Home() {
         )}
 
         {/* Full-featured Dashboard View Component */}
-        {cases.length === 0 ? (
+        {fetchedCases === null ? (
+          <Empty title="The case list could not be loaded">
+            The API did not answer. This says nothing about what you may open.
+          </Empty>
+        ) : cases.length === 0 ? (
           <Empty title="No case is within your reach">
-            This identity holds neither a designation nor an unexpired, lawfully issued grant
-            with a current clearance.
+            This identity holds no designation or unexpired grant that the current policy
+            admits.
           </Empty>
         ) : (
           <DashboardView
@@ -247,12 +272,13 @@ export default async function Home() {
             completenessList={completenessList}
             documentsList={documentsList}
             activities={activities}
+            activityCaseRef={primaryCase?.reference ?? null}
             subject={subject}
             lang={lang}
           />
         )}
 
-        <TechnicalDetails summary="How this list is authorised">
+        <TechnicalDetails summary="How this list is authorised, and how its records are kept">
           <ul className="space-y-2">
             {PROMISES.map((p) => (
               <li key={p.title}>

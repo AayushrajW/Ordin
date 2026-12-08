@@ -22,15 +22,17 @@ export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
   refused: "Those credentials do not match an account.",
-  throttled: "Too many attempts from this address. Wait a minute and try again.",
+  // Not "from this address": logins reach the API through the web server, so the
+  // limiter sees one address for every browser.
+  throttled: "Too many sign-in attempts. Wait a minute and try again.",
   unreachable: "The server is not reachable. Nothing was sent.",
 };
 
 // **The sign-in page was the least honest screen in the build**, which is the worst
 // place for it: it is the first thing a judge reads and nothing on it had been
 // through a code path. "Direct interoperability with CCTNS & ICJS" and "Full
-// statutory compliance under the BNSS" were both untrue - invariant 11 runs the
-// demo with networking disabled, so there is no interoperability with anything -
+// statutory compliance under the BNSS" were both untrue - nothing in this build
+// calls an external system (invariant 11), so there is no interoperability with anything -
 // "admissible in high courts" claimed a judicial finding, "immutable" and
 // "tamper-proof" overstate a hash chain that detects alteration rather than
 // preventing it, "Military-grade" is marketing, "zero plaintext exposure" is false
@@ -40,17 +42,23 @@ const ASSURANCES = [
   {
     icon: <IconShield className="h-4 w-4" />,
     title: "Access decided per request",
-    body: "Post, organization, jurisdiction, case designation, clearance, purpose and grant expiry are re-checked on every request — and applied inside the query, not after it.",
+    // Purpose is recorded on a grant and shown, but no predicate reads it. And a
+    // single-document route decides per request in Python after finding the row's
+    // case, rather than inside the query; its 404 is uniform, so nothing leaks.
+    body: "Post, organization, jurisdiction, case designation, clearance and grant expiry are re-checked on every request — inside the query for every list, count, search and export, and as a fresh decision for a single document. A grant's purpose is recorded, not tested.",
   },
   {
     icon: <IconLock className="h-4 w-4" />,
     title: "Argon2id passwords, AES-256-GCM blobs",
-    body: "Passwords are hashed with Argon2id and evidence blobs encrypted at rest with envelope encryption, using established libraries only.",
+    // Blobs are encrypted only when ORDIN_MASTER_KEY is set; without it they are
+    // written in plaintext (api/config.py), which is the development default.
+    body: "Passwords are hashed with Argon2id, and evidence blobs are encrypted at rest with envelope encryption when a master key is configured — using established libraries only.",
   },
   {
     icon: <IconChain className="h-4 w-4" />,
     title: "Append-only hash-chained audit",
-    body: "Every view, commit and upload appends a row that commits to the one before it. The application's database role holds no UPDATE or DELETE grant on it.",
+    // Not "every view": the OCR-text and field reads write no audit row.
+    body: "Every rendered page view, field commit and upload appends a row that commits to the one before it. The application's database role holds no UPDATE or DELETE grant on it.",
   },
   {
     icon: <IconEye className="h-4 w-4" />,
@@ -62,9 +70,9 @@ const ASSURANCES = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string; bootstrapped?: string }>;
+  searchParams: Promise<{ error?: string; created?: string }>;
 }) {
-  const { error, created, bootstrapped } = await searchParams;
+  const { error, created } = await searchParams;
 
   const subject = await currentSubject();
   if (subject) redirect("/");
@@ -109,7 +117,7 @@ export default async function LoginPage({
           </h1>
           {lang !== "en" && (
             <p lang="hi" className="hi mt-3 text-lg text-ink-300">
-              साक्ष्य अभिरक्षा शृंखला एवं मुक़दमा पंजिका।
+              मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।
             </p>
           )}
           <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
@@ -151,12 +159,7 @@ export default async function LoginPage({
             Sign in with the email address and password an administrator placed on your account.
           </p>
 
-          {bootstrapped && (
-            <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
-              Station Administrator account created. Sign in below with your credentials to open the police evidence vault and administration center.
-            </p>
-          )}
-          {created && !bootstrapped && (
+          {created && (
             <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
               Account created. An administrator has to place it before it can open
               anything — sign in now to check its status.
@@ -182,7 +185,7 @@ export default async function LoginPage({
                 name="email"
                 required
                 autoComplete="username"
-                placeholder="officer@ordin.gov.in"
+                placeholder="officer@vranaspur.police.invalid"
                 className="field w-full"
               />
             </label>

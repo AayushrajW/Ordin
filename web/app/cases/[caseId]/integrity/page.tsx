@@ -5,21 +5,27 @@
  * rendered "Government of India · Ministry of Home Affairs · State Police Department"
  * over a "Schedule: Part A & Part B [Under Section 63(4)(c) of the Bharatiya Sakshya
  * Adhiniyam, 2023]", declared itself court-admissible, named a real police station and
- * a real court ("Kotwali North / Varanasi Metro", "CJM Court, District Varanasi") while
- * the rest of this build uses fictional Vranaspur, carried a hardcoded "FIR No. 142/2026
- * · GD #88", and stamped the output with "eSign 3.0 / Digital Signature Certificate
- * (DSC)" — over `SimulatedESignProvider`, a soft HMAC.
+ * a real court ("Kotwali North / Varanasi Metro", "CJM Court, District Varanasi") where
+ * the seed uses fictional Vranaspur, carried a hardcoded "FIR No. 142/2026 · GD #88",
+ * and stamped the output with "eSign 3.0 / Digital Signature Certificate (DSC)" — over
+ * `SimulatedESignProvider`, a soft HMAC.
  *
  * Every one of those is something CLAUDE.md forbids by name: no fabricated compliance
- * claims or certifications in UI copy, standards are "aligned to" and never "certified",
- * never name a stand-in after the real thing, never guess section numbers, and the
- * product does not give legal advice. A system that prints a court-admissible
- * certificate is producing a document somebody could put in front of a court.
+ * claims or certifications in UI copy, never name a stand-in after the real thing,
+ * never guess a section number, and the product does not give legal advice.
  *
- * What is left is the part that was always real: the digests, the per-version integrity
- * verdicts this page already fetched from `/versions/{id}/integrity`, and the custody
- * trail. That is an integrity record. It makes no claim about admissibility, because
- * admissibility is a judgement a court makes and this is a report a person checks.
+ * What is left is the part that was always real: digests, the per-version verdicts of
+ * `GET /versions/{id}/integrity`, and the custody trail.
+ *
+ * **Three faults in the first rewrite, fixed here.** It dropped every document whose
+ * title began `crypt-` or `sentinel-` — a title is just the upload filename, so anyone
+ * could hide a document from its own integrity record, and the one Sentinel tampers
+ * with (INTEG-01, a MISMATCH) was among those hidden. It checked only the highest
+ * version of each document, which after a redaction is the derivative, so an altered
+ * original was never checked at all. And it counted a disposed document among those
+ * that "do not currently verify", which is the misreport invariant 5 exists to forbid.
+ * Every version the API returns is now checked and listed, and only the states that
+ * need someone's attention are counted as needing it.
  */
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -35,19 +41,29 @@ import {
   type CaseSummary,
   type DocumentRecord,
   type Integrity,
+  type Version,
 } from "../../../lib/api";
 import { type Language } from "../../../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-/** The five states of `verify()`, rendered as what they are. Never collapsed to a tick. */
-const VERDICT: Record<string, { label: string; tone: string }> = {
-  VERIFIED: { label: "Matches its anchored digest", tone: "text-verified-700" },
-  MISMATCH: { label: "DOES NOT match its anchored digest", tone: "text-danger-700" },
-  PENDING: { label: "Not yet anchored", tone: "text-signal-700" },
-  DISPOSED_ANCHOR_ONLY: { label: "Lawfully disposed; anchor retained", tone: "text-ink-600" },
-  UNAVAILABLE: { label: "Stored bytes could not be read", tone: "text-caution-700" },
+/** The five states of `verify()`, rendered as what they are. Never collapsed to a tick.
+ *
+ * DISPOSED_ANCHOR_ONLY says a disposal was *recorded*, not that it was lawful: a
+ * disposal here is one officer choosing a basis, which the system records and cannot
+ * judge. Lawfulness is the same kind of finding as admissibility. */
+const VERDICT: Record<Integrity["state"], { en: string; hi: string; tone: string }> = {
+  VERIFIED: { en: "Matches its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल खाता है", tone: "text-verified-700" },
+  MISMATCH: { en: "DOES NOT match its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल नहीं खाता", tone: "text-danger-700" },
+  PENDING: { en: "Not yet anchored", hi: "अभी एंकर नहीं हुआ", tone: "text-signal-700" },
+  DISPOSED_ANCHOR_ONLY: { en: "Disposed (disposal recorded); anchor retained", hi: "निपटान दर्ज; एंकर सुरक्षित", tone: "text-ink-600" },
+  UNAVAILABLE: { en: "Stored bytes could not be read", hi: "संग्रहीत बाइट पढ़े नहीं जा सके", tone: "text-caution-700" },
 };
+
+/** States that need a person to look. Disposal is a recorded outcome, not a fault. */
+const NEEDS_ATTENTION: ReadonlySet<string> = new Set(["MISMATCH", "UNAVAILABLE", "PENDING"]);
+
+type Checked = { version: Version; integrity: Integrity | null };
 
 export default async function IntegrityRecordPage({
   params,
@@ -75,24 +91,31 @@ export default async function IntegrityRecordPage({
 
   if (!record || !documents) notFound();
 
-  const operationalDocs = documents.filter(
-    (d) => !d.title.startsWith("crypt-") && !d.title.startsWith("sentinel-")
+  // Every document the API returned, and every version of each. The API has already
+  // applied disclosure: a grantee is given derivatives only, so this cannot reach an
+  // original they may not receive.
+  const selected = docId ? documents.filter((d) => d.id === docId) : documents;
+  const checked = await Promise.all(
+    selected.map(async (doc) => ({
+      doc,
+      versions: await Promise.all(
+        doc.versions.map(
+          async (version): Promise<Checked> => ({
+            version,
+            integrity: await get<Integrity>(`/versions/${version.id}/integrity`),
+          })
+        )
+      ),
+    }))
   );
-  const displayDocs = operationalDocs.length > 0 ? operationalDocs : documents;
 
-  const docIntegrity = await Promise.all(
-    displayDocs.map(async (doc) => {
-      const latest = doc.versions.at(-1);
-      if (!latest) return null;
-      const integ = await get<Integrity>(`/versions/${latest.id}/integrity`);
-      return { doc, version: latest, integrity: integ };
-    })
-  );
-
-  const items = docIntegrity.filter(Boolean) as NonNullable<(typeof docIntegrity)[number]>[];
-  const shown = docId ? items.filter((i) => i.doc.id === docId) : items;
+  const allVersions = checked.flatMap((c) => c.versions);
   const generatedAt = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
-  const unverified = shown.filter((i) => i.integrity?.state !== "VERIFIED").length;
+  // A missing verdict needs attention too: the check was not made, so nothing is known.
+  const attention = allVersions.filter(
+    (v) => !v.integrity || NEEDS_ATTENTION.has(v.integrity.state)
+  ).length;
+  const mismatches = allVersions.filter((v) => v.integrity?.state === "MISMATCH").length;
 
   return (
     <Shell subject={subject} returnTo={`/cases/${caseId}/integrity`} active="cases">
@@ -107,8 +130,8 @@ export default async function IntegrityRecordPage({
         meta={
           <p className="text-xs text-ink-600">
             {isHi
-              ? "प्रत्येक दस्तावेज़ का संग्रहीत डाइजेस्ट, अभी जाँचा गया।"
-              : "Each document's stored digest, checked at the moment this page was built."}
+              ? "आपको उपलब्ध प्रत्येक संस्करण, इस पृष्ठ के बनते समय जाँचा गया।"
+              : "Every version available to you, checked at the moment this page was built."}
           </p>
         }
         actions={
@@ -127,13 +150,13 @@ export default async function IntegrityRecordPage({
               {isHi ? "यह प्रमाणपत्र नहीं है।" : "This is not a certificate."}
             </strong>{" "}
             {isHi
-              ? "यह एक रिपोर्ट है: इस मामले में क्या रखा है और क्या वह अपने संग्रहीत डाइजेस्ट से मेल खाता है। यह स्वीकार्यता के बारे में कोई दावा नहीं करता।"
-              : "It is a report of what this case holds and whether each document still matches the digest recorded for it. It makes no claim about admissibility, compliance, or the weight any of it should carry — those are judgements for a court, not outputs of a system."}
+              ? "यह एक रिपोर्ट है: इस मामले में क्या रखा है और क्या प्रत्येक संस्करण अपने दर्ज डाइजेस्ट से मेल खाता है। यह स्वीकार्यता, अनुपालन या साक्ष्य के महत्व के बारे में कोई दावा नहीं करता।"
+              : "It is a report of what this case holds and whether each version still matches the digest recorded for it. It makes no claim about admissibility, compliance, or the weight any of it should carry — those are judgements for a court, not outputs of a system."}
           </p>
           <p className="mt-2">
             {isHi
-              ? "हस्ताक्षर SimulatedESignProvider द्वारा बनाए गए हैं — एक सॉफ़्ट HMAC, डिजिटल हस्ताक्षर प्रमाणपत्र नहीं।"
-              : "Signatures here are produced by SimulatedESignProvider, a soft HMAC — not a Digital Signature Certificate. The anchor store is a hash chain inside this system's own database, so it detects alteration after the fact; it does not prevent it, and it is not witnessed by anyone else."}
+              ? "हस्ताक्षर SimulatedESignProvider बनाता है — एक सॉफ़्ट HMAC, डिजिटल हस्ताक्षर प्रमाणपत्र नहीं। एंकर भंडार इसी प्रणाली के अपने डेटाबेस में एक हैश शृंखला है: यह बाद में हुए परिवर्तन का पता लगाता है, उसे रोकता नहीं, और कोई बाहरी साक्षी इसे नहीं देखता।"
+              : "Signatures are produced by SimulatedESignProvider, a soft HMAC binding each version's digest to its case, document and signer — not a Digital Signature Certificate. The anchor store is a hash chain inside this system's own database, so it detects alteration after the fact; it does not prevent it, and it is not witnessed by anyone else."}
           </p>
         </div>
 
@@ -143,63 +166,87 @@ export default async function IntegrityRecordPage({
               <IconShield className="h-4 w-4 text-brass-500" />
               {isHi ? "दस्तावेज़" : "Documents"}
               <span className="text-xs font-normal text-ink-500">
-                ({shown.length})
+                ({checked.length} · {allVersions.length} {isHi ? "संस्करण" : allVersions.length === 1 ? "version" : "versions"})
               </span>
             </h2>
             <p className="mono text-[0.6875rem] text-ink-500">{generatedAt}</p>
           </div>
 
-          {shown.length === 0 ? (
+          {checked.length === 0 ? (
             <p className="px-5 py-6 text-sm text-ink-500">
-              {isHi ? "इस मामले में कुछ नहीं है।" : "There is nothing in this case to report on."}
+              {docId
+                ? isHi
+                  ? "यह दस्तावेज़ इस मामले में आपको उपलब्ध नहीं है।"
+                  : "That document is not in this case, or is not available to you."
+                : isHi
+                  ? "इस मामले में आपको उपलब्ध कोई दस्तावेज़ नहीं है।"
+                  : "This case holds no document available to you."}
             </p>
           ) : (
             <ul className="divide-y divide-paper-200">
-              {shown.map(({ doc, version, integrity }) => {
-                const verdict = VERDICT[integrity?.state ?? ""] ?? {
-                  label: "No verdict was returned",
-                  tone: "text-caution-700",
-                };
-                return (
-                  <li key={doc.id} className="px-5 py-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-                        <IconDoc className="h-4 w-4 text-ink-400" />
-                        {doc.title}
-                        <span className="mono text-[0.6875rem] font-normal text-ink-500">
-                          v{version.version_no}
-                          {version.is_derivative ? " · redacted derivative" : ""}
-                        </span>
-                      </p>
-                      <p className={`text-xs font-semibold ${verdict.tone}`}>
-                        {integrity?.state === "VERIFIED" ? (
-                          <IconCheck className="mr-1 inline h-3.5 w-3.5" />
-                        ) : integrity?.state === "DISPOSED_ANCHOR_ONLY" ? (
-                          <IconLock className="mr-1 inline h-3.5 w-3.5" />
-                        ) : null}
-                        {verdict.label}
-                      </p>
-                    </div>
-                    <p className="mono mt-1.5 break-all text-[0.6875rem] text-ink-500">
-                      {version.sha256}
+              {checked.map(({ doc, versions }) => (
+                <li key={doc.id} className="px-5 py-4">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                    <IconDoc className="h-4 w-4 text-ink-400" />
+                    {doc.title}
+                  </p>
+                  {versions.length === 0 ? (
+                    <p className="mt-1.5 text-xs text-ink-500">
+                      {isHi ? "कोई संस्करण उपलब्ध नहीं।" : "No version available to you."}
                     </p>
-                    {integrity?.detail && (
-                      <p className="mt-1 text-[0.6875rem] text-ink-500">{integrity.detail}</p>
-                    )}
-                  </li>
-                );
-              })}
+                  ) : (
+                    <ul className="mt-2 space-y-2 border-l border-paper-200 pl-4">
+                      {versions.map(({ version, integrity }) => {
+                        const verdict = integrity ? VERDICT[integrity.state] : null;
+                        return (
+                          <li key={version.id}>
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                              <span className="mono text-[0.6875rem] text-ink-600">
+                                v{version.version_no}
+                                {version.is_derivative
+                                  ? isHi ? " · संपादित प्रति" : " · redacted derivative"
+                                  : isHi ? " · मूल" : " · original"}
+                              </span>
+                              <span className={`text-xs font-semibold ${verdict?.tone ?? "text-caution-700"}`}>
+                                {integrity?.state === "VERIFIED" ? (
+                                  <IconCheck className="mr-1 inline h-3.5 w-3.5" />
+                                ) : integrity?.state === "DISPOSED_ANCHOR_ONLY" ? (
+                                  <IconLock className="mr-1 inline h-3.5 w-3.5" />
+                                ) : null}
+                                {verdict
+                                  ? isHi ? verdict.hi : verdict.en
+                                  : isHi ? "जाँच का परिणाम नहीं मिला" : "No verdict was returned"}
+                              </span>
+                            </div>
+                            <p className="mono mt-1 break-all text-[0.6875rem] text-ink-500">
+                              {version.sha256}
+                            </p>
+                            {integrity?.detail && (
+                              <p className="mt-0.5 text-[0.6875rem] text-ink-500">{integrity.detail}</p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              ))}
             </ul>
           )}
 
-          {unverified > 0 && (
-            <p className="border-t border-paper-200 bg-caution-50 px-5 py-3 text-xs text-caution-800">
-              {unverified}{" "}
+          {attention > 0 && (
+            <p
+              className={`border-t border-paper-200 px-5 py-3 text-xs ${
+                mismatches > 0 ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-700"
+              }`}
+            >
               {isHi
-                ? "दस्तावेज़ अपने एंकर से मेल नहीं खाते या अभी एंकर नहीं हुए।"
-                : unverified === 1
-                  ? "document does not currently verify. Read its state above rather than treating this record as a clean bill."
-                  : "documents do not currently verify. Read their states above rather than treating this record as a clean bill."}
+                ? `${attention} संस्करण पर ध्यान आवश्यक है — ${mismatches} डाइजेस्ट से मेल नहीं खाते। ऊपर प्रत्येक की स्थिति देखें।`
+                : `${attention} ${attention === 1 ? "version needs" : "versions need"} attention` +
+                  (mismatches > 0
+                    ? ` — ${mismatches} ${mismatches === 1 ? "does" : "do"} not match the anchored digest.`
+                    : " — not yet anchored, or not readable; none mismatches.") +
+                  " Read each state above rather than treating this record as a clean bill."}
             </p>
           )}
         </div>
@@ -226,18 +273,20 @@ export default async function IntegrityRecordPage({
             </ol>
             <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.625rem] text-ink-500">
               {isHi
-                ? "केवल क्रियाएँ और पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।"
+                ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही एवं पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।"
                 : "Append-only hash chain. Actions and identifiers only — never document text."}
             </p>
           </div>
         )}
 
         <p className="px-1 text-[0.6875rem] leading-relaxed text-ink-500">
-          {isHi ? "द्वारा तैयार" : "Generated for"}{" "}
+          {/* "द्वारा तैयार" said "prepared by" - attributing authorship of a record the
+              system computed. "के लिए" is "for", which is what the English says. */}
+          {isHi ? "इनके लिए तैयार:" : "Generated for"}{" "}
           <span className="font-semibold text-ink-700">{subject.display_name}</span>
           {summary?.route === "grant"
             ? isHi
-              ? " — अनुदान के माध्यम से, केवल संपादित प्रतियाँ।"
+              ? " — अनुदान के माध्यम से, इसलिए केवल वे संस्करण जो इन्हें मिल सकते हैं।"
               : " — reaching this case by grant, so it lists only the versions they may receive."
             : "."}
         </p>

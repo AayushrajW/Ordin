@@ -2,8 +2,8 @@
  * User Settings & Preferences (विन्यास एवं वरीयताएँ)
  *
  * Lets officers, prosecutors and administrators choose their terminology language
- * (Hindi, English or bilingual), inspect their station profile, and read what the
- * cryptographic components of this build actually are.
+ * (Hindi, English or bilingual), see the identity they are signed in as, and read
+ * what the cryptographic components of this build actually are.
  *
  * **That last panel used to be a list of claims rather than a list of components.**
  * It reported a paired CDAC/NIC hardware token, an "Ordin Master HSM Key", quantum
@@ -43,7 +43,7 @@ export default async function SettingsPage({
         eyebrow={currentLang === "hi" ? "प्रणाली विन्यास" : currentLang === "bilingual" ? "System Configuration · विन्यास" : "System Configuration"}
         title="Settings & Preferences"
         hindi={currentLang !== "en" ? "विन्यास एवं वरीयताएँ" : undefined}
-        meta="Choose your terminology language, inspect your station profile, and read what this build's cryptographic components actually are."
+        meta="Choose your terminology language, see the identity you are signed in as, and read what this build's cryptographic components actually are."
         crumbs={[{ label: "Workspace", href: "/" }, { label: "Settings" }]}
       />
 
@@ -70,7 +70,7 @@ export default async function SettingsPage({
                     </h2>
                     {currentLang !== "en" && (
                       <p lang="hi" className="hi text-xs text-ink-500">
-                        विधिक शब्दावली एवं भाषा वरीयता
+                        शब्दावली एवं भाषा वरीयता
                       </p>
                     )}
                   </div>
@@ -139,10 +139,10 @@ export default async function SettingsPage({
                       />
                       <div>
                         <p className="text-sm font-semibold text-ink-900">
-                          हिन्दी (प्रामाणिक विधिक एवं पुलिस शब्दावली)
+                          हिन्दी (पुलिस एवं विवेचना शब्दावली)
                         </p>
                         <p className="text-xs text-ink-500">
-                          पुलिस एवं विवेचना कार्य में प्रयुक्त प्रामाणिक शब्दावली।
+                          पुलिस एवं विवेचना कार्य में प्रयुक्त शब्दावली। इसकी विधिक समीक्षा नहीं हुई है।
                         </p>
                       </div>
                     </div>
@@ -178,7 +178,7 @@ export default async function SettingsPage({
                           द्विभाषी (Bilingual English + हिन्दी)
                         </p>
                         <p className="text-xs text-ink-500">
-                          Dual presentation for court filings, cross-examination, and departmental reference.
+                          Document names and procedural terms shown in English and Hindi side by side.
                         </p>
                       </div>
                     </div>
@@ -202,7 +202,7 @@ export default async function SettingsPage({
               </form>
             </div>
 
-            {/* Section 2: Statutory Compliance Rules */}
+            {/* Section 2: Procedural rules and components */}
             <div className="surface overflow-hidden rounded-xl border border-paper-300">
               <div className="border-b border-paper-200 bg-paper-50/60 px-6 py-4">
                 <div className="flex items-center gap-2.5">
@@ -215,7 +215,7 @@ export default async function SettingsPage({
                     </h2>
                     {currentLang !== "en" && (
                       <p lang="hi" className="hi text-xs text-ink-500">
-                        विधिक अनुपालन एवं समय-सीमा मानक
+                        प्रक्रियात्मक नियम एवं घटक
                       </p>
                     )}
                   </div>
@@ -231,7 +231,9 @@ export default async function SettingsPage({
                         CLAUDE.md says never to guess a deadline period. What does run
                         on every case is the completeness gate. */}
                     <p className="text-sm font-semibold text-ink-900">Completeness gate on case transitions</p>
-                    <p className="text-xs text-ink-500">A case cannot leave a state until the checklist for that state is satisfied. The checklist is a versioned policy file in this repository, not a statutory period.</p>
+                    {/* The checklist belongs to the TARGET state, only `blocking`
+                        items stop a move, and only filing has blocking items today. */}
+                    <p className="text-xs text-ink-500">A case cannot move into a state while a blocking item on that state&apos;s checklist is missing. Today only filing is gated: FIR, statement and charge sheet are blocking; other items are reported, not enforced. The checklist is a versioned policy file in this repository, not a statutory period.</p>
                   </div>
                   <span className="chip-verified">Enabled</span>
                 </div>
@@ -247,9 +249,10 @@ export default async function SettingsPage({
                 {/* **This row claimed the system was synchronising with a real
                     government network.** "CCTNS / ICJS Network Synchronization ·
                     Periodic verification against State Crime Records Bureau (SCRB)
-                    master nodes", status "Synchronized" — over a build that invariant
-                    11 runs with networking disabled. Nothing was ever contacted. What
-                    is true, and worth a judge's attention, is the reverse. */}
+                    master nodes", status "Synchronized" — over a build whose demo
+                    path makes no external network calls (invariant 11). Nothing was
+                    ever contacted. What is true, and worth a judge's attention, is the
+                    reverse. */}
                 <div className="flex items-center justify-between pt-4">
                   <div>
                     <p className="text-sm font-semibold text-ink-900">External network</p>
@@ -261,14 +264,20 @@ export default async function SettingsPage({
             </div>
           </div>
 
-          {/* Right Sidebar: Officer Profile & Cryptographic Key Pairing */}
+          {/* Right Sidebar: the signed-in identity, and the cryptographic components */}
           <div className="space-y-6">
+            {/* **The profile was a hardcoded person for every caller**: "SHO Rahul
+                Desai", a .gov.in address, a real city's station and a Maharashtra-style
+                badge number, with "Level 3 · All Records" - while `subject` sat unused.
+                It now shows what the session resolves to, and nothing the API does
+                not supply. Clearance grants no case on its own; designation or a grant
+                does. */}
             <div className="surface overflow-hidden rounded-xl border border-paper-300">
               <div className="border-b border-paper-200 bg-paper-50/60 px-5 py-3.5">
                 <div className="flex items-center gap-2">
                   <IconUser className="h-4 w-4 text-brass-600" />
                   <h3 className="font-semibold text-sm text-ink-900">
-                    Designated Officer Profile
+                    Signed in as
                   </h3>
                 </div>
               </div>
@@ -276,49 +285,52 @@ export default async function SettingsPage({
               <div className="p-5 space-y-4">
                 <div className="flex items-center gap-3">
                   <span className="grid h-12 w-12 place-items-center rounded-full bg-ink-800 text-sm font-bold text-white ring-2 ring-brass-500/40">
-                    RD
+                    {(subject?.display_name ?? "—")
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(-2)
+                      .map((w) => w[0]?.toUpperCase() ?? "")
+                      .join("")}
                   </span>
                   <div>
-                    <p className="font-serif font-bold text-ink-900">SHO Rahul Desai</p>
-                    <p className="text-xs text-brass-700 font-medium">Station House Officer & Lead IO</p>
-                    {currentLang !== "en" && (
-                      <p lang="hi" className="hi text-[0.7rem] text-ink-500">थाना प्रभारी एवं विवेचनाधिकारी</p>
-                    )}
+                    <p className="font-serif font-bold text-ink-900">{subject?.display_name ?? "—"}</p>
+                    <p className="text-xs text-brass-700 font-medium">{subject?.title ?? "—"}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2.5 rounded-lg bg-paper-100/70 p-3.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-ink-500">Department Email:</span>
-                    <span className="font-mono font-semibold text-ink-800">admin@ordin.gov.in</span>
+                    <span className="text-ink-500">Security clearance:</span>
+                    <span className="chip text-[0.65rem] bg-paper-200 text-ink-800">
+                      Level {subject?.clearance_level ?? "—"}
+                    </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-ink-500">Police Station:</span>
-                    <span className="font-semibold text-ink-800">Varanasi North Metro</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-500">Badge / PNO:</span>
-                    <span className="font-mono text-ink-700">MH-2024-8819</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-500">Security Clearance:</span>
-                    <span className="chip-verified text-[0.65rem]">Level 3 · All Records</span>
+                    <span className="text-ink-500">Identity provider:</span>
+                    <span className="font-mono text-ink-700">
+                      {subject ? `${subject.provider} · ${subject.maturity}` : "—"}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-500">Sign-in:</span>
                     <span className="font-medium text-ink-700">Email and password (Argon2id)</span>
                   </div>
                 </div>
+                <p className="text-[0.6875rem] leading-relaxed text-ink-500">
+                  Clearance opens no case by itself. A case is reachable through a
+                  designation on it or an unexpired grant; clearance additionally
+                  decides whether a sealed case is.
+                </p>
               </div>
             </div>
 
-            {/* Cryptographic Key & DSC Status */}
+            {/* Cryptographic components, as each provider declares itself */}
             <div className="surface overflow-hidden rounded-xl border border-paper-300">
               <div className="border-b border-paper-200 bg-paper-50/60 px-5 py-3.5">
                 <div className="flex items-center gap-2">
                   <IconChain className="h-4 w-4 text-brass-600" />
                   <h3 className="font-semibold text-sm text-ink-900">
-                    Cryptographic Assurance & DSC
+                    Signing, encryption and password hashing
                   </h3>
                 </div>
               </div>
@@ -332,17 +344,20 @@ export default async function SettingsPage({
                         as the thing doing the signing. CLAUDE.md's first honesty rule
                         is about this exact class name. */}
                     <p className="font-semibold text-ink-900">SimulatedESignProvider · maturity: mvp</p>
-                    <p className="text-ink-500 text-[0.72rem]">A soft HMAC over the version digest, not a Digital Signature Certificate. Its declared replacement is a PKCS#11 hardware token issued to the signing officer.</p>
+                    <p className="text-ink-500 text-[0.72rem]">A soft HMAC-SHA256 binding each version&apos;s digest to its case, document, version, signer and time. An attribution, not a Digital Signature Certificate. Its declared replacement is a PKCS#11 hardware token issued to the signing officer.</p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <IconCheck className="h-4 w-4 text-verified-600 mt-0.5 shrink-0" />
+                  <IconLock className="h-4 w-4 text-ink-500 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-semibold text-ink-900">AES-256-GCM storage encryption</p>
+                    <p className="font-semibold text-ink-900">AES-256-GCM storage encryption — when a master key is set</p>
                     {/* There is no HSM. The master key is read from the environment,
-                        which `EnvironmentMasterKey` says of itself in as many words. */}
-                    <p className="text-ink-500 text-[0.72rem]">Per-document keys wrapped by EnvironmentMasterKey (maturity: mvp) — the master key is read from this machine&apos;s environment. Its declared replacement is a KMS or HSM holding it off-host.</p>
+                        which `EnvironmentMasterKey` says of itself in as many words.
+                        **And it is conditional**: without ORDIN_MASTER_KEY,
+                        LocalBlobStore writes plaintext (infra/blobstore.py), so this
+                        row cannot carry an unconditional green tick. */}
+                    <p className="text-ink-500 text-[0.72rem]">Per-document keys wrapped by EnvironmentMasterKey (maturity: mvp), read from this machine&apos;s ORDIN_MASTER_KEY. Without it, blobs are written in plaintext — the development default. Its declared replacement is a KMS or HSM holding the key off-host.</p>
                   </div>
                 </div>
 

@@ -46,7 +46,9 @@ const DONE: Record<string, string> = {
   unassign: "Designation ended. The row is kept, with its validity window closed.",
   grant: "Grant issued. It expires by itself.",
   revoke: "Grant revoked. Effective on the next request; delivered bytes are beyond reach.",
-  create_case: "Case docket registered successfully with cryptographic audit anchor.",
+  // Registering a case anchors nothing - LocalAnchorStore anchors document versions
+  // only. It appends a CASE_CREATED row to the audit chain.
+  create_case: "Case registered. Its creation is recorded on the audit chain.",
 };
 
 export default async function AdminPage({
@@ -112,12 +114,15 @@ export default async function AdminPage({
         <div className="surface p-4 border-l-4 border-brass-500">
           <p className="eyebrow text-ink-400">Total Personnel</p>
           <p className="mt-1 text-2xl font-serif text-ink-900">{accounts.length}</p>
-          <p className="mt-1 text-xs text-ink-500">{placed.length} operational · {waiting.length} unplaced</p>
+          {/* "Operational" counted suspended accounts: placed means only that a post is set. */}
+          <p className="mt-1 text-xs text-ink-500">
+            {placed.filter((a) => a.is_active).length} active · {placed.filter((a) => !a.is_active).length} suspended · {waiting.length} unplaced
+          </p>
         </div>
         <div className="surface p-4 border-l-4 border-signal-500">
           <p className="eyebrow text-ink-400">Registered Dockets</p>
           <p className="mt-1 text-2xl font-serif text-ink-900">{(cases ?? []).length}</p>
-          <p className="mt-1 text-xs text-ink-500">Across {(jurisdictions ?? []).length} active station jurisdictions</p>
+          <p className="mt-1 text-xs text-ink-500">{(jurisdictions ?? []).length} jurisdictions on record</p>
         </div>
         <div className="surface p-4 border-l-4 border-verified-500">
           <p className="eyebrow text-ink-400">Active Authorizations</p>
@@ -127,12 +132,14 @@ export default async function AdminPage({
           <p className="mt-1 text-xs text-ink-500">{access?.designations.length ?? 0} designations · {access?.grants.length ?? 0} grants</p>
         </div>
         <div className="surface p-4 border-l-4 border-ink-600">
-          <p className="eyebrow text-ink-400">Audit Trail</p>
+          {/* The feed is capped at 30 rows and carries no total, so its length is
+              not the size of the trail - it read 30 over a chain of hundreds. */}
+          <p className="eyebrow text-ink-400">Recent audit entries</p>
           <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.length ?? 0}</p>
           {/* Was "Immutable SHA-256 Merkle chain": not a Merkle tree, and not
               immutable — append-only, enforced by the app role holding no UPDATE or
               DELETE grant, which is a property worth stating accurately. */}
-          <p className="mt-1 text-xs text-ink-500">Append-only, SHA-256 hash-chained</p>
+          <p className="mt-1 text-xs text-ink-500">Latest {auditFeed?.length ?? 0} shown (up to 30) · append-only, SHA-256 hash-chained</p>
         </div>
       </div>
 
@@ -146,7 +153,7 @@ export default async function AdminPage({
           <span className="text-xs text-ink-500">Case Registration</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
-          Register an official criminal case docket bound to a police station jurisdiction and designate an initial Investigating Officer.
+          Register a case record in Ordin, bound to a station jurisdiction, and optionally designate an initial Investigating Officer.
         </p>
 
         <form method="post" action="/actions/admin" className="surface mt-4 p-5">
@@ -182,7 +189,7 @@ export default async function AdminPage({
               </span>
               <select name="access_class" className="field w-full text-xs">
                 <option value="normal">Normal (Standard Case Record)</option>
-                <option value="sealed">Sealed Record (Clearance 3 Only)</option>
+                <option value="sealed">Sealed (designation or grant, plus clearance 3 or a declared break-glass)</option>
               </select>
             </label>
             <label className="block">
@@ -296,7 +303,7 @@ export default async function AdminPage({
                 <tr key={a.user_id} className={a.is_active ? "" : "opacity-55"}>
                   <td className="px-4 py-3">
                     <p className="font-semibold text-ink-900">{a.display_name}</p>
-                    <p className="text-xs text-ink-500">{a.email ?? "Departmental Account"}</p>
+                    <p className="text-xs text-ink-500">{a.email ?? "no email on file"}</p>
                   </td>
                   <td className="px-4 py-3 text-xs text-ink-600">
                     {a.post_title}
@@ -545,7 +552,7 @@ export default async function AdminPage({
         </div>
       </section>
 
-      {/* 4. Live Statutory Audit Trail */}
+      {/* 4. Live Audit Trail */}
       <section className="mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
@@ -555,15 +562,17 @@ export default async function AdminPage({
           <span className="text-xs text-ink-500">Hash-chained events</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
-          Every administrative action, designation and grant is appended as a row that
-          commits to the row before it. The application's database role holds no UPDATE
-          or DELETE grant on these tables, which is what makes append-only mean anything.
+          Case registration, designations and grants are each appended as a row that
+          commits to the row before it. Placing, suspending and restoring an account are
+          not on the chain; they are recorded only in the application log. The
+          application&apos;s database role holds no UPDATE or DELETE grant on the audit
+          table (audit_event), which is what makes append-only mean anything.
         </p>
 
         <div className="surface mt-4 overflow-hidden">
           <div className="max-h-80 overflow-y-auto divide-y divide-paper-200">
             {(auditFeed ?? []).length === 0 ? (
-              <p className="p-4 text-xs text-ink-500">No recent administrative events recorded.</p>
+              <p className="p-4 text-xs text-ink-500">No audit entries returned.</p>
             ) : (
               (auditFeed ?? []).map((entry) => (
                 <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-paper-50 transition">
@@ -583,7 +592,10 @@ export default async function AdminPage({
                   </div>
                   <div className="flex items-center gap-3 text-ink-400 text-[0.7rem] shrink-0">
                     <span>{entry.timestamp ? relative(entry.timestamp) : "recent"}</span>
-                    <span className="chip-verified py-0 text-[0.6rem]">Anchored</span>
+                    {/* Was a green "Anchored" on every row: audit events are never
+                        anchored - LocalAnchorStore anchors document versions only. The
+                        entry's position on the chain is what it actually carries. */}
+                    <span className="font-mono text-[0.6rem] text-ink-500">#{entry.id}</span>
                   </div>
                 </div>
               ))

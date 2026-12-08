@@ -56,7 +56,7 @@ async function Switcher() {
           </h1>
           <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
             Case-centric evidence intelligence for investigation and prosecution. A document
-            here exists as proof that a step in a case lawfully happened — and every screen
+            here exists as the record that a step in a case took place — and every screen
             shows only what the person looking is entitled to see.
           </p>
 

@@ -1,12 +1,11 @@
 /**
- * Hindi and English terminology for the interface (विधिक एवं पुलिस शब्दावली).
+ * Hindi and English terminology for the interface (पुलिस एवं विवेचना शब्दावली).
  *
- * **This file used to claim it was "grounded in" four statutes and CCTNS standards,
- * and it was not.** It carried section numbers that were guessed, and one of them
- * disagreed with itself: `doc_fir` read "FIR · BNS § 154" in English and "धारा 154
- * बी.एन.एस.एस." in Hindi - two different statutes for the same label, which is only
- * possible if neither was checked. BNS is the penal code and has no FIR provision;
- * § 154 is the superseded CrPC number.
+ * **This file used to claim it was "grounded in" three statutes, police regulations
+ * and CCTNS standards, and it was not.** It carried section numbers that were
+ * guessed, and one of them disagreed with itself: `doc_fir` read "FIR · BNS § 154" in
+ * English and "धारा 154 बी.एन.एस.एस." in Hindi - two different statutes for the same
+ * label, which is only possible if neither was checked.
  *
  * So the citations are gone and the document names stay. "First Information Report"
  * and "Charge Sheet" are what officers actually call these things and need no
@@ -140,29 +139,36 @@ export const DICTIONARY = {
   // Integrity & Trust
   integrity_verified: {
     en: "Cryptographically Anchored",
-    hi: "क्रिप्टोग्राफिक मुहरबंद व सत्यापित",
+    // Was "sealed and verified": an anchor is not a VERIFIED verdict, and "sealed"
+    // (मुहरबंद) is the name of an access class.
+    hi: "क्रिप्टोग्राफिक रूप से एंकर किया गया",
   },
   // Was `bsa_compliance`: "Admissible Evidence under BSA § 63". Admissibility is a
   // finding a court makes about a particular record in a particular proceeding. No
   // system can label its own output admissible, and CLAUDE.md puts this out of scope
   // twice over - it forbids compliance claims, and it forbids deciding outcomes.
   integrity_basis: {
-    en: "Digest recorded and anchored at intake",
-    hi: "अंतर्ग्रहण पर डाइजेस्ट दर्ज एवं एंकर किया गया",
+    // Not "anchored at intake": anchoring is the worker's last stage, after OCR,
+    // extraction and signing, and a version is PENDING until it runs.
+    en: "Digest recorded at intake; anchored once the worker finishes processing",
+    hi: "अंतर्ग्रहण पर डाइजेस्ट दर्ज; प्रसंस्करण पूर्ण होने पर एंकर",
   },
   human_attestation: {
     en: "Human Attestation Mandatory",
-    hi: "विवेचक मानव सत्यापन एवं ई-हस्ताक्षर अनिवार्य",
+    hi: "मानव सत्यापन अनिवार्य",
   },
   human_attestation_desc: {
-    en: "AI extraction is a preliminary draft. Verification by Investigating Officer required before judicial submission.",
-    hi: "एआई निष्कर्षण केवल प्राथमिक प्रारूप है। न्यायालय में प्रस्तुति से पूर्व विवेचक द्वारा भौतिक सत्यापन अनिवार्य है।",
+    // Extraction is labelled regex patterns - there is no AI in this build - and
+    // nothing here is submitted to a court.
+    en: "Machine extraction is a draft. A named person verifies each value before it is marked verified.",
+    hi: "स्वचालित (पैटर्न) निष्कर्षण केवल प्रारूप है। सत्यापित चिह्नित होने से पहले प्रत्येक मान की पुष्टि एक नामित व्यक्ति करता है।",
   },
 
   // Actions
   action_confirm_sign: {
-    en: "Confirm & eSign",
-    hi: "पुष्टि करें एवं ई-हस्ताक्षर करें",
+    // Confirming a field signs nothing; "eSign" is also the name of a real service.
+    en: "Confirm",
+    hi: "पुष्टि करें",
   },
   action_edit: {
     en: "Edit Field",
@@ -177,8 +183,8 @@ export const DICTIONARY = {
     hi: "नया साक्ष्य दस्तावेज़ अपलोड करें",
   },
   action_export: {
-    en: "Export Legal Docket",
-    hi: "विधिक साक्ष्य संचिका निर्यात करें",
+    en: "Export Case File",
+    hi: "साक्ष्य संचिका निर्यात करें",
   },
   action_redact: {
     en: "Privacy Redaction Mode",
@@ -193,8 +199,10 @@ export const DICTIONARY = {
     hi: "डिजिटल विवेचना एवं साक्ष्य शृंखला",
   },
   stat_cases: {
-    en: "Cases within jurisdiction",
-    hi: "अधिकार क्षेत्र अंतर्गत मुक़दमे",
+    // The value is /cases/count: the cases this subject may open, which is decided by
+    // designation or grant - not every case in the jurisdiction.
+    en: "Cases you may open",
+    hi: "आपके लिए उपलब्ध मुक़दमे",
   },
   stat_documents: {
     en: "Evidence documents filed",
@@ -206,7 +214,7 @@ export const DICTIONARY = {
   },
   stat_sentinel: {
     en: "Sentinel Security Assurance",
-    hi: "प्रहरी विधिक सुरक्षा सत्यापन",
+    hi: "प्रहरी सुरक्षा सत्यापन",
   },
   btn_open_workspace: {
     en: "Open Investigation Workspace",

@@ -79,13 +79,10 @@ export async function POST(request: Request) {
     } catch {
       return seeOther("/signup?error=unreachable");
     }
-    if (upstream.status === 201) {
-      const data = await upstream.json().catch(() => ({}));
-      if (data?.awaiting_placement === false) {
-        return seeOther("/login?bootstrapped=1");
-      }
-      return seeOther("/login?created=1");
-    }
+    // Signup never creates an administrator (the API always answers
+    // `awaiting_placement: true`); first administrators come from
+    // `python tasks.py admin`. The "bootstrapped" branch that announced one is gone.
+    if (upstream.status === 201) return seeOther("/login?created=1");
     if (upstream.status === 422) return seeOther("/signup?error=weak");
     let reason = "rejected";
     try {

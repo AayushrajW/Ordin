@@ -1,5 +1,5 @@
 /**
- * Writes that govern a record: break-glass on a seal, lawful disposal of a version.
+ * Writes that govern a record: break-glass on a seal, disposal of a version.
  *
  * Form posts, same shape as `/actions/field`. The API re-authorizes every request.
  */
@@ -106,7 +106,13 @@ export async function POST(request: Request) {
   if (intent === "dispose") {
     const base = target.split("?")[0];
     const versionId = form.get("version_id");
-    return back(`${base}?version=${String(versionId)}&disposed=1`);
+    // **Say what happened to the bytes, not what usually happens.** The API keeps
+    // them when another surviving version shares the content address and answers
+    // `bytes_destroyed: false`; this used to drop the response and redirect with a
+    // bare `disposed=1`, which the page rendered as "Bytes destroyed" either way.
+    const result = (await upstream.json().catch(() => ({}))) as { bytes_destroyed?: boolean };
+    const outcome = result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "unknown";
+    return back(`${base}?version=${String(versionId)}&disposed=${outcome}`);
   }
   return back(target);
 }

@@ -25,11 +25,41 @@ interface DashboardViewProps {
   completenessList: (Completeness | null)[];
   documentsList: DocumentRecord[][];
   activities: Activity[];
+  /** The one case `activities` were read from: the panel shows a single case's rows. */
+  activityCaseRef?: string | null;
   subject: Subject;
   lang?: Language;
 }
 
 type TabKey = "all" | "investigation" | "filed" | "restricted";
+
+// The six classes `document.doc_class` may hold (the DB constraint and DOC_CLASSES).
+type ExhibitClass = "fir" | "statement" | "forensic_report" | "charge_sheet" | "court_order" | "other";
+
+// Names only - no section numbers, which nobody on this build has a citation for.
+const CLASS_LABEL: Record<ExhibitClass, { en: string; hi: string }> = {
+  fir: { en: "First Information Report", hi: "प्राथमिकी (प्र.सू.रि.)" },
+  statement: { en: "Statement", hi: "बयान" },
+  forensic_report: { en: "Forensic Report", hi: "विधि विज्ञान आख्या" },
+  charge_sheet: { en: "Charge Sheet", hi: "आरोप पत्र" },
+  court_order: { en: "Court Order", hi: "न्यायालय आदेश" },
+  other: { en: "Other", hi: "अन्य" },
+};
+
+// Bar colour per class, in the order the bar and the legend draw them.
+const SEGMENTS: { key: ExhibitClass; bar: string }[] = [
+  { key: "fir", bar: "bg-brass-600" },
+  { key: "statement", bar: "bg-signal-500" },
+  { key: "forensic_report", bar: "bg-paper-600" },
+  { key: "charge_sheet", bar: "bg-brass-400" },
+  { key: "court_order", bar: "bg-signal-300" },
+  { key: "other", bar: "bg-ink-300" },
+];
+
+function classOf(d: DocumentRecord): ExhibitClass {
+  const k = d.doc_class ?? "other";
+  return (k in CLASS_LABEL ? k : "other") as ExhibitClass;
+}
 
 export default function DashboardView({
   cases,
@@ -37,6 +67,7 @@ export default function DashboardView({
   completenessList,
   documentsList,
   activities,
+  activityCaseRef = null,
   subject,
   lang = "en",
 }: DashboardViewProps) {
@@ -84,26 +115,13 @@ export default function DashboardView({
 
     for (const item of caseItems) {
       for (const d of item.documents) {
-        const title = d.title.toLowerCase();
-        let docClass = "other";
-        let classLabel = isHi ? "विधिक दस्तावेज़" : "Exhibit Document";
-
-        if (title.includes("fir") || title.includes("complaint") || title.includes("first information")) {
-          docClass = "fir";
-          classLabel = isHi ? "प्राथमिकी (प्र.सू.रि.)" : "First Information Report";
-        } else if (title.includes("fsl") || title.includes("forensic") || title.includes("chemical") || title.includes("ballistic") || title.includes("medical")) {
-          docClass = "forensic";
-          classLabel = isHi ? "विधि विज्ञान आख्या (FSL/MLC)" : "FSL Forensic Report";
-        } else if (title.includes("memo") || title.includes("recovery") || title.includes("seizure") || title.includes("panchnama")) {
-          docClass = "panchnama";
-          classLabel = isHi ? "जब्ती / बरामदगी पंचनामा" : "Seizure Panchnama";
-        } else if (title.includes("charge") || title.includes("final report") || title.includes("193")) {
-          docClass = "charge_sheet";
-          classLabel = isHi ? "अंतिम पुलिस आरोप पत्र" : "Charge Sheet";
-        } else {
-          docClass = "statement";
-          classLabel = isHi ? "साक्षी / पीड़िता बयान" : "Statement";
-        }
+        // **The stored class, not a guess from the filename.** The old classifier
+        // sent every unmatched title to "witness / victim statement" (so the
+        // property-register extract, stored as `other`, read as a statement), and
+        // the counts below used a second copy of it that disagreed with the first
+        // ("medical" was in one and not the other). One source now feeds both.
+        const docClass = classOf(d);
+        const classLabel = CLASS_LABEL[docClass][isHi ? "hi" : "en"];
 
         list.push({
           document: d,
@@ -136,34 +154,12 @@ export default function DashboardView({
   }, [allExhibits, exhibitTab, searchQuery]);
 
   // Aggregate evidence types across all accessible cases
-  const evidenceStats = useMemo(() => {
-    let firs = 0;
-    let statements = 0;
-    let panchnamas = 0;
-    let forensics = 0;
-    let chargeSheets = 0;
-    let total = 0;
-
-    for (const item of caseItems) {
-      for (const d of item.documents) {
-        total++;
-        const title = d.title.toLowerCase();
-        if (title.includes("fir") || title.includes("complaint") || title.includes("first information")) {
-          firs++;
-        } else if (title.includes("fsl") || title.includes("forensic") || title.includes("chemical") || title.includes("ballistic")) {
-          forensics++;
-        } else if (title.includes("memo") || title.includes("recovery") || title.includes("seizure") || title.includes("panchnama")) {
-          panchnamas++;
-        } else if (title.includes("charge") || title.includes("final report") || title.includes("193")) {
-          chargeSheets++;
-        } else {
-          statements++;
-        }
-      }
-    }
-
-    return { firs, statements, panchnamas, forensics, chargeSheets, total: Math.max(total, 1), realTotal: total };
-  }, [caseItems]);
+  const classCount = useMemo(() => {
+    const out = Object.fromEntries(SEGMENTS.map(({ key }) => [key, 0])) as Record<ExhibitClass, number>;
+    for (const ex of allExhibits) out[ex.docClass as ExhibitClass] += 1;
+    return out;
+  }, [allExhibits]);
+  const evidenceStats = { total: Math.max(allExhibits.length, 1), realTotal: allExhibits.length };
 
   // Filter cases by tab and search
   const filteredCases = useMemo(() => {
@@ -289,7 +285,7 @@ export default function DashboardView({
                 <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
               </h4>
               <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                {isHi ? "क्रिप्टोग्राफिक एवं विधिक सुरक्षा परीक्षण" : "Live verification of cryptographic invariants"}
+                {isHi ? "सुरक्षा नियमों की जाँच (प्राधिकरण, विलोपन, अखंडता)" : "Run the security invariant checks (authorization, redaction, integrity)"}
               </p>
             </div>
           </a>
@@ -304,7 +300,7 @@ export default function DashboardView({
               {isHi ? "साक्ष्य श्रेणी वर्गीकरण" : isBi ? "Evidence Breakdown · साक्ष्य वर्गीकरण" : "Evidence Distribution & Classification"}
             </span>
             <h3 className="font-serif text-sm font-bold text-ink-900 mt-0.5">
-              {isHi ? "दाखिल साक्ष्यों का विधिक विवरण" : "Exhibits Ingested Across Case Dockets"}
+              {isHi ? "दाखिल साक्ष्यों का विवरण" : "Exhibits Ingested Across Case Dockets"}
             </h3>
           </div>
           <span className="chip-verified text-[0.6875rem]">
@@ -312,67 +308,29 @@ export default function DashboardView({
           </span>
         </div>
 
-        {/* Stacked Proportional Bar */}
+        {/* One segment and one legend entry per stored class, from SEGMENTS - the
+            bar and the legend used to be written out by hand, with section numbers
+            in the Hindi that the English beside them did not carry. */}
         <div className="h-3 w-full overflow-hidden rounded-full bg-paper-200 flex">
-          <div
-            style={{ width: `${(evidenceStats.firs / evidenceStats.total) * 100}%` }}
-            className="bg-brass-600 transition-all"
-            title={`FIRs: ${evidenceStats.firs}`}
-          />
-          <div
-            style={{ width: `${(evidenceStats.statements / evidenceStats.total) * 100}%` }}
-            className="bg-signal-500 transition-all"
-            title={`Statements: ${evidenceStats.statements}`}
-          />
-          <div
-            style={{ width: `${(evidenceStats.panchnamas / evidenceStats.total) * 100}%` }}
-            className="bg-verified-500 transition-all"
-            title={`Panchnamas: ${evidenceStats.panchnamas}`}
-          />
-          <div
-            style={{ width: `${(evidenceStats.forensics / evidenceStats.total) * 100}%` }}
-            className="bg-paper-600 transition-all"
-            title={`FSL Reports: ${evidenceStats.forensics}`}
-          />
-          <div
-            style={{ width: `${(evidenceStats.chargeSheets / evidenceStats.total) * 100}%` }}
-            className="bg-brass-400 transition-all"
-            title={`Charge Sheets: ${evidenceStats.chargeSheets}`}
-          />
+          {SEGMENTS.map(({ key, bar }) => (
+            <div
+              key={key}
+              style={{ width: `${(classCount[key] / evidenceStats.total) * 100}%` }}
+              className={`${bar} transition-all`}
+              title={`${CLASS_LABEL[key].en}: ${classCount[key]}`}
+            />
+          ))}
         </div>
 
-        {/* Legend */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-5 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-brass-600 shrink-0" />
-            <span className="text-ink-600">
-              {isHi ? "प्राथमिकी (FIR)" : "FIRs"} (<strong className="font-mono text-ink-900">{evidenceStats.firs}</strong>)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-signal-500 shrink-0" />
-            <span className="text-ink-600">
-              {isHi ? "बयान (§ 180)" : "Statements"} (<strong className="font-mono text-ink-900">{evidenceStats.statements}</strong>)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-verified-500 shrink-0" />
-            <span className="text-ink-600">
-              {isHi ? "पंचनामा (§ 105)" : "Memos/Panchnamas"} (<strong className="font-mono text-ink-900">{evidenceStats.panchnamas}</strong>)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-paper-600 shrink-0" />
-            <span className="text-ink-600">
-              {isHi ? "एफएसएल आख्या" : "FSL Reports"} (<strong className="font-mono text-ink-900">{evidenceStats.forensics}</strong>)
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-brass-400 shrink-0" />
-            <span className="text-ink-600">
-              {isHi ? "आरोप पत्र (§ 193)" : "Charge Sheets"} (<strong className="font-mono text-ink-900">{evidenceStats.chargeSheets}</strong>)
-            </span>
-          </div>
+        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-6 text-xs">
+          {SEGMENTS.map(({ key, bar }) => (
+            <div key={key} className="flex items-center gap-2">
+              <span className={`h-2.5 w-2.5 rounded-full ${bar} shrink-0`} />
+              <span className="text-ink-600">
+                {CLASS_LABEL[key][isHi ? "hi" : "en"]} (<strong className="font-mono text-ink-900">{classCount[key]}</strong>)
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -394,8 +352,8 @@ export default function DashboardView({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="chip-verified text-[0.6875rem]">
-              <IconCheck className="h-3 w-3 inline mr-0.5" /> {filteredExhibits.length} {isHi ? "साक्ष्य उपलब्ध" : "Exhibits Ingested"}
+            <span className="chip text-[0.6875rem] bg-paper-100 text-ink-700">
+              {filteredExhibits.length} {isHi ? "साक्ष्य उपलब्ध" : "Exhibits Ingested"}
             </span>
             <a
               href="/upload"
@@ -420,50 +378,20 @@ export default function DashboardView({
           >
             {isHi ? "सभी साक्ष्य" : "All Exhibits"} ({allExhibits.length})
           </button>
-          <button
-            type="button"
-            onClick={() => setExhibitTab("fir")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-              exhibitTab === "fir"
-                ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                : "text-ink-600 hover:bg-paper-100"
-            }`}
-          >
-            {isHi ? "प्राथमिकी (FIR)" : "FIRs"} ({evidenceStats.firs})
-          </button>
-          <button
-            type="button"
-            onClick={() => setExhibitTab("statement")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-              exhibitTab === "statement"
-                ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                : "text-ink-600 hover:bg-paper-100"
-            }`}
-          >
-            {isHi ? "बयान (§ 180)" : "Statements"} ({evidenceStats.statements})
-          </button>
-          <button
-            type="button"
-            onClick={() => setExhibitTab("panchnama")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-              exhibitTab === "panchnama"
-                ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                : "text-ink-600 hover:bg-paper-100"
-            }`}
-          >
-            {isHi ? "पंचनामा / जब्ती (§ 105)" : "Memos / Seizures"} ({evidenceStats.panchnamas})
-          </button>
-          <button
-            type="button"
-            onClick={() => setExhibitTab("forensic")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-              exhibitTab === "forensic"
-                ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                : "text-ink-600 hover:bg-paper-100"
-            }`}
-          >
-            {isHi ? "विधि विज्ञान (FSL)" : "Forensic Reports"} ({evidenceStats.forensics})
-          </button>
+          {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setExhibitTab(key)}
+              className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
+                exhibitTab === key
+                  ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
+                  : "text-ink-600 hover:bg-paper-100"
+              }`}
+            >
+              {CLASS_LABEL[key][isHi ? "hi" : "en"]} ({classCount[key]})
+            </button>
+          ))}
         </div>
 
         {/* Exhibits Table */}
@@ -472,7 +400,7 @@ export default function DashboardView({
             {allExhibits.length === 0
               ? isHi
                 ? "अभी तक कोई साक्ष्य अंतर्ग्रहीत नहीं किया गया है। मुक़दमे में साक्ष्य अपलोड करने के लिए 'साक्ष्य अपलोड करें' चुनें।"
-                : "No evidence exhibits ingested yet. Upload your first FIR, seizure memo, or statement to have it hashed and anchored."
+                : "No evidence exhibits ingested yet. Upload an FIR, seizure memo or statement: it is hashed on upload and anchored by the worker."
               : isHi
               ? "कोई साक्ष्य मेल नहीं खाता।"
               : "No exhibits matched your filter or search criteria."}
@@ -484,8 +412,8 @@ export default function DashboardView({
                 <tr>
                   <th className="px-4 py-3">{isHi ? "साक्ष्य दस्तावेज़" : "Evidence Exhibit"}</th>
                   <th className="px-4 py-3">{isHi ? "मुक़दमा संदर्भ" : "Case Docket"}</th>
-                  <th className="px-4 py-3">{isHi ? "हैश / अखंडता" : "SHA-256 Digest & Hash-Chain"}</th>
-                  <th className="px-4 py-3">{isHi ? "ओसीआर एवं विधिक सत्यापन" : "OCR Extraction & Versions"}</th>
+                  <th className="px-4 py-3">{isHi ? "एसएचए-256 डाइजेस्ट" : "SHA-256 Digest"}</th>
+                  <th className="px-4 py-3">{isHi ? "संस्करण एवं प्रकटीकरण" : "Versions & Disclosure"}</th>
                   <th className="px-4 py-3 text-right">{isHi ? "कार्यवाही" : "Action"}</th>
                 </tr>
               </thead>
@@ -540,13 +468,20 @@ export default function DashboardView({
                       </td>
 
                       <td className="px-4 py-3.5">
+                        {/* The recorded digest and a link to the page that checks it. A
+                            green "§ 63" tick sat beside it on every row: a statutory
+                            citation, and an integrity verdict this table never computed.
+                            No digest printed "SHA-256 Verified" - the opposite of true. */}
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono text-[0.7rem] text-ink-600 bg-paper-100 px-2 py-0.5 rounded border border-paper-200">
-                            {latest?.sha256 ? `${latest.sha256.slice(0, 16)}…` : "SHA-256 Verified"}
+                            {latest?.sha256 ? `${latest.sha256.slice(0, 16)}…` : "—"}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded bg-verified-50 px-1.5 py-0.5 text-[0.625rem] font-medium text-verified-700 ring-1 ring-inset ring-verified-200">
-                            <IconCheck className="h-3 w-3 text-verified-600" /> § 63
-                          </span>
+                          <a
+                            href={`/cases/${c.id}/integrity?docId=${doc.id}`}
+                            className="text-[0.625rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-800"
+                          >
+                            {isHi ? "जाँचें" : "Check"}
+                          </a>
                         </div>
                       </td>
 
@@ -555,9 +490,11 @@ export default function DashboardView({
                           <span className="rounded bg-paper-200/80 px-2 py-0.5 font-mono text-[0.6875rem] text-ink-700">
                             v{latest?.version_no ?? 1} ({doc.versions.length} {isHi ? "संस्करण" : "versions"})
                           </span>
+                          {/* Was "OCR Extracted" for every original, whatever the OCR
+                              stage did; this list carries no OCR state. */}
                           {doc.disclosure === "original" ? (
-                            <span className="chip-verified text-[0.625rem] py-0 px-1.5">
-                              {isHi ? "ओसीआर निष्कर्षित" : "OCR Extracted"}
+                            <span className="chip text-[0.625rem] py-0 px-1.5 bg-paper-100 text-ink-700">
+                              {isHi ? "मूल प्रति" : "Original"}
                             </span>
                           ) : (
                             <span className="chip-signal text-[0.625rem] py-0 px-1.5">
@@ -621,7 +558,7 @@ export default function DashboardView({
                   : "border-transparent text-ink-500 hover:text-ink-800"
               }`}
             >
-              {isHi ? "आरोप पत्र दाखिल" : "Charge Sheet Ready"} (
+              {isHi ? "दाखिल" : "Filed"} (
               {caseItems.filter((i) => i.case.state === "filed").length})
             </button>
             <button
@@ -662,16 +599,23 @@ export default function DashboardView({
           </div>
         </div>
 
-        {filteredCases.length === 0 ? (
+        {/* **A filter that matches nothing is not an empty register.** This branch
+            keyed on `filteredCases` alone, so a tab or search with no match told the
+            reader no case had ever been registered. */}
+        {caseItems.length > 0 && filteredCases.length === 0 ? (
+          <div className="surface rounded-xl border border-paper-300 p-8 text-center text-xs text-ink-500">
+            {isHi ? "इस फ़िल्टर से कोई मुक़दमा मेल नहीं खाता।" : "No cases match this filter."}
+          </div>
+        ) : filteredCases.length === 0 ? (
           <div className="surface rounded-xl border border-paper-300 p-8 text-center text-xs text-ink-500">
             <IconCases className="h-8 w-8 mx-auto text-ink-400 mb-2 opacity-60" />
             <p className="font-semibold text-ink-800 text-sm">
-              {isHi ? "कोई मुक़दमा पंजीकृत नहीं है" : "No Criminal Case Dockets Registered Yet"}
+              {isHi ? "कोई मुक़दमा उपलब्ध नहीं है" : "No cases within your reach"}
             </p>
             <p className="mt-1 text-ink-500 max-w-md mx-auto">
               {isHi
                 ? "साक्ष्य अंतर्ग्रहण एवं विवेचना आरंभ करने के लिए प्रशासन केंद्र से पहला मुक़दमा पंजीबद्ध करें।"
-                : "Register your first official case docket from the Administration Center to begin evidence intake, digital hash-chaining, and officer assignments."}
+                : "An administrator registers a case and designates an officer from the Administration Center; it appears here once you are designated or hold a grant."}
             </p>
             <div className="mt-4">
               <a href="/admin" className="btn-primary inline-flex items-center gap-1.5 py-1.5 px-4 text-xs font-semibold shadow-xs">
@@ -684,11 +628,16 @@ export default function DashboardView({
           <ul className="grid gap-4 xl:grid-cols-2">
             {filteredCases.map((item, i) => {
               const { case: c, summary: s, completeness: comp, documents: docs, restrictedCount, secondaryRef } = item;
+              // A designation row has no role column, so "IO" was invented; any
+              // non-self-issued grant admits, so "Prosecution" was too; and a missing
+              // purpose became "Supervisory Review", then printed a second time below.
               const ioDisplay =
                 s?.route === "designation"
-                  ? `${subject.display_name} (Designated IO)`
+                  ? isHi
+                    ? `${subject.display_name} (इस मामले पर नामित)`
+                    : `${subject.display_name} (designated on this case)`
                   : s?.route === "grant"
-                  ? `Prosecution Grant · ${s.purpose ?? "Supervisory Review"}`
+                  ? `${isHi ? "स्वीकृति" : "Grant"} · ${s.purpose ?? "—"}`
                   : null;
 
               return (
@@ -713,7 +662,6 @@ export default function DashboardView({
                         {ioDisplay && (
                           <p className="mt-1 text-xs font-medium text-ink-600">
                             {ioDisplay}
-                            {s?.route === "grant" && s?.purpose ? ` · ${s.purpose}` : ""}
                           </p>
                         )}
                       </div>
@@ -721,7 +669,7 @@ export default function DashboardView({
                         {c.access_class === "sealed" && <SealedTag />}
                         {s?.route === "designation" ? (
                           <span className="chip-verified text-[0.6875rem]">
-                            <IconCheck className="h-3 w-3" /> {isHi ? "नामित विवेचक" : "Designated IO"}
+                            {isHi ? "नामित" : "Designated"}
                           </span>
                         ) : s?.route === "grant" ? (
                           <span className="chip-signal text-[0.6875rem]">
@@ -735,20 +683,28 @@ export default function DashboardView({
                       <StateRail state={c.state} />
                     </div>
 
+                    {/* A document checklist for reaching "filed" (a policy file, not law) -
+                        not the charge sheet's completeness, nor the investigation's. */}
                     {comp && (
                       <div className="px-6 pb-4 pl-7">
                         <div className="flex items-center justify-between text-xs mb-1.5">
                           <span className="text-ink-600 font-medium">
-                            {isHi ? "जाँच पूर्णता" : "Charge Sheet Completeness"}
+                            {isHi ? "दाखिल करने की दस्तावेज़ सूची" : "Filing checklist (documents present)"}
                           </span>
-                          <span className="tabular-nums font-semibold text-ink-900">{comp.percent}%</span>
+                          <span className="tabular-nums font-semibold text-ink-900">
+                            {comp.percent === null ? "—" : `${comp.percent}%`}
+                          </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-300">
                           <div
                             className={`h-full rounded-full transition-all ${
-                              comp.may_proceed ? "bg-verified-500" : "bg-caution-500"
+                              comp.may_proceed === true
+                                ? "bg-verified-500"
+                                : comp.may_proceed === false
+                                ? "bg-caution-500"
+                                : "bg-paper-400"
                             }`}
-                            style={{ width: `${comp.percent}%` }}
+                            style={{ width: `${comp.percent ?? 0}%` }}
                           />
                         </div>
                       </div>
@@ -799,9 +755,10 @@ export default function DashboardView({
                         {s?.drafts_awaiting !== null && s?.drafts_awaiting !== undefined && (
                           <span className={s.drafts_awaiting ? "chip-caution py-0 px-2 text-[0.6875rem]" : "chip-verified py-0 px-2 text-[0.6875rem]"}>
                             <span className="num font-semibold">{s.drafts_awaiting}</span>
+                            {/* 0 printed "0 verified" - which says nothing was verified. */}
                             {s.drafts_awaiting
                               ? (isHi ? " सत्यापन शेष" : " awaiting review")
-                              : (isHi ? " सत्यापित" : " verified")}
+                              : (isHi ? " समीक्षा हेतु शेष" : " awaiting review")}
                           </span>
                         )}
                         {restrictedCount > 0 && (
@@ -845,10 +802,11 @@ export default function DashboardView({
         )}
       </section>
 
-      {/* Chain of custody. **"Tamper-proof" and "ledger" were both wrong**, and
-          CLAUDE.md names each: a hash chain makes alteration detectable rather than
-          impossible, and only the Fabric adapter may use ledger vocabulary — this is
-          `LocalAnchorStore`, a chain of rows in our own Postgres. */}
+      {/* Chain of custody. "Tamper-proof" overstated it: a hash chain makes alteration
+          detectable, not impossible. These are `audit_event` rows (infra/audit_log.py),
+          hash-chained via prev_row_hash in our own Postgres - not LocalAnchorStore's
+          `anchor_record` chain - and CLAUDE.md reserves ledger vocabulary for the
+          Fabric adapter. They come from ONE case, named in the heading. */}
       {activities && activities.length > 0 && (
         <div className="surface overflow-hidden rounded-xl border border-paper-300 shadow-sm">
           <div className="flex items-center justify-between border-b border-paper-200 bg-paper-50/80 px-6 py-4">
@@ -858,7 +816,8 @@ export default function DashboardView({
               </span>
               <div>
                 <h3 className="font-serif font-bold text-ink-900 text-sm">
-                  {isHi ? "हालिया साक्ष्य अभिरक्षा एवं ऑडिट ट्रेल" : "Recent Chain of Custody & Audit Stream"}
+                  {isHi ? "हालिया ऑडिट पंक्तियाँ" : "Recent audit rows"}
+                  {activityCaseRef ? <span className="ml-1.5 font-mono text-ink-600">— {activityCaseRef}</span> : null}
                 </h3>
                 <p className="text-xs text-ink-500">
                   {isHi ? "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ" : "Append-only, hash-chained audit rows"}
@@ -879,7 +838,7 @@ export default function DashboardView({
                   <th className="px-4 py-3">{isHi ? "अधिकारी" : "Actor"}</th>
                   <th className="px-4 py-3">{isHi ? "पद" : "Post"}</th>
                   <th className="px-4 py-3">{isHi ? "समय" : "Timestamp"}</th>
-                  <th className="px-4 py-3 text-right">{isHi ? "स्थिति" : "Integrity"}</th>
+                  <th className="px-4 py-3 text-right">{isHi ? "विवरण" : "Action"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-paper-200">
@@ -897,7 +856,7 @@ export default function DashboardView({
                       {act.actor ?? "System Automation"}
                     </td>
                     <td className="px-4 py-3 text-ink-500">
-                      {act.post ?? "IO / Station Staff"}
+                      {act.post ?? "—"}
                     </td>
                     <td className="px-4 py-3 text-ink-500 font-mono text-[0.72rem]">
                       {relative(act.at)}

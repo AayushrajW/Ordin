@@ -12,8 +12,8 @@ Ministry of Home Affairs" over "Direct interoperability with CCTNS & ICJS" and
 token, an "Ordin Master HSM Key", quantum resistance and periodic synchronisation with
 SCRB master nodes. One page rendered a government form under `Section 63(4)(c)`, naming
 a real police station and a real court. A strip reading "Official Record Under BSA § 63"
-was burned into the raster of every watermarked page — the only one of these that
-leaves the building with the document.
+was burned into the raster of every page rendered through `/versions/{id}/page.png` —
+the one of these that cannot be separated from the document it marks.
 
 Alongside them were fabricated figures presented in the same style as real ones: a
 hardcoded `100%` "Cryptographic Integrity" on a page that calls no integrity endpoint,
@@ -23,8 +23,10 @@ count that reported `1` when the true value was zero.
 The section numbers were guessed, and demonstrably: `doc_fir` read "BNS § 154" in
 English beside "धारा 154 बी.एन.एस.एस." in Hindi — two different statutes for one label,
 citing the penal code for a procedural provision using the superseded CrPC number.
-Invariant 11 also makes every integration claim false by construction: the demo path
-runs with networking disabled, so nothing was ever contacted.
+Every integration claim was also false by construction: no code in this build calls
+an external system, and invariant 11 forbids it on the demo path. (Nothing *enforces*
+that at the network layer — the compose services sit on the default bridge — so the
+accurate statement is "makes no external call", not "runs with networking disabled".)
 
 ## Decision
 
@@ -61,6 +63,14 @@ the fabricated lines were discrediting the controls that are real.
 
 `tests/test_honest_copy.py` enforces it: a denylist over every rendered string in
 `web/app` and the copy `api/documents.py` burns into page rasters, one test per file.
+A second pass on 2026-12-08 found survivors the first list could not see — a bare
+"§ 63" tick on every exhibit row, "DSC", "Confirm & eSign", Hindi-only "विधिक",
+"अनुपालन" and "समय-सीमा", and "lawfully disposed" as a verdict label — so the list
+gained patterns for a bare section sign, those abbreviations and the Hindi terms, and
+now checks every occurrence on a line rather than the first. The watermark strip's
+first replacement, "SPECIMEN - NOT A REAL RECORD", was itself unconditional over any
+uploaded PDF; it now says what every render is: a watermarked display copy, not the
+stored original.
 Comments are exempt, because the ones recording what was removed have to quote it, and a
 line is exempt where a negation precedes the term — the first run failed on "It makes no
 claim about admissibility" and "not a Digital Signature Certificate", which are the two

@@ -116,12 +116,12 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
         lang={lang}
       />
       <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-        {isHi ? "विधिक सुरक्षा व आश्वासन" : isBi ? "Assurance · विधिक आश्वासन" : "Assurance"}
+        {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
       </p>
       <NavLink
         href="/sentinel"
         label={isHi ? "प्रहरी सुरक्षा" : "Sentinel"}
-        hindi={isHi ? "Sentinel Assurance" : "प्रहरी विधिक सुरक्षा"}
+        hindi={isHi ? "Sentinel Assurance" : "प्रहरी सुरक्षा"}
         icon={<IconShield />}
         active={active === "sentinel"}
         lang={lang}
@@ -217,7 +217,7 @@ export default async function Shell({
             <p className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
               {lang === "hi"
                 ? "प्रत्येक दस्तावेज़ का डाइजेस्ट दर्ज होता है। पहुँच प्रत्येक अनुरोध पर नीति, पद एवं अधिकार क्षेत्र से पुनर्निर्धारित होती है।"
-                : "Every document's digest is recorded and anchored. Access is re-decided on each request by policy, post and jurisdiction."}
+                : "Every document's digest is recorded at upload; the worker anchors it afterwards. Access is re-decided on each request by policy, post and jurisdiction."}
             </p>
           </div>
         </div>
@@ -296,8 +296,8 @@ export default async function Shell({
             <span className="h-1.5 w-1.5 rounded-full bg-verified-400" />
             {/* **The banner on every page made three false claims in one line.**
                 "CCTNS INTEGRATED EVIDENCE VAULT" asserted a live integration with a
-                real MHA system - which invariant 11 makes impossible, since the
-                demo path runs with networking disabled - and "BSA § 63 COMPLIANT"
+                real MHA system - no code in this build calls CCTNS, and invariant
+                11 forbids external calls on the demo path - and "BSA § 63 COMPLIANT"
                 asserted a compliance finding no system can make about itself, where
                 CLAUDE.md allows only "aligned to". The third was naming a statute as
                 a masthead, which reads as endorsement by it.

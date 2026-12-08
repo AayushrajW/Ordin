@@ -67,7 +67,7 @@ export default async function SearchPage({
     { label: "seizure", desc: "Seizure & recovery memos" },
     { label: "forensic", desc: "Chemical / Medical / FSL report" },
     { label: "statement", desc: "Witness or victim statement" },
-    { label: "charge sheet", desc: "Final police report (§ 193)" },
+    { label: "charge sheet", desc: "Final police report" },
   ];
 
   return (

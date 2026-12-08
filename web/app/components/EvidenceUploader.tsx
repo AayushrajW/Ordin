@@ -13,22 +13,40 @@ interface EvidenceUploaderProps {
 // Document names, without the section numbers that used to follow them. The one on
 // the FIR was wrong twice over — the penal code cited for a procedural provision,
 // with the superseded CrPC number — and CLAUDE.md forbids guessing the rest.
+// **Seizure memo sent `statement`.** It sat in the list under a label nobody would
+// read as a statement, so filing one satisfied the BLOCKING "Complainant or witness
+// statement" item in `policies/completeness.v1.yaml` and could unblock the move to
+// `filed`. It now sends `other`, which counts toward no item, as the Malkhana extract
+// already did. `court_order` was a valid class with no option.
 const LEGAL_DOC_CLASSES = [
   { value: "fir", label: "First Information Report (FIR)", hindi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)" },
-  { value: "statement", label: "Victim / Complainant Statement", hindi: "पीड़िता / शिकायतकर्ता बयान" },
-  { value: "statement", label: "Independent Witness Statement", hindi: "स्वतंत्र साक्षी बयान" },
-  { value: "statement", label: "Seizure & Physical Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा" },
-  { value: "forensic_report", label: "Forensic Science Lab (FSL) Chemical Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या" },
+  { value: "statement", label: "Complainant Statement", hindi: "शिकायतकर्ता बयान" },
+  { value: "statement", label: "Witness Statement", hindi: "साक्षी बयान" },
+  { value: "forensic_report", label: "Forensic Science Lab (FSL) Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या" },
+  { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस रिपोर्ट / आरोप पत्र" },
+  { value: "court_order", label: "Court Order", hindi: "न्यायालय आदेश" },
+  { value: "other", label: "Seizure & Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा" },
   { value: "other", label: "Malkhana Property Register Extract", hindi: "मालखाना संपत्ति रजिस्टर इंद्राज" },
-  { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस आरोप पत्र / चालान" },
 ];
+
+// Which checklist item each class counts toward - the labels in
+// `policies/completeness.v1.yaml`, so the helper text names the real consequence.
+const COUNTS_TOWARD: Record<string, { en: string; hi: string } | null> = {
+  fir: { en: "First Information Report", hi: "प्रथम सूचना रिपोर्ट" },
+  statement: { en: "Complainant or witness statement", hi: "शिकायतकर्ता अथवा साक्षी बयान" },
+  forensic_report: { en: "Forensic report", hi: "फ़ॉरेंसिक रिपोर्ट" },
+  charge_sheet: { en: "Charge sheet", hi: "आरोप पत्र" },
+  court_order: { en: "Court order", hi: "न्यायालय आदेश" },
+  other: null,
+};
 
 const ERROR_MESSAGES: Record<string, string> = {
   // "Statutory evidence requires" and "statutory ingestion limit" described this
   // application's own config as law. 25 MB is MAX_BYTES in `infra/intake.py`.
-  notpdf: "The file content is not a valid PDF document. This repository accepts PDFs only.",
-  toolarge: "The file exceeds this repository's 25 MB upload limit.",
-  encrypted: "The PDF is encrypted. Encrypted evidence cannot be cryptographically verified.",
+  notpdf: "The file content is neither a PDF nor a supported image.",
+  // Three server codes map here: the size, page and pixel caps.
+  toolarge: "The file exceeds this repository's limits: 25 MB, 200 pages, or 80 megapixels per image.",
+  encrypted: "The PDF needs a password to open, so it cannot be read or verified.",
   unreadable: "The PDF could not be parsed. The file may be corrupt.",
   unsafe: "Active content (JavaScript/launch macros) detected and could not be sanitized.",
   input: "Invalid submission data. Please verify case docket and file.",
@@ -41,7 +59,11 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess }: EvidenceUploaderProps) {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [docClass, setDocClass] = useState("fir");
+  // The option's index, not its value: several options share a class, and a select
+  // keyed on value snaps back to the first of them after every change.
+  const [classIndex, setClassIndex] = useState(0);
+  const docClass = LEGAL_DOC_CLASSES[classIndex]?.value ?? "other";
+  const countsToward = COUNTS_TOWARD[docClass] ?? null;
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStage, setUploadStage] = useState<string>("");
@@ -85,7 +107,9 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
       return;
     }
     if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
-      setUploadError(isHi ? "केवल पीडीएफ़ प्रारूप साक्ष्य ही स्वीकार्य हैं।" : "This repository accepts PDF documents only.");
+      // This uploader, not the repository: intake also takes photographs (ADR 0022),
+      // through the case page's uploader.
+      setUploadError(isHi ? "यह अपलोडर केवल पीडीएफ़ फ़ाइलें लेता है।" : "This uploader takes PDF files only.");
       return;
     }
     setSelectedFile(file);
@@ -123,9 +147,17 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
     }
 
     try {
+      // **One indeterminate state, not timed percentages.** 15/45/75% and their stage
+      // names were set by setTimeout at 0/300/700 ms, so a slow link showed "Computing
+      // the SHA-256 digest... 75%" while the bytes were still in transit. The server
+      // reports nothing until it answers; the bar says only that.
       setUploading(true);
-      setUploadProgress(15);
-      setUploadStage(isHi ? "पीडीफ़ प्रारूप एवं हेडर सत्यापन..." : "Verifying PDF structure & magic bytes...");
+      setUploadProgress(0);
+      setUploadStage(
+        isHi
+          ? "अपलोड जारी; सर्वर उत्तर देने से पहले शोधन एवं हैश करता है..."
+          : "Uploading; the server sanitises and hashes before it replies...",
+      );
 
       const formData = new FormData();
       formData.append("case_id", caseId);
@@ -133,64 +165,43 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
       formData.append("file", selectedFile);
       formData.append("next", `/cases/${caseId}`);
 
-      // Progress animation
-      const t1 = setTimeout(() => {
-        setUploadProgress(45);
-        setUploadStage(isHi ? "सक्रिय जावास्क्रिप्ट विलोपन एवं शोधन (ADR 0016)..." : "Sanitizing active JavaScript & stripping EXIF (ADR 0016)...");
-      }, 300);
-
-      const t2 = setTimeout(() => {
-        setUploadProgress(75);
-        // Not a Merkle leaf: the anchor chain is linear, one row committing to the
-        // row before it. Anchoring is also a separate stage, not part of this request.
-        setUploadStage(isHi ? "एसएचए-256 डाइजेस्ट की गणना..." : "Computing the SHA-256 digest...");
-      }, 700);
-
       const res = await fetch("/actions/upload", {
         method: "POST",
         body: formData,
         credentials: "same-origin",
       });
 
-      clearTimeout(t1);
-      clearTimeout(t2);
+      // **Every outcome is a 303, refusals included** (`/actions/upload` answers each
+      // with `back(...)`), and fetch follows it. Testing `res.redirected` first sent a
+      // refused, encrypted or oversized upload down the success branch - and the
+      // error branch below it could never run. The outcome is in where it landed:
+      // success goes to `/documents/{id}?uploaded=1`, every failure carries `error=`.
+      const landed = new URL(res.url || window.location.href, window.location.href);
+      const errCode = landed.searchParams.get("error");
+      const succeeded = res.ok && !errCode && landed.searchParams.get("uploaded") === "1";
 
-      if (res.redirected) {
-        setUploadProgress(100);
-        setUploadStage(isHi ? "सफलतापूर्वक दाखिल! दस्तावेज़ कार्यक्षेत्र पर ले जाया जा रहा है..." : "Successfully filed! Opening Evidence Workbench...");
-        setUploadSuccess(isHi ? "साक्ष्य सफलतापूर्वक दर्ज किया गया।" : "Evidence document successfully anchored & filed.");
-        setTimeout(() => {
-          window.location.href = res.url;
-        }, 600);
+      if (!succeeded) {
+        setUploadError(
+          (errCode ? ERROR_MESSAGES[errCode] : undefined) ||
+            (isHi ? "यह फ़ाइल अस्वीकार कर दी गई।" : "The upload was refused."),
+        );
+        setUploading(false);
+        setUploadProgress(0);
         return;
       }
 
-      if (res.status === 303 || res.status === 200 || res.ok) {
-        const locationHeader = res.headers.get("location");
-        setUploadProgress(100);
-        setUploadStage(isHi ? "सफलतापूर्वक दाखिल! दस्तावेज़ कार्यक्षेत्र पर ले जाया जा रहा है..." : "Successfully filed! Opening Evidence Workbench...");
-        setUploadSuccess(isHi ? "साक्ष्य सफलतापूर्वक दर्ज किया गया।" : "Evidence document successfully anchored & filed.");
-        setTimeout(() => {
-          if (locationHeader) {
-            window.location.href = locationHeader;
-          } else {
-            window.location.reload();
-          }
-        }, 600);
-        return;
-      }
-
-      // Handle non-ok response
-      const redirectUrl = res.url;
-      if (redirectUrl && redirectUrl.includes("error=")) {
-        const match = redirectUrl.match(/error=([^&]+)/);
-        const errCode = match ? decodeURIComponent(match[1]) : "refused";
-        setUploadError(ERROR_MESSAGES[errCode] ?? "The intake pipeline refused this file.");
-      } else {
-        setUploadError("The request was refused by the evidence server.");
-      }
-      setUploading(false);
-      setUploadProgress(0);
+      // Queued, not anchored: OCR, extraction, signing and anchoring are worker
+      // stages that run after this request returns (`api/documents.py`).
+      setUploadProgress(100);
+      setUploadStage(isHi ? "अपलोड पूर्ण। दस्तावेज़ खोला जा रहा है..." : "Uploaded. Opening the document...");
+      setUploadSuccess(
+        isHi
+          ? "अपलोड एवं पंक्तिबद्ध। ओसीआर, निष्कर्षण, हस्ताक्षर एवं एंकरिंग वर्कर में चलते हैं।"
+          : "Uploaded and queued. OCR, extraction, signing and anchoring run in the worker.",
+      );
+      setTimeout(() => {
+        window.location.href = landed.pathname + landed.search;
+      }, 600);
     } catch (err: unknown) {
       setUploading(false);
       setUploadProgress(0);
@@ -212,17 +223,20 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
             </span>
             <div>
               <h3 className="font-serif font-bold text-ink-900 text-base">
-                {isHi ? "साक्ष्य अंतर्ग्रहण एवं विधिक पंजिकरण" : "Evidence Intake & Document Filing"}
+                {isHi ? "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण" : "Evidence Intake & Document Filing"}
               </h3>
               {lang !== "en" && (
                 <p lang="hi" className="hi text-xs text-ink-500">
-                  {isHi ? "दस्तावेज़ सफ़ाई, हैशिंग एवं एंकरिंग" : "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण"}
+                  {isHi ? "दस्तावेज़ सफ़ाई एवं हैशिंग; एंकरिंग बाद में" : "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण"}
                 </p>
               )}
             </div>
           </div>
-          <span className="chip-verified text-[0.6875rem]">
-            {isHi ? "हैश एवं एंकर" : "Hashed & anchored"}
+          {/* Was a green "Hashed & anchored", shown before any file was chosen. This
+              request hashes; anchoring is the worker's last stage, after it returns.
+              A description of the process, in neutral styling, not a verdict. */}
+          <span className="chip text-[0.6875rem] bg-paper-100 text-ink-600">
+            {isHi ? "अपलोड पर हैश; एंकर वर्कर द्वारा" : "Hashed on upload; anchored by the worker"}
           </span>
         </div>
       </div>
@@ -256,23 +270,26 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                 {isHi ? "साक्ष्य प्रकार" : isBi ? "Evidence Class · दस्तावेज़ प्रकार" : "Evidence Class"}
               </span>
               <select
-                name="doc_class"
-                value={docClass}
-                onChange={(e) => setDocClass(e.target.value)}
+                value={classIndex}
+                onChange={(e) => setClassIndex(Number(e.target.value))}
                 disabled={uploading}
                 className="field w-full text-xs font-medium"
               >
                 {LEGAL_DOC_CLASSES.map((c, idx) => (
-                  <option key={`${c.value}-${idx}`} value={c.value}>
+                  <option key={`${c.value}-${idx}`} value={idx}>
                     {lang === "en" ? c.label : isHi ? c.hindi : `${c.label} · ${c.hindi}`}
                   </option>
                 ))}
               </select>
             </label>
             <p className="mt-1.5 text-[0.6875rem] text-ink-400">
-              {isHi
-                ? "यह प्रकार इस भंडार की जाँच-सूची नीति में पूर्णता नियम तय करता है।"
-                : "The class selects which completeness rule applies, from this repository's own checklist policy."}
+              {countsToward
+                ? isHi
+                  ? `जाँच सूची में "${countsToward.hi}" मद में गिना जाता है (इस भंडार की नीति संचिका)।`
+                  : `Counts toward the checklist item "${countsToward.en}" (this repository's policy file).`
+                : isHi
+                ? "जाँच सूची के किसी मद में नहीं गिना जाता।"
+                : "Counts toward no checklist item."}
             </p>
           </div>
 
@@ -289,10 +306,13 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                 </span>
               </div>
             </label>
+            {/* Was "auto-redacted in compliance with privacy laws": a compliance
+                claim, and nothing redacts automatically - a derivative exists only
+                when a person holding the original asks for one. */}
             <p className="mt-1.5 text-[0.6875rem] text-ink-400">
               {isHi
-                ? "अभियोजकों हेतु विधिक विलोपित प्रतियाँ स्वतः तैयार की जाती हैं।"
-                : "Derivatives for public prosecutors are auto-redacted in compliance with privacy laws."}
+                ? "मूल दस्तावेज़ तक पहुँच वाला व्यक्ति विलोपित प्रति बना सकता है; प्रयोजन-सीमित स्वीकृति धारकों को केवल विलोपित प्रतियाँ मिलती हैं।"
+                : "A person with access to the original can produce a redacted copy; purpose-limited grantees receive only redacted copies."}
             </p>
           </div>
         </div>
@@ -362,8 +382,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
               </p>
               <p className="mt-1 text-xs text-ink-500">
                 {isHi
-                  ? "आधिकारिक पीडीएफ़ संचिका (प्राथमिकी, बयान, या प्रयोगशाला आख्या)"
-                  : "Official PDF docket, FIR, witness statement, or FSL laboratory report"}
+                  ? "पीडीएफ़ संचिका (प्राथमिकी, बयान, या प्रयोगशाला आख्या)"
+                  : "A PDF: FIR, statement, or FSL laboratory report"}
               </p>
               <div className="mt-3">
                 <button
@@ -379,7 +399,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                 </button>
               </div>
               <p className="mt-2 text-[0.6875rem] font-medium text-brass-700">
-                {isHi ? "अधिकतम 25 एमबी · सक्रिय जावास्क्रिप्ट का स्वतः निष्कासन" : "Max 25 MB · Strips EXIF metadata & active JavaScript automatically"}
+                {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं दस्तावेज़ मेटाडेटा हटाया जाता है" : "Max 25 MB · Removes active content and document metadata"}
               </p>
             </div>
           )}
@@ -393,36 +413,36 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                 <IconClock className="h-3.5 w-3.5 text-brass-600 animate-spin" />
                 {uploadStage}
               </span>
-              <span className="font-mono font-bold text-brass-800">{uploadProgress}%</span>
             </div>
+            {/* Full only once the server has answered; until then, a pulse - no number. */}
             <div className="h-2 w-full overflow-hidden rounded-full bg-paper-300">
               <div
-                className="h-full rounded-full bg-brass-600 transition-all duration-300 ease-out"
-                style={{ width: `${uploadProgress}%` }}
+                className={`h-full rounded-full bg-brass-600 transition-all duration-300 ease-out ${
+                  uploadProgress === 100 ? "" : "animate-pulse"
+                }`}
+                style={{ width: "100%", opacity: uploadProgress === 100 ? 1 : 0.35 }}
               />
             </div>
           </div>
         )}
 
-        {/* Real-time intake pipeline badges */}
-        <div className="grid gap-2 sm:grid-cols-4 text-[0.72rem]">
-          <div className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
-            <IconCheck className="h-3.5 w-3.5 text-verified-600 shrink-0" />
-            <span>{isHi ? "जादुई बाइट्स परीक्षण" : "Magic bytes check"}</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
-            <IconCheck className="h-3.5 w-3.5 text-verified-600 shrink-0" />
-            <span>{isHi ? "सक्रिय शोधन" : "Active sanitization"}</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
-            <IconCheck className="h-3.5 w-3.5 text-verified-600 shrink-0" />
-            <span>{isHi ? "एसएचए-256 पाचन" : "SHA-256 Digesting"}</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
-            <IconCheck className="h-3.5 w-3.5 text-verified-600 shrink-0" />
-            <span>{isHi ? "ऑडिट शृंखला एंकर" : "Audit chain anchor"}</span>
-          </div>
-        </div>
+        {/* The steps intake takes, in order - numbered, not ticked. Four green checks
+            sat here before anything was uploaded, and the last said "Audit chain
+            anchor": the anchor is a separate chain from the audit log, written by the
+            worker after this request returns. */}
+        <ol className="grid gap-2 sm:grid-cols-4 text-[0.72rem]">
+          {[
+            { en: "Magic-bytes check", hi: "मैजिक बाइट्स परीक्षण" },
+            { en: "Active-content removal", hi: "सक्रिय सामग्री निष्कासन" },
+            { en: "SHA-256 digest", hi: "एसएचए-256 डाइजेस्ट" },
+            { en: "Then, in the worker: OCR, extract, sign, anchor", hi: "फिर वर्कर में: ओसीआर, निष्कर्षण, हस्ताक्षर, एंकर" },
+          ].map((step, i) => (
+            <li key={step.en} className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
+              <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-paper-200 font-mono text-[0.6rem] text-ink-700">{i + 1}</span>
+              <span>{isHi ? step.hi : step.en}</span>
+            </li>
+          ))}
+        </ol>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-paper-200">
           <p className="text-[0.6875rem] text-ink-400">
@@ -437,8 +457,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           >
             <IconUpload className="h-4 w-4" />
             {uploading
-              ? (isHi ? "अंतर्ग्रहण एवं मुहरबन्दी जारी..." : "Ingesting & Anchoring...")
-              : (isHi ? "साक्ष्य अपलोड एवं मुहरबंद करें" : "Upload & File Evidence")}
+              ? (isHi ? "अपलोड एवं शोधन जारी..." : "Uploading & sanitising...")
+              : (isHi ? "साक्ष्य अपलोड करें" : "Upload Evidence")}
           </button>
         </div>
       </form>

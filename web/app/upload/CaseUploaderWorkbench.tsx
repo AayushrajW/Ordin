@@ -9,7 +9,6 @@ import {
   IconCheck,
   IconDoc,
   IconLock,
-  IconShield,
   IconUpload,
 } from "../components/icons";
 import type { Language } from "../lib/i18n";
@@ -121,15 +120,15 @@ export default function CaseUploaderWorkbench({
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="section-title">
-              {isHi ? "दस्तावेज़ अंतर्ग्रहण एवं मुहरबन्दी" : "Evidence Ingestion & Anchoring"}
+              {isHi ? "दस्तावेज़ अंतर्ग्रहण" : "Evidence Ingestion"}
               <span className="font-mono text-xs font-normal text-ink-500 ml-2">
                 ({selectedCase.reference})
               </span>
             </h3>
             <span className="text-xs text-ink-400">
-              {/* "Statutory PDF limit" was a claim about law. 25 MB is a number in
-                  this application's own config (MAX_UPLOAD_BYTES), chosen so the
-                  demo stays inside 8 GB of RAM. No statute says it. */}
+              {/* "Statutory PDF limit" was a claim about law. 25 MB is MAX_BYTES in
+                  `infra/intake.py` (mirrored in web/app/actions/upload/route.ts),
+                  chosen so the demo stays inside 8 GB of RAM. No statute says it. */}
               {isHi ? "अधिकतम आकार: 25 एमबी" : "PDF, up to 25 MB"}
             </span>
           </div>
@@ -142,15 +141,14 @@ export default function CaseUploaderWorkbench({
         </div>
       )}
 
-      {/* What the intake stage does. **This panel used to cite two statutes it does
-          not implement** — "Statutory Evidence Ingestion Protocol (BSA 2023 § 63 &
-          BNSS § 193)" — and CLAUDE.md is explicit on both counts: never guess section
-          numbers, and no fabricated compliance claims in UI copy. The four steps below
-          are real and each one is a function in `infra/intake.py`; describing them as a
-          statutory protocol was the only false part. */}
+      {/* What the intake stage does, in the order `infra/intake.py` does it. **This
+          panel used to cite two statutes it does not implement** ("BSA 2023 § 63 &
+          BNSS § 193"), a court form, and a "neutralize weaponized exploits" safety
+          claim; its steps were also out of order (the digest of what is stored is
+          taken over the rebuilt bytes, so it comes last, not before the rebuild). */}
       <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-paper-50/60 p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
-          <IconShield className="h-5 w-5 text-brass-600" />
+          <IconDoc className="h-5 w-5 text-brass-600" />
           <h3 className="font-serif text-sm font-bold text-ink-900">
             {isHi
               ? "अपलोड के समय प्रत्येक संचिका पर क्या होता है"
@@ -160,54 +158,50 @@ export default function CaseUploaderWorkbench({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              1. {isHi ? "जादुई बाइट्स सत्यापन" : "Magic Bytes Verification"}
+              1. {isHi ? "सामग्री से प्रकार" : "Type by content"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
               {isHi
-                ? "शीर्षक %PDF- का द्वि-आधारी परीक्षण किया जाता है ताकि केवल वैध दस्तावेज़ स्वीकृत हों।"
-                : "Strict binary content validation ensures files start with %PDF- header, refusing spoofed extensions."}
+                ? "प्रकार फ़ाइल के नाम से नहीं, सामग्री से तय होता है: आरंभ के निकट पीडीएफ़ शीर्षक, या PNG/JPEG/GIF/TIFF/BMP हस्ताक्षर (फ़ोटो एक-पृष्ठ पीडीएफ़ में पुनः-एन्कोड होती है)। शेष सब अस्वीकृत।"
+                : "The type is decided by content, never by the file name: a PDF header near the start of the file, or a PNG/JPEG/GIF/TIFF/BMP signature (a photo is re-encoded into a one-page PDF). Anything else is refused."}
             </p>
           </div>
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              2. {isHi ? "सक्रिय कोड विलोपन" : "Active Code Stripping"}
+              2. {isHi ? "अस्वीकृति" : "Refuse"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
+              {/* PyMuPDF opens a permissions-only encrypted PDF (empty user password)
+                  without asking, so only files that need a password are refused here;
+                  the permissions-only kind is accepted and its encryption dropped in
+                  the rebuild. */}
               {isHi
-                ? "सभी जावास्क्रिप्ट, एक्सएफए फॉर्म तथा बाह्य लिंक हटाए जाते हैं (ADR 0016)।"
-                : "Strips JavaScript, /Launch macros, and XFA forms to neutralize weaponized exploits."}
+                ? "खोलने हेतु पासवर्ड माँगने वाली अथवा 200 पृष्ठ से अधिक संचिका अस्वीकृत होती है।"
+                : "Files that need a password to open, and anything over 200 pages, are refused."}
             </p>
           </div>
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              3. {isHi ? "एसएचए-256 अंकन" : "SHA-256 Digest"}
+              3. {isHi ? "सक्रिय सामग्री निष्कासन एवं पुनर्निर्माण" : "Strip and rebuild"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
-              {/* **"anchored to the station Merkle audit chain" was two claims, both
-                  false.** There is no station chain — the anchor store is a hash chain
-                  in this system's own Postgres, which CLAUDE.md requires be called
-                  `LocalAnchorStore` and never a ledger — and it is not a Merkle tree.
-                  Anchoring is also not part of intake: it is a separate retryable
-                  stage, which is exactly why PENDING is one of the five states. */}
               {isHi
-                ? "दोनों डाइजेस्ट दर्ज होते हैं — जो आया और जो संचित हुआ। एंकरिंग एक पृथक चरण है।"
-                : "Records a 256-bit digest of what arrived and of what was stored. Anchoring is a separate stage, so a new upload reads PENDING until it runs."}
+                ? "जावास्क्रिप्ट, लॉन्च क्रियाएँ, एक्सएफए फॉर्म, एनोटेशन एवं लिंक हटाए जाते हैं; संचिका मेटाडेटा, संलग्न फ़ाइलों एवं अनुमति-मात्र कूटबद्धता के बिना पुनर्निर्मित होती है, फिर पुनः जाँची जाती है। यह मैलवेयर स्कैन नहीं है।"
+                : "Removes JavaScript, launch actions, XFA forms, annotations and links; rebuilds without metadata, embedded files or permissions-only encryption; re-checks the result and refuses it if anything survived. This is not a malware scan."}
             </p>
           </div>
           <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
             <p className="font-semibold text-ink-900 mb-1">
-              {/* **This tile promised a court document.** "BSA § 63 Certification" over
-                  "Form BSA-63-A Schedule Part A & B generated with DSC signature for
-                  trial admissibility" — a form number, a statutory section and an
-                  admissibility claim, none of which this system produces, signed by
-                  `SimulatedESignProvider`, which is an HMAC and not a DSC. What intake
-                  genuinely does as its last step is refuse and rebuild. */}
-              4. {isHi ? "पुनर्निर्माण एवं अस्वीकृति" : "Rebuild, or Refuse"}
+              4. {isHi ? "एसएचए-256 डाइजेस्ट" : "SHA-256 Digest"}
             </p>
             <p className="text-ink-500 text-[0.72rem] leading-relaxed">
+              {/* Not "anchored to the station Merkle audit chain": the anchor store is
+                  `LocalAnchorStore`, a linear hash chain in our own Postgres, and
+                  anchoring is a separate retryable worker stage - which is exactly why
+                  PENDING is one of the five states. */}
               {isHi
-                ? "कूटबद्ध अथवा 200 पृष्ठ से अधिक संचिका अस्वीकृत होती है; शेष मेटाडेटा रहित पुनर्निर्मित होती है।"
-                : "Encrypted files and anything over 200 pages are refused outright. The rest is rebuilt with metadata and embedded files removed."}
+                ? "दोनों डाइजेस्ट दर्ज होते हैं — जो आया और जो संचित हुआ। एंकरिंग वर्कर का पृथक चरण है; तब तक संस्करण PENDING पढ़ता है।"
+                : "Records a 256-bit digest of what arrived and of what was stored. Anchoring is a separate worker stage, so a new upload reads PENDING until it runs."}
             </p>
           </div>
         </div>

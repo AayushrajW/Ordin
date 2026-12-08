@@ -105,14 +105,16 @@ const ACTIONS: Record<string, { label: string; icon: React.ReactNode }> = {
   document_uploaded: { label: "filed the document", icon: <IconUpload className="h-3.5 w-3.5" /> },
   version_created: { label: "produced a redacted derivative", icon: <IconRedact className="h-3.5 w-3.5" /> },
   document_exported: { label: "exported a copy", icon: <IconEye className="h-3.5 w-3.5" /> },
-  disposal_recorded: { label: "recorded a lawful disposal", icon: <IconLock className="h-3.5 w-3.5" /> },
+  // Not "lawful": a disposal is one officer choosing a basis from a list, checked
+  // against nothing. Lawfulness is a legal finding, like admissibility.
+  disposal_recorded: { label: "recorded a disposal", icon: <IconLock className="h-3.5 w-3.5" /> },
 };
 
 const INTEGRITY: Record<Integrity["state"], { tone: string; icon: React.ReactNode; title: string }> = {
   VERIFIED: { tone: "border-verified-100 bg-verified-50 text-verified-700", icon: <IconCheck className="h-5 w-5" />, title: "Verified" },
   PENDING: { tone: "border-signal-100 bg-signal-50 text-signal-700", icon: <IconClock className="h-5 w-5" />, title: "Awaiting anchor" },
   MISMATCH: { tone: "border-danger-100 bg-danger-50 text-danger-700", icon: <IconX className="h-5 w-5" />, title: "Mismatch — possible tampering" },
-  DISPOSED_ANCHOR_ONLY: { tone: "border-ink-200 bg-ink-100 text-ink-700", icon: <IconLock className="h-5 w-5" />, title: "Lawfully disposed" },
+  DISPOSED_ANCHOR_ONLY: { tone: "border-ink-200 bg-ink-100 text-ink-700", icon: <IconLock className="h-5 w-5" />, title: "Disposed (basis recorded)" },
   UNAVAILABLE: { tone: "border-caution-100 bg-caution-50 text-caution-700", icon: <IconAlert className="h-5 w-5" />, title: "Unavailable" },
 };
 
@@ -156,7 +158,7 @@ function FieldCard({
     if (lang === "hi") {
       if (k.includes("fir") || k.includes("complaint")) return "प्रथम सूचना रिपोर्ट (FIR) संख्या";
       if (k.includes("police_station") || k.includes("ps")) return "संबंधित थाना";
-      if (k.includes("act") || k.includes("section")) return "विधिक धाराएँ (बी.एन.एस. / बी.एन.एस.एस.)";
+      if (k.includes("act") || k.includes("section")) return "उल्लिखित धाराएँ";
       if (k.includes("complainant")) return "वादी / शिकायतकर्ता";
       if (k.includes("victim")) return "पीड़िता / आहत";
       if (k.includes("accused")) return "नामित अभियुक्त / आरोपी";
@@ -255,7 +257,10 @@ function FieldCard({
                     warnings.length ? "border-caution-500 bg-caution-600 hover:bg-caution-700" : ""
                   }`}
                 >
-                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें एवं ई-हस्ताक्षर करें" : lang === "bilingual" ? "Confirm & eSign · ई-हस्ताक्षर" : "Confirm & eSign"}
+                  {/* "Confirm & eSign": confirming signs nothing (verify_field is an
+                      attributed UPDATE plus an audit row), and eSign names a real
+                      service - the stand-in rule CLAUDE.md puts first. */}
+                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें" : lang === "bilingual" ? "Confirm · पुष्टि करें" : "Confirm"}
                 </button>
               </form>
 
@@ -287,12 +292,12 @@ function FieldCard({
                 {lang === "hi" ? "प्रारूप के रूप में रखें (अपुष्ट)" : "Save as draft (remain uncommitted)"}
               </a>
               <p className="text-center text-[0.625rem] text-ink-400">
-                {lang === "hi" ? "पुष्टि करने पर ई-हस्ताक्षर एवं क्रिप्टोग्राफिक ऑडिट प्रविष्टि संलग्न होगी।" : "Confirming appends eSign cryptographic commitment and verified audit row."}
+                {lang === "hi" ? "पुष्टि करने पर इस मान के साथ आपका नाम दर्ज होगा और ऑडिट प्रविष्टि जुड़ेगी। कोई हस्ताक्षर नहीं होता।" : "Confirming records your name against this value and appends a hash-chained audit row. No signature is made."}
               </p>
             </div>
           ) : (
             <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-verified-50 px-3 py-2 text-[0.6875rem] text-verified-700">
-              <IconShield className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित विवेचक द्वारा प्रमाणित एवं ई-हस्ताक्षरित। डेटाबेस इस स्थिति को बिना नाम के अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
+              <IconShield className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि। डेटाबेस बिना नाम के इस स्थिति को अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
             </p>
           )}
         </div>
@@ -535,7 +540,7 @@ export default async function DocumentPage({
         ]}
         eyebrow={version.is_derivative ? (lang === "hi" ? "साक्ष्य पासपोर्ट · संपादित प्रति" : "Evidence passport · redacted") : (lang === "hi" ? "साक्ष्य पासपोर्ट" : "Evidence passport")}
         title={document.title}
-        hindi={lang === "hi" ? (version.is_derivative ? "संपादित प्रति · विलोपित" : "मूल दस्तावेज़ · विधिक अभिलेख") : lang === "bilingual" ? (version.is_derivative ? "संपादित प्रति" : "मूल दस्तावेज़") : undefined}
+        hindi={lang === "hi" ? (version.is_derivative ? "संपादित प्रति · विलोपित" : "मूल दस्तावेज़ · अभिलेख") : lang === "bilingual" ? (version.is_derivative ? "संपादित प्रति" : "मूल दस्तावेज़") : undefined}
         meta={
           <div className="space-y-2">
             <span className="flex flex-wrap items-center gap-2">
@@ -592,17 +597,19 @@ export default async function DocumentPage({
               </span>
               <div>
                 <p className="text-sm font-bold text-ink-900">
-                  {lang === "hi" ? "एआई निष्कर्षण प्राथमिक प्रारूप है — विवेचक सत्यापन अनिवार्य" : "AI output is a draft. Verify before commit."}
+                  {/* There is no AI in this build: fields come from labelled regex
+                      patterns, as the field panel says ("deterministic match"). */}
+                  {lang === "hi" ? "स्वचालित (पैटर्न) निष्कर्षण प्रारूप है — मानव सत्यापन आवश्यक" : "Machine-extracted values are drafts. Verify before commit."}
                 </p>
                 <p className="text-xs text-ink-600">
                   {lang === "hi"
-                    ? "निष्कर्षित मान, फ़ील्ड सीमाएं एवं विसंगतियाँ मशीन प्रारूप हैं। न्यायालय में प्रस्तुत करने से पूर्व विवेचक द्वारा भौतिक सत्यापन एवं डिजिटल हस्ताक्षर आवश्यक हैं।"
-                    : "Extracted values, field boundaries, and anomalies are machine drafts. Confirmation requires explicit human verification and signature."}
+                    ? "निष्कर्षित मान, फ़ील्ड सीमाएं एवं विसंगतियाँ मशीन प्रारूप हैं। पुष्टि हेतु स्पष्ट मानव सत्यापन आवश्यक है।"
+                    : "Extracted values, field boundaries, and anomalies are machine drafts. Confirmation requires explicit human verification."}
                 </p>
               </div>
             </div>
             <span className="chip-brass shrink-0 text-[0.6875rem]">
-              {lang === "hi" ? "विवेचक मानव सत्यापन अनिवार्य" : "Human Attestation Mandatory"}
+              {lang === "hi" ? "मानव सत्यापन आवश्यक" : "Human verification required"}
             </span>
           </div>
         )}
@@ -622,10 +629,16 @@ export default async function DocumentPage({
               yours to read.
             </Notice>
           )}
+          {/* Worded from what the API reported. It keeps the bytes when another
+              surviving version shares the content address. */}
           {disposed && (
             <Notice tone="verified" title="Disposal recorded">
-              Bytes destroyed; the anchor and the reason remain. Integrity on this version
-              is DISPOSED_ANCHOR_ONLY — that is not a mismatch.
+              {disposed === "destroyed"
+                ? "The stored bytes and the derived text are destroyed; the anchor and the reason remain."
+                : disposed === "retained"
+                ? "The derived text is removed. The stored bytes were retained because another version uses the same content."
+                : "The anchor and the reason are recorded."}{" "}
+              Integrity on this version is DISPOSED_ANCHOR_ONLY — that is not a mismatch.
             </Notice>
           )}
           {integrity?.state === "MISMATCH" && (
@@ -692,7 +705,7 @@ export default async function DocumentPage({
               <>
                 <div className="flex items-baseline justify-between px-1">
                   <h2 className="section-title">
-                    {lang === "hi" ? "निष्कर्षित विधिक क्षेत्र" : "Extracted fields"}
+                    {lang === "hi" ? "निष्कर्षित क्षेत्र" : "Extracted fields"}
                     <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
                       {lang === "hi" ? "विवेचना अभिलेख" : "निकाले गए क्षेत्र"}
                     </span>
@@ -754,7 +767,8 @@ export default async function DocumentPage({
             </div>
             <div className="mx-auto max-w-[52rem]">
               <p className="mb-2 text-center font-serif text-[0.65rem] uppercase tracking-[0.22em] text-brass-300/80">
-                Page · पृष्ठ {((spans?.page_no ?? 0) + 1).toString().padStart(2, "0")}
+                {/* The page on screen, not the selected field's span page. */}
+                Page · पृष्ठ {(pageNo + 1).toString().padStart(2, "0")}
               </p>
               <div className="relative overflow-hidden rounded-sm bg-white shadow-page">
                 {integrity?.state === "MISMATCH" ? (
@@ -765,8 +779,8 @@ export default async function DocumentPage({
                   <div className="grid aspect-[595/842] place-items-center bg-paper-100 text-ink-500">
                     <div className="text-center">
                       <IconLock className="mx-auto h-8 w-8 text-ink-400" />
-                      <p className="mt-2 text-sm font-semibold">Lawfully disposed</p>
-                      <p className="mt-1 text-xs text-ink-400">Bytes destroyed; anchor and reason remain.</p>
+                      <p className="mt-2 text-sm font-semibold">Disposed</p>
+                      <p className="mt-1 text-xs text-ink-400">Anchor and reason remain.</p>
                     </div>
                   </div>
                 ) : (
@@ -937,15 +951,15 @@ export default async function DocumentPage({
             {original && !version.is_derivative && version.lifecycle_state !== "disposed" && (
               <details className="surface-quiet px-4 py-4">
                 <summary className="cursor-pointer text-xs font-semibold text-danger-700">
-                  Lawful disposal
+                  Disposal
                 </summary>
                 <form method="post" action="/actions/govern" className="mt-3 space-y-2">
                   <p className="text-[0.6875rem] leading-relaxed text-ink-500">
-                    Destroys the stored bytes and the derived text of{" "}
+                    Destroys the stored bytes (kept only if another version shares them) and the derived text of{" "}
                     <span className="mono font-semibold">v{version.version_no}</span>, after
                     the anchor exists. <strong>This cannot be undone.</strong> The digest,
                     the anchor and this disposal record survive, so the version will verify
-                    as lawfully disposed rather than as missing. Unilateral in this build:
+                    as disposed rather than as missing. Unilateral in this build:
                     there is no second officer to approve it.
                   </p>
                   <input type="hidden" name="intent" value="dispose" />
@@ -960,7 +974,7 @@ export default async function DocumentPage({
                       <option value="erroneous_upload">Erroneous upload</option>
                       <option value="superseded_original">Superseded original</option>
                       <option value="court_order">Court order</option>
-                      <option value="retention_expiry">Retention expiry (configured basis only)</option>
+                      <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
                     </select>
                   </label>
                   <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">

@@ -39,8 +39,8 @@ FORBIDDEN: dict[str, str] = {
     "BNSS": "a guessed statutory citation; name the document, not the provision (ADR 0032)",
     "Sakshya": "a statute named as authority for this build's own behaviour",
     "Suraksha Sanhita": "a statute named as authority for this build's own behaviour",
-    # Integration with real government systems. Invariant 11 runs the demo path with
-    # networking disabled, so every one of these is false by construction.
+    # Integration with real government systems. No code in this build calls an
+    # external system (invariant 11), so every one of these is false by construction.
     "CCTNS": "invariant 11 forbids external network calls; nothing is integrated",
     "ICJS": "invariant 11 forbids external network calls; nothing is integrated",
     "SCRB": "invariant 11 forbids external network calls; nothing is synchronised",
@@ -52,6 +52,10 @@ FORBIDDEN: dict[str, str] = {
     "admissib": "admissibility is a court's finding, never a system's output",
     "COMPLIANT": 'standards are "aligned to", never "compliant"',
     "compliance under": 'standards are "aligned to", never certified',
+    "in compliance": 'standards are "aligned to", never "in compliance with"',
+    # A disposal is one officer choosing a basis from a list; nothing checks it.
+    # Lawfulness is a legal finding, the same kind as admissibility.
+    "lawful": "a disposal is recorded, not found lawful; that is a legal judgement",
     # Overstated cryptography. The anchor chain is linear, lives in this system's own
     # Postgres, and detects alteration rather than preventing it.
     "Merkle": "the anchor chain is linear, not a Merkle tree",
@@ -70,6 +74,23 @@ FORBIDDEN: dict[str, str] = {
     "धारा 180": "a guessed statutory citation (ADR 0032)",
     "धारा 193": "a guessed statutory citation (ADR 0032)",
     "धारा 105": "a guessed statutory citation (ADR 0032)",
+    # Second pass (2026-12-08): Hindi-only qualifiers that claimed more than the
+    # English beside them.
+    "ई-हस्ताक्षर": "nothing is e-signed; the signer is SimulatedESignProvider, a soft HMAC",
+    "अनुपालन": 'a compliance claim; standards are "aligned to"',
+    "समय-सीमा": "no deadline period exists in this build; none has a citation",
+    "विधिक": "a 'legal/statutory' qualifier the English beside it never carried",
+}
+
+# Patterns a plain substring cannot express. A bare "§ 63" survived the first pass
+# because the list held "BSA" and "धारा 63" but not the section sign on its own; "DSC"
+# survived because only the spelled-out name was listed; "eSign" because only
+# "eSign 3.0" was. Word boundaries keep `SimulatedESignProvider` - the honest class
+# name - from tripping the eSign rule.
+FORBIDDEN_PATTERNS: dict[re.Pattern[str], str] = {
+    re.compile(r"§\s*\d"): "a section number nobody on this build has a citation for (ADR 0032)",
+    re.compile(r"\bDSC\b"): "no Digital Signature Certificate exists; the signer is a soft HMAC",
+    re.compile(r"\beSign\b", re.IGNORECASE): "nothing is e-signed; eSign names a real service",
 }
 
 # Files whose text reaches a person: the web app, and the API module that writes copy
@@ -81,7 +102,9 @@ TARGETS: list[Path] = sorted(
 ) + [ROOT / "api" / "documents.py"]
 
 _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
-_LINE_COMMENT = re.compile(r"//[^\n]*")
+# Not after a colon: `https://...` inside a string is copy, and treating it as a
+# comment blanked everything after it on the line.
+_LINE_COMMENT = re.compile(r"(?<!:)//[^\n]*")
 _PY_COMMENT = re.compile(r"#[^\n]*")
 
 # **Denying a claim is the point, so a denial must pass.** The first run of this check
@@ -105,6 +128,24 @@ _NEGATIONS = (
     "nothing",
     "no such",
 )
+
+# Hindi puts the negation after the verb, at the end of the clause: "...के बारे में
+# कोई दावा नहीं करता" ("makes no claim about ..."). So for a Devanagari term the
+# exemption looks AFTER it on the line, for "नहीं".
+_HINDI_NEGATION = "नहीं"
+_DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+
+
+def _negated(line: str, index: int, term: str, window_start: int = 0) -> bool:
+    """Whether this occurrence is a denial.
+
+    The English window runs from the previous occurrence of the same term (or the line
+    start) to this one, so one denial cannot exempt a later bare claim on the line.
+    """
+    before = line[window_start:index].lower()
+    if any(negation in before for negation in _NEGATIONS):
+        return True
+    return bool(_DEVANAGARI.search(term)) and _HINDI_NEGATION in line[index + len(term):]
 
 
 def _strip_comments(text: str, *, python: bool) -> str:
@@ -130,17 +171,30 @@ def _offences(path: Path) -> list[tuple[int, str, str]]:
     )
     found: list[tuple[int, str, str]] = []
     for number, line in enumerate(source.splitlines(), start=1):
+        lowered = line.lower()
         for term, reason in FORBIDDEN.items():
             # Case-insensitive, because the first version of this check missed
             # "Admissible evidence" while catching "admissibility" - a denylist that
             # depends on capitalisation is one sentence-initial word away from useless.
-            index = line.lower().find(term.lower())
-            if index < 0:
-                continue
-            before = line[:index].lower()
-            if any(negation in before for negation in _NEGATIONS):
-                continue  # a disclaimer, which is what this file exists to protect
-            found.append((number, term, reason))
+            #
+            # **Every occurrence, not the first.** Checking only the first let a
+            # negated mention exempt a bare claim later on the same line.
+            start = 0
+            while (index := lowered.find(term.lower(), start)) >= 0:
+                window, start = start, index + len(term)
+                if _negated(line, index, term, window):
+                    continue  # a disclaimer, which is what this file exists to protect
+                found.append((number, term, reason))
+                break
+        for pattern, reason in FORBIDDEN_PATTERNS.items():
+            window = 0
+            for match in pattern.finditer(line):
+                negated = _negated(line, match.start(), match.group(0), window)
+                window = match.end()
+                if negated:
+                    continue
+                found.append((number, pattern.pattern, reason))
+                break
     return found
 
 
@@ -156,17 +210,24 @@ def test_no_false_claim_in_rendered_copy(path: Path):
     )
 
 
-def test_the_watermark_strip_says_specimen():
-    """The one claim that leaves the building with the document.
+def test_the_watermark_strip_says_what_every_render_is():
+    """The claim that cannot be separated from the document.
 
-    Every other instance was a screen somebody could be told to disregard. This string
-    is burned into the raster of a page a person can print and carry out, so it is
-    asserted directly rather than left to the denylist.
+    This string is burned into the raster of every page rendered for a reader, so it is
+    asserted directly rather than left to the denylist. It once read "Official Record
+    Under BSA § 63"; its first replacement, "SPECIMEN - NOT A REAL RECORD", was just as
+    unconditional, stamped on any PDF anyone uploaded. What is true of every render is
+    that it is a watermarked display copy and not the stored original.
     """
-    source = (ROOT / "api" / "documents.py").read_text(encoding="utf-8")
-    assert "SPECIMEN - NOT A REAL RECORD" in source, (
-        "the watermark strip no longer marks rendered pages as specimen output; it "
-        "once read 'Official Record Under BSA § 63' over generated fixtures"
+    source = _strip_comments(
+        (ROOT / "api" / "documents.py").read_text(encoding="utf-8"), python=True
+    )
+    assert "WATERMARKED DISPLAY COPY, NOT THE STORED ORIGINAL" in source, (
+        "the watermark strip no longer says what a rendered page is"
+    )
+    assert "NOT A REAL RECORD" not in source, (
+        "the strip asserts every rendered document is a specimen, which the code "
+        "cannot know of an uploaded PDF"
     )
 
 
@@ -202,6 +263,44 @@ def test_a_comment_may_quote_what_it_removed(tmp_path):
         encoding="utf-8",
     )
     assert _offences(quoted) == []
+
+
+def test_the_second_pass_survivors_are_caught(tmp_path):
+    """Each line here sat in rendered copy after the first sweep and passed it."""
+    survivors = tmp_path / "survivors.tsx"
+    survivors.write_text(
+        "<span>§ 63</span>\n"
+        "<p>awaits IO digital signature verification under DSC.</p>\n"
+        "<button>Confirm & eSign</button>\n"
+        "<p>विधिक अनुपालन एवं समय-सीमा मानक</p>\n"
+        "<p>Lawfully disposed</p>\n"
+        "<p>auto-redacted in compliance with privacy laws</p>\n",
+        encoding="utf-8",
+    )
+    lines = {number for number, _, _ in _offences(survivors)}
+    assert lines == {1, 2, 3, 4, 5, 6}, lines
+
+
+def test_the_honest_class_name_and_a_hindi_denial_pass(tmp_path):
+    """The word boundaries and the Hindi exemption, each with something to protect."""
+    honest = tmp_path / "honest.tsx"
+    honest.write_text(
+        "<p>SimulatedESignProvider · maturity: mvp</p>\n"
+        "<p>इसकी विधिक समीक्षा नहीं हुई है।</p>\n"
+        '<a href="https://example.invalid/x">link</a> § 9\n',
+        encoding="utf-8",
+    )
+    # Line 3 is caught: the URL's `//` no longer hides the rest of the line.
+    assert [number for number, _, _ in _offences(honest)] == [3]
+
+
+def test_a_later_bare_claim_is_not_exempted_by_an_earlier_denial(tmp_path):
+    line = tmp_path / "mixed.tsx"
+    line.write_text(
+        "<p>It is not admissible here, and Admissible evidence there.</p>\n",
+        encoding="utf-8",
+    )
+    assert [term for _, term, _ in _offences(line)] == ["admissib"]
 
 
 def test_the_denylist_would_catch_the_original_masthead():

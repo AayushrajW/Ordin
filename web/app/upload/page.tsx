@@ -72,7 +72,7 @@ export default async function UploadPage({
             <span className="font-semibold text-ink-800">{subject.display_name}</span>
             <span className="text-ink-400">·</span>
             <span className="flex items-center gap-1.5 text-xs text-ink-600">
-              {isHi ? "अभिरक्षा स्तर" : "clearance"} <ClearancePips level={subject.clearance_level} />
+              {isHi ? "सुरक्षा स्तर" : "clearance"} <ClearancePips level={subject.clearance_level} />
             </span>
             <span className="text-ink-400">·</span>
             <span className="chip-verified py-0 px-2 text-[0.6875rem]">
@@ -86,9 +86,11 @@ export default async function UploadPage({
         {/* Quick KPI Strip for Ingestion */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
-            label={isHi ? "सक्रिय मुक़दमे" : "Accessible Dockets"}
+            label={isHi ? "सुलभ मुक़दमे" : "Accessible Dockets"}
             value={nonSentinelCases.length}
-            hint={isHi ? "अन्वेषण हेतु उपलब्ध मुक़दमे" : "Cases within your jurisdiction & clearance"}
+            // Designation (same organization and jurisdiction) or a grant decides
+            // this list - not jurisdiction and clearance.
+            hint={isHi ? "आपको आवंटित या अनुदत्त मुक़दमे" : "Cases you are designated on or hold a grant for"}
           />
           {/* **Three false claims were in one tile here**, and all of them are the
               kind CLAUDE.md names directly:
@@ -110,9 +112,9 @@ export default async function UploadPage({
             hint={isHi ? "इन मुक़दमों में दर्ज" : "Filed across the cases you can reach"}
           />
           <Stat
-            label={isHi ? "अंतर्ग्रहण संचिका सीमा" : "Max Docket Size"}
+            label={isHi ? "अधिकतम फ़ाइल आकार" : "Max File Size"}
             value="25 MB"
-            hint={isHi ? "सक्रिय जावास्क्रिप्ट विलोपन सहित" : "Strips active JS & macros automatically"}
+            hint={isHi ? "प्रति अपलोड · पीडीएफ़ जावास्क्रिप्ट, क्रियाएँ एवं संलग्न फ़ाइलें हटाई जाती हैं" : "Per upload · strips PDF JavaScript, actions & embedded files"}
           />
         </div>
 
@@ -132,8 +134,8 @@ export default async function UploadPage({
             </h3>
             <p className="mt-1 text-xs text-ink-500">
               {isHi
-                ? "आपके वर्तमान पद अथवा सुरक्षा स्तर पर कोई मुक़दमा आवंटित नहीं है।"
-                : "Your current post does not hold custody clearance to any active cases."}
+                ? "आप किसी मुक़दमे पर नामित नहीं हैं, और आपके पास कोई सक्रिय स्वीकृति नहीं है।"
+                : "No case is designated to you, and you hold no active grant."}
             </p>
           </div>
         )}

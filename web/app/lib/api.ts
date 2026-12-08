@@ -113,7 +113,10 @@ export type Completeness = {
   target_state: string;
   policy: string;
   percent: number | null;
-  may_proceed: boolean;
+  /** `null` when the policy has no checklist for `target_state` - not a green light.
+   *  The API returns `bool | None` (`api/cases.py`); typing it `boolean` let every
+   *  falsy check here read null as "blocked" and every truthy one miss it. */
+  may_proceed: boolean | null;
   satisfied: string[];
   shortfalls: {
     doc_class: string;
@@ -156,6 +159,8 @@ export type Version = {
 export type DocumentRecord = {
   id: string;
   title: string;
+  /** The stored class (`DOC_CLASSES`), the one the completeness engine counts. */
+  doc_class?: string | null;
   case_id?: string | null;
   disclosure: "original" | "redacted" | "none";
   versions: Version[];
