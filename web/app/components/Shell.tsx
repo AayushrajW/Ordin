@@ -26,9 +26,10 @@ import {
   IconPulse,
   IconSearch,
   IconSettings,
-  IconShield,
   IconUpload,
   Seal,
+  IconChecklist,
+  IconLock,
 } from "./icons";
 
 type Nav = "cases" | "upload" | "search" | "sentinel" | "health" | "admin" | "settings";
@@ -122,7 +123,7 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
         href="/sentinel"
         label={isHi ? "प्रहरी सुरक्षा" : "Sentinel"}
         hindi={isHi ? "Sentinel Assurance" : "प्रहरी सुरक्षा"}
-        icon={<IconShield />}
+        icon={<IconChecklist />}
         active={active === "sentinel"}
         lang={lang}
       />
@@ -139,7 +140,7 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
           href="/admin"
           label={isHi ? "प्रशासन व नियंत्रण" : "Administration"}
           hindi={isHi ? "Administration" : "प्रशासन व नियंत्रण"}
-          icon={<IconShield />}
+          icon={<IconLock />}
           active={active === "admin"}
           lang={lang}
         />
@@ -264,7 +265,7 @@ export default async function Shell({
                       href="/admin"
                       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-brass-300 transition hover:bg-ink-800"
                     >
-                      <IconShield className="h-3.5 w-3.5 text-brass-400" />
+                      <IconLock className="h-3.5 w-3.5 text-brass-400" />
                       <span>Admin Control Center</span>
                     </a>
                   )}

@@ -16,7 +16,7 @@ import { redirect } from "next/navigation";
 
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
-import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconShield, IconUpload, IconSearch, IconPulse } from "./components/icons";
+import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconUpload, IconSearch, IconPulse, IconCases } from "./components/icons";
 import { Empty, SealedTag, StateRail, Stat, TechnicalDetails, relative, Bi } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
 import {
@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 
 const PROMISES = [
   {
-    icon: <IconShield className="h-4 w-4" />,
+    icon: <IconLock className="h-4 w-4" />,
     title: "Authorization inside every query",
     // "Seven dimensions, evaluated in the database" - purpose is the seventh, and no
     // predicate reads it: a grant admits on being unexpired, unrevoked and not
@@ -166,7 +166,7 @@ export default async function Home() {
         <div className="surface flex flex-wrap items-center justify-between gap-4 border-l-4 border-brass-500 bg-paper-50 p-4 shadow-sm animate-rise">
           <div className="flex items-center gap-3.5">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brass-100 text-brass-700">
-              <IconShield className="h-5 w-5" />
+              <IconCases className="h-5 w-5" />
             </span>
             <div>
               <p className="text-sm font-semibold text-ink-900">
@@ -186,7 +186,7 @@ export default async function Home() {
             </a>
             {subject.is_administrative && (
               <a href="/admin" className="btn-quiet flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brass-700 hover:border-brass-400">
-                <IconShield className="h-3.5 w-3.5 text-brass-600" />
+                <IconLock className="h-3.5 w-3.5 text-brass-600" />
                 {isHi ? "प्रशासन केंद्र" : "Admin Panel"}
               </a>
             )}
@@ -218,7 +218,7 @@ export default async function Home() {
           <a href="/sentinel" className="surface group block px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
             <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Security posture · सुरक्षा स्थिति" : "Security posture"}</p>
             <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconShield className="h-5 w-5 text-brass-500" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Run Sentinel"}
+              <IconPulse className="h-5 w-5 text-brass-500" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Run Sentinel"}
             </p>
             {isBi && <p lang="hi" className="hi mt-0.5 text-xs text-ink-500">प्रहरी सुरक्षा तंत्र</p>}
             <p className="mt-2 text-xs text-ink-500">

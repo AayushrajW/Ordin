@@ -14,7 +14,7 @@
  * the expected one.
  */
 import Shell, { PageHeader } from "../components/Shell";
-import { IconAlert, IconArrowRight, IconCheck, IconChevron, IconShield, IconX } from "../components/icons";
+import { IconAlert, IconArrowRight, IconCheck, IconChevron, IconX, IconPulse } from "../components/icons";
 import { Notice } from "../components/ui";
 import { currentSubject, post } from "../lib/api";
 
@@ -112,7 +112,7 @@ export default async function SentinelPage() {
         meta="Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load."
         actions={
           <a href="/sentinel?run=1" className="btn-primary">
-            <IconShield className="h-4 w-4" /> Run again
+            <IconPulse className="h-4 w-4" /> Run again
           </a>
         }
       />

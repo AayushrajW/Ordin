@@ -12,7 +12,6 @@ import {
   IconLock,
   IconPulse,
   IconSearch,
-  IconShield,
   IconUpload,
 } from "./icons";
 import { SealedTag, StateRail, relative } from "./ui";
@@ -189,7 +188,7 @@ export default function DashboardView({
       <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 pb-3 mb-4">
           <span className="eyebrow flex items-center gap-1.5">
-            <IconShield className="h-4 w-4 text-brass-600" />
+            <IconArrowRight className="h-4 w-4 text-brass-600" />
             {isHi ? "त्वरित अन्वेषण कार्यवाही" : isBi ? "Quick Action Launcher · त्वरित कार्यवाही" : "Quick Action Launcher"}
           </span>
           <span className="text-[0.6875rem] font-mono text-ink-500">
@@ -240,7 +239,7 @@ export default function DashboardView({
               className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-verified-400 hover:bg-verified-50/30 hover:shadow-xs"
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-verified-100 text-verified-700 transition group-hover:bg-verified-600 group-hover:text-white">
-                <IconShield className="h-5 w-5" />
+                <IconChain className="h-5 w-5" />
               </span>
               <div className="min-w-0">
                 <h4 className="font-semibold text-xs text-ink-900 group-hover:text-verified-700 flex items-center gap-1">
@@ -343,7 +342,7 @@ export default function DashboardView({
             </span>
             <div>
               <span className="eyebrow flex items-center gap-1.5">
-                <IconShield className="h-3.5 w-3.5 text-brass-600" />
+                <IconDoc className="h-3.5 w-3.5 text-brass-600" />
                 {isHi ? "दाखिल साक्ष्य एवं अंतर्ग्रहण पंजिका" : "Evidence Repository & Ingested Exhibits"}
               </span>
               <h3 className="font-serif text-sm font-bold text-ink-900 mt-0.5">
@@ -783,7 +782,7 @@ export default function DashboardView({
                           className="btn-quiet py-1 px-2.5 text-[0.6875rem] font-semibold text-ink-700 hover:text-ink-900"
                           title="Integrity record"
                         >
-                          <IconShield className="h-3 w-3 inline mr-1 text-verified-600" />
+                          <IconChain className="h-3 w-3 inline mr-1 text-verified-600" />
                           {isHi ? "अखंडता" : "Integrity"}
                         </a>
                         <a

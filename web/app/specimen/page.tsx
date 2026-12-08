@@ -13,21 +13,27 @@
  */
 import { redirect } from "next/navigation";
 
-import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconShield, Seal } from "../components/icons";
+import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, Seal } from "../components/icons";
 import { initials } from "../components/Shell";
 import { currentSubject, get, type DemoSubject } from "../lib/api";
 
 export const dynamic = "force-dynamic";
 
 const PROMISES = [
-  { icon: <IconShield className="h-4 w-4" />, title: "Authorization inside every query",
-    body: "Seven dimensions, evaluated in the database. A case you may not open is not in the list, the count, the search or the autocomplete." },
+  { icon: <IconLock className="h-4 w-4" />, title: "Authorization inside every query",
+    // Same correction as the dashboard: purpose is stored and shown, and no predicate
+    // tests it, so "seven dimensions evaluated" counted one that is not.
+    body: "Designation, organization, jurisdiction, clearance, seal and grant expiry are evaluated in the database; a grant's purpose is recorded and shown, not tested. A case you may not open is not in the list, the count, the search or the autocomplete." },
   { icon: <IconRedact className="h-4 w-4" />, title: "Redaction that destroys, not covers",
-    body: "Every mention of a protected identity is found and burned out of the page — including the ones in the narrative." },
+    // "Every mention" is a detection claim the detector disclaims (domain/pii.py, AR-6).
+    body: "Every recorded party and labelled value, and any phone, ID or e-mail pattern, is found wherever it appears — including the narrative — and burned out of the page. A name nobody recorded is not found." },
   { icon: <IconChain className="h-4 w-4" />, title: "A hash-chained record of custody",
-    body: "Every commit, upload and view is an append-only audit row that commits to the one before it." },
+    // "Every view" was false: the OCR-text and field reads write no row.
+    body: "Uploads, rendered page views, field commits, exports, redactions and case changes each append an audit row that commits to the one before it." },
   { icon: <IconEye className="h-4 w-4" />, title: "Demonstration runs locally",
-    body: "This demonstration runs entirely on the local machine. No demonstration data leaves this environment. Production deployment is designed for controlled government infrastructure." },
+    // Dropped "designed for controlled government infrastructure": no such design or
+    // deployment exists, and the login page says this is not a government system.
+    body: "This demonstration runs entirely on the local machine, and nothing on its path calls an external service." },
 ];
 
 

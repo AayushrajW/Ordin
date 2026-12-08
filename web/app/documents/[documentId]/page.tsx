@@ -28,7 +28,6 @@ import {
   IconLock,
   IconPen,
   IconRedact,
-  IconShield,
   IconSpark,
   IconUpload,
   IconX,
@@ -297,7 +296,7 @@ function FieldCard({
             </div>
           ) : (
             <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-verified-50 px-3 py-2 text-[0.6875rem] text-verified-700">
-              <IconShield className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि। डेटाबेस बिना नाम के इस स्थिति को अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
+              <IconCheck className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि। डेटाबेस बिना नाम के इस स्थिति को अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
             </p>
           )}
         </div>
@@ -565,7 +564,7 @@ export default async function DocumentPage({
                 href={`/cases/${document.case_id}/integrity?docId=${documentId}`}
                 className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
               >
-                <IconShield className="h-3.5 w-3.5 text-brass-300" />
+                <IconChain className="h-3.5 w-3.5 text-brass-300" />
                 {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
               </a>
             )}
@@ -593,7 +592,7 @@ export default async function DocumentPage({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brass-400/80 bg-brass-50/70 p-4 shadow-sm animate-rise">
             <div className="flex items-center gap-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brass-200 text-brass-800">
-                <IconShield className="h-5 w-5" />
+                <IconPen className="h-5 w-5" />
               </span>
               <div>
                 <p className="text-sm font-bold text-ink-900">

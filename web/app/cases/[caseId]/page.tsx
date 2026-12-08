@@ -22,7 +22,6 @@ import {
   IconChecklist,
   IconDoc,
   IconLock,
-  IconShield,
   IconUpload,
 } from "../../components/icons";
 import { Empty, Notice, SealedTag, StateRail, Stat, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
@@ -255,7 +254,7 @@ export default async function CasePage({
               href={`/cases/${caseId}/integrity`}
               className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
             >
-              <IconShield className="h-3.5 w-3.5 text-brass-300" />
+              <IconChain className="h-3.5 w-3.5 text-brass-300" />
               {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
             </a>
             {original && (
@@ -372,7 +371,7 @@ export default async function CasePage({
         <div className="surface mt-4 overflow-hidden rounded-xl border border-paper-300 bg-paper-50/50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-ink-600 flex items-center gap-1.5">
-              <IconShield className="h-4 w-4 text-brass-600" />
+              <IconChecklist className="h-4 w-4 text-brass-600" />
               {lang === "hi" ? "विवेचना एवं साक्ष्य संचलन शृंखला" : "Evidence & Investigation Lifecycle"}
             </span>
             {/* Was "Audit Node: VN-04 · CCTNS 2.0 Interoperable" — a node identifier
@@ -844,7 +843,7 @@ export default async function CasePage({
 
           <div id="access" className="surface overflow-hidden scroll-mt-6">
             <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-              <IconShield className="h-4 w-4 text-brass-500" />
+              <IconLock className="h-4 w-4 text-brass-500" />
               <h2 className="section-title">
                 {lang === "hi" ? "पहुँच का आधार" : "Why you can see this"}
                 {lang === "bilingual" && (

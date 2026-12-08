@@ -14,7 +14,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import PasswordField from "../components/PasswordField";
-import { IconChain, IconEye, IconLock, IconShield, Seal } from "../components/icons";
+import { IconChain, IconEye, IconLock, Seal } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
 import type { Language } from "../lib/i18n";
 
@@ -40,7 +40,7 @@ const MESSAGES: Record<string, string> = {
 // model at all. Each line below now describes something that exists in the code.
 const ASSURANCES = [
   {
-    icon: <IconShield className="h-4 w-4" />,
+    icon: <IconLock className="h-4 w-4" />,
     title: "Access decided per request",
     // Purpose is recorded on a grant and shown, but no predicate reads it. And a
     // single-document route decides per request in Python after finding the row's

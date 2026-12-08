@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Shell, { ClearancePips, PageHeader } from "../components/Shell";
 import CaseUploaderWorkbench from "./CaseUploaderWorkbench";
-import { IconDoc, IconShield, IconUpload, IconCheck, IconPulse } from "../components/icons";
+import { IconDoc, IconLock, IconUpload, IconCheck, IconPulse } from "../components/icons";
 import { Stat, Bi } from "../components/ui";
 import { getDictionaryTerm, type Language } from "../lib/i18n";
 import {
@@ -128,7 +128,7 @@ export default async function UploadPage({
           />
         ) : (
           <div className="surface rounded-xl border border-paper-300 p-8 text-center">
-            <IconShield className="mx-auto h-8 w-8 text-ink-400 mb-2" />
+            <IconLock className="mx-auto h-8 w-8 text-ink-400 mb-2" />
             <h3 className="font-serif font-bold text-ink-900">
               {isHi ? "कोई मुक़दमा उपलब्ध नहीं" : "No cases accessible"}
             </h3>

@@ -14,13 +14,13 @@ import { cookies } from "next/headers";
 import Shell, { PageHeader } from "../components/Shell";
 import {
   IconCheck,
-  IconShield,
   IconLock,
   IconDoc,
   IconSpark,
   IconUser,
   IconClock,
   IconChain,
+  IconSettings,
 } from "../components/icons";
 import { currentSubject } from "../lib/api";
 import { type Language } from "../lib/i18n";
@@ -207,7 +207,7 @@ export default async function SettingsPage({
               <div className="border-b border-paper-200 bg-paper-50/60 px-6 py-4">
                 <div className="flex items-center gap-2.5">
                   <span className="grid h-8 w-8 place-items-center rounded-lg bg-verified-100 text-verified-700">
-                    <IconShield className="h-4 w-4" />
+                    <IconSettings className="h-4 w-4" />
                   </span>
                   <div>
                     <h2 className="text-base font-serif font-bold text-ink-900">

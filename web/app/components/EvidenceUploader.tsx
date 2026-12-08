@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { IconUpload, IconDoc, IconCheck, IconShield, IconClock, IconAlert } from "./icons";
+import { IconUpload, IconDoc, IconCheck, IconLock, IconClock, IconAlert } from "./icons";
 import type { Language } from "../lib/i18n";
 
 interface EvidenceUploaderProps {
@@ -142,7 +142,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
     }
 
     if (selectedFile.size > 25 * 1024 * 1024) {
-      setUploadError("File exceeds this repository's 25 MB upload limit.");
+      setUploadError(isHi ? "फ़ाइल 25 एमबी की सीमा से अधिक है।" : "File exceeds this repository's 25 MB upload limit.");
       return;
     }
 
@@ -297,12 +297,18 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           <div>
             <label className="block">
               <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
-                {isHi ? "प्रकटीकरण एवं अभिरक्षा स्तर" : "Initial Disclosure & Custody Clearance"}
+                {isHi ? "इसे कौन देख सकता है" : "Who can see it"}
               </span>
+              {/* Was "Restricted to Authorized Station Officers & IO" beside a shield.
+                  Station and rank open nothing: access is a designation on this case
+                  or a grant for it. And AR-12 keeps shields off intake entirely,
+                  because intake makes an authenticity claim, never a safety one. */}
               <div className="flex items-center gap-2 rounded-lg border border-paper-300 bg-paper-50 px-3.5 py-2 text-xs text-ink-700">
-                <IconShield className="h-4 w-4 text-brass-600 shrink-0" />
+                <IconLock className="h-4 w-4 text-ink-500 shrink-0" />
                 <span className="font-medium">
-                  {isHi ? "अधिकृत थाना प्रभारी एवं विवेचना अधिकारी हेतु सुरक्षित" : "Restricted to Authorized Station Officers & IO"}
+                  {isHi
+                    ? "इस मुक़दमे पर नामित व्यक्ति, या इसकी स्वीकृति धारक"
+                    : "Those designated on this case, or holding a grant for it"}
                 </span>
               </div>
             </label>

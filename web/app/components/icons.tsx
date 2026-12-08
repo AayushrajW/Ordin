@@ -25,9 +25,10 @@ function Svg({ className = "h-4 w-4", children }: P & { children: React.ReactNod
 export const IconCases = (p: P) => (
   <Svg {...p}><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.6h6.2A1.5 1.5 0 0 1 17 8.1v6.4a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z" /></Svg>
 );
-export const IconShield = (p: P) => (
-  <Svg {...p}><path d="M10 2.8 4 5v4.6c0 3.7 2.5 6.4 6 7.6 3.5-1.2 6-3.9 6-7.6V5z" /><path d="m7.4 10 1.8 1.8 3.5-3.6" /></Svg>
-);
+// No shield icon, deliberately (threat AR-12). A shield over evidence reads as "this
+// file is safe", and Ordin proves only that the bytes are the bytes that arrived - an
+// authenticity claim, never a safety claim. Removed rather than left unused so that
+// reintroducing one fails to compile instead of passing review.
 export const IconPulse = (p: P) => (
   <Svg {...p}><path d="M2.5 10h3.2l1.8-4.5 3 9 1.9-4.5h5.1" /></Svg>
 );

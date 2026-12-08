@@ -18,7 +18,7 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
-import { IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconShield, IconUpload } from "../components/icons";
+import { IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
 import { Empty, Notice, relative } from "../components/ui";
 import {
   currentSubject,
@@ -315,7 +315,7 @@ export default async function AdminPage({
                     <span className="block text-ink-400">{a.organization}</span>
                     {a.is_administrative && (
                       <span className="chip-brass mt-1 inline-flex">
-                        <IconShield className="h-3 w-3" /> administrative
+                        <IconLock className="h-3 w-3" /> administrative
                       </span>
                     )}
                   </td>

@@ -32,7 +32,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../../../components/Shell";
-import { IconChain, IconCheck, IconDoc, IconLock, IconShield } from "../../../components/icons";
+import { IconChain, IconCheck, IconDoc, IconLock } from "../../../components/icons";
 import {
   currentSubject,
   get,
@@ -163,7 +163,7 @@ export default async function IntegrityRecordPage({
         <div className="surface overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 px-5 py-3.5">
             <h2 className="section-title flex items-center gap-2">
-              <IconShield className="h-4 w-4 text-brass-500" />
+              <IconDoc className="h-4 w-4 text-brass-500" />
               {isHi ? "दस्तावेज़" : "Documents"}
               <span className="text-xs font-normal text-ink-500">
                 ({checked.length} · {allVersions.length} {isHi ? "संस्करण" : allVersions.length === 1 ? "version" : "versions"})
