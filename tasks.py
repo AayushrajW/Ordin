@@ -7,13 +7,14 @@ install step.
 
     python tasks.py setup           first run on a clean clone: venv, deps, .env, fixtures
     python tasks.py doctor          check the environment before blaming the code
+    python tasks.py start           run it for real: four containers, your structure and admin
     python tasks.py demo           fresh + seed + ingest documents: a case file to show
     python tasks.py up             dev path: postgres in docker, api+worker+web native
     python tasks.py down           stop containers, leave the data
     python tasks.py fresh          destroy the volume and rebuild from nothing
-    python tasks.py test           start postgres if needed, then run the suite
+    python tasks.py test           run the suite in its own database (ordin_test)
     python tasks.py migrate        apply migrations only
-    python tasks.py sentinel       run the security scenarios and print the result
+    python tasks.py sentinel       run the security scenarios in the test database
     python tasks.py evaluate       OCR accuracy and latency over the fixture corpus
     python tasks.py fixtures       regenerate the synthetic document corpus
     python tasks.py seed           load the demo seed (3 cases, 2 organizations)
@@ -445,8 +446,16 @@ def cmd_evaluate() -> int:
 
 
 def cmd_sentinel() -> int:
-    """Run the Sentinel scenarios and print the result."""
-    return run([PY, "-m", "sentinel.run"], check=False).returncode
+    """Run the Sentinel scenarios against the test database, freshly seeded.
+
+    The scenarios need the specimen identities and register cases of their own, so
+    they run where the suite runs - never against the application's records.
+    """
+    name = ensure_test_database()
+    env = {**os.environ, "POSTGRES_DB": name}
+    if run([PY, "seed.py"], check=False, env=env).returncode != 0:
+        return 1
+    return run([PY, "-m", "sentinel.run"], check=False, env=env).returncode
 
 
 def cmd_fixtures() -> int:
@@ -691,6 +700,14 @@ def cmd_verify_compose() -> int:
     import urllib.request
 
     failures: list[str] = []
+    # If the system is already running (`tasks.py start`), it is somebody's working
+    # system: verify it and leave it up. Tearing it down at the end was right only
+    # when this command had brought it up itself.
+    already = subprocess.run(
+        ["docker", "compose", "ps", "--status", "running", "--services"],
+        cwd=ROOT, capture_output=True, text=True,
+    ).stdout.split()
+    was_running = {"api", "worker", "web"} <= set(already)
     print("verify-compose: building and starting all four containers")
     run(["docker", "compose", "up", "-d", "--build"], check=False)
 
@@ -868,8 +885,11 @@ def cmd_verify_compose() -> int:
     except _ComposeNotUp:
         pass
     finally:
-        print("  tearing down")
-        run(["docker", "compose", "down"], check=False)
+        if was_running:
+            print("  leaving the stack running: it was running before this check")
+        else:
+            print("  tearing down")
+            run(["docker", "compose", "down"], check=False)
 
     if failures:
         print("\n  FAILED:")
@@ -885,6 +905,57 @@ def cmd_down() -> int:
     return 0
 
 
+def cmd_start() -> int:
+    """A working system: all four containers, your structure, your administrator.
+
+    Safe to run again at any time - it deletes nothing. It brings postgres up, migrates,
+    applies `config/structure.yaml` (organizations, jurisdictions, posts; additive),
+    creates or restores the administrator named in `.env`, then builds and starts the
+    api, worker and web containers in the background, where they keep running and
+    restart with Docker. No specimen officers, cases or documents: that is `demo`.
+    """
+    import urllib.error
+
+    run(["docker", "compose", "up", "-d", "postgres"])
+    wait_for_postgres()
+    if database_revision() is not None and not check_database_identity():
+        print("    refusing to start against a database this checkout did not migrate")
+        return 2
+    cmd_migrate()
+    if run([PY, "-m", "infra.structure", str(ROOT / "config" / "structure.yaml")],
+           check=False).returncode != 0:
+        return 1
+    # Checked: a crash here once printed a traceback and then "Ordin is running",
+    # which is a running system nobody can sign in to.
+    if run([PY, "admin.py", "--if-configured"], check=False).returncode != 0:
+        print("  the administrator was not created or restored; nothing else was started")
+        return 1
+
+    print("  building and starting api, worker and web")
+    if run(["docker", "compose", "up", "-d", "--build"], check=False).returncode != 0:
+        return 1
+
+    api_url = _published("api", 8000, os.environ.get("ORDIN_API_PORT", "8001"))
+    web_url = _published("web", 3000, os.environ.get("ORDIN_WEB_PORT", "3001"))
+    print(f"  waiting for the api at {api_url} (up to 180s)")
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        try:
+            status, body = _http_json(f"{api_url}/health")
+            if status == 200 and body.get("status") == "healthy":
+                print()
+                print(f"  Ordin is running at {web_url}")
+                print("  sign in with the administrator from .env; officers sign up at "
+                      f"{web_url}/signup and are placed from the Administration screen")
+                print("  stop it with `python tasks.py down` (keeps every record)")
+                return 0
+        except (urllib.error.URLError, OSError, ValueError):
+            pass
+        time.sleep(3)
+    print("  the api did not report healthy; `docker compose logs api` says why")
+    return 1
+
+
 def cmd_fresh() -> int:
     print("  destroying the database volume")
     run(["docker", "compose", "down", "-v"], check=False)
@@ -898,6 +969,83 @@ def cmd_fresh() -> int:
     return 0
 
 
+TEST_DB_DEFAULT = "ordin_test"
+
+
+def test_database_name() -> str:
+    return os.environ.get("ORDIN_TEST_DB") or TEST_DB_DEFAULT
+
+
+def ensure_test_database() -> str:
+    """Create and migrate the suite's own database beside the application's.
+
+    The suite TRUNCATEs accounts, cases and documents in nearly every test. It ran
+    against the application's database until this, so checking the system deleted the
+    system's records. Same server, same roles, separate database.
+
+    The roles are cluster-wide and already exist (db/init/01-roles.sh). What is
+    per-database is repeated here: CONNECT, schema usage, no CREATE for the app role,
+    and the default privileges the migrations rely on for every table they create.
+    Without the last one the app role could read nothing in the test database, and
+    every test would fail for a reason unrelated to the code under test.
+    """
+    import asyncio
+
+    sys.path.insert(0, str(ROOT))
+    import sqlalchemy as sa
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from api.config import Settings
+
+    app_cfg = settings()
+    name = test_database_name()
+    if name == app_cfg.postgres_db:
+        raise SystemExit(
+            f"  ORDIN_TEST_DB is {name!r}, the application's own database. The suite "
+            f"truncates what it runs against; refusing."
+        )
+    test_cfg = Settings(postgres_db=name)
+    app_role = test_cfg.ordin_app_user.replace('"', "")
+    owner = test_cfg.postgres_owner_user.replace('"', "")
+    quoted = name.replace('"', "")
+
+    async def prepare() -> None:
+        engine = create_async_engine(app_cfg.owner_dsn, isolation_level="AUTOCOMMIT")
+        try:
+            async with engine.connect() as conn:
+                exists = (
+                    await conn.execute(
+                        sa.text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name}
+                    )
+                ).scalar_one_or_none()
+                if exists is None:
+                    print(f"  creating the test database {name}")
+                    await conn.execute(sa.text(f'CREATE DATABASE "{quoted}" OWNER "{owner}"'))
+        finally:
+            await engine.dispose()
+
+        engine = create_async_engine(test_cfg.owner_dsn)
+        try:
+            async with engine.begin() as conn:
+                for statement in (
+                    f'GRANT CONNECT ON DATABASE "{quoted}" TO "{app_role}"',
+                    f'GRANT USAGE ON SCHEMA public TO "{app_role}"',
+                    "REVOKE CREATE ON SCHEMA public FROM PUBLIC",
+                    f'REVOKE CREATE ON SCHEMA public FROM "{app_role}"',
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                    f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{app_role}"',
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                    f'GRANT USAGE, SELECT ON SEQUENCES TO "{app_role}"',
+                ):
+                    await conn.execute(sa.text(statement))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(prepare())
+    run([PY, "-m", "alembic", "upgrade", "head"], env={**os.environ, "POSTGRES_DB": name})
+    return name
+
+
 def cmd_test() -> int:
     """Start postgres first, so requires_db tests actually run rather than skip."""
     if not port_open(settings().postgres_host, settings().postgres_port):
@@ -909,15 +1057,19 @@ def cmd_test() -> int:
         print("    refusing to run the suite against a database this checkout did "
               "not migrate")
         return 2
+    name = ensure_test_database()
     # -rfEs, not -rs. `-r` replaces pytest's default report characters rather than
     # adding to them, so `-rs` listed skips and silently dropped the names of failing
     # tests — a run could end "1 failed, 365 passed" with no way to tell which.
-    result = run([PY, "-m", "pytest", "-rfEs"], check=False)
+    result = run(
+        [PY, "-m", "pytest", "-rfEs"], check=False, env={**os.environ, "POSTGRES_DB": name}
+    )
     return result.returncode
 
 
 COMMANDS = {
     "doctor": cmd_doctor,
+    "start": cmd_start,
     "up": cmd_up,
     "down": cmd_down,
     "fresh": cmd_fresh,

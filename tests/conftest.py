@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# **The suite's own database, set before anything reads settings.** Nearly every
+# database test calls seed(), which TRUNCATEs accounts, cases and documents. Pointed at
+# the application's database, one test run deleted every real record on the machine.
+# An environment variable outranks `.env` in pydantic-settings, so this wins for this
+# process and everything it spawns. `python tasks.py test` creates and migrates it.
+os.environ["POSTGRES_DB"] = os.environ.get("ORDIN_TEST_DB") or "ordin_test"
+
 from api.config import Settings  # noqa: E402
 from infra import suite_guard  # noqa: E402
 

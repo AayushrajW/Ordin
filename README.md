@@ -10,18 +10,29 @@ meaning as evidence that a statutory transition in a case legitimately occurred.
 
 ## Running it
 
-Needs [Docker](https://docs.docker.com/get-docker/), Python 3.11, and
-[Tesseract 5](https://github.com/tesseract-ocr/tesseract) with the `eng` and `hin`
-language packs. Node 20+ if you want the web tier.
+Needs [Docker](https://docs.docker.com/get-docker/) and Python 3.11.
 
 ```bash
 python tasks.py setup     # venv, dependencies, .env with a fresh master key, fixtures
-python tasks.py up        # postgres in docker; api, worker and web natively
-python tasks.py migrate   # schema
-python tasks.py demo      # seed, and documents through the real pipeline
-python tasks.py admin     # the administrator, from the values setup wrote to .env
+python tasks.py start     # the working system: all four containers, in the background
 python tasks.py doctor    # says what is still missing, and what to do about it
 ```
+
+`start` deletes nothing and is safe to run again. It migrates, applies
+`config/structure.yaml` (your organizations, jurisdictions and posts; edit it first),
+creates or restores the administrator named in `.env`, and starts the api, worker and
+web containers, which keep running until `python tasks.py down`. Officers request an
+account at `/signup`; the administrator places them on a post, registers cases and
+designates who works each one. Nothing else is in it: no specimen officers, cases or
+documents.
+
+`python tasks.py test` and `sentinel` run in their own database (`ordin_test`), so they
+never touch the system's records. `fresh` and `demo` **do** wipe them: `demo` replaces
+everything with the specimen case file below.
+
+For development, `python tasks.py up` runs postgres in docker and the api, worker and web
+natively instead, which needs [Tesseract 5](https://github.com/tesseract-ocr/tesseract)
+with the `eng` and `hin` language packs and Node 20+.
 
 Moving to a machine this has never run on: **[docs/HANDOVER.md](docs/HANDOVER.md)**.
 Clone it, do not copy the folder — `.env`, `var/` and the generated corpus are

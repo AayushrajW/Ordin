@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from api.deps import require_subject
 from domain.subject import Subject
-from sentinel.context import load_ids, load_scenarios
+from sentinel.context import load_ids, load_scenarios, specimen_seed_present
 from sentinel.registry import Outcome, run_all
 
 log = logging.getLogger("ordin.api.sentinel")
@@ -85,6 +85,13 @@ async def run_sentinel(
 
     engine = request.app.state.engine
     async with engine.connect() as conn:
+        # The scenarios are written about the specimen case file and register cases of
+        # their own. Without it, refuse before anything runs: a crash part-way through
+        # is uninformative, and on a system with real records the scenarios would be
+        # writing fake evidence into them. `python tasks.py sentinel` runs them in the
+        # test database instead.
+        if not await specimen_seed_present(conn):
+            raise HTTPException(status_code=409, detail="sentinel_needs_specimen_seed")
         ids = await load_ids(conn)
     # The connection is released before the scenarios run. They make their own
     # requests into this same application, and holding one here while they compete

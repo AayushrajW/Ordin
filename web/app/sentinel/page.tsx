@@ -95,7 +95,9 @@ export default async function SentinelPage() {
   const critical = results.filter((r) => r.severity === "critical").length;
 
   const briefing = !run || !run.ok
-    ? "Sentinel did not run. Authenticate as an officer first."
+    ? run && !run.ok && run.code === "sentinel_needs_specimen_seed"
+      ? "Sentinel did not run here: it runs on the specimen case file, in the test database."
+      : "Sentinel did not run. Authenticate as an officer first."
     : failing.length === 0
       ? `Sentinel. All ${run.data.total} security claims held against the running system, ` +
         `including ${critical} critical scenarios. Nothing stored, nothing cached.`
@@ -121,6 +123,13 @@ export default async function SentinelPage() {
         {!subject || !run ? (
           <Notice tone="signal" title="Authenticate as an officer first">
             Sentinel exercises authorization boundaries, so it is not reachable without an active session.
+          </Notice>
+        ) : !run.ok && run.code === "sentinel_needs_specimen_seed" ? (
+          <Notice tone="signal" title="Sentinel runs on the specimen case file, not on this system's records">
+            Its scenarios are written about the specimen officers and cases, and several
+            register cases and documents of their own, so running them here would write
+            test records into real ones. Nothing was run and nothing was written. Run{" "}
+            <code>python tasks.py sentinel</code> to execute them in the separate test database.
           </Notice>
         ) : !run.ok ? (
           <Notice tone="danger" title="The scenarios did not run">

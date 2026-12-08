@@ -1,0 +1,43 @@
+# Who exists in this deployment: organizations, jurisdictions, and the posts people
+# are placed on. Applied by `python tasks.py start` (or `python -m infra.structure`).
+#
+# Edit this for your own stations and offices. Applying it is additive: a row named
+# here is created if missing, and nothing this file does not name is ever removed or
+# renamed, because people hold posts and cases sit in jurisdictions. Renaming an entry
+# here adds a new row beside the old one.
+#
+# Administrative posts are not declared here. `python tasks.py admin` creates the one
+# administrative post, so the power to administer is granted from a shell and never
+# from a file anybody can edit.
+#
+# The names below are fictional (Vranaspur is not a real place), the same structure
+# the test suite uses. Replace them with your own.
+
+organizations:
+  - name: Vranaspur City Police
+    kind: police
+  - name: Vranaspur District Prosecution
+    kind: prosecution
+
+jurisdictions:
+  - code: VRN-N
+    name: Vranaspur North
+  - code: VRN-S
+    name: Vranaspur South
+
+posts:
+  - title: Sub-Inspector
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+  - title: Station House Officer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+  - title: Sub-Inspector
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+  - title: Station House Officer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+  - title: Public Prosecutor
+    organization: Vranaspur District Prosecution
+    jurisdiction: VRN-S

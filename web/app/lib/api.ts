@@ -286,15 +286,19 @@ export async function get<T>(path: string): Promise<T | null> {
 }
 
 /**
- * Refusals a screen may name specifically. A 400 whose `detail` is one of these strings
+ * Refusals a screen may name specifically. A 400 or 409 whose `detail` is one of these strings
  * is carried as that constant; any other body is dropped. Matching against a fixed list
  * keeps the rule below: no API text crosses this boundary, only a value chosen here.
  */
-const NAMED_REFUSALS = ["cannot_designate_yourself", "account_holds_no_post"] as const;
+const NAMED_REFUSALS = [
+  "cannot_designate_yourself",
+  "account_holds_no_post",
+  "sentinel_needs_specimen_seed",
+] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 
 async function namedRefusal(response: Response): Promise<NamedRefusal | undefined> {
-  if (response.status !== 400) return undefined;
+  if (response.status !== 400 && response.status !== 409) return undefined;
   try {
     const body = (await response.json()) as { detail?: unknown };
     return NAMED_REFUSALS.find((name) => name === body.detail);

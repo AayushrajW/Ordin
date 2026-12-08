@@ -47,6 +47,26 @@ SUBJECTS = {
 }
 
 
+async def specimen_seed_present(conn) -> bool:
+    """Does this database hold the specimen identities the scenarios are written about?
+
+    Exactly one account per subject, because `load_ids` needs exactly one. Asked before
+    anything runs, so a system without the specimen case file gets a refusal rather
+    than a crash part-way through - or, worse, scenarios writing cases into real records.
+    """
+    for fragment in SUBJECTS.values():
+        found = (
+            await conn.execute(
+                sa.select(sa.func.count()).select_from(app_user).where(
+                    app_user.c.display_name.like(f"{fragment}%")
+                )
+            )
+        ).scalar_one()
+        if found != 1:
+            return False
+    return True
+
+
 async def load_ids(conn) -> dict:
     ids: dict = {}
     for key, fragment in SUBJECTS.items():

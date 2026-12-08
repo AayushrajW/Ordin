@@ -87,7 +87,8 @@ async def ensure_admin(
             if org is None or jur is None:
                 raise SystemExit(
                     "  no organization or jurisdiction exists yet.\n"
-                    "  run `python tasks.py seed` (or `demo`) first, then this."
+                    "  run `python tasks.py start`, which applies config/structure.yaml,\n"
+                    "  or `python -m infra.structure` on its own, then this."
                 )
 
             post_id = (

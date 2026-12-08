@@ -1,0 +1,189 @@
+"""Organizations, jurisdictions and posts, declared in a file and applied to the database.
+
+    python -m infra.structure config/structure.yaml
+
+Nothing in the application creates these: the administration screen places people on
+posts and registers cases in jurisdictions, but making either is deliberately not a
+screen. Until this, `seed.py` was the only thing that did, and it also truncates every
+account and case and invents specimen officers - so a system could be clean or usable,
+never both.
+
+**Additive, idempotent, all-or-nothing.** A row the file names is created if missing
+and left alone if present; a row the file does not name is never touched, because
+people hold posts and cases sit in jurisdictions. The file is validated completely
+before the first write, so a typo cannot half-apply a structure.
+
+Matched by natural key - organization by name, jurisdiction by code, post by
+(organization, jurisdiction, title) - so renaming one in the file adds a new row
+rather than renaming the old one. That is the safe direction: a rename that silently
+moved everybody on a post is the kind of change this file must not be able to make.
+"""
+import asyncio
+import sys
+from pathlib import Path
+
+import sqlalchemy as sa
+import yaml
+from pydantic import BaseModel, Field, ValidationError, model_validator
+
+
+class StructureError(ValueError):
+    """The file cannot be applied as written. Nothing has been written."""
+
+
+class OrganizationSpec(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: str = Field(min_length=1, max_length=40)
+
+
+class JurisdictionSpec(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=200)
+
+
+class PostSpec(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    organization: str
+    jurisdiction: str
+
+
+class StructureSpec(BaseModel):
+    organizations: list[OrganizationSpec] = Field(default_factory=list)
+    jurisdictions: list[JurisdictionSpec] = Field(default_factory=list)
+    posts: list[PostSpec] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _references_resolve(self) -> "StructureSpec":
+        orgs = {o.name for o in self.organizations}
+        codes = {j.code for j in self.jurisdictions}
+        if len(orgs) != len(self.organizations):
+            raise ValueError("an organization is declared twice")
+        if len(codes) != len(self.jurisdictions):
+            raise ValueError("a jurisdiction code is declared twice")
+        for post in self.posts:
+            if post.organization not in orgs:
+                raise ValueError(
+                    f"post {post.title!r} names organization {post.organization!r}, "
+                    f"which this file does not declare"
+                )
+            if post.jurisdiction not in codes:
+                raise ValueError(
+                    f"post {post.title!r} names jurisdiction {post.jurisdiction!r}, "
+                    f"which this file does not declare"
+                )
+        return self
+
+
+def read_structure(path: Path) -> StructureSpec:
+    try:
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        return StructureSpec.model_validate(raw)
+    except (OSError, yaml.YAMLError, ValidationError) as exc:
+        raise StructureError(f"{path}: {exc}") from exc
+
+
+async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
+    """Create what is missing. Returns how many rows of each kind were created."""
+    created = {"organizations": 0, "jurisdictions": 0, "posts": 0}
+
+    org_ids: dict[str, object] = {}
+    for org in spec.organizations:
+        found = (
+            await conn.execute(
+                sa.text("SELECT id FROM organization WHERE name = :n"), {"n": org.name}
+            )
+        ).scalar_one_or_none()
+        if found is None:
+            found = (
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO organization (id, name, kind) "
+                        "VALUES (gen_random_uuid(), :n, :k) RETURNING id"
+                    ),
+                    {"n": org.name, "k": org.kind},
+                )
+            ).scalar_one()
+            created["organizations"] += 1
+        org_ids[org.name] = found
+
+    jur_ids: dict[str, object] = {}
+    for jur in spec.jurisdictions:
+        found = (
+            await conn.execute(
+                sa.text("SELECT id FROM jurisdiction WHERE code = :c"), {"c": jur.code}
+            )
+        ).scalar_one_or_none()
+        if found is None:
+            found = (
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO jurisdiction (id, name, code) "
+                        "VALUES (gen_random_uuid(), :n, :c) RETURNING id"
+                    ),
+                    {"n": jur.name, "c": jur.code},
+                )
+            ).scalar_one()
+            created["jurisdictions"] += 1
+        jur_ids[jur.code] = found
+
+    for post in spec.posts:
+        params = {
+            "o": org_ids[post.organization],
+            "j": jur_ids[post.jurisdiction],
+            "t": post.title,
+        }
+        found = (
+            await conn.execute(
+                sa.text(
+                    "SELECT id FROM post WHERE organization_id = :o "
+                    "AND jurisdiction_id = :j AND title = :t"
+                ),
+                params,
+            )
+        ).scalar_one_or_none()
+        if found is None:
+            # Never administrative from this file: an administrative post is made by
+            # `admin.py`, by somebody with shell access, and nowhere else.
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO post (id, organization_id, jurisdiction_id, title) "
+                    "VALUES (gen_random_uuid(), :o, :j, :t)"
+                ),
+                params,
+            )
+            created["posts"] += 1
+
+    return created
+
+
+async def _main(path: Path) -> int:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from api.config import Settings
+
+    try:
+        spec = read_structure(path)
+    except StructureError as exc:
+        print(f"  structure not applied: {exc}")
+        return 1
+
+    engine = create_async_engine(Settings().owner_dsn)
+    try:
+        async with engine.begin() as conn:
+            created = await apply_structure(conn, spec)
+    finally:
+        await engine.dispose()
+    print(
+        f"  structure: {created['organizations']} organization(s), "
+        f"{created['jurisdictions']} jurisdiction(s), {created['posts']} post(s) created; "
+        f"everything else already existed and was left alone"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "config" / "structure.yaml"
+    raise SystemExit(asyncio.run(_main(target)))
