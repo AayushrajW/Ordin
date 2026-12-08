@@ -148,7 +148,7 @@ export default async function LoginPage({
             </p>
           )}
           <p className="mt-2 text-sm leading-relaxed text-ink-500">
-            Authenticate using official Google Firebase SSO or your registered police department credentials.
+            Sign in with the email address and password an administrator placed on your account.
           </p>
 
           {bootstrapped && (
