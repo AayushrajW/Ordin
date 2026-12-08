@@ -12,7 +12,7 @@ below rather than discovered.
 
 ---
 
-## Before either: the four things that must be true
+## Before either: the five things that must be true
 
 ### 1. Generate the session secret
 
@@ -41,13 +41,29 @@ what makes the audit table's `REVOKE` binding, because **a table owner is not su
 `REVOKE` on its own table** (ADR 0001). Collapsing them to one role makes invariant 10
 void and green at the same time.
 
-### 3. Put them in the environment, not in a file in the repository
+### 3. Generate the master key
+
+```bash
+python tasks.py newkey
+```
+
+`ORDIN_MASTER_KEY` wraps the per-blob data keys (ADR 0028), so it decrypts every stored
+document. Without it, blobs are written in plaintext. `refuse_unsafe_production` refuses
+to start when it is empty, and both compose files refuse to start the api and the worker
+without it. **Losing it loses every encrypted document**: back it up separately from the
+blob volume, because a backup holding both is a backup that is also a breach.
+
+The api and the worker mount the same blob volume (`ordin_blobs` in production) at
+`/app/var/blobs`. `python tasks.py verify-compose` checks that each sees what the other
+writes, and that both hold a key.
+
+### 4. Put them in the environment, not in a file in the repository
 
 `.env` is gitignored, and `.env.example` carries no values. On a server, prefer the
 environment your process manager provides. If you must use a file, `chmod 600` it and
 keep it outside the checkout.
 
-### 4. Create the first administrator
+### 5. Create the first administrator
 
 ```bash
 python tasks.py admin --email you@agency.gov.in --password '<at least 12 characters>'

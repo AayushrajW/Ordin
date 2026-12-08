@@ -334,7 +334,11 @@ async def test_disposal_reaches_the_bytes_the_text_and_the_index(api):
         f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
     )
     assert disposed.status_code == 200, disposed.text
-    assert disposed.json()["bytes_destroyed"] is True
+    # **Not `True`.** With no sharer in this case the answer is deliberately the same
+    # whether the bytes went or were kept for a version in a case the caller cannot
+    # see - see test_disposal_does_not_disclose_a_sharer_in_another_case. Whether
+    # they went is asserted on the disk, below, which is the claim that matters.
+    assert disposed.json()["bytes_destroyed"] is None
 
     assert not blob_path(store, ids["sha256"]).exists()
     async with engine.connect() as conn:
@@ -484,11 +488,67 @@ async def test_disposal_does_not_destroy_a_shared_address(api):
     )
     assert disposed.status_code == 200, disposed.text
     body = disposed.json()
+    # The sharer is in this case, so saying so discloses nothing the caller cannot
+    # already read.
     assert body["bytes_destroyed"] is False
-    assert body["shared_address_retained"] is True
     assert blob_path(store, ids["sha256"]).exists(), (
         "disposing one version destroyed the bytes another version still relies on"
     )
+
+
+async def test_disposal_does_not_disclose_a_sharer_in_another_case(api):
+    """Disposal must not be an oracle for files in cases the caller cannot see.
+
+    The store is content-addressed across every case, so a file kept because some
+    other case holds the same bytes used to come back as `bytes_destroyed: false,
+    shared_address_retained: true`. Anyone holding a file could upload it to their own
+    case, dispose it, and learn whether it exists somewhere they have no access to -
+    a count computed with no authorization predicate (invariant 1).
+
+    The bytes must still be KEPT (destroying them would destroy the other case's
+    evidence). Only the answer changes: it must be identical to the no-sharer answer.
+    """
+    from api.documents import DISPOSAL_NOTE_UNDISCLOSED
+
+    client, ids, engine, store = api
+    async with engine.begin() as conn:
+        elsewhere = (
+            await conn.execute(
+                sa.select(case_record.c.id).where(case_record.c.id != ids["case"]).limit(1)
+            )
+        ).scalar_one()
+        other_document = str(uuid.uuid4())
+        await conn.execute(
+            sa.text(
+                "INSERT INTO document (id, case_id, title, doc_class) "
+                "VALUES (:i, :c, 'same-bytes-elsewhere', 'other')"
+            ),
+            {"i": other_document, "c": str(elsewhere)},
+        )
+        await conn.execute(
+            sa.text(
+                "INSERT INTO document_version "
+                "(id, document_id, version_no, sha256, source_sha256, lifecycle_state) "
+                "SELECT :i, :d, 1, sha256, source_sha256, 'active' "
+                "FROM document_version WHERE id = :v"
+            ),
+            {"i": str(uuid.uuid4()), "d": other_document, "v": ids["version"]},
+        )
+
+    await sign_in(client, ids["officer"])
+    disposed = await client.post(
+        f"/versions/{ids['version']}/dispose", json={"basis": "superseded_original"}
+    )
+    assert disposed.status_code == 200, disposed.text
+    body = disposed.json()
+
+    assert blob_path(store, ids["sha256"]).exists(), (
+        "the bytes another case relies on were destroyed"
+    )
+    assert body["bytes_destroyed"] is None, body
+    assert body["note"] == DISPOSAL_NOTE_UNDISCLOSED, body["note"]
+    assert "shared_address_retained" not in body
+    assert "another" not in body["note"].lower() or "unless" in body["note"].lower()
 
 
 async def test_a_grantee_cannot_dispose(api):

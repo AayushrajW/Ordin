@@ -110,8 +110,11 @@ export async function POST(request: Request) {
     // them when another surviving version shares the content address and answers
     // `bytes_destroyed: false`; this used to drop the response and redirect with a
     // bare `disposed=1`, which the page rendered as "Bytes destroyed" either way.
-    const result = (await upstream.json().catch(() => ({}))) as { bytes_destroyed?: boolean };
-    const outcome = result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "unknown";
+    // `null` is deliberate, not missing: with no sharer in this case the API will not
+    // say whether the bytes went, because that would disclose other cases.
+    const result = (await upstream.json().catch(() => ({}))) as { bytes_destroyed?: boolean | null };
+    const outcome =
+      result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "undisclosed";
     return back(`${base}?version=${String(versionId)}&disposed=${outcome}`);
   }
   return back(target);

@@ -27,7 +27,7 @@ import {
   type AdminCase,
   type AdminPost,
   type AdminJurisdiction,
-  type AdminAuditEntry,
+  type AdminAuditFeed,
   type CurrentAccess,
 } from "../lib/api";
 
@@ -36,6 +36,10 @@ export const dynamic = "force-dynamic";
 const MESSAGES: Record<string, string> = {
   refused: "That was refused. Check your inputs or case reference uniqueness.",
   unknown: "Unrecognised action. Nothing changed.",
+  cannot_designate_yourself:
+    "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",
+  account_holds_no_post:
+    "That account holds no post yet. Place it first, then designate it. Nothing changed.",
 };
 
 const DONE: Record<string, string> = {
@@ -66,7 +70,7 @@ export default async function AdminPage({
     get<AdminCase[]>("/admin/cases"),
     get<CurrentAccess>("/admin/access"),
     get<AdminJurisdiction[]>("/admin/jurisdictions"),
-    get<AdminAuditEntry[]>("/admin/audit-feed"),
+    get<AdminAuditFeed>("/admin/audit-feed"),
   ]);
 
   if (accounts === null) {
@@ -132,14 +136,14 @@ export default async function AdminPage({
           <p className="mt-1 text-xs text-ink-500">{access?.designations.length ?? 0} designations · {access?.grants.length ?? 0} grants</p>
         </div>
         <div className="surface p-4 border-l-4 border-ink-600">
-          {/* The feed is capped at 30 rows and carries no total, so its length is
-              not the size of the trail - it read 30 over a chain of hundreds. */}
-          <p className="eyebrow text-ink-400">Recent audit entries</p>
-          <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.length ?? 0}</p>
+          {/* The total comes from the API under the same filter as the rows; the
+              page length capped at 30 and read 30 over a chain of hundreds. */}
+          <p className="eyebrow text-ink-400">Administrative audit entries</p>
+          <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.total ?? 0}</p>
           {/* Was "Immutable SHA-256 Merkle chain": not a Merkle tree, and not
               immutable — append-only, enforced by the app role holding no UPDATE or
               DELETE grant, which is a property worth stating accurately. */}
-          <p className="mt-1 text-xs text-ink-500">Latest {auditFeed?.length ?? 0} shown (up to 30) · append-only, SHA-256 hash-chained</p>
+          <p className="mt-1 text-xs text-ink-500">Latest {auditFeed?.entries.length ?? 0} shown (up to 30) · append-only, SHA-256 hash-chained</p>
         </div>
       </div>
 
@@ -198,7 +202,8 @@ export default async function AdminPage({
               </span>
               <select name="assigned_user_id" className="field w-full text-xs">
                 <option value="">— Assign Later —</option>
-                {placed.filter((a) => a.is_active).map((a) => (
+                {/* The API refuses self-designation (cannot_designate_yourself), so it is not offered. */}
+                {placed.filter((a) => a.is_active && a.user_id !== subject.user_id).map((a) => (
                   <option key={a.user_id} value={a.user_id}>
                     {a.display_name} ({a.post_title})
                   </option>
@@ -397,7 +402,7 @@ export default async function AdminPage({
               </span>
               <select name="user_id" required className="field w-full text-xs">
                 {placed
-                  .filter((a) => a.is_active)
+                  .filter((a) => a.is_active && a.user_id !== subject.user_id)
                   .map((a) => (
                     <option key={a.user_id} value={a.user_id}>
                       {a.display_name} — {a.post_title}
@@ -552,12 +557,12 @@ export default async function AdminPage({
         </div>
       </section>
 
-      {/* 4. Live Audit Trail */}
+      {/* 4. Administrative audit trail */}
       <section className="mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
             <IconPulse className="h-5 w-5 text-verified-600" />
-            Live Audit Trail
+            Administrative Audit Trail
           </h2>
           <span className="text-xs text-ink-500">Hash-chained events</span>
         </div>
@@ -566,15 +571,17 @@ export default async function AdminPage({
           commits to the row before it. Placing, suspending and restoring an account are
           not on the chain; they are recorded only in the application log. The
           application&apos;s database role holds no UPDATE or DELETE grant on the audit
-          table (audit_event), which is what makes append-only mean anything.
+          table (audit_event), which is what makes append-only mean anything. Officer
+          activity on a case (views, exports, seal exceptions) is on the same chain but
+          not shown here: an administrator is not designated on the case.
         </p>
 
         <div className="surface mt-4 overflow-hidden">
           <div className="max-h-80 overflow-y-auto divide-y divide-paper-200">
-            {(auditFeed ?? []).length === 0 ? (
+            {(auditFeed?.entries ?? []).length === 0 ? (
               <p className="p-4 text-xs text-ink-500">No audit entries returned.</p>
             ) : (
-              (auditFeed ?? []).map((entry) => (
+              (auditFeed?.entries ?? []).map((entry) => (
                 <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-paper-50 transition">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="h-2 w-2 rounded-full bg-verified-500 shrink-0" />

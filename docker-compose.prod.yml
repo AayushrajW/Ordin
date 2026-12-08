@@ -20,6 +20,8 @@
 #   read_only + no-new-privileges + dropped capabilities — AR-11 recorded "no container
 #                           hardening" as accepted. This narrows it. tmpfs is mounted
 #                           where each image genuinely needs to write.
+#   blob volume           — `ordin_blobs` replaces the dev volume, mounted on both the
+#                           api and the worker at the same path.
 #   restart: always       — unless-stopped does not survive a host reboot.
 #   log rotation          — an unrotated JSON log fills the disk, and the first thing
 #                           that fails when the disk fills is postgres.
@@ -59,11 +61,18 @@ services:
       ORDIN_APP_USER: ${ORDIN_APP_USER:-ordin_app}
       ORDIN_APP_PASSWORD: ${ORDIN_APP_PASSWORD:?required}
       ORDIN_SESSION_SECRET: ${ORDIN_SESSION_SECRET:?required}
+      # `refuse_unsafe_production` will not start without it; omitting it here meant
+      # this overlay could not start at all.
+      ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?required}
       ORDIN_ENV: production
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
     read_only: true
     tmpfs:
       - /tmp
+    # read_only covers the image, not a mounted volume. The api writes uploads and
+    # redaction derivatives into the store and reads it for every page render.
+    volumes:
+      - ordin_blobs:/app/var/blobs
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -81,6 +90,7 @@ services:
       ORDIN_APP_USER: ${ORDIN_APP_USER:-ordin_app}
       ORDIN_APP_PASSWORD: ${ORDIN_APP_PASSWORD:?required}
       ORDIN_SESSION_SECRET: ${ORDIN_SESSION_SECRET:?required}
+      ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?required}
       ORDIN_ENV: production
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
     # Not read_only: Tesseract and PyMuPDF write temporary files, and the blob store
@@ -117,8 +127,9 @@ services:
     logging: *logging
 
 volumes:
-  # The api writes nothing; the worker owns the blob store. Named so a `docker compose
-  # down` cannot take the evidence with it — `down -v` still can, which is why
+  # Shared by the api and the worker: the api stores uploads and redactions and
+  # serves renders and exports from it, the worker reads it for OCR. Named so a
+  # `docker compose down` cannot take the evidence with it — `down -v` still can, which is why
   # DEPLOYMENT.md has a backup section and not a sentence about backups.
   ordin_blobs:
     name: ordin_blobs

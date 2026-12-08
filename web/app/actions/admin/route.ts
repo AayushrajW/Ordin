@@ -11,7 +11,7 @@
  * "not available" rather than as confirmation that an administration surface exists.
  */
 import { isCrossSite, refuse } from "../../lib/guard";
-import { post as apiPost, del as apiDelete } from "../../lib/api";
+import { post as apiPost, del as apiDelete, type NamedRefusal } from "../../lib/api";
 
 function seeOther(path: string): Response {
   return new Response(null, { status: 303, headers: { location: path } });
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const action = text(form, "action", 24);
   const back = "/admin";
 
-  let result: { ok: boolean; reason?: string };
+  let result: { ok: boolean; reason?: string; code?: NamedRefusal };
 
   switch (action) {
     case "place":
@@ -89,6 +89,7 @@ export async function POST(request: Request) {
       return seeOther(`${back}?error=unknown`);
   }
 
-  // The reason is one of the fixed strings lib/api.ts produces, never an API body.
-  return seeOther(result.ok ? `${back}?done=${action}` : `${back}?error=refused`);
+  // The code is one of the fixed constants lib/api.ts matches, never an API body.
+  if (result.ok) return seeOther(`${back}?done=${action}`);
+  return seeOther(`${back}?error=${result.code ?? "refused"}`);
 }

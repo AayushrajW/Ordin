@@ -659,6 +659,22 @@ def _http_json(url: str, timeout: float = 5.0):
         return response.status, _json.loads(response.read().decode())
 
 
+def _published(service: str, container_port: int, fallback: str) -> str:
+    """The host address compose actually published, asked of compose itself.
+
+    Reading `ORDIN_API_PORT` from this process's environment was wrong whenever the
+    value lived only in `.env`: compose reads `.env` and this process does not, so a
+    `.env` with 8000 published the api on 8000 while the probe knocked on 8001 and
+    reported "api never reported healthy" against a healthy container.
+    """
+    answer = subprocess.run(
+        ["docker", "compose", "port", service, str(container_port)],
+        cwd=ROOT, capture_output=True, text=True,
+    ).stdout.strip()
+    port = answer.rsplit(":", 1)[-1] if answer else ""
+    return f"http://127.0.0.1:{port if port.isdigit() else fallback}"
+
+
 class _ComposeNotUp(RuntimeError):
     """The stack did not start. Every later check would be measuring something else."""
 
@@ -715,7 +731,7 @@ def cmd_verify_compose() -> int:
         # The published port, not the container's internal one. This probed 8000 for
         # three sessions while compose published 8001, so the check either found
         # nothing or found a different process - never the container it was verifying.
-        api_url = f"http://127.0.0.1:{os.environ.get('ORDIN_API_PORT', '8001')}"
+        api_url = _published("api", 8000, os.environ.get("ORDIN_API_PORT", "8001"))
         print(f"  waiting for the api at {api_url} to become healthy (up to 180s)")
         deadline = time.time() + 180
         api_ok = False
@@ -738,7 +754,7 @@ def cmd_verify_compose() -> int:
         # verification harness that cries wolf gets ignored, which is worse than not
         # having one.
         cfg = settings()
-        web_url = f"http://127.0.0.1:{os.environ.get('ORDIN_WEB_PORT', '3001')}"
+        web_url = _published("web", 3000, os.environ.get("ORDIN_WEB_PORT", "3001"))
         # The health page, not the front page: slice 5b made `/` the case list, and
         # what this check is for is "the web tier rendered something that required
         # the api to answer", which the health page states unambiguously.
@@ -774,6 +790,49 @@ def cmd_verify_compose() -> int:
             failures.append("NEXT_TELEMETRY_DISABLED is not 1 in the web container")
         else:
             print("    NEXT_TELEMETRY_DISABLED=1")
+
+        # The api and the worker must see one blob store. Each had its own until the
+        # compose file mounted a shared volume, so an upload through the api never
+        # reached OCR - and nothing on the health page could tell.
+        print("  asserting the api and the worker share one blob store")
+        probe_name = f".compose-probe-{os.getpid()}"
+        wrote = subprocess.run(
+            ["docker", "compose", "exec", "-T", "api", "sh", "-c",
+             f"echo shared > /app/var/blobs/{probe_name}"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        seen = subprocess.run(
+            ["docker", "compose", "exec", "-T", "worker", "cat", f"/app/var/blobs/{probe_name}"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        subprocess.run(
+            ["docker", "compose", "exec", "-T", "api", "rm", "-f", f"/app/var/blobs/{probe_name}"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        if wrote.returncode != 0:
+            failures.append("the api cannot write to /app/var/blobs")
+        elif seen.stdout.strip() != "shared":
+            failures.append("the worker does not see what the api writes to /app/var/blobs")
+        else:
+            print("    shared")
+
+        # Presence only. The value is never printed: it decrypts every document.
+        print("  asserting both python containers hold a master key")
+        keyless = [
+            service
+            for service in ("api", "worker")
+            if subprocess.run(
+                ["docker", "compose", "exec", "-T", service, "sh", "-c",
+                 'test -n "$ORDIN_MASTER_KEY"'],
+                cwd=ROOT, capture_output=True, text=True,
+            ).returncode != 0
+        ]
+        if keyless:
+            failures.append(
+                f"ORDIN_MASTER_KEY is empty in {', '.join(keyless)}: blobs would be plaintext"
+            )
+        else:
+            print("    api, worker: set")
 
         print("  measuring memory")
         # Only this project's containers. `docker stats` with no arguments reports

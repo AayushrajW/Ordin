@@ -81,6 +81,14 @@ export type AdminAuditEntry = {
   timestamp: string;
 };
 
+/** Administrative rows only: case registered, designation changed, grant issued or revoked. */
+export type AdminAuditFeed = {
+  /** Every such row on the chain, counted under the same filter as `entries`. */
+  total: number;
+  /** The newest of them, at most 30. */
+  entries: AdminAuditEntry[];
+};
+
 export type CurrentAccess = {
   designations: { reference: string; user_id: string; display_name: string; since: string | null }[];
   grants: {
@@ -277,7 +285,27 @@ export async function get<T>(path: string): Promise<T | null> {
   }
 }
 
-export type WriteResult<T> = { ok: true; data: T } | { ok: false; reason: string };
+/**
+ * Refusals a screen may name specifically. A 400 whose `detail` is one of these strings
+ * is carried as that constant; any other body is dropped. Matching against a fixed list
+ * keeps the rule below: no API text crosses this boundary, only a value chosen here.
+ */
+const NAMED_REFUSALS = ["cannot_designate_yourself", "account_holds_no_post"] as const;
+export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
+
+async function namedRefusal(response: Response): Promise<NamedRefusal | undefined> {
+  if (response.status !== 400) return undefined;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    return NAMED_REFUSALS.find((name) => name === body.detail);
+  } catch {
+    return undefined;
+  }
+}
+
+export type WriteResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: string; code?: NamedRefusal };
 
 /**
  * POST, for the server actions.
@@ -298,7 +326,8 @@ export async function post<T>(path: string, body?: unknown): Promise<WriteResult
     if (response.status === 401) return { ok: false, reason: "Your session has ended." };
     if (response.status === 404)
       return { ok: false, reason: "Not available to you." };
-    if (!response.ok) return { ok: false, reason: "The request was refused." };
+    if (!response.ok)
+      return { ok: false, reason: "The request was refused.", code: await namedRefusal(response) };
     if (response.status === 204) return { ok: true, data: undefined as unknown as T };
     return { ok: true, data: (await response.json()) as T };
   } catch {
@@ -323,7 +352,8 @@ export async function del<T>(path: string, body?: unknown): Promise<WriteResult<
     });
     if (response.status === 401) return { ok: false, reason: "Your session has ended." };
     if (response.status === 404) return { ok: false, reason: "Not available to you." };
-    if (!response.ok) return { ok: false, reason: "The request was refused." };
+    if (!response.ok)
+      return { ok: false, reason: "The request was refused.", code: await namedRefusal(response) };
     if (response.status === 204) return { ok: true, data: undefined as unknown as T };
     return { ok: true, data: (await response.json()) as T };
   } catch {

@@ -18,6 +18,12 @@ accepted here because assignment is unusable without it, it is the narrowest thi
 makes assignment possible, and the alternative — typing a reference blind — moves the
 same knowledge into the administrator's head without removing it. Recorded as AR-19.
 
+**The audit feed shows administration, not casework.** `GET /admin/audit-feed` returns
+only the rows this module writes - case registered, designation changed, grant issued
+or revoked. Who viewed, exported or broke the seal on which case is not shown here: an
+administrator holds no designation, and for a sealed case that fact is what the seal
+protects.
+
 **Two-person rules are not implemented** (AR-15), with one exception that was free: a
 grant may not name its issuer as its grantee, which the `grant_not_self_issued`
 predicate already enforces at read time and this refuses at write time too.
@@ -87,6 +93,26 @@ class AuditEntryOut(BaseModel):
     object_type: str | None
     object_id: str | None
     timestamp: str
+
+
+class AuditFeedOut(BaseModel):
+    """The newest administrative rows, and how many such rows the chain holds."""
+
+    total: int
+    entries: list[AuditEntryOut]
+
+
+# The only rows this screen may show: what administration itself writes. An officer's
+# view, export, break-glass or disposal on a case is that case's business, and the
+# administrator holds no designation on it - showing "who opened which sealed case,
+# when" here would disclose exactly what the seal protects.
+FEED_ACTIONS: tuple[str, ...] = (
+    AuditAction.CASE_CREATED.value,
+    AuditAction.ASSIGNMENT_CHANGED.value,
+    AuditAction.GRANT_ISSUED.value,
+    AuditAction.GRANT_REVOKED.value,
+)
+FEED_LIMIT = 30
 
 
 class CaseBriefOut(BaseModel):
@@ -231,16 +257,91 @@ async def list_jurisdictions(
     ]
 
 
+def _refuse_self_designation(subject: Subject, user_id: str | None) -> None:
+    """The person deciding who may look does not look.
+
+    The same rule `issue_grant` applies to grants (`cannot_grant_to_yourself`), for the
+    same reason: an administrative post sits in an organization and jurisdiction like
+    any other, so a designation the administrator gave themselves satisfies
+    `designated-officer` and opens the case's originals. Refused at write time so the
+    row never exists. Two-person approval is still not implemented (AR-15); this is the
+    one case of it that costs nothing.
+    """
+    if user_id is not None and user_id == subject.user_id:
+        raise HTTPException(status_code=400, detail="cannot_designate_yourself")
+
+
+async def _designate(conn, *, case_id: str, user_id: str, by: str) -> bool:
+    """Designate an account on a case. Returns False if it was already designated.
+
+    One implementation for both routes that designate. Registration used to insert its
+    own assignment with weaker checks - any active account, post or none - which is a
+    row that looks like access and grants none, the exact thing `/admin/assignments`
+    was written to refuse.
+    """
+    # Selected as a row, not a scalar: `post_id` is nullable since migration 0009,
+    # so a scalar None cannot tell "no such account" from "account holds no post" —
+    # two different answers with two different fixes.
+    target = (
+        await conn.execute(
+            sa.text("SELECT id, post_id FROM app_user WHERE id = :u AND is_active"),
+            {"u": user_id},
+        )
+    ).mappings().one_or_none()
+    if target is None:
+        raise HTTPException(status_code=404, detail="no_such_active_account")
+    if target["post_id"] is None:
+        # A designation on a case would otherwise be held by an account with no
+        # organization or jurisdiction, which no case_read rule can ever satisfy:
+        # a row that looks like access and grants none.
+        raise HTTPException(status_code=400, detail="account_holds_no_post")
+
+    live = (
+        await conn.execute(
+            sa.text(
+                "SELECT id FROM case_assignment WHERE case_id = :c AND user_id = :u "
+                "AND (valid_to IS NULL OR valid_to > now())"
+            ),
+            {"c": case_id, "u": user_id},
+        )
+    ).scalar_one_or_none()
+    if live is not None:
+        return False
+
+    await conn.execute(
+        sa.text(
+            "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
+            "VALUES (gen_random_uuid(), :c, :u, now(), :by)"
+        ),
+        {"c": case_id, "u": user_id, "by": by},
+    )
+    await append_audit(
+        conn,
+        case_id=case_id,
+        actor_id=by,
+        action=AuditAction.ASSIGNMENT_CHANGED,
+        object_type="app_user",
+        object_id=user_id,
+    )
+    return True
+
+
 @router.post("/cases", status_code=201)
 async def create_case(
     body: CreateCaseRequest,
     request: Request,
     subject: Subject = Depends(require_admin),
 ):
-    """Register a new case docket in the statutory registry.
-    
-    Can also designate an initial Investigating Officer directly.
+    """Register a case record in Ordin, and optionally designate an initial officer.
+
+    Not a statutory registry: this inserts a row into Ordin's own `case_record`, and
+    CLAUDE.md is explicit that Ordin replaces no official filing system.
+
+    **No officer chosen means no officer designated.** This used to fall back to the
+    administrator who submitted the form, so "— Assign Later —" opened the case's
+    originals to its registrar.
     """
+    _refuse_self_designation(subject, body.assigned_user_id)
     ref = body.reference.strip().upper()
     access_class = "sealed" if body.access_class.lower() == "sealed" else "normal"
     case_id = str(uuid.uuid4())
@@ -301,33 +402,14 @@ async def create_case(
             object_id=case_id,
         )
 
-        # Optional initial assignment - default to creator so docket is immediately accessible
+        # Optional initial designation, through the same checks as /admin/assignments.
+        # A refusal raises inside this transaction, so the case is not created either:
+        # registering a case and designating its officer succeed or fail together.
         assigned = False
-        target_officer = body.assigned_user_id or subject.user_id
-        if target_officer:
-            officer = (
-                await conn.execute(
-                    sa.text("SELECT id FROM app_user WHERE id = :u AND is_active"),
-                    {"u": target_officer},
-                )
-            ).scalar_one_or_none()
-            if officer:
-                await conn.execute(
-                    sa.text(
-                        "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
-                        "VALUES (gen_random_uuid(), :c, :u, now(), :by)"
-                    ),
-                    {"c": case_id, "u": target_officer, "by": subject.user_id},
-                )
-                await append_audit(
-                    conn,
-                    case_id=case_id,
-                    actor_id=subject.user_id,
-                    action=AuditAction.ASSIGNMENT_CHANGED,
-                    object_type="app_user",
-                    object_id=target_officer,
-                )
-                assigned = True
+        if body.assigned_user_id:
+            assigned = await _designate(
+                conn, case_id=case_id, user_id=body.assigned_user_id, by=subject.user_id
+            )
 
     log.info(
         "case created",
@@ -339,10 +421,21 @@ async def create_case(
 @router.get("/audit-feed")
 async def list_recent_audit(
     request: Request, subject: Subject = Depends(require_admin)
-) -> list[AuditEntryOut]:
-    """Recent system-wide audit chain entries for live administrative inspection."""
+) -> AuditFeedOut:
+    """The newest administrative audit rows, and the true count of them.
+
+    Filtered to `FEED_ACTIONS` inside the query, so the count, the page and the order
+    all see the same rows (invariant 1). Officer activity on cases is not here.
+    """
     engine = request.app.state.engine
+    actions = list(FEED_ACTIONS)
     async with engine.connect() as conn:
+        total = (
+            await conn.execute(
+                sa.text("SELECT count(*) FROM audit_event WHERE action = ANY(:actions)"),
+                {"actions": actions},
+            )
+        ).scalar_one()
         rows = (
             await conn.execute(
                 sa.text(
@@ -368,11 +461,13 @@ async def list_recent_audit(
                     "  FROM audit_event a "
                     "  LEFT JOIN app_user u ON u.id::text = a.actor_id "
                     "  LEFT JOIN case_record c ON c.id::text = a.case_id "
-                    " ORDER BY a.seq DESC LIMIT 30"
-                )
+                    " WHERE a.action = ANY(:actions) "
+                    " ORDER BY a.seq DESC LIMIT :limit"
+                ),
+                {"actions": actions, "limit": FEED_LIMIT},
             )
         ).mappings().all()
-    return [
+    entries = [
         AuditEntryOut(
             id=str(r["seq"]),
             case_id=str(r["case_id"]) if r["case_id"] else None,
@@ -386,6 +481,7 @@ async def list_recent_audit(
         )
         for r in rows
     ]
+    return AuditFeedOut(total=int(total), entries=entries)
 
 
 @router.post("/users/{user_id}/place")
@@ -511,25 +607,9 @@ async def assign_to_case(
     body: AssignmentRequest, request: Request, subject: Subject = Depends(require_admin)
 ):
     """Designate an account on a case. This is what actually opens a case to somebody."""
+    _refuse_self_designation(subject, body.user_id)
     engine = request.app.state.engine
     async with engine.begin() as conn:
-        # Selected as a row, not a scalar: `post_id` is nullable since migration 0009,
-        # so a scalar None cannot tell "no such account" from "account holds no post" —
-        # two different answers with two different fixes.
-        target = (
-            await conn.execute(
-                sa.text("SELECT id, post_id FROM app_user WHERE id = :u AND is_active"),
-                {"u": body.user_id},
-            )
-        ).mappings().one_or_none()
-        if target is None:
-            raise HTTPException(status_code=404, detail="no_such_active_account")
-        if target["post_id"] is None:
-            # A designation on a case would otherwise be held by an account with no
-            # organization or jurisdiction, which no case_read rule can ever satisfy:
-            # a row that looks like access and grants none.
-            raise HTTPException(status_code=400, detail="account_holds_no_post")
-
         case = (
             await conn.execute(
                 sa.text("SELECT id FROM case_record WHERE id = :c"), {"c": body.case_id}
@@ -538,33 +618,11 @@ async def assign_to_case(
         if case is None:
             raise HTTPException(status_code=404, detail="no_such_case")
 
-        live = (
-            await conn.execute(
-                sa.text(
-                    "SELECT id FROM case_assignment WHERE case_id = :c AND user_id = :u "
-                    "AND (valid_to IS NULL OR valid_to > now())"
-                ),
-                {"c": body.case_id, "u": body.user_id},
-            )
-        ).scalar_one_or_none()
-        if live is not None:
+        created = await _designate(
+            conn, case_id=body.case_id, user_id=body.user_id, by=subject.user_id
+        )
+        if not created:
             return {"assigned": True, "already": True}
-
-        await conn.execute(
-            sa.text(
-                "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
-                "VALUES (gen_random_uuid(), :c, :u, now(), :by)"
-            ),
-            {"c": body.case_id, "u": body.user_id, "by": subject.user_id},
-        )
-        await append_audit(
-            conn,
-            case_id=body.case_id,
-            actor_id=subject.user_id,
-            action=AuditAction.ASSIGNMENT_CHANGED,
-            object_type="app_user",
-            object_id=body.user_id,
-        )
     log.info(
         "assignment created",
         extra={"actor": subject.user_id, "user_id": body.user_id, "case_id": body.case_id},

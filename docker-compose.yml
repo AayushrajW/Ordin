@@ -73,6 +73,17 @@ services:
       ORDIN_APP_PASSWORD: ${ORDIN_APP_PASSWORD:?required}
       ORDIN_ENV: ${ORDIN_ENV:-dev}
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
+      # Neither had been passed, so the containers signed sessions with an empty
+      # secret and wrote every blob in plaintext while the native loop, which reads
+      # .env directly, did neither. `python tasks.py setup` writes both to .env.
+      ORDIN_SESSION_SECRET: ${ORDIN_SESSION_SECRET:?ORDIN_SESSION_SECRET must be set - run python tasks.py setup}
+      ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?ORDIN_MASTER_KEY must be set - run python tasks.py newkey}
+    # One blob store for both. The api writes uploads and redactions, and reads for
+    # page renders, integrity checks and exports; the worker reads for OCR and writes
+    # derivatives. Without a shared volume each container had its own private copy,
+    # so a document uploaded through the api was invisible to the worker.
+    volumes:
+      - ordin_build_blobs:/app/var/blobs
     command: >
       sh -c "python -m alembic upgrade head &&
              python -m uvicorn api.main:app --host 0.0.0.0 --port 8000"
@@ -99,6 +110,8 @@ services:
       postgres:
         condition: service_healthy
     environment: *python_env
+    volumes:
+      - ordin_build_blobs:/app/var/blobs
     command: ["python", "-m", "worker.main"]
     mem_limit: 256m
 
@@ -122,3 +135,6 @@ services:
 volumes:
   ordin_build_pgdata:
     name: ordin_build_pgdata
+  # The evidence. Named, like the database, so a `docker compose down` keeps it.
+  ordin_build_blobs:
+    name: ordin_build_blobs

@@ -42,7 +42,11 @@ COPY policies/ ./policies/
 COPY alembic/ ./alembic/
 COPY alembic.ini seed.py ./
 
-RUN mkdir -p /app/data/blobs && chown -R ordin:ordin /app
+# The blob root is `var/blobs` under the project root (api/config.py), and a named
+# volume mounted there takes the ownership of the directory it lands on. This made
+# `/app/data/blobs`, which nothing reads, so a fresh volume was root-owned and the
+# non-root process could not write a single upload into it.
+RUN mkdir -p /app/var/blobs && chown -R ordin:ordin /app
 
 USER ordin
 

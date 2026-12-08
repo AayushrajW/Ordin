@@ -636,8 +636,8 @@ export default async function DocumentPage({
               {disposed === "destroyed"
                 ? "The stored bytes and the derived text are destroyed; the anchor and the reason remain."
                 : disposed === "retained"
-                ? "The derived text is removed. The stored bytes were retained because another version uses the same content."
-                : "The anchor and the reason are recorded."}{" "}
+                ? "The derived text is removed. The stored bytes were retained because another version in this case uses the same content."
+                : "The derived text is removed. The stored bytes are destroyed unless another record holds the same content; this page does not say which, because that would disclose records you may not see."}{" "}
               Integrity on this version is DISPOSED_ANCHOR_ONLY — that is not a mismatch.
             </Notice>
           )}

@@ -1267,6 +1267,22 @@ class DisposeRequest(BaseModel):
         return value
 
 
+DISPOSAL_NOTE_RETAINED_HERE = (
+    "The derived text is removed and this version is disposed, but the stored bytes "
+    "were RETAINED: another version in this case is backed by the same content "
+    "address, and destroying them would have destroyed it too. This version verifies "
+    "as DISPOSED_ANCHOR_ONLY."
+)
+DISPOSAL_NOTE_UNDISCLOSED = (
+    "The derived text is removed and this version is disposed. The stored bytes are "
+    "destroyed unless another record in this system holds the same content; this "
+    "response does not say which, because the answer would disclose records you may "
+    "not be able to see. Backups, snapshots and write-ahead logs taken before now are "
+    "out of reach of this system (AR-13). The anchor and this disposition record "
+    "survive, so the version verifies as DISPOSED_ANCHOR_ONLY."
+)
+
+
 @router.post("/versions/{version_id}/dispose", status_code=200)
 async def dispose_version(
     version_id: str,
@@ -1363,7 +1379,14 @@ async def dispose_version(
         ):
             await conn.execute(sa.text(statement), {"v": version_id})
 
-        # Is any surviving version still backed by this address?
+        # Is any surviving version still backed by this address? **Two answers, used
+        # for two different things.** `shared` is system-wide and decides whether the
+        # file may be deleted: the store is content-addressed across every case, so
+        # the same bytes filed in another case are the same file, and deleting it
+        # would destroy that case's evidence. `shared_here` is scoped to this case and
+        # decides only what the caller is TOLD - the caller can already read this
+        # case, so a sharer in it is no disclosure. A sharer anywhere else is never
+        # reported (see DISPOSAL_NOTE_UNDISCLOSED).
         shared = (
             await conn.execute(
                 sa.text(
@@ -1371,6 +1394,17 @@ async def dispose_version(
                     "WHERE sha256 = :h AND id <> :v AND lifecycle_state <> 'disposed'"
                 ),
                 {"h": sha256, "v": version_id},
+            )
+        ).scalar_one()
+        shared_here = (
+            await conn.execute(
+                sa.text(
+                    "SELECT count(*) FROM document_version dv "
+                    "JOIN document d ON d.id = dv.document_id "
+                    "WHERE dv.sha256 = :h AND dv.id <> :v "
+                    "  AND dv.lifecycle_state <> 'disposed' AND d.case_id = :c"
+                ),
+                {"h": sha256, "v": version_id, "c": case_id},
             )
         ).scalar_one()
 
@@ -1397,31 +1431,28 @@ async def dispose_version(
         extra={"version_id": version_id, "case_id": case_id, "basis": body.basis,
                "bytes_destroyed": bytes_destroyed},
     )
+    # **Never a false destruction notice, and never an oracle.** The first version
+    # of this response said "the stored original is destroyed" unconditionally, on
+    # the exact path where the bytes had been KEPT. Its fix reported every retention
+    # - `bytes_destroyed: false, shared_address_retained: true` - which turned
+    # disposal into a way to learn whether a file you hold exists in a case you
+    # cannot see: upload it to your own case, dispose it, read the answer. That
+    # count had no authorization predicate (invariant 1).
+    #
+    # So the answer is definite only where it discloses nothing: a sharer in THIS
+    # case. Otherwise it is the same whether the bytes were deleted or kept for
+    # another case, and it says so rather than guessing. The log keeps the real
+    # outcome for the operator.
+    if shared_here:
+        reported: bool | None = False
+        note = DISPOSAL_NOTE_RETAINED_HERE
+    else:
+        reported = None
+        note = DISPOSAL_NOTE_UNDISCLOSED
     return {
         "version_id": version_id,
         "lifecycle_state": "disposed",
         "basis": body.basis,
-        "bytes_destroyed": bytes_destroyed,
-        "shared_address_retained": bool(shared),
-        # Two sentences, chosen by what actually happened. Returning the first
-        # unconditionally said "the stored original is destroyed" on the exact path
-        # where this route had deliberately KEPT the bytes because another version
-        # still relied on them - the system claiming an erasure it had just decided
-        # not to perform. The caller repeats whatever it is told, so being right here
-        # is what stops a false destruction notice reaching a screen.
-        "note": (
-            (
-                "The derived text is removed and this version is disposed, but the "
-                "stored bytes were RETAINED: another version of this case is backed by "
-                "the same content address, and destroying them would have destroyed it "
-                "too. This version verifies as DISPOSED_ANCHOR_ONLY."
-            )
-            if shared
-            else (
-                "The stored original is destroyed and its derived text removed. "
-                "Backups, snapshots and write-ahead logs taken before now are out of "
-                "reach of this system (AR-13). The anchor and this disposition record "
-                "survive, so the version verifies as DISPOSED_ANCHOR_ONLY."
-            )
-        ),
+        "bytes_destroyed": reported,
+        "note": note,
     }

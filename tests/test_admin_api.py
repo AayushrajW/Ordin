@@ -266,6 +266,122 @@ async def test_an_unplaced_account_cannot_be_designated(api):
     assert response.status_code in (400, 404), response.text
 
 
+# --- registering a case designates nobody it was not told to ------------------
+
+
+async def _admin_id(engine) -> str:
+    async with engine.connect() as conn:
+        return str(
+            (
+                await conn.execute(
+                    sa.text(
+                        "SELECT id FROM app_user WHERE lower(email) = "
+                        "'test.admin@specimen.invalid'"
+                    )
+                )
+            ).scalar_one()
+        )
+
+
+async def _a_jurisdiction(engine) -> str:
+    async with engine.connect() as conn:
+        return str(
+            (await conn.execute(sa.text("SELECT id FROM jurisdiction LIMIT 1"))).scalar_one()
+        )
+
+
+async def test_assign_later_designates_nobody(api):
+    """"— Assign Later —" used to designate the administrator who pressed it.
+
+    The route fell back to `subject.user_id` when no officer was chosen, and an
+    administrative post sits in an organization and jurisdiction like any other - so
+    the creator matched `designated-officer` and got ORIGINAL disclosure on a case they
+    had just said they would assign later. That is the administration surface becoming
+    a route to evidence, which is the one thing it exists not to be.
+    """
+    client, engine, _ = api
+    await _sign_in_admin(client)
+    created = await client.post(
+        "/admin/cases",
+        json={"reference": f"TST/{uuid.uuid4().hex[:8]}", "jurisdiction_id": await _a_jurisdiction(engine)},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["assigned"] is False
+
+    async with engine.connect() as conn:
+        designations = (
+            await conn.execute(
+                sa.text("SELECT count(*) FROM case_assignment WHERE case_id = :c"),
+                {"c": body["case_id"]},
+            )
+        ).scalar_one()
+    assert designations == 0, "registering a case designated somebody nobody chose"
+
+    opened = await client.get(f"/cases/{body['case_id']}")
+    assert opened.status_code == 404, "the administrator can read the case they registered"
+
+
+async def test_an_administrator_cannot_designate_themselves_on_a_new_case(api):
+    """Mirrors the grant rule: the person deciding who may look does not look."""
+    client, engine, _ = api
+    await _sign_in_admin(client)
+    reference = f"TST/{uuid.uuid4().hex[:8]}"
+    response = await client.post(
+        "/admin/cases",
+        json={
+            "reference": reference,
+            "jurisdiction_id": await _a_jurisdiction(engine),
+            "assigned_user_id": await _admin_id(engine),
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "cannot_designate_yourself"
+
+    async with engine.connect() as conn:
+        left_behind = (
+            await conn.execute(
+                sa.text("SELECT count(*) FROM case_record WHERE reference = :r"),
+                {"r": reference.upper()},
+            )
+        ).scalar_one()
+    assert left_behind == 0, "a refused registration still created the case"
+
+
+async def test_an_administrator_cannot_designate_themselves_on_an_existing_case(api):
+    client, engine, ids = api
+    await _sign_in_admin(client)
+    response = await client.post(
+        "/admin/assignments", json={"user_id": await _admin_id(engine), "case_id": ids["case"]}
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "cannot_designate_yourself"
+
+
+async def test_a_new_case_refuses_an_unplaced_officer_like_assignment_does(api):
+    """Registration used to designate any active account, post or none - a row that
+    looks like access and grants none, which `/admin/assignments` already refused."""
+    client, engine, _ = api
+    address = _address()
+    await client.post(
+        "/auth/signup", json={"email": address, "password": GOOD, "display_name": "Unplaced"}
+    )
+    await _sign_in_admin(client)
+    users = (await client.get("/admin/users")).json()
+    unplaced = next(u for u in users if u["email"] == address)
+
+    response = await client.post(
+        "/admin/cases",
+        json={
+            "reference": f"TST/{uuid.uuid4().hex[:8]}",
+            "jurisdiction_id": await _a_jurisdiction(engine),
+            "assigned_user_id": unplaced["user_id"],
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "account_holds_no_post"
+
+
 # --- grants ---------------------------------------------------------------------
 
 

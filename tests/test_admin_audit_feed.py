@@ -24,8 +24,19 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from api.main import create_app
+from domain.enums import AuditAction
+from infra.audit_log import append_audit
 
 pytestmark = pytest.mark.requires_db
+
+# What the feed may show: rows an administrator's own actions write. Anything an
+# officer does on a case - viewing, exporting, breaking a seal - stays off this screen.
+ADMIN_ACTIONS = {
+    AuditAction.CASE_CREATED.value,
+    AuditAction.ASSIGNMENT_CHANGED.value,
+    AuditAction.GRANT_ISSUED.value,
+    AuditAction.GRANT_REVOKED.value,
+}
 
 GOOD = "a-sufficiently-long-password"
 
@@ -107,6 +118,24 @@ async def _sign_in_as_admin(client, engine) -> bool:
     return signed_in.status_code == 200
 
 
+async def _register_a_case(client, engine) -> str:
+    """Create a case as the signed-in administrator, which writes a CASE_CREATED row."""
+    async with engine.connect() as conn:
+        jurisdiction = str(
+            (await conn.execute(sa.text("SELECT id FROM jurisdiction LIMIT 1"))).scalar_one()
+        )
+    created = await client.post(
+        "/admin/cases",
+        json={
+            "reference": f"FEED/{uuid.uuid4().hex[:8]}",
+            "jurisdiction_id": jurisdiction,
+            "access_class": "normal",
+        },
+    )
+    assert created.status_code == 201, created.text[:300]
+    return created.json()["case_id"]
+
+
 async def test_the_audit_feed_answers_instead_of_500(api):
     """The bug itself: the endpoint raised rather than returning rows."""
     client, engine = api
@@ -117,7 +146,9 @@ async def test_the_audit_feed_answers_instead_of_500(api):
     assert response.status_code == 200, (
         f"the audit feed answered {response.status_code}: {response.text[:400]}"
     )
-    assert isinstance(response.json(), list)
+    body = response.json()
+    assert isinstance(body["entries"], list)
+    assert isinstance(body["total"], int)
 
 
 async def test_the_feed_shows_rows_that_exist(api):
@@ -130,14 +161,18 @@ async def test_the_feed_shows_rows_that_exist(api):
     if not await _sign_in_as_admin(client, engine):
         pytest.skip("the seed holds no administrative post to sign in as")
 
+    await _register_a_case(client, engine)
     async with engine.connect() as conn:
         in_table = (
-            await conn.execute(sa.text("SELECT count(*) FROM audit_event"))
+            await conn.execute(
+                sa.text("SELECT count(*) FROM audit_event WHERE action = ANY(:a)"),
+                {"a": sorted(ADMIN_ACTIONS)},
+            )
         ).scalar_one()
-    assert in_table > 0, "the fixture wrote no audit rows, so this proves nothing"
+    assert in_table > 0, "the fixture wrote no administrative rows, so this proves nothing"
 
-    entries = (await client.get("/admin/audit-feed")).json()
-    assert entries, f"{in_table} audit rows exist and the feed returned none"
+    entries = (await client.get("/admin/audit-feed")).json()["entries"]
+    assert entries, f"{in_table} administrative rows exist and the feed returned none"
 
     first = entries[0]
     # `seq` is the identity of a row in a hash chain - its position. Carrying it through
@@ -160,7 +195,9 @@ async def test_the_feed_is_newest_first(api):
     if not await _sign_in_as_admin(client, engine):
         pytest.skip("the seed holds no administrative post to sign in as")
 
-    entries = (await client.get("/admin/audit-feed")).json()
+    await _register_a_case(client, engine)
+    await _register_a_case(client, engine)
+    entries = (await client.get("/admin/audit-feed")).json()["entries"]
     if len(entries) < 2:
         pytest.skip("fewer than two audit rows to order")
 
@@ -188,3 +225,75 @@ async def test_a_non_administrative_post_cannot_read_the_feed(api):
     assert response.status_code in (401, 403, 404), (
         f"an unplaced account read the audit feed ({response.status_code})"
     )
+
+
+async def test_the_feed_shows_administrative_actions_only(api):
+    """The feed used to show every chain row in the system, newest thirty.
+
+    An administrator holds no designation and may not open a case, and yet the panel
+    named which officer viewed, exported or broke the seal on which case reference, and
+    when. For a sealed case that is the very fact the seal exists to protect. The feed
+    now carries what an administrator's own actions write and nothing an officer does.
+    """
+    client, engine = api
+    if not await _sign_in_as_admin(client, engine):
+        pytest.skip("the seed holds no administrative post to sign in as")
+
+    case_id = await _register_a_case(client, engine)
+    officer = str(uuid.uuid4())
+    async with engine.begin() as conn:
+        for action in (AuditAction.SEAL_BREAK_GLASS, AuditAction.DOCUMENT_VIEWED):
+            await append_audit(
+                conn,
+                case_id=case_id,
+                actor_id=officer,
+                action=action,
+                object_type="document",
+                object_id=str(uuid.uuid4()),
+            )
+
+    body = (await client.get("/admin/audit-feed")).json()
+    actions = {e["action"] for e in body["entries"]}
+    assert actions <= ADMIN_ACTIONS, (
+        f"the feed showed officer activity to an administrator: {actions - ADMIN_ACTIONS}"
+    )
+    assert not any(e["actor_id"] == officer for e in body["entries"]), (
+        "an officer's view or break-glass row reached the administration screen"
+    )
+    assert any(
+        e["action"] == AuditAction.CASE_CREATED.value and e["case_id"] == case_id
+        for e in body["entries"]
+    ), "the administrator's own case registration is missing from the feed"
+
+
+async def test_the_total_counts_what_the_feed_may_show(api):
+    """The tile beside the panel showed the page length, which capped at 30.
+
+    It now reports the number of administrative rows on the chain, counted under the
+    same filter as the entries, so it neither caps nor counts rows the panel withholds.
+    """
+    client, engine = api
+    if not await _sign_in_as_admin(client, engine):
+        pytest.skip("the seed holds no administrative post to sign in as")
+
+    case_id = await _register_a_case(client, engine)
+    async with engine.begin() as conn:
+        await append_audit(
+            conn,
+            case_id=case_id,
+            actor_id=str(uuid.uuid4()),
+            action=AuditAction.DOCUMENT_VIEWED,
+            object_type="document",
+            object_id=str(uuid.uuid4()),
+        )
+
+    body = (await client.get("/admin/audit-feed")).json()
+    async with engine.connect() as conn:
+        expected = (
+            await conn.execute(
+                sa.text("SELECT count(*) FROM audit_event WHERE action = ANY(:a)"),
+                {"a": sorted(ADMIN_ACTIONS)},
+            )
+        ).scalar_one()
+    assert body["total"] == expected
+    assert len(body["entries"]) == min(expected, 30)
