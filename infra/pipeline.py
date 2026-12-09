@@ -214,7 +214,7 @@ class Pipeline:
         filename: str,
         data: bytes,
         doc_class: str = "other",
-    ) -> tuple[str, str, str, str]:
+    ) -> tuple[str, str, str, str, bool]:
         """Validate and version, without running a single stage.
 
         Split out from `run` so the api can accept an upload **without needing an OCR
@@ -223,7 +223,8 @@ class Pipeline:
         somebody to call it synchronously on a request. Honouring that means the
         upload route ends here and the worker picks the version up.
 
-        Returns (document_id, version_id, content_sha256, source_sha256).
+        Returns (document_id, version_id, content_sha256, source_sha256, created) -
+        `created` is False when identical bytes already had a version in this case.
         """
         # Slice 4b: validate before version. The thread is upload -> validate ->
         # version, and this is the validate. Sanitising here rather than at the HTTP
@@ -253,13 +254,14 @@ class Pipeline:
         # mupdf compacts object numbering. The symptom was the idempotency tests
         # failing intermittently in full runs and passing alone, in a different test
         # each time.
-        document_id, version_id = await self._upsert_version(
+        document_id, version_id, created = await self._upsert_version(
             conn, case_id=case_id, filename=filename, data=intake.data,
             content_sha256=intake.sha256, source_sha256=intake.original_sha256,
             doc_class=doc_class,
         )
         return (
             str(document_id), str(version_id), intake.sha256, intake.original_sha256,
+            created,
         )
 
     async def run(
@@ -268,7 +270,7 @@ class Pipeline:
     ) -> PipelineResult:
         """Ingest and then process, in one call. The headless path and the tests."""
         at = at or datetime.now(timezone.utc)
-        document_id, version_id, content_sha256, source_sha256 = await self.ingest(
+        document_id, version_id, content_sha256, source_sha256, _created = await self.ingest(
             # Passed through rather than defaulted here: `run` and `ingest` must
             # classify identically, or a document filed through the headless path is
             # invisible to the completeness engine while the same file uploaded through
@@ -356,6 +358,22 @@ class Pipeline:
 
         return result
 
+    @staticmethod
+    async def _classify_if_unclassified(conn, document_id, doc_class: str) -> None:
+        """A later upload may classify a document filed as `other`; it never
+        RE-classifies. A document already declared an FIR is not silently turned into
+        something else by whoever uploads next, because that would move a case's
+        completeness without anybody deciding to."""
+        if doc_class == "other":
+            return
+        await conn.execute(
+            sa.text(
+                "UPDATE document SET doc_class = :k "
+                "WHERE id = :i AND doc_class = 'other'"
+            ),
+            {"k": doc_class, "i": document_id},
+        )
+
     async def _upsert_version(
         self, conn, *, case_id, filename, data, content_sha256, source_sha256=None,
         doc_class="other",
@@ -403,7 +421,12 @@ class Pipeline:
             # are already stored, or they are gone and `verify()` must say so - and
             # silently restoring them on re-upload would erase the one signal that says
             # a document went missing.
-            return existing["document_id"], existing["id"]
+            #
+            # The classify-never-reclassify rule below applies to a repeat too. This
+            # branch returned before it, so an FIR filed as `other` and filed again as
+            # an FIR stayed `other` while the person was told "uploaded".
+            await self._classify_if_unclassified(conn, existing["document_id"], doc_class)
+            return existing["document_id"], existing["id"], False
 
         self.blobs.put(data)
 
@@ -422,19 +445,8 @@ class Pipeline:
                 ),
                 {"i": document_id, "c": case_id, "t": filename, "k": doc_class},
             )
-        elif doc_class != "other":
-            # A later upload of the same filename may classify a document that was
-            # filed as `other` first. It never RE-classifies: a document already
-            # declared an FIR is not silently turned into something else by whoever
-            # uploads next, because that would move a case's completeness without
-            # anybody deciding to.
-            await conn.execute(
-                sa.text(
-                    "UPDATE document SET doc_class = :k "
-                    "WHERE id = :i AND doc_class = 'other'"
-                ),
-                {"k": doc_class, "i": document_id},
-            )
+        else:
+            await self._classify_if_unclassified(conn, document_id, doc_class)
 
         # **Lock the document row before allocating.** `MAX(version_no) + 1` read
         # without a lock lets two writers in separate processes - an upload and a
@@ -466,7 +478,7 @@ class Pipeline:
             {"i": version_id, "d": document_id, "n": next_no, "h": content_sha256,
              "src": source_sha256 or content_sha256},
         )
-        return document_id, version_id
+        return document_id, version_id, True
 
     # --- stages ---------------------------------------------------------------
 

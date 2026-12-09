@@ -33,6 +33,7 @@ import {
   IconX,
 } from "../../components/icons";
 import { Confidence, Empty, Notice, TechnicalDetails, TrustStrip, relative, when } from "../../components/ui";
+import { docClassLabel } from "../../lib/docClass";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import {
   currentSubject,
@@ -378,10 +379,10 @@ export default async function DocumentPage({
   searchParams,
 }: {
   params: Promise<{ documentId: string }>;
-  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; redacted?: string; compare?: string; disposed?: string; page?: string }>;
+  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; redacted?: string; compare?: string; disposed?: string; page?: string }>;
 }) {
   const { documentId } = await params;
-  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
+  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -615,7 +616,16 @@ export default async function DocumentPage({
 
         <div className="mb-4 space-y-2">
           {error && <Notice tone="danger" title={ERRORS[error] ?? "The request was refused."} />}
-          {uploaded && (
+          {uploaded && duplicate ? (
+            // **Identical bytes were already in this case.** Nothing new was stored and
+            // no stage re-ran; only an `other` document can have been given a class.
+            <Notice tone="caution" title="Already in this case — nothing new was stored">
+              These exact bytes were filed here before, so this is the existing version.
+              A document filed as &ldquo;Other&rdquo; takes the class you chose; one that
+              already has a class keeps it. Its class is now{" "}
+              <strong>{docClassLabel(document, lang)}</strong>.
+            </Notice>
+          ) : uploaded && (
             <Notice tone="signal" title="Filed and queued">
               The document was sanitised and versioned. The worker runs OCR, extraction,
               signing and anchoring within a few seconds — reload to see the fields.

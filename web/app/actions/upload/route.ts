@@ -88,6 +88,8 @@ export async function POST(request: Request) {
   }
   if (!upstream.ok) return back(target, "error", "refused");
 
-  const result = (await upstream.json()) as { document_id: string };
-  return back(`/documents/${result.document_id}`, "uploaded", "1");
+  const result = (await upstream.json()) as { document_id: string; duplicate?: boolean };
+  // A repeat of bytes already in the case says so on arrival rather than "uploaded".
+  const landing = `/documents/${result.document_id}${result.duplicate ? "?duplicate=1" : ""}`;
+  return back(landing, "uploaded", "1");
 }

@@ -1003,7 +1003,7 @@ async def upload_document(
         try:
             if doc_class not in DOC_CLASSES:
                 raise HTTPException(status_code=422, detail="unknown_doc_class")
-            document_id, version_id, sha256, _source = await pipeline.ingest(
+            document_id, version_id, sha256, _source, created = await pipeline.ingest(
                 conn,
                 case_id=case_id,
                 filename=_clean_filename(filename),
@@ -1024,13 +1024,24 @@ async def upload_document(
             object_id=version_id,
             at=now,
         )
+        # The class the document holds after this upload, which a repeat may not
+        # have changed (classify, never re-classify).
+        held_class = (
+            await conn.execute(
+                sa.text("SELECT doc_class FROM document WHERE id = :d"), {"d": document_id}
+            )
+        ).scalar_one()
         await conn.commit()
 
     return {
         "document_id": document_id,
         "version_id": version_id,
         "sha256": sha256,
-        "status": "queued",
+        "doc_class": held_class,
+        # **Say when nothing new was stored.** Identical bytes return the version that
+        # already exists; the person was told "uploaded" either way.
+        "duplicate": not created,
+        "status": "queued" if created else "already_held",
         "note": "OCR, extraction, signing and anchoring run in the worker.",
     }
 

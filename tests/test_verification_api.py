@@ -696,6 +696,44 @@ async def test_uploading_the_same_file_twice_yields_one_version(api):
     )
 
 
+async def test_a_repeated_upload_says_it_stored_nothing_new(api):
+    """Idempotency is right; silence about it was not.
+
+    Re-uploading identical bytes returns the existing version, and it returned before
+    the rule that lets a later upload *classify* a document filed as `other` - so an FIR
+    filed as "Other" and filed again as an FIR stayed "Other", and the person was told
+    "uploaded" both times. The rule now applies to a repeat as well (it still never
+    RE-classifies), and the response says whether anything new was stored and which
+    class the document holds.
+    """
+    client, ids, engine = api
+    await sign_in(client, ids["officer"])
+    headers = {"content-type": "application/pdf"}
+    # Not FIXTURE: the `api` fixture has already filed that one into this case.
+    data = (FIXTURE.parent / "complaint-0002.pdf").read_bytes()
+
+    first = await client.post(
+        f"/cases/{ids['case']}/documents?filename=again.pdf&doc_class=other",
+        content=data, headers=headers,
+    )
+    second = await client.post(
+        f"/cases/{ids['case']}/documents?filename=again.pdf&doc_class=fir",
+        content=data, headers=headers,
+    )
+    assert first.status_code == second.status_code == 202
+    assert first.json()["duplicate"] is False
+    assert second.json()["duplicate"] is True
+    assert second.json()["version_id"] == first.json()["version_id"]
+    assert second.json()["doc_class"] == "fir", "an `other` document may be classified by a repeat"
+
+    third = await client.post(
+        f"/cases/{ids['case']}/documents?filename=again.pdf&doc_class=statement",
+        content=data, headers=headers,
+    )
+    assert third.json()["duplicate"] is True
+    assert third.json()["doc_class"] == "fir", "a classified document is never re-classified by an upload"
+
+
 async def test_an_upload_that_is_neither_document_nor_image_is_refused_by_content(api):
     client, ids, _ = api
     await sign_in(client, ids["officer"])
