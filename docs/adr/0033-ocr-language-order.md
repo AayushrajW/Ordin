@@ -21,6 +21,7 @@ Same two models, English first: `eng+hin` is the `TesseractOcr` default, and
 
 On the host, the English specimen went from 0.89% to 0.00% character error, with all
 four key values exact. The Hindi specimen measured 11.16% under both orders, its name
-and address read the same, and so did its Latin reference. Documents already processed
+and address read the same, and so did its Latin reference. Over the whole 48-document corpus (`evaluate.py`, in the worker image) character error
+fell from 3.83% to 2.93% for English and from 22.44% to 21.82% for Hindi. Documents already processed
 keep their old text; the order applies to new uploads. `tests/test_ocr_language_order.py`
 runs the real default against both specimens.
