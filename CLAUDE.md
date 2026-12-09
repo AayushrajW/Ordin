@@ -160,8 +160,10 @@ explain at 3am.
   from OPA for a days-long build: the invariant is that policy is versioned
   testable data, and that survives. Rego debugging at 2am does not.
 - **Blob storage is the local filesystem** behind a `BlobStore` interface.
-- **OCR is Tesseract 5 with `hin+eng`**, three preprocessing steps only: deskew,
-  Sauvola binarize, DPI normalise. No engine comparison, no tuning rabbit hole.
+- **OCR is Tesseract 5 with Hindi and English**, passed as `eng+hin` so English is
+  the primary model (`hin+eng` misread the Latin digit 1; ADR 0033). Three
+  preprocessing steps only: deskew, Sauvola binarize, DPI normalise. No engine
+  comparison, no tuning rabbit hole.
 - **Redaction is PyMuPDF** `add_redact_annot` + `apply_redactions`, which removes
   the underlying content rather than covering it, then rasterize. AGPL — fine for
   a public hackathon submission; note it in the dependency ADR.
