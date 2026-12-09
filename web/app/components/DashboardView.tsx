@@ -1,21 +1,19 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   IconArrowRight,
   IconCases,
   IconChain,
-  IconCheck,
-  IconChecklist,
   IconDoc,
-  IconEye,
   IconLock,
-  IconPulse,
   IconSearch,
   IconUpload,
+  IconX,
 } from "./icons";
-import { SealedTag, StateRail, relative } from "./ui";
+import { SealedTag, StateRail, relative, stateLabel } from "./ui";
 import type { Language } from "../lib/i18n";
+import { DOC_CLASS_LABEL as CLASS_LABEL, docClassOf as classOf, type DocClass as ExhibitClass } from "../lib/docClass";
 import type { CaseRecord, CaseSummary, Completeness, DocumentRecord, Activity, Subject } from "../lib/api";
 
 interface DashboardViewProps {
@@ -32,33 +30,15 @@ interface DashboardViewProps {
 
 type TabKey = "all" | "investigation" | "filed" | "restricted";
 
-// The six classes `document.doc_class` may hold (the DB constraint and DOC_CLASSES).
-type ExhibitClass = "fir" | "statement" | "forensic_report" | "charge_sheet" | "court_order" | "other";
-
-// Names only - no section numbers, which nobody on this build has a citation for.
-const CLASS_LABEL: Record<ExhibitClass, { en: string; hi: string }> = {
-  fir: { en: "First Information Report", hi: "प्राथमिकी (प्र.सू.रि.)" },
-  statement: { en: "Statement", hi: "बयान" },
-  forensic_report: { en: "Forensic Report", hi: "विधि विज्ञान आख्या" },
-  charge_sheet: { en: "Charge Sheet", hi: "आरोप पत्र" },
-  court_order: { en: "Court Order", hi: "न्यायालय आदेश" },
-  other: { en: "Other", hi: "अन्य" },
-};
-
 // Bar colour per class, in the order the bar and the legend draw them.
 const SEGMENTS: { key: ExhibitClass; bar: string }[] = [
-  { key: "fir", bar: "bg-brass-600" },
+  { key: "fir", bar: "bg-brass-500" },
   { key: "statement", bar: "bg-signal-500" },
-  { key: "forensic_report", bar: "bg-paper-600" },
-  { key: "charge_sheet", bar: "bg-brass-400" },
+  { key: "forensic_report", bar: "bg-verified-500" },
+  { key: "charge_sheet", bar: "bg-brass-300" },
   { key: "court_order", bar: "bg-signal-300" },
   { key: "other", bar: "bg-ink-300" },
 ];
-
-function classOf(d: DocumentRecord): ExhibitClass {
-  const k = d.doc_class ?? "other";
-  return (k in CLASS_LABEL ? k : "other") as ExhibitClass;
-}
 
 export default function DashboardView({
   cases,
@@ -75,441 +55,426 @@ export default function DashboardView({
   const [searchQuery, setSearchQuery] = useState("");
 
   const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const t = (en: string, hi: string) => (isHi ? hi : en);
 
-  // Map case records with summary and docs
   const caseItems = useMemo(() => {
     return cases
-      .filter((c) => !c.reference.startsWith("SNT-"))
-      .map((c) => {
-        const idx = cases.findIndex((item) => item.id === c.id);
-        const s = summaries[idx] ?? null;
-        const comp = completenessList[idx] ?? null;
+      .map((c, idx) => {
         const docs = documentsList[idx] ?? [];
-        const restrictedCount = docs.reduce(
-          (acc, d) => acc + d.versions.filter((v) => v.is_derivative).length,
-          0
-        );
-
         return {
           case: c,
-          summary: s,
-          completeness: comp,
+          summary: summaries[idx] ?? null,
+          completeness: completenessList[idx] ?? null,
           documents: docs,
-          restrictedCount,
-          secondaryRef: null as string | null,
+          restrictedCount: docs.reduce((acc, d) => acc + d.versions.filter((v) => v.is_derivative).length, 0),
         };
-      });
+      })
+      // Sentinel's own fixtures are not casework.
+      .filter((item) => !item.case.reference.startsWith("SNT-"));
   }, [cases, summaries, completenessList, documentsList]);
 
-  // Flatten all exhibits across accessible dockets
+  // **The stored class, not a guess from the filename.** One source feeds the table,
+  // the tabs and the distribution bar, so they cannot disagree.
   const allExhibits = useMemo(() => {
-    const list: Array<{
-      document: DocumentRecord;
-      caseRecord: CaseRecord;
-      secondaryRef: string | null;
-      docClass: string;
-      classLabel: string;
-    }> = [];
+    const list = caseItems.flatMap((item) =>
+      item.documents.map((d) => ({ document: d, caseRecord: item.case, docClass: classOf(d) })),
+    );
+    return list.sort((a, b) => a.document.title.localeCompare(b.document.title));
+  }, [caseItems]);
 
-    for (const item of caseItems) {
-      for (const d of item.documents) {
-        // **The stored class, not a guess from the filename.** The old classifier
-        // sent every unmatched title to "witness / victim statement" (so the
-        // property-register extract, stored as `other`, read as a statement), and
-        // the counts below used a second copy of it that disagreed with the first
-        // ("medical" was in one and not the other). One source now feeds both.
-        const docClass = classOf(d);
-        const classLabel = CLASS_LABEL[docClass][isHi ? "hi" : "en"];
+  const q = searchQuery.trim().toLowerCase();
 
-        list.push({
-          document: d,
-          caseRecord: item.case,
-          secondaryRef: item.secondaryRef,
-          docClass,
-          classLabel,
-        });
-      }
-    }
+  const filteredExhibits = useMemo(
+    () =>
+      allExhibits.filter((ex) => {
+        if (exhibitTab !== "all" && ex.docClass !== exhibitTab) return false;
+        if (!q) return true;
+        return ex.document.title.toLowerCase().includes(q) || ex.caseRecord.reference.toLowerCase().includes(q);
+      }),
+    [allExhibits, exhibitTab, q],
+  );
 
-    return list.sort((a, b) => {
-      return a.document.title.localeCompare(b.document.title);
-    });
-  }, [caseItems, isHi]);
-
-  // Filter exhibits by category tab and search query
-  const filteredExhibits = useMemo(() => {
-    return allExhibits.filter((ex) => {
-      if (exhibitTab !== "all" && ex.docClass !== exhibitTab) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = ex.document.title.toLowerCase().includes(q);
-        const matchRef = ex.caseRecord.reference.toLowerCase().includes(q);
-        const matchSec = ex.secondaryRef?.toLowerCase().includes(q);
-        return matchTitle || matchRef || matchSec;
-      }
-      return true;
-    });
-  }, [allExhibits, exhibitTab, searchQuery]);
-
-  // Aggregate evidence types across all accessible cases
   const classCount = useMemo(() => {
     const out = Object.fromEntries(SEGMENTS.map(({ key }) => [key, 0])) as Record<ExhibitClass, number>;
-    for (const ex of allExhibits) out[ex.docClass as ExhibitClass] += 1;
+    for (const ex of allExhibits) out[ex.docClass] += 1;
     return out;
   }, [allExhibits]);
-  const evidenceStats = { total: Math.max(allExhibits.length, 1), realTotal: allExhibits.length };
 
-  // Filter cases by tab and search
-  const filteredCases = useMemo(() => {
-    return caseItems.filter((item) => {
-      // Tab filter
-      if (activeTab === "investigation" && item.case.state !== "under_investigation") return false;
-      if (activeTab === "filed" && item.case.state !== "filed") return false;
-      if (activeTab === "restricted" && item.restrictedCount === 0) return false;
+  const filteredCases = useMemo(
+    () =>
+      caseItems.filter((item) => {
+        if (activeTab === "investigation" && item.case.state !== "under_investigation") return false;
+        if (activeTab === "filed" && item.case.state !== "filed") return false;
+        if (activeTab === "restricted" && item.restrictedCount === 0) return false;
+        if (!q) return true;
+        return (
+          item.case.reference.toLowerCase().includes(q) ||
+          item.case.state.toLowerCase().includes(q) ||
+          item.documents.some((d) => d.title.toLowerCase().includes(q))
+        );
+      }),
+    [caseItems, activeTab, q],
+  );
 
-      // Query filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesRef = item.case.reference.toLowerCase().includes(q);
-        const matchesSec = item.secondaryRef?.toLowerCase().includes(q);
-        const matchesState = item.case.state.toLowerCase().includes(q);
-        const matchesDoc = item.documents.some((d) => d.title.toLowerCase().includes(q));
-        return matchesRef || matchesSec || matchesState || matchesDoc;
-      }
-
-      return true;
-    });
-  }, [caseItems, activeTab, searchQuery]);
+  const tabs: { key: TabKey; label: string; count: number }[] = [
+    { key: "all", label: t("All", "सभी"), count: caseItems.length },
+    {
+      key: "investigation",
+      label: t("Investigation", "विवेचनाधीन"),
+      count: caseItems.filter((i) => i.case.state === "under_investigation").length,
+    },
+    { key: "filed", label: t("Filed", "दाखिल"), count: caseItems.filter((i) => i.case.state === "filed").length },
+    {
+      key: "restricted",
+      label: t("With derivatives", "विलोपित प्रतियाँ"),
+      count: caseItems.filter((i) => i.restrictedCount > 0).length,
+    },
+  ];
 
   return (
     <div className="space-y-8">
-      {/* Quick Actions Bar */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 pb-3 mb-4">
-          <span className="eyebrow flex items-center gap-1.5">
-            <IconArrowRight className="h-4 w-4 text-brass-600" />
-            {isHi ? "त्वरित अन्वेषण कार्यवाही" : isBi ? "Quick Action Launcher · त्वरित कार्यवाही" : "Quick Action Launcher"}
-          </span>
-          <span className="text-[0.6875rem] font-mono text-ink-500">
-            {isHi ? "नमूना अभिलेख" : "Specimen data"}
-          </span>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <a
-            href="/upload"
-            className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-brass-400 hover:bg-brass-50/30 hover:shadow-xs"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brass-100 text-brass-700 transition group-hover:bg-brass-600 group-hover:text-white">
-              <IconUpload className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h4 className="font-semibold text-xs text-ink-900 group-hover:text-brass-700 flex items-center gap-1">
-                {isHi ? "साक्ष्य अपलोड करें" : "Upload Evidence"}
-                <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
-              </h4>
-              <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                {isHi ? "नया दस्तावेज़ अंतर्ग्रहण एवं एंकरिंग" : "File a PDF exhibit, hash it and queue the anchor"}
-              </p>
-            </div>
-          </a>
-
-          <a
-            href="/search"
-            className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-brass-400 hover:bg-brass-50/30 hover:shadow-xs"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-signal-100 text-signal-700 transition group-hover:bg-signal-600 group-hover:text-white">
-              <IconSearch className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h4 className="font-semibold text-xs text-ink-900 group-hover:text-signal-700 flex items-center gap-1">
-                {isHi ? "साक्ष्य अन्वेषण व खोज" : "Search Repository"}
-                <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
-              </h4>
-              <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                {isHi ? "प्राथमिकी, बयानों एवं साक्ष्यों में खोज" : "Full-text search across FIRs, memos & exhibits"}
-              </p>
-            </div>
-          </a>
-
-          {caseItems[0] ? (
-            <a
-              href={`/cases/${caseItems[0].case.id}/integrity`}
-              className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-verified-400 hover:bg-verified-50/30 hover:shadow-xs"
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-verified-100 text-verified-700 transition group-hover:bg-verified-600 group-hover:text-white">
-                <IconChain className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h4 className="font-semibold text-xs text-ink-900 group-hover:text-verified-700 flex items-center gap-1">
-                  {isHi ? "अखंडता अभिलेख" : "Integrity record"}
-                  <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
-                </h4>
-                <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                  {isHi ? "प्रत्येक दस्तावेज़ की अखंडता स्थिति देखें" : "Check each document against its anchored digest"}
-                </p>
-              </div>
-            </a>
-          ) : (
-            <a
-              href="/admin"
-              className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-verified-400 hover:bg-verified-50/30 hover:shadow-xs"
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-verified-100 text-verified-700 transition group-hover:bg-verified-600 group-hover:text-white">
-                <IconCases className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h4 className="font-semibold text-xs text-ink-900 group-hover:text-verified-700 flex items-center gap-1">
-                  {isHi ? "नया मुक़दमा दर्ज करें" : "Register Case Docket"}
-                  <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
-                </h4>
-                <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                  {isHi ? "प्रशासन केंद्र में नया मामला पंजीबद्ध करें" : "Register a new case docket in Admin Center"}
-                </p>
-              </div>
-            </a>
-          )}
-
-          <a
-            href="/sentinel"
-            className="group flex items-start gap-3.5 rounded-lg border border-paper-200 bg-paper-50/70 p-3.5 transition hover:border-brass-400 hover:bg-brass-50/30 hover:shadow-xs"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-700 transition group-hover:bg-ink-900 group-hover:text-white">
-              <IconPulse className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h4 className="font-semibold text-xs text-ink-900 group-hover:text-ink-900 flex items-center gap-1">
-                {isHi ? "प्रहरी सुरक्षा सत्यापन" : "Run Sentinel Test"}
-                <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
-              </h4>
-              <p className="mt-0.5 text-[0.6875rem] text-ink-500 line-clamp-2">
-                {isHi ? "सुरक्षा नियमों की जाँच (प्राधिकरण, विलोपन, अखंडता)" : "Run the security invariant checks (authorization, redaction, integrity)"}
-              </p>
-            </div>
-          </a>
-        </div>
-      </div>
-
-      {/* Evidence Breakdown & Ingestion Analytics */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+      {/* ── Cases ─────────────────────────────────────────────────────────────── */}
+      <section aria-labelledby="cases-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="eyebrow">
-              {isHi ? "साक्ष्य श्रेणी वर्गीकरण" : isBi ? "Evidence Breakdown · साक्ष्य वर्गीकरण" : "Evidence Distribution & Classification"}
-            </span>
-            <h3 className="font-serif text-sm font-bold text-ink-900 mt-0.5">
-              {isHi ? "दाखिल साक्ष्यों का विवरण" : "Exhibits Ingested Across Case Dockets"}
-            </h3>
+            <h2 id="cases-heading" className="font-serif text-xl tracking-tight text-ink-900">
+              {t("Your cases", "आपके मुक़दमे")}
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-500">
+              {t(
+                "Only cases you are designated on, or hold an unexpired grant for, are listed.",
+                "केवल वे मुक़दमे जिन पर आप नामित हैं या जिनकी वैध स्वीकृति आपके पास है।",
+              )}
+            </p>
           </div>
-          <span className="chip-verified text-[0.6875rem]">
-            {evidenceStats.realTotal} {isHi ? "कुल साक्ष्य" : "Total Exhibits"}
-          </span>
-        </div>
-
-        {/* One segment and one legend entry per stored class, from SEGMENTS - the
-            bar and the legend used to be written out by hand, with section numbers
-            in the Hindi that the English beside them did not carry. */}
-        <div className="h-3 w-full overflow-hidden rounded-full bg-paper-200 flex">
-          {SEGMENTS.map(({ key, bar }) => (
-            <div
-              key={key}
-              style={{ width: `${(classCount[key] / evidenceStats.total) * 100}%` }}
-              className={`${bar} transition-all`}
-              title={`${CLASS_LABEL[key].en}: ${classCount[key]}`}
-            />
-          ))}
-        </div>
-
-        <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-6 text-xs">
-          {SEGMENTS.map(({ key, bar }) => (
-            <div key={key} className="flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full ${bar} shrink-0`} />
-              <span className="text-ink-600">
-                {CLASS_LABEL[key][isHi ? "hi" : "en"]} (<strong className="font-mono text-ink-900">{classCount[key]}</strong>)
-              </span>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <div className="segmented" role="group" aria-label={t("Filter cases by stage", "चरण अनुसार")}>
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={activeTab === tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                >
+                  {tab.label}
+                  <span className="num ml-1.5 text-ink-400">{tab.count}</span>
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Ingested Evidence Repository Ledger */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 pb-3 mb-4">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brass-100 text-brass-700">
-              <IconDoc className="h-5 w-5" />
-            </span>
-            <div>
-              <span className="eyebrow flex items-center gap-1.5">
-                <IconDoc className="h-3.5 w-3.5 text-brass-600" />
-                {isHi ? "दाखिल साक्ष्य एवं अंतर्ग्रहण पंजिका" : "Evidence Repository & Ingested Exhibits"}
+            <label className="relative block w-full sm:w-64">
+              <span className="sr-only">{t("Filter cases and exhibits", "खोजें")}</span>
+              <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-400">
+                <IconSearch className="h-3.5 w-3.5" />
               </span>
-              <h3 className="font-serif text-sm font-bold text-ink-900 mt-0.5">
-                {isHi ? "साक्ष्य संचिका" : "Digital Evidence Repository"}
-              </h3>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("Filter by reference or title", "संदर्भ या शीर्षक")}
+                className="field py-1.5 pl-9 pr-8 text-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label={t("Clear filter", "साफ़ करें")}
+                  className="absolute inset-y-0 right-2 grid place-items-center text-ink-400 hover:text-ink-700"
+                >
+                  <IconX className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </label>
+          </div>
+        </div>
+
+        {/* **A filter that matches nothing is not an empty register.** */}
+        {filteredCases.length === 0 ? (
+          <div className="panel px-6 py-10 text-center">
+            <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
+              <IconCases className="h-5 w-5" />
+            </span>
+            <p className="text-sm font-semibold text-ink-800">
+              {caseItems.length > 0 ? t("No case matches this filter", "कोई मेल नहीं") : t("No case within your reach", "कोई मुक़दमा नहीं")}
+            </p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
+              {caseItems.length > 0
+                ? t("Clear the filter or choose another stage.", "फ़िल्टर हटाएँ।")
+                : t(
+                    "An administrator registers a case and designates an officer; it appears here once you are designated or hold a grant.",
+                    "प्रशासक मुक़दमा पंजीबद्ध कर अधिकारी नामित करते हैं।",
+                  )}
+            </p>
+          </div>
+        ) : (
+          <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+            {filteredCases.map((item, i) => {
+              const { case: c, summary: s, completeness: comp, documents: docs, restrictedCount } = item;
+              // A designation row has no role column, so no role is invented here, and
+              // a grant shows its recorded purpose rather than a guessed one.
+              const route =
+                s?.route === "designation"
+                  ? t(`Designated · ${subject.display_name}`, `नामित · ${subject.display_name}`)
+                  : s?.route === "grant"
+                  ? `${t("Grant", "स्वीकृति")} · ${s.purpose ?? "—"}`
+                  : null;
+
+              return (
+                <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
+                  <article className="docket group flex h-full flex-col">
+                    <a href={`/cases/${c.id}`} className="block px-5 pb-4 pt-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="eyebrow">{stateLabel(c.state)}</p>
+                          <p className="mt-1 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-brass-600">
+                            {c.reference}
+                          </p>
+                          {route && <p className="mt-0.5 truncate text-xs text-ink-500">{route}</p>}
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-1.5">
+                          {c.access_class === "sealed" && <SealedTag />}
+                          {s?.route === "grant" && <span className="chip-signal">{t("Grant", "स्वीकृति")}</span>}
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <StateRail state={c.state} compact />
+                      </div>
+
+                      {/* A document checklist for reaching "filed" (a policy file, not
+                          law) - not the charge sheet's completeness. */}
+                      {comp && comp.percent !== null && (
+                        <div className="mt-4">
+                          <div className="mb-1.5 flex items-center justify-between text-[0.6875rem]">
+                            <span className="text-ink-500">{t("Filing checklist", "दाखिल सूची")}</span>
+                            <span className="num font-semibold text-ink-800">{comp.percent}%</span>
+                          </div>
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-paper-200">
+                            <div
+                              className={`h-full rounded-full ${
+                                comp.may_proceed === true ? "bg-verified-500" : comp.may_proceed === false ? "bg-caution-400" : "bg-paper-400"
+                              }`}
+                              style={{ width: `${comp.percent}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </a>
+
+                    {docs.length > 0 && (
+                      <ul className="mx-5 mb-4 divide-y divide-paper-200 rounded-lg border border-paper-200">
+                        {docs.slice(0, 3).map((d) => (
+                          <li key={d.id}>
+                            <a
+                              href={`/documents/${d.id}`}
+                              className="flex items-center justify-between gap-3 px-3 py-2 text-xs transition hover:bg-paper-100"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <IconDoc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                                <span className="truncate font-medium text-ink-800">{d.title}</span>
+                              </span>
+                              <span className="num shrink-0 font-mono text-[0.6875rem] text-ink-400">
+                                v{d.versions.at(-1)?.version_no ?? 1}
+                              </span>
+                            </a>
+                          </li>
+                        ))}
+                        {docs.length > 3 && (
+                          <li>
+                            <a href={`/cases/${c.id}`} className="block px-3 py-1.5 text-[0.6875rem] font-medium text-ink-500 hover:text-ink-900">
+                              {t(`+ ${docs.length - 3} more`, `+ ${docs.length - 3} और`)}
+                            </a>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+
+                    <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 bg-paper-100/60 px-5 py-3 text-xs">
+                      <span className="flex flex-wrap items-center gap-2 text-ink-500">
+                        <span>
+                          <span className="num font-semibold text-ink-800">{s?.documents ?? docs.length}</span>{" "}
+                          {t((s?.documents ?? docs.length) === 1 ? "document" : "documents", "दस्तावेज़")}
+                        </span>
+                        {/* drafts_awaiting is null for a reader of derivatives only. */}
+                        {s?.drafts_awaiting ? (
+                          <span className="chip-caution">
+                            <span className="num">{s.drafts_awaiting}</span> {t("to review", "समीक्षा शेष")}
+                          </span>
+                        ) : null}
+                        {restrictedCount > 0 && (
+                          <span className="chip-signal">
+                            <IconLock className="h-3 w-3" /> {restrictedCount} {t("redacted", "विलोपित")}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <a
+                          href={`/upload?case_id=${c.id}`}
+                          className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
+                          title={t("Upload to this case", "इस मुक़दमे में अपलोड")}
+                          aria-label={t(`Upload to ${c.reference}`, "अपलोड")}
+                        >
+                          <IconUpload className="h-4 w-4" />
+                        </a>
+                        <a
+                          href={`/cases/${c.id}/integrity`}
+                          className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
+                          title={t("Integrity record", "अखंडता अभिलेख")}
+                          aria-label={t(`Integrity record for ${c.reference}`, "अखंडता")}
+                        >
+                          <IconChain className="h-4 w-4" />
+                        </a>
+                        <a href={`/cases/${c.id}`} className="btn-primary ml-1 px-3 py-1 text-xs">
+                          {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
+                        </a>
+                      </span>
+                    </footer>
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ── Exhibits ──────────────────────────────────────────────────────────── */}
+      <section className="panel" aria-labelledby="exhibits-heading">
+        <div className="panel-head">
+          <div>
+            <h2 id="exhibits-heading" className="panel-title">
+              {t("Exhibits", "साक्ष्य")}
+              <span className="num ml-2 text-sm font-normal text-ink-400">{allExhibits.length}</span>
+            </h2>
+            <p className="panel-sub">{t("Every document you may see, across your cases.", "आपके सभी मुक़दमों के दस्तावेज़।")}</p>
+          </div>
+          {allExhibits.length > 0 && (
+            <div className="segmented" role="group" aria-label={t("Filter by class", "वर्ग")}>
+              <button type="button" aria-pressed={exhibitTab === "all"} onClick={() => setExhibitTab("all")}>
+                {t("All", "सभी")}
+              </button>
+              {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key }) => (
+                <button key={key} type="button" aria-pressed={exhibitTab === key} onClick={() => setExhibitTab(key)}>
+                  {CLASS_LABEL[key][isHi ? "hi" : "en"]}
+                  <span className="num ml-1.5 text-ink-400">{classCount[key]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Distribution by stored class: one thin bar, not a chart pretending to analysis. */}
+        {allExhibits.length > 0 && (
+          <div className="border-b border-paper-200 px-5 py-3">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-paper-200">
+              {SEGMENTS.map(({ key, bar }) =>
+                classCount[key] ? (
+                  <div
+                    key={key}
+                    style={{ width: `${(classCount[key] / allExhibits.length) * 100}%` }}
+                    className={bar}
+                    title={`${CLASS_LABEL[key].en}: ${classCount[key]}`}
+                  />
+                ) : null,
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-500">
+              {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key, bar }) => (
+                <span key={key} className="flex items-center gap-1.5">
+                  <span className={`h-2 w-2 rounded-full ${bar}`} />
+                  {CLASS_LABEL[key][isHi ? "hi" : "en"]}
+                  <span className="num font-semibold text-ink-700">{classCount[key]}</span>
+                </span>
+              ))}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="chip text-[0.6875rem] bg-paper-100 text-ink-700">
-              {filteredExhibits.length} {isHi ? "साक्ष्य उपलब्ध" : "Exhibits Ingested"}
-            </span>
-            <a
-              href="/upload"
-              className="btn-primary flex items-center gap-1 py-1 px-2.5 text-xs font-semibold shadow-xs"
-            >
-              <IconUpload className="h-3.5 w-3.5" />
-              {isHi ? "नया साक्ष्य दाखिल करें" : "Ingest New Exhibit"}
-            </a>
-          </div>
-        </div>
+        )}
 
-        {/* Exhibit Category Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-paper-200 pb-2.5 mb-3 text-xs">
-          <button
-            type="button"
-            onClick={() => setExhibitTab("all")}
-            className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-              exhibitTab === "all"
-                ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                : "text-ink-600 hover:bg-paper-100"
-            }`}
-          >
-            {isHi ? "सभी साक्ष्य" : "All Exhibits"} ({allExhibits.length})
-          </button>
-          {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setExhibitTab(key)}
-              className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                exhibitTab === key
-                  ? "bg-brass-100 text-brass-900 ring-1 ring-brass-300"
-                  : "text-ink-600 hover:bg-paper-100"
-              }`}
-            >
-              {CLASS_LABEL[key][isHi ? "hi" : "en"]} ({classCount[key]})
-            </button>
-          ))}
-        </div>
-
-        {/* Exhibits Table */}
         {filteredExhibits.length === 0 ? (
-          <div className="p-8 text-center text-xs text-ink-500">
-            {allExhibits.length === 0
-              ? isHi
-                ? "अभी तक कोई साक्ष्य अंतर्ग्रहीत नहीं किया गया है। मुक़दमे में साक्ष्य अपलोड करने के लिए 'साक्ष्य अपलोड करें' चुनें।"
-                : "No evidence exhibits ingested yet. Upload an FIR, seizure memo or statement: it is hashed on upload and anchored by the worker."
-              : isHi
-              ? "कोई साक्ष्य मेल नहीं खाता।"
-              : "No exhibits matched your filter or search criteria."}
+          <div className="px-6 py-10 text-center text-xs text-ink-500">
+            {allExhibits.length === 0 ? (
+              <>
+                <p className="text-sm font-semibold text-ink-800">{t("No exhibits yet", "अभी कोई साक्ष्य नहीं")}</p>
+                <p className="mt-1">
+                  {t(
+                    "Upload an FIR, statement or report: it is hashed on upload and anchored by the worker.",
+                    "प्राथमिकी या बयान अपलोड करें।",
+                  )}
+                </p>
+                <a href="/upload" className="btn-primary mt-4 px-3 py-1.5 text-xs">
+                  <IconUpload className="h-3.5 w-3.5" /> {t("Upload evidence", "साक्ष्य अपलोड")}
+                </a>
+              </>
+            ) : (
+              t("No exhibit matches this filter.", "कोई साक्ष्य मेल नहीं खाता।")
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-paper-200 bg-paper-100/70 font-semibold text-ink-700">
+            <table className="table-register">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">{isHi ? "साक्ष्य दस्तावेज़" : "Evidence Exhibit"}</th>
-                  <th className="px-4 py-3">{isHi ? "मुक़दमा संदर्भ" : "Case Docket"}</th>
-                  <th className="px-4 py-3">{isHi ? "एसएचए-256 डाइजेस्ट" : "SHA-256 Digest"}</th>
-                  <th className="px-4 py-3">{isHi ? "संस्करण एवं प्रकटीकरण" : "Versions & Disclosure"}</th>
-                  <th className="px-4 py-3 text-right">{isHi ? "कार्यवाही" : "Action"}</th>
+                  <th>{t("Document", "दस्तावेज़")}</th>
+                  <th>{t("Case", "मुक़दमा")}</th>
+                  <th>{t("Recorded digest", "डाइजेस्ट")}</th>
+                  <th>{t("Version", "संस्करण")}</th>
+                  <th className="text-right">
+                    <span className="sr-only">{t("Open", "खोलें")}</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-paper-200">
-                {filteredExhibits.map((item) => {
-                  const { document: doc, caseRecord: c, secondaryRef, classLabel } = item;
+              <tbody>
+                {filteredExhibits.map(({ document: doc, caseRecord: c, docClass }) => {
                   const latest = doc.versions.at(-1);
-                  const isNewlyUploaded = false; // MVP: determine from timestamp, not filename
-
                   return (
-                    <tr
-                      key={doc.id}
-                      className={`transition ${
-                        isNewlyUploaded ? "bg-brass-50/40 hover:bg-brass-50/70 font-medium" : "hover:bg-paper-50/80"
-                      }`}
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                            isNewlyUploaded ? "bg-brass-600 text-white" : "bg-paper-100 text-ink-700"
-                          }`}>
+                    <tr key={doc.id}>
+                      <td>
+                        <a href={`/documents/${doc.id}`} className="flex items-center gap-3">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-500">
                             <IconDoc className="h-4 w-4" />
                           </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-semibold text-ink-900 hover:text-brass-700">{doc.title}</p>
-                              {isNewlyUploaded && (
-                                <span className="rounded-full bg-verified-100 px-2 py-0.5 text-[0.625rem] font-bold text-verified-800 ring-1 ring-inset ring-verified-300">
-                                  {isHi ? "हाल ही में दाखिल" : "Newly Ingested"}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-[0.6875rem] text-ink-500">{classLabel}</span>
-                              <span className="text-ink-300">·</span>
-                              <span className="font-mono text-[0.6875rem] text-ink-400">ID: {doc.id.slice(0, 8)}…</span>
-                            </div>
-                          </div>
-                        </div>
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-ink-900 hover:text-brass-600">{doc.title}</span>
+                            <span className="block text-[0.6875rem] text-ink-500">{CLASS_LABEL[docClass][isHi ? "hi" : "en"]}</span>
+                          </span>
+                        </a>
                       </td>
-
-                      <td className="px-4 py-3.5">
-                        <a
-                          href={`/cases/${c.id}`}
-                          className="font-mono text-xs font-semibold text-ink-900 hover:text-brass-700"
-                        >
+                      <td>
+                        <a href={`/cases/${c.id}`} className="font-mono text-xs font-semibold text-ink-700 hover:text-brass-600">
                           {c.reference}
                         </a>
-                        {secondaryRef && (
-                          <p className="text-[0.6875rem] text-ink-500 font-mono">{secondaryRef}</p>
-                        )}
                       </td>
-
-                      <td className="px-4 py-3.5">
-                        {/* The recorded digest and a link to the page that checks it. A
-                            green "§ 63" tick sat beside it on every row: a statutory
-                            citation, and an integrity verdict this table never computed.
-                            No digest printed "SHA-256 Verified" - the opposite of true. */}
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[0.7rem] text-ink-600 bg-paper-100 px-2 py-0.5 rounded border border-paper-200">
-                            {latest?.sha256 ? `${latest.sha256.slice(0, 16)}…` : "—"}
-                          </span>
+                      <td>
+                        {/* The recorded digest and a link to the page that checks it -
+                            this table computes no integrity verdict of its own. */}
+                        <span className="flex items-center gap-2">
+                          <code className="rounded bg-paper-100 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-600 ring-1 ring-inset ring-paper-300">
+                            {latest?.sha256 ? `${latest.sha256.slice(0, 12)}…` : "—"}
+                          </code>
                           <a
                             href={`/cases/${c.id}/integrity?docId=${doc.id}`}
-                            className="text-[0.625rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-800"
+                            className="text-[0.6875rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
                           >
-                            {isHi ? "जाँचें" : "Check"}
+                            {t("Check", "जाँचें")}
                           </a>
-                        </div>
+                        </span>
                       </td>
-
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-paper-200/80 px-2 py-0.5 font-mono text-[0.6875rem] text-ink-700">
-                            v{latest?.version_no ?? 1} ({doc.versions.length} {isHi ? "संस्करण" : "versions"})
-                          </span>
-                          {/* Was "OCR Extracted" for every original, whatever the OCR
-                              stage did; this list carries no OCR state. */}
+                      <td>
+                        <span className="flex items-center gap-2">
+                          <span className="num font-mono text-xs text-ink-700">v{latest?.version_no ?? 1}</span>
                           {doc.disclosure === "original" ? (
-                            <span className="chip text-[0.625rem] py-0 px-1.5 bg-paper-100 text-ink-700">
-                              {isHi ? "मूल प्रति" : "Original"}
-                            </span>
+                            <span className="chip-draft">{t("Original", "मूल")}</span>
                           ) : (
-                            <span className="chip-signal text-[0.625rem] py-0 px-1.5">
-                              {isHi ? "विलोपित प्रति" : "Redacted Derivative"}
+                            <span className="chip-signal">
+                              <IconLock className="h-3 w-3" /> {t("Redacted", "विलोपित")}
                             </span>
                           )}
-                        </div>
+                        </span>
                       </td>
-
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="text-right">
                         <a
                           href={`/documents/${doc.id}`}
-                          className="btn-primary inline-flex items-center gap-1.5 py-1 px-3 text-xs font-semibold shadow-xs"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700 hover:text-brass-600"
                         >
-                          {isHi ? "कार्यक्षेत्र खोलें" : "Open Workbench"}
-                          <IconArrowRight className="h-3 w-3" />
+                          {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                         </a>
                       </td>
                     </tr>
@@ -519,364 +484,46 @@ export default function DashboardView({
             </table>
           </div>
         )}
-      </div>
-
-      {/* Case Dockets Section with Interactive Tabs & Search */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 border-b border-paper-200 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab("all")}
-              className={`pb-2.5 px-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                activeTab === "all"
-                  ? "border-brass-600 text-ink-900"
-                  : "border-transparent text-ink-500 hover:text-ink-800"
-              }`}
-            >
-              {isHi ? "सभी मुक़दमे" : "All Cases"} ({caseItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("investigation")}
-              className={`pb-2.5 px-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                activeTab === "investigation"
-                  ? "border-brass-600 text-ink-900"
-                  : "border-transparent text-ink-500 hover:text-ink-800"
-              }`}
-            >
-              {isHi ? "विवेचनाधीन" : "Under Investigation"} (
-              {caseItems.filter((i) => i.case.state === "under_investigation").length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("filed")}
-              className={`pb-2.5 px-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                activeTab === "filed"
-                  ? "border-brass-600 text-ink-900"
-                  : "border-transparent text-ink-500 hover:text-ink-800"
-              }`}
-            >
-              {isHi ? "दाखिल" : "Filed"} (
-              {caseItems.filter((i) => i.case.state === "filed").length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("restricted")}
-              className={`pb-2.5 px-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                activeTab === "restricted"
-                  ? "border-brass-600 text-ink-900"
-                  : "border-transparent text-ink-500 hover:text-ink-800"
-              }`}
-            >
-              {isHi ? "संशोधित / विलोपित" : "Restricted Derivatives"} (
-              {caseItems.filter((i) => i.restrictedCount > 0).length})
-            </button>
-          </div>
-
-          {/* Quick Search */}
-          <div className="relative w-full sm:w-72">
-            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-400">
-              <IconSearch className="h-3.5 w-3.5" />
-            </span>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isHi ? "मुक़दमा संख्या या नाम खोजें..." : "Filter by reference or docket..."}
-              className="field w-full pl-9 pr-3 py-1.5 text-xs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute inset-y-0 right-2 text-xs text-ink-400 hover:text-ink-700"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* **A filter that matches nothing is not an empty register.** This branch
-            keyed on `filteredCases` alone, so a tab or search with no match told the
-            reader no case had ever been registered. */}
-        {caseItems.length > 0 && filteredCases.length === 0 ? (
-          <div className="surface rounded-xl border border-paper-300 p-8 text-center text-xs text-ink-500">
-            {isHi ? "इस फ़िल्टर से कोई मुक़दमा मेल नहीं खाता।" : "No cases match this filter."}
-          </div>
-        ) : filteredCases.length === 0 ? (
-          <div className="surface rounded-xl border border-paper-300 p-8 text-center text-xs text-ink-500">
-            <IconCases className="h-8 w-8 mx-auto text-ink-400 mb-2 opacity-60" />
-            <p className="font-semibold text-ink-800 text-sm">
-              {isHi ? "कोई मुक़दमा उपलब्ध नहीं है" : "No cases within your reach"}
-            </p>
-            <p className="mt-1 text-ink-500 max-w-md mx-auto">
-              {isHi
-                ? "साक्ष्य अंतर्ग्रहण एवं विवेचना आरंभ करने के लिए प्रशासन केंद्र से पहला मुक़दमा पंजीबद्ध करें।"
-                : "An administrator registers a case and designates an officer from the Administration Center; it appears here once you are designated or hold a grant."}
-            </p>
-            <div className="mt-4">
-              <a href="/admin" className="btn-primary inline-flex items-center gap-1.5 py-1.5 px-4 text-xs font-semibold shadow-xs">
-                <IconCases className="h-3.5 w-3.5" />
-                {isHi ? "प्रशासन केंद्र से मुक़दमा दर्ज करें" : "Register Case in Admin Center"}
-              </a>
-            </div>
-          </div>
-        ) : (
-          <ul className="grid gap-4 xl:grid-cols-2">
-            {filteredCases.map((item, i) => {
-              const { case: c, summary: s, completeness: comp, documents: docs, restrictedCount, secondaryRef } = item;
-              // A designation row has no role column, so "IO" was invented; any
-              // non-self-issued grant admits, so "Prosecution" was too; and a missing
-              // purpose became "Supervisory Review", then printed a second time below.
-              const ioDisplay =
-                s?.route === "designation"
-                  ? isHi
-                    ? `${subject.display_name} (इस मामले पर नामित)`
-                    : `${subject.display_name} (designated on this case)`
-                  : s?.route === "grant"
-                  ? `${isHi ? "स्वीकृति" : "Grant"} · ${s.purpose ?? "—"}`
-                  : null;
-
-              return (
-                <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
-                  <div className="docket group block rounded-xl border border-paper-300 bg-white transition hover:-translate-y-px hover:border-brass-400 hover:shadow-lift">
-                    <div className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
-                      <div className="min-w-0 pl-1">
-                        <div className="flex items-center gap-2">
-                          <p className="eyebrow">{isHi ? "मामला संदर्भ" : isBi ? "Case reference · मामला संख्या" : "Case reference"}</p>
-                        </div>
-                        <div className="mt-1 flex items-baseline gap-2">
-                          <a
-                            href={`/cases/${c.id}`}
-                            className="font-mono text-[1.4rem] font-bold tracking-tight text-ink-900 hover:text-brass-600"
-                          >
-                            {c.reference}
-                          </a>
-                          {secondaryRef && (
-                            <span className="mono text-xs text-ink-400">({secondaryRef})</span>
-                          )}
-                        </div>
-                        {ioDisplay && (
-                          <p className="mt-1 text-xs font-medium text-ink-600">
-                            {ioDisplay}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                        {c.access_class === "sealed" && <SealedTag />}
-                        {s?.route === "designation" ? (
-                          <span className="chip-verified text-[0.6875rem]">
-                            {isHi ? "नामित" : "Designated"}
-                          </span>
-                        ) : s?.route === "grant" ? (
-                          <span className="chip-signal text-[0.6875rem]">
-                            {isHi ? "स्वीकृति" : "Grant"}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="px-6 pb-3 pl-7">
-                      <StateRail state={c.state} />
-                    </div>
-
-                    {/* A document checklist for reaching "filed" (a policy file, not law) -
-                        not the charge sheet's completeness, nor the investigation's. */}
-                    {comp && (
-                      <div className="px-6 pb-4 pl-7">
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="text-ink-600 font-medium">
-                            {isHi ? "दाखिल करने की दस्तावेज़ सूची" : "Filing checklist (documents present)"}
-                          </span>
-                          <span className="tabular-nums font-semibold text-ink-900">
-                            {comp.percent === null ? "—" : `${comp.percent}%`}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-300">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              comp.may_proceed === true
-                                ? "bg-verified-500"
-                                : comp.may_proceed === false
-                                ? "bg-caution-500"
-                                : "bg-paper-400"
-                            }`}
-                            style={{ width: `${comp.percent ?? 0}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Ingested Case Exhibits in Docket */}
-                    {docs.length > 0 && (
-                      <div className="border-t border-paper-100 bg-paper-50/50 px-6 py-3 pl-7">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-ink-500">
-                            {isHi ? "दाखिल साक्ष्य संचिका" : "Ingested Exhibits in Docket"} ({docs.length})
-                          </span>
-                          <a
-                            href={`/cases/${c.id}`}
-                            className="text-[0.6875rem] font-medium text-brass-700 hover:text-brass-900"
-                          >
-                            {isHi ? "सभी साक्ष्य देखें" : "View all exhibits"} →
-                          </a>
-                        </div>
-                        <div className="space-y-1.5">
-                          {docs.slice(0, 3).map((d) => (
-                            <a
-                              key={d.id}
-                              href={`/documents/${d.id}`}
-                              className="group flex items-center justify-between rounded-lg border border-paper-200 bg-white px-3 py-1.5 text-xs transition hover:border-brass-400 hover:bg-brass-50/30"
-                            >
-                              <span className="flex items-center gap-2 min-w-0">
-                                <IconDoc className="h-3.5 w-3.5 shrink-0 text-ink-600 group-hover:text-brass-700" />
-                                <span className="truncate font-medium text-ink-900 group-hover:text-brass-800">
-                                  {d.title}
-                                </span>
-                              </span>
-                              <span className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-400">
-                                v{d.versions.at(-1)?.version_no ?? 1}
-                                <IconArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100 group-hover:text-brass-700" />
-                              </span>
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 bg-paper-50/80 px-6 py-3 pl-7 text-xs text-ink-500">
-                      <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                        <span>
-                          <span className="num font-semibold text-ink-800">{s?.documents ?? docs.length}</span> {isHi ? "दस्तावेज़" : "documents"}
-                        </span>
-                        {s?.drafts_awaiting !== null && s?.drafts_awaiting !== undefined && (
-                          <span className={s.drafts_awaiting ? "chip-caution py-0 px-2 text-[0.6875rem]" : "chip-verified py-0 px-2 text-[0.6875rem]"}>
-                            <span className="num font-semibold">{s.drafts_awaiting}</span>
-                            {/* 0 printed "0 verified" - which says nothing was verified. */}
-                            {s.drafts_awaiting
-                              ? (isHi ? " सत्यापन शेष" : " awaiting review")
-                              : (isHi ? " समीक्षा हेतु शेष" : " awaiting review")}
-                          </span>
-                        )}
-                        {restrictedCount > 0 && (
-                          <span className="chip-signal py-0 px-2 text-[0.6875rem]">
-                            <IconLock className="h-3 w-3" /> {restrictedCount} {isHi ? "संशोधित" : "restricted"}
-                          </span>
-                        )}
-                      </span>
-
-                      {/* Card Action Buttons */}
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={`/upload?case_id=${c.id}`}
-                          className="btn-quiet py-1 px-2.5 text-[0.6875rem] font-semibold text-ink-700 hover:text-ink-900"
-                          title="Upload new evidence to this case"
-                        >
-                          <IconUpload className="h-3 w-3 inline mr-1 text-brass-600" />
-                          {isHi ? "अपलोड" : "Upload"}
-                        </a>
-                        <a
-                          href={`/cases/${c.id}/integrity`}
-                          className="btn-quiet py-1 px-2.5 text-[0.6875rem] font-semibold text-ink-700 hover:text-ink-900"
-                          title="Integrity record"
-                        >
-                          <IconChain className="h-3 w-3 inline mr-1 text-verified-600" />
-                          {isHi ? "अखंडता" : "Integrity"}
-                        </a>
-                        <a
-                          href={`/cases/${c.id}`}
-                          className="btn-primary py-1 px-3 text-[0.6875rem] font-semibold flex items-center gap-1 shadow-xs"
-                        >
-                          {isHi ? "खोलें" : "Open"} <IconArrowRight className="h-3 w-3" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
 
-      {/* Chain of custody. "Tamper-proof" overstated it: a hash chain makes alteration
-          detectable, not impossible. These are `audit_event` rows (infra/audit_log.py),
-          hash-chained via prev_row_hash in our own Postgres - not LocalAnchorStore's
-          `anchor_record` chain - and CLAUDE.md reserves ledger vocabulary for the
-          Fabric adapter. They come from ONE case, named in the heading. */}
-      {activities && activities.length > 0 && (
-        <div className="surface overflow-hidden rounded-xl border border-paper-300 shadow-sm">
-          <div className="flex items-center justify-between border-b border-paper-200 bg-paper-50/80 px-6 py-4">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-brass-100 text-brass-700">
-                <IconChain className="h-4 w-4" />
-              </span>
-              <div>
-                <h3 className="font-serif font-bold text-ink-900 text-sm">
-                  {isHi ? "हालिया ऑडिट पंक्तियाँ" : "Recent audit rows"}
-                  {activityCaseRef ? <span className="ml-1.5 font-mono text-ink-600">— {activityCaseRef}</span> : null}
-                </h3>
-                <p className="text-xs text-ink-500">
-                  {isHi ? "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ" : "Append-only, hash-chained audit rows"}
-                </p>
-              </div>
+      {/* ── Recent audit rows ─────────────────────────────────────────────────── */}
+      {/* "Tamper-proof" overstated it: a hash chain makes alteration detectable, not
+          impossible. These are `audit_event` rows (infra/audit_log.py) from ONE case,
+          named in the heading. A row records that something happened - never that
+          bytes still match their anchor, so no integrity tick is drawn per row. */}
+      {activities.length > 0 && (
+        <section className="panel" aria-labelledby="audit-heading">
+          <div className="panel-head">
+            <div>
+              <h2 id="audit-heading" className="panel-title">
+                {t("Recent activity", "हालिया गतिविधि")}
+                {activityCaseRef && <span className="ml-2 font-mono text-sm font-normal text-ink-500">{activityCaseRef}</span>}
+              </h2>
+              <p className="panel-sub">{t("Append-only audit rows; each commits to the one before it.", "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ।")}</p>
             </div>
-            <span className="chip-verified text-[0.6875rem]">
-              <IconCheck className="h-3 w-3" /> {isHi ? "छेड़छाड़ पता लगाने योग्य" : "Tamper-evident"}
+            <span className="chip-draft">
+              <IconChain className="h-3 w-3" /> {t("Tamper-evident", "छेड़छाड़ पता लगाने योग्य")}
             </span>
           </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-paper-200 bg-paper-100/70 font-semibold text-ink-600">
-                <tr>
-                  <th className="px-4 py-3">{isHi ? "क्रम संख्या" : "Seq"}</th>
-                  <th className="px-4 py-3">{isHi ? "कार्यवाही" : "Custody Action"}</th>
-                  <th className="px-4 py-3">{isHi ? "अधिकारी" : "Actor"}</th>
-                  <th className="px-4 py-3">{isHi ? "पद" : "Post"}</th>
-                  <th className="px-4 py-3">{isHi ? "समय" : "Timestamp"}</th>
-                  <th className="px-4 py-3 text-right">{isHi ? "विवरण" : "Action"}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-paper-200">
-                {activities.slice(0, 6).map((act) => (
-                  <tr key={act.seq} className="hover:bg-paper-50/80 transition">
-                    <td className="px-4 py-3 font-mono text-[0.72rem] text-ink-500">
-                      #{String(act.seq).padStart(4, "0")}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-ink-900">
-                      <span className="chip-draft text-[0.6875rem] py-0 px-2 font-mono">
-                        {act.action}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-ink-800 font-medium">
-                      {act.actor ?? "System Automation"}
-                    </td>
-                    <td className="px-4 py-3 text-ink-500">
-                      {act.post ?? "—"}
-                    </td>
-                    <td className="px-4 py-3 text-ink-500 font-mono text-[0.72rem]">
-                      {relative(act.at)}
-                    </td>
-                    {/* **Never assert integrity from an activity row.** This rendered
-                        a green "Anchored" check on every row unconditionally - the row
-                        is an audit entry, which records that something happened, not
-                        that the bytes still match their anchor. A verdict is computed
-                        per VERSION by GET /versions/{id}/integrity, which this table
-                        does not call. The same claim was removed from the case page
-                        once already; it came back here when the dashboard was
-                        rewritten. */}
-                    <td className="px-4 py-3 text-right text-[0.6875rem] text-ink-500">
-                      {act.action.replace(/_/g, " ")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          <ol className="divide-y divide-paper-200">
+            {activities.slice(0, 6).map((act) => (
+              <li key={act.seq} className="flex items-center gap-4 px-5 py-2.5 text-[0.8125rem]">
+                <span className="num w-14 shrink-0 font-mono text-[0.6875rem] text-ink-400">#{String(act.seq).padStart(4, "0")}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium text-ink-900">{act.action.replace(/_/g, " ")}</span>
+                  <span className="text-ink-500">
+                    {" "}
+                    · {act.actor ?? t("System", "प्रणाली")}
+                    {act.post ? `, ${act.post}` : ""}
+                  </span>
+                </span>
+                <time dateTime={act.at} className="shrink-0 text-xs text-ink-400">
+                  {relative(act.at)}
+                </time>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
     </div>
   );

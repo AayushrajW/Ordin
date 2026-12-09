@@ -26,6 +26,7 @@ import {
 } from "../../components/icons";
 import { Empty, Notice, SealedTag, StateRail, Stat, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
+import { docClassLabel } from "../../lib/docClass";
 import {
   currentSubject,
   get,
@@ -266,206 +267,116 @@ export default async function CasePage({
         }
       />
 
-      <div className="mx-auto max-w-[88rem] px-6 pt-6 lg:px-10">
-        {/* Top Summary Strip */}
-        <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-white shadow-sm animate-rise">
-          <div className="grid grid-cols-2 divide-x divide-y divide-paper-200 text-center sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-ink-500">
-                {lang === "hi" ? "दस्तावेज़" : "Documents"}
-              </p>
-              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{displayDocs.length}</p>
-              <span className="text-[0.6875rem] text-ink-400">
-                {lang === "hi" ? "मुक़दमे में दाखिल" : "Filed in case"}
-              </span>
-            </div>
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-ink-500">
-                {lang === "hi" ? "संशोधित / विलोपित" : "Restricted"}
-              </p>
-              {/* Was `restrictedCount > 0 ? restrictedCount : 1` — a case with no
-                  redacted derivative reported one. A zero is a fact about the case. */}
-              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{restrictedCount}</p>
-              <span className="text-[0.6875rem] text-ink-400">
-                {lang === "hi" ? "विलोपित प्रतियाँ" : "Redacted derivatives"}
-              </span>
-            </div>
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-caution-700">
-                {lang === "hi" ? "सत्यापन शेष" : "Awaiting Review"}
-              </p>
-              <p className="mt-1 font-mono text-xl font-bold text-caution-700">{draftsAwaiting ?? "—"}</p>
-              {/* The Hindi read "IO e-signature pending". Committing a field signs
-                  nothing; it is an attributed database write. */}
-              <span className="text-[0.6875rem] text-caution-600">
-                {draftsAwaiting === null
-                  ? (lang === "hi" ? "मूल प्रति पाठकों को ही दिखता है" : "Shown to readers of the originals")
-                  : (lang === "hi" ? "विवेचक पुष्टि शेष" : "Pending IO attestation")}
-              </span>
-            </div>
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-ink-600">
-                {lang === "hi" ? "पूर्णता स्तर" : "Completeness"}
-              </p>
-              {/* The fallback was the string "75%" whenever completeness had not been
-                  computed — a number with nothing behind it, shown in the same style as
-                  the real one. An unknown is now shown as unknown. */}
-              <p className="mt-1 font-mono text-xl font-bold text-ink-900">{compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}</p>
-              {/* `completeness` is null when the endpoint refused (it answers 404 to a
-                  reader without the originals) or the fetch failed - never because the
-                  figure is still being worked out. "Not yet computed" implied a pending
-                  computation; what it actually is, is withheld. */}
-              <span className="text-[0.6875rem] text-ink-400">
-                {!completeness
-                  ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं" : "Not available on your access route")
-                  : (lang === "hi"
-                      ? `${stateLabel(completeness.target_state)} तक पहुँचने की सूची`
-                      : `Checklist for reaching ${stateLabel(completeness.target_state)}`)}
-              </span>
-            </div>
-            {/* **This tile read "Cryptographic Integrity · 100% · BSA § 63 Verified"
-                and nothing on this page had verified anything.** No integrity call is
-                made here; the figure was a literal. A per-document verdict needs
-                GET /versions/{id}/integrity, which is what the integrity record does.
-
-                In its place, something this page genuinely holds and that matters more:
-                the policy and rule that decided the caller may see this case at all.
-                Invariant 3 requires every decision to carry the policy ID that made it,
-                and showing it is how that stops being a claim. */}
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-signal-700">
-                {lang === "hi" ? "निर्णायक नीति" : "Decided by"}
-              </p>
-              <p className="mt-1 font-mono text-sm font-bold text-signal-700 break-all">
-                {summary?.policy ?? "—"}
-              </p>
-              <span className="text-[0.6875rem] text-signal-600">
-                {/* Not "No decision recorded": this page renders only after GET
-                    /cases/{id} succeeded, and that route records its decision first. */}
-                {summary?.rule ? `rule ${summary.rule}` : (lang === "hi" ? "नीति अनुपलब्ध" : "Decision not available")}
-              </span>
-            </div>
-            <div className="p-3.5">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-brass-700">
-                {lang === "hi" ? "प्राधिकार" : "Authority"}
-              </p>
-              <p className="mt-1 font-mono text-sm font-bold text-brass-800">
-                {summary?.route === "designation"
-                  ? (lang === "hi" ? "नामित विवेचक (IO)" : "Assigned IO")
-                  : (lang === "hi" ? "प्रयोजन-सीमित स्वीकृति" : "Purpose-limited grant")}
-              </p>
-              {/* Was the literal "Clearance Level 3" for every caller, beside a route
-                  that was read from the real summary. The subject's own level is right
-                  here in scope. */}
-              <span className="text-[0.6875rem] text-brass-700">
-                {lang === "hi" ? "सुरक्षा स्तर " : "Clearance level "}
-                {/* Optional chaining because `record` is only fetched when `subject`
-                    is non-null, which the compiler cannot see through that ternary. */}
-                {subject?.clearance_level ?? "—"}
-              </span>
-            </div>
-          </div>
+      <div className="mx-auto max-w-[88rem] space-y-4 px-6 pt-8 lg:px-10">
+        {/* Four measured figures. The tiles that named the deciding policy and the
+            caller's authority repeated "Why you can see this" beside it, so they live
+            there alone now. **This strip once read "Cryptographic Integrity · 100% ·
+            BSA § 63 Verified"** with nothing on the page having verified anything; no
+            integrity call is made here, and none is implied. */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 animate-rise">
+          <Stat
+            label={lang === "hi" ? "दस्तावेज़" : "Documents"}
+            value={displayDocs.length}
+            hint={original ? (lang === "hi" ? "मूल प्रतियाँ उपलब्ध" : "You receive originals") : (lang === "hi" ? "केवल विलोपित प्रतियाँ" : "Redacted derivatives only")}
+          />
+          {/* Was `restrictedCount > 0 ? restrictedCount : 1` - a case with no redacted
+              derivative reported one. A zero is a fact about the case. */}
+          <Stat
+            label={lang === "hi" ? "विलोपित प्रतियाँ" : "Redacted derivatives"}
+            value={restrictedCount}
+            hint={lang === "hi" ? "स्वीकृति-धारकों हेतु" : "What a purpose-limited grant receives"}
+          />
+          {/* **Null is not zero**: the count is withheld from a derivative reader. */}
+          <Stat
+            label={lang === "hi" ? "समीक्षा शेष" : "Awaiting review"}
+            value={draftsAwaiting ?? "—"}
+            tone={draftsAwaiting ? "caution" : "ink"}
+            hint={
+              draftsAwaiting === null
+                ? (lang === "hi" ? "मूल प्रति पाठकों को ही दिखता है" : "Shown to readers of the originals")
+                : (lang === "hi" ? "मशीन-पठित क्षेत्र, मानव पुष्टि शेष" : "Machine-read fields awaiting a person")
+            }
+          />
+          {/* An unknown is shown as unknown: `completeness` is null when the endpoint
+              refused (a reader without the originals), never "still computing". */}
+          <Stat
+            label={lang === "hi" ? "दाखिल जाँच सूची" : "Filing checklist"}
+            value={compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}
+            tone={completeness?.may_proceed === true ? "verified" : "ink"}
+            hint={
+              !completeness
+                ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं" : "Not available on your access route")
+                : (lang === "hi"
+                    ? `${stateLabel(completeness.target_state)} तक पहुँचने की सूची`
+                    : `Documents expected before ${stateLabel(completeness.target_state)}`)
+            }
+          />
         </div>
 
-        {/* Investigative Lifecycle & Governance Rail */}
-        <div className="surface mt-4 overflow-hidden rounded-xl border border-paper-300 bg-paper-50/50 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-ink-600 flex items-center gap-1.5">
-              <IconChecklist className="h-4 w-4 text-brass-600" />
-              {lang === "hi" ? "विवेचना एवं साक्ष्य संचलन शृंखला" : "Evidence & Investigation Lifecycle"}
-            </span>
-            {/* Was "Audit Node: VN-04 · CCTNS 2.0 Interoperable" — a node identifier
-                for a network this build never contacts. */}
-            <span className="text-[0.6875rem] font-mono text-ink-500">
-              {lang === "hi" ? "नमूना अभिलेख" : "Specimen data"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 text-xs">
-            {/* **Stages 1 and 2 were the literal "Done"**, on every case including ones
-                holding no document at all, over "exhibits SHA-256 anchored at entry" -
-                but anchoring is the last worker stage, not part of intake, and a new
-                upload is PENDING until it runs. "AI Extraction" named a capability this
-                build does not have: fields come from labelled regex patterns. */}
-            <div className="rounded-lg border border-paper-300 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">1. Intake</span>
-                <span className="chip py-0 px-1.5 text-[0.625rem]">
-                  {displayDocs.length > 0 ? `${displayDocs.length} received` : "None yet"}
+        {/* The pipeline every document passes through, and where this case stands in
+            it. **Stages 1 and 2 were once the literal "Done"**, stages 4 and 5 were
+            invented figures ("75% Ready", "6 days to filing", "Schedule Part A & B");
+            each now says only what this page actually holds. */}
+        <ol className="panel grid grid-cols-1 divide-y divide-paper-200 text-xs sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+          {[
+            {
+              n: 1,
+              title: lang === "hi" ? "प्राप्ति" : "Intake",
+              badge: displayDocs.length > 0 ? `${displayDocs.length} ${lang === "hi" ? "प्राप्त" : "received"}` : (lang === "hi" ? "कोई नहीं" : "None yet"),
+              tone: "chip-draft",
+              body: lang === "hi" ? "अपलोड पर डाइजेस्ट दर्ज; एंकर वर्कर में।" : "Digest recorded at upload; the worker anchors it after.",
+            },
+            {
+              n: 2,
+              title: lang === "hi" ? "पैटर्न निष्कर्षण" : "Pattern extraction",
+              badge: lang === "hi" ? "वर्कर" : "Worker",
+              tone: "chip-draft",
+              body: lang === "hi" ? "लेबल-पैटर्न प्रारूप क्षेत्र प्रस्तावित करते हैं।" : "Labelled patterns propose draft fields, each with its source span.",
+            },
+            {
+              n: 3,
+              title: lang === "hi" ? "मानव पुष्टि" : "Human review",
+              badge: draftsAwaiting === null ? "—" : draftsAwaiting > 0 ? `${draftsAwaiting} ${lang === "hi" ? "शेष" : "waiting"}` : (lang === "hi" ? "कोई नहीं" : "None waiting"),
+              tone: draftsAwaiting ? "chip-caution" : "chip-draft",
+              // Committing a field is an attributed database write; nothing is signed.
+              body:
+                draftsAwaiting === null
+                  ? (lang === "hi" ? "केवल मूल प्रति पाठकों को।" : "Visible only to readers of the originals.")
+                  : (lang === "hi" ? "पुष्टि तक हर क्षेत्र प्रारूप रहता है।" : "Every field stays a draft until a named person commits it."),
+            },
+            {
+              n: 4,
+              title: lang === "hi" ? "पूर्णता" : "Completeness",
+              badge: compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`,
+              tone: completeness?.may_proceed === true ? "chip-verified" : completeness?.may_proceed === false ? "chip-caution" : "chip-draft",
+              body: !completeness
+                ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं।" : "Not available on your access route.")
+                : completeness.may_proceed === false
+                  ? `${lang === "hi" ? "अवरोधक मद अनुपस्थित" : "A blocking item for"} ${stateLabel(completeness.target_state)}${lang === "hi" ? "" : " is missing."}`
+                  : completeness.may_proceed === true
+                    ? `${lang === "hi" ? "कोई अवरोधक मद अनुपस्थित नहीं" : "Nothing blocking"} ${lang === "hi" ? "" : stateLabel(completeness.target_state) + "."}`
+                    : (lang === "hi" ? "इस अवस्था हेतु कोई सूची नहीं।" : `No checklist for ${stateLabel(completeness.target_state)}.`),
+            },
+            {
+              n: 5,
+              title: lang === "hi" ? "अखंडता" : "Integrity",
+              badge: lang === "hi" ? "प्रति दस्तावेज़" : "Per document",
+              tone: "chip-draft",
+              body: lang === "hi" ? "हर दस्तावेज़ अपने एंकर से जाँचा जाता है।" : "Each document checked against its anchored digest, one state each.",
+            },
+          ].map((step) => (
+            <li key={step.n} className="px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-semibold text-ink-900">
+                  <span className="num grid h-5 w-5 place-items-center rounded-full bg-paper-200 text-[0.625rem] text-ink-600">{step.n}</span>
+                  {step.title}
                 </span>
+                <span className={step.tone}>{step.badge}</span>
               </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                Each digest is recorded at upload; anchoring follows in the worker.
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-paper-300 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">2. Pattern extraction</span>
-                <span className="chip py-0 px-1.5 text-[0.625rem]">Worker stage</span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                Labelled patterns propose draft fields, each with its source span.
-              </p>
-            </div>
-
-            <div className={`rounded-lg border bg-white p-3 shadow-xs ${draftsAwaiting ? "border-caution-300 ring-1 ring-caution-200" : "border-paper-300"}`}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">3. IO Verification</span>
-                <span className={draftsAwaiting ? "chip-caution py-0 px-1.5 text-[0.625rem]" : "chip py-0 px-1.5 text-[0.625rem]"}>
-                  {draftsAwaiting === null ? "—" : draftsAwaiting > 0 ? "Pending" : "None waiting"}
-                </span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                {/* "All fields verified under DSC" named a Digital Signature Certificate;
-                    committing a field is an attributed database write and is not signed
-                    at all. And "Every field has been committed by a person" was shown
-                    whenever the count was zero - including when it was withheld, and on
-                    cases with no fields. Zero waiting is all that zero says. */}
-                {draftsAwaiting === null
-                  ? "Field review is visible only to readers of the originals."
-                  : draftsAwaiting > 0
-                    ? `${draftsAwaiting} ${draftsAwaiting === 1 ? "field awaits" : "fields await"} IO attestation.`
-                    : "No field is awaiting review."}
-              </p>
-            </div>
-
-            {/* **Stages 4 and 5 were entirely invented.** "75% Ready" and "6 days to
-                filing" were literals that moved for no case, attributed to a statutory
-                section nobody on this build has a cited reading of; and stage 5
-                announced a "Tamper-proof Schedule Part A & B ready for trial" — a
-                court form this system does not produce. Stage 4 reads the real
-                completeness report, which is always for a named target state and blocks
-                only on items marked blocking; stage 5 points at the integrity record. */}
-            <div className="rounded-lg border border-brass-300 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">4. Completeness</span>
-                <span className="chip-brass py-0 px-1.5 text-[0.625rem]">
-                  {compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}
-                </span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                {!completeness
-                  ? "Not available on your access route."
-                  : completeness.may_proceed === false
-                    ? `A blocking item for ${stateLabel(completeness.target_state)} is missing.`
-                    : completeness.may_proceed === true
-                      ? `No blocking item for ${stateLabel(completeness.target_state)} is missing.`
-                      : `No checklist is configured for ${stateLabel(completeness.target_state)}.`}
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-signal-200 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-ink-900">5. Integrity record</span>
-                <span className="chip-signal py-0 px-1.5 text-[0.625rem]">Per document</span>
-              </div>
-              <p className="text-[0.6875rem] text-ink-500">
-                Each document checked against its anchored digest, one state each.
-              </p>
-            </div>
-          </div>
-        </div>
+              <p className="mt-1.5 text-[0.6875rem] leading-snug text-ink-500">{step.body}</p>
+            </li>
+          ))}
+        </ol>
       </div>
 
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">
@@ -507,136 +418,84 @@ export default async function CasePage({
                 : "No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed."}
             </Empty>
           ) : (
-            <div className="surface overflow-hidden rounded-xl border border-paper-300">
+            <div className="panel">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-paper-200 bg-paper-100/70 font-semibold text-ink-600">
+                <table className="table-register">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3">{lang === "hi" ? "दस्तावेज़" : "Document"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "प्रकार" : "Type"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "संस्करण" : "Version"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "सत्यापन" : "Verification"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "संवेदनशीलता" : "Sensitivity"}</th>
-                      <th className="px-4 py-3">{lang === "hi" ? "अखंडता" : "Integrity"}</th>
-                      <th className="px-4 py-3 text-right">{lang === "hi" ? "कार्यवाही" : "Action"}</th>
+                      <th>{lang === "hi" ? "दस्तावेज़" : "Document"}</th>
+                      <th>{lang === "hi" ? "संस्करण" : "Version"}</th>
+                      <th>{lang === "hi" ? "स्थिति" : "State"}</th>
+                      <th className="text-right">
+                        <span className="sr-only">{lang === "hi" ? "कार्यवाही" : "Actions"}</span>
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-paper-200">
-                    {displayDocs.map((d, i) => {
+                  <tbody>
+                    {displayDocs.map((d) => {
                       const derivatives = d.versions.filter((v) => v.is_derivative).length;
                       const originals = d.versions.length - derivatives;
                       const latestVersion = d.versions.at(-1);
                       const isDerivativeOnly = d.disclosure === "redacted";
-
-                      // **A kind label, then the document's real title.** The English
-                      // branch used to print a fixed filename for every match - any
-                      // complaint read "(complaint-0001.pdf)", so two complaints in one
-                      // case displayed as the same file - and the Hindi and bilingual
-                      // branches dropped the title entirely. This page's own rule (above,
-                      // on the case reference) is that a fabricated record identifier is
-                      // never cosmetic. "Victim Statement" also asserted who made a
-                      // statement from nothing but the word "statement" in a filename.
-                      const lowerTitle = d.title.toLowerCase();
-                      const kind = (function() {
-                        const pick = (en: string, hi: string) =>
-                          lang === "hi" ? hi : lang === "bilingual" ? `${en} · ${hi}` : en;
-                        if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return pick("First Information Report", "प्र.सू.रि.");
-                        if (lowerTitle.includes("statement")) return pick("Statement", "बयान");
-                        if (lowerTitle.includes("witness")) return pick("Witness Statement", "साक्षी बयान");
-                        if (lowerTitle.includes("seizure")) return pick("Seizure Memo", "जब्ती पंचनामा");
-                        if (lowerTitle.includes("property")) return pick("Malkhana Register Extract", "मालखाना इंद्राज");
-                        if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return pick("Forensic Report", "एफ.एस.एल. आख्या");
-                        return null;
-                      })();
-                      const cleanTitle = kind ? `${kind} (${d.title})` : d.title;
-
-                      const typeLabel = (function() {
-                        if (lang === "hi") {
-                          if (lowerTitle.includes("complaint") || lowerTitle.includes("fir")) return "प्र.सू.रि.";
-                          if (lowerTitle.includes("statement")) return "बयान";
-                          if (lowerTitle.includes("witness")) return "साक्षी";
-                          if (lowerTitle.includes("medical") || lowerTitle.includes("forensic")) return "एफ.एस.एल. आख्या";
-                          if (lowerTitle.includes("seizure")) return "जब्ती";
-                          return "साक्ष्य अभिलेख";
-                        }
-                        return lowerTitle.includes("complaint") || lowerTitle.includes("fir")
-                          ? "FIR"
-                          : lowerTitle.includes("statement")
-                          ? "Statement"
-                          : lowerTitle.includes("witness")
-                          ? "Witness"
-                          : lowerTitle.includes("medical")
-                          ? "Forensic Lab"
-                          : lowerTitle.includes("seizure")
-                          ? "Recovery memo"
-                          : "Evidentiary Record";
-                      })();
+                      // **The stored class, never a guess from the filename** (lib/docClass.ts).
+                      // And the document's real title, unaltered: a fabricated record
+                      // identifier is never cosmetic.
+                      const typeLabel = docClassLabel(d, lang);
 
                       return (
-                        <tr key={d.id} className="transition hover:bg-paper-50/80">
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-paper-300 bg-paper-50 text-ink-600">
+                        <tr key={d.id}>
+                          <td>
+                            <a href={`/documents/${d.id}`} className="group flex items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-500">
                                 <IconDoc className="h-4 w-4" />
                               </span>
-                              <div className="min-w-0">
-                                <a href={`/documents/${d.id}`} className="block truncate font-semibold text-ink-900 hover:text-brass-600">
-                                  {cleanTitle}
-                                </a>
-                                <span className="mono text-[0.6875rem] text-ink-400">
-                                  {latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 16)}…` : d.id.slice(0, 8)}
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold text-ink-900 group-hover:text-brass-600">{d.title}</span>
+                                <span className="flex items-center gap-2 text-[0.6875rem] text-ink-500">
+                                  {typeLabel}
+                                  <span className="text-ink-300">·</span>
+                                  <code className="font-mono text-ink-400">
+                                    {latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
+                                  </code>
                                 </span>
-                              </div>
-                            </div>
+                              </span>
+                            </a>
                           </td>
-                          <td className="px-4 py-3.5">
-                            <span className="chip-draft text-[0.6875rem] font-medium">{typeLabel}</span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="mono font-semibold text-ink-800">
-                              v{latestVersion?.version_no ?? 1}
-                            </span>
-                            <span className="text-[0.6875rem] text-ink-400 ml-1">
-                              ({originals} {lang === "hi" ? "मूल" : "orig"}{derivatives > 0 ? `, ${derivatives} ${lang === "hi" ? "संपादित" : "red"}` : ""})
+                          <td className="whitespace-nowrap">
+                            <span className="num font-mono font-semibold text-ink-800">v{latestVersion?.version_no ?? 1}</span>
+                            <span className="ml-1.5 text-[0.6875rem] text-ink-400">
+                              {originals} {lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}
+                              {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5">
-                            {latestVersion?.lifecycle_state === "disposed" ? (
-                              <span className="chip-draft text-[0.6875rem]">{lang === "hi" ? "निस्तारित" : "Disposed"}</span>
-                            ) : latestVersion?.lifecycle_state === "superseded" ? (
-                              <span className="chip-draft text-[0.6875rem]">{lang === "hi" ? "प्रतिस्थापित" : "Superseded"}</span>
-                            ) : (
-                              <span className="text-[0.75rem] text-ink-600 font-medium">{lang === "hi" ? "सक्रिय" : "Active"}</span>
-                            )}
+                          <td>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              {latestVersion?.lifecycle_state === "disposed" ? (
+                                <span className="chip-draft">{lang === "hi" ? "निस्तारित" : "Disposed"}</span>
+                              ) : latestVersion?.lifecycle_state === "superseded" ? (
+                                <span className="chip-draft">{lang === "hi" ? "प्रतिस्थापित" : "Superseded"}</span>
+                              ) : (
+                                <span className="chip-draft">{lang === "hi" ? "सक्रिय" : "Active"}</span>
+                              )}
+                              {(derivatives > 0 || isDerivativeOnly) && (
+                                <span className="chip-signal">
+                                  <IconLock className="h-3 w-3" /> {lang === "hi" ? "विलोपित" : "Redacted"}
+                                </span>
+                              )}
+                            </span>
                           </td>
-                          <td className="px-4 py-3.5">
-                            {derivatives > 0 || isDerivativeOnly ? (
-                              <span className="chip-signal text-[0.6875rem]"><IconLock className="h-3 w-3" /> {lang === "hi" ? "संपादित / विलोपित" : "Restricted"}</span>
-                            ) : (
-                              <span className="text-[0.75rem] text-ink-600 font-medium">{lang === "hi" ? "सामान्य" : "Standard"}</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            {/* **A green "Anchored" on every row, with no condition** - the
-                                third time this chip has come back (removed in b936643,
-                                restored by the f7930d2 checkpoint). This table makes no
-                                integrity call, so a PENDING, MISMATCH or disposed version
-                                read the same, and the Hindi "मुहरबंद" means "sealed", which
-                                collides with the real sealed access class. A link that
-                                carries no verdict, to the page that computes one. */}
+                          <td className="whitespace-nowrap text-right">
+                            {/* **No "Anchored" chip on any row** - it came back three times.
+                                This table makes no integrity call, so it carries no verdict:
+                                only a link to the page that computes one. */}
                             <a
                               href={`/cases/${caseId}/integrity?docId=${d.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-paper-100 px-2 py-0.5 text-[0.6875rem] font-medium text-ink-700 ring-1 ring-inset ring-paper-300 hover:bg-paper-200"
+                              className="mr-3 text-[0.6875rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
                             >
                               {lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
                             </a>
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <a
-                              href={`/documents/${d.id}`}
-                              className="btn-quiet py-1 px-3 text-xs font-semibold text-ink-900 hover:border-ink-400"
-                            >
-                              {lang === "hi" ? "कार्यक्षेत्र" : lang === "bilingual" ? "Workbench · कार्यक्षेत्र" : "Workbench"} <IconArrowRight className="h-3 w-3 ml-1" />
+                            <a href={`/documents/${d.id}`} className="btn-quiet px-3 py-1 text-xs">
+                              {lang === "hi" ? "कार्यक्षेत्र" : "Workbench"} <IconArrowRight className="h-3 w-3" />
                             </a>
                           </td>
                         </tr>

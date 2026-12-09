@@ -32,7 +32,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { IconAlert, IconCheck, IconEye, IconSpark, IconX } from "./icons";
+import { IconAlert, IconCheck, IconEye, IconMic, IconX } from "./icons";
 
 export type VoiceCommand = {
   /** What to say. Matched case-insensitively against the normalised transcript. */
@@ -336,7 +336,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
           listening ? "animate-pulse-ring" : ""
         }`}
       >
-        {status.tone === "ok" && !open ? <IconCheck className="h-5 w-5" /> : <IconSpark className="h-5 w-5" />}
+        {status.tone === "ok" && !open ? <IconCheck className="h-5 w-5" /> : <IconMic className="h-5 w-5" />}
       </button>
     </div>
   );

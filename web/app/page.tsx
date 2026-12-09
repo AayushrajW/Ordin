@@ -16,8 +16,8 @@ import { redirect } from "next/navigation";
 
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
-import { IconArrowRight, IconChain, IconEye, IconLock, IconRedact, IconUpload, IconSearch, IconPulse, IconCases } from "./components/icons";
-import { Empty, SealedTag, StateRail, Stat, TechnicalDetails, relative, Bi } from "./components/ui";
+import { IconArrowRight, IconChain, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
+import { Empty, Stat, TechnicalDetails, Bi } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
 import {
   authStatus,
@@ -125,85 +125,49 @@ export default async function Home() {
       }}
     >
       <PageHeader
-        eyebrow={isHi ? `पद: ${subject.title}` : `Signed in as ${subject.title}`}
+        eyebrow={isHi ? `पद: ${subject.title}` : subject.title}
         title={getDictionaryTerm("nav_cases", lang)}
         hindi={isHi ? "मुक़दमा पंजिका एवं अन्वेषण संचिका" : isBi ? "मामला पंजिका" : undefined}
         meta={
-          <span className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-ink-800">{subject.display_name}</span>
-            <span className="text-ink-300">·</span>
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span className="font-medium text-ink-800">{subject.display_name}</span>
+            <span className="text-ink-300">/</span>
             <span className="flex items-center gap-2">
-              {isHi ? "सुरक्षा स्तर" : "clearance"} <ClearancePips level={subject.clearance_level} />
-            </span>
-            <span className="text-ink-300">·</span>
-            <span className="chip-verified py-0 px-2 text-[0.6875rem]">
-              {isHi ? "नमूना अभिलेख" : "Specimen data"}
+              {isHi ? "सुरक्षा स्तर" : "Clearance"} <ClearancePips level={subject.clearance_level} />
             </span>
           </span>
         }
         actions={
-          <div className="flex items-center gap-2">
-            <a
-              href="/upload"
-              className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
-            >
-              <IconUpload className="h-3.5 w-3.5 text-brass-300" />
-              {isHi ? "साक्ष्य अपलोड" : "Upload Evidence"}
-            </a>
-            <a
-              href="/search"
-              className="btn-quiet flex items-center gap-1.5 py-1.5 px-3 text-xs font-medium text-ink-700 hover:border-ink-400"
-            >
-              <IconSearch className="h-3.5 w-3.5 text-ink-500" />
+          <>
+            {subject.is_administrative && (
+              <a href="/admin" className="btn-quiet px-3 py-1.5 text-xs">
+                <IconLock className="h-3.5 w-3.5 text-ink-400" />
+                {isHi ? "प्रशासन" : "Administration"}
+              </a>
+            )}
+            <a href="/search" className="btn-quiet px-3 py-1.5 text-xs">
+              <IconSearch className="h-3.5 w-3.5 text-ink-400" />
               {isHi ? "खोज" : "Search"}
             </a>
-          </div>
+            <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
+              <IconUpload className="h-3.5 w-3.5 text-brass-300" />
+              {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+            </a>
+          </>
         }
       />
 
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
-        {/* Active Command Station Overview Strip */}
-        <div className="surface flex flex-wrap items-center justify-between gap-4 border-l-4 border-brass-500 bg-paper-50 p-4 shadow-sm animate-rise">
-          <div className="flex items-center gap-3.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brass-100 text-brass-700">
-              <IconCases className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-ink-900">
-                {isHi ? "सक्रिय क्षेत्राधिकार एवं अन्वेषण पंजिका" : "Operational Jurisdiction & Case Files"}
-              </p>
-              <p className="text-xs text-ink-600">
-                {isHi
-                  ? `अधिकारी ${subject.display_name} (${subject.title}) · सुरक्षा स्तर ${subject.clearance_level}। अपलोड, पृष्ठ-दृश्य, क्षेत्र-पुष्टि, निर्यात, विलोपन एवं मामले के परिवर्तन हैश-शृंखलित ऑडिट पंक्ति जोड़ते हैं।`
-                  : `Authenticated as ${subject.display_name} (${subject.title}) · Clearance Level ${subject.clearance_level}. Uploads, page views, field commits, exports, redactions and case changes each append a hash-chained audit row.`}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <a href="/upload" className="btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs">
-              <IconUpload className="h-3.5 w-3.5" />
-              {isHi ? "साक्ष्य अपलोड करें" : "Ingest Evidence"}
-            </a>
-            {subject.is_administrative && (
-              <a href="/admin" className="btn-quiet flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brass-700 hover:border-brass-400">
-                <IconLock className="h-3.5 w-3.5 text-brass-600" />
-                {isHi ? "प्रशासन केंद्र" : "Admin Panel"}
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* Top KPI Metrics Strip */}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Stat
             label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
             value={counted?.count ?? cases.length}
-            hint={isHi ? "SQL क्वेरी के भीतर मूल्यांकित मुक़दमे" : "Dockets evaluated inside SQL query"}
+            hint={isHi ? "नीति द्वारा क्वेरी के भीतर निर्धारित" : "Decided by policy inside the query"}
           />
           <Stat
             label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
             value={documents}
-            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Original exhibits & derivatives") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
+            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Originals and their derivatives") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
           />
           <Stat
             label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
@@ -211,51 +175,45 @@ export default async function Home() {
             tone={drafts ? "caution" : "ink"}
             hint={
               originalReader
-                ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, विवेचक की पुष्टि की प्रतीक्षा में" : "Machine-extracted fields awaiting IO attestation")
+                ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, मानव पुष्टि की प्रतीक्षा में" : "Machine-read fields awaiting a person")
                 : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed to grantee")
             }
           />
-          <a href="/sentinel" className="surface group block px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
-            <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Security posture · सुरक्षा स्थिति" : "Security posture"}</p>
+          <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
+            <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
             <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconPulse className="h-5 w-5 text-brass-500" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Run Sentinel"}
+              <IconPulse className="h-5 w-5 text-brass-400" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Test the security claims"}
             </p>
-            {isBi && <p lang="hi" className="hi mt-0.5 text-xs text-ink-500">प्रहरी सुरक्षा तंत्र</p>}
-            <p className="mt-2 text-xs text-ink-500">
-              {isHi ? "प्रत्येक सुरक्षा दावे का चालू प्रणाली पर सीधा परीक्षण" : "Every security claim, tested live against system"}
-              <IconArrowRight className="ml-1 inline h-3 w-3 transition group-hover:translate-x-0.5" />
+            <p className="mt-2 flex items-center gap-1 text-xs text-ink-500 group-hover:text-ink-800">
+              {isHi ? "चालू प्रणाली पर सीधा परीक्षण" : "Runs live against this system"}
+              <IconArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>
         </div>
 
-        {/* Attention Required Banner */}
-        {drafts > 0 && originalReader && (
-          <section className="surface border-l-4 border-caution-500 bg-caution-50/40 px-5 py-4">
-            <p className="eyebrow text-caution-700">
-              {isHi ? "ध्यानाकर्षण / आवश्यक कार्यवाही" : isBi ? "Attention required · ध्यान दें" : "Attention required"}
-            </p>
-            <div className="mt-2 flex items-center justify-between gap-4">
-              <p className="text-xs font-medium text-ink-800 flex items-center gap-2">
-                <span className="dot bg-caution-500" />
-                {/* Was "awaits IO digital signature verification under DSC". No field
-                    is ever signed: committing one is an attributed status update. */}
+        {drafts > 0 && originalReader && draftCase && (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-3.5">
+            <p className="flex items-center gap-3 text-sm text-caution-800">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-caution-100 text-caution-700">
+                <IconPen className="h-3.5 w-3.5" />
+              </span>
+              {/* Was "awaits IO digital signature verification under DSC". No field
+                  is ever signed: committing one is an attributed status update. */}
+              <span>
+                <span className="font-semibold">
+                  {isHi ? `${drafts} क्षेत्र समीक्षा हेतु` : `${drafts} ${drafts === 1 ? "field needs" : "fields need"} review.`}
+                </span>{" "}
                 {isHi
-                  ? `${drafts} निकाले गए क्षेत्र विवेचक की पुष्टि की प्रतीक्षा में हैं।`
-                  : `${drafts} ${drafts === 1 ? "extracted field awaits" : "extracted fields await"} a named person's review before it is marked verified.`}
-              </p>
-              {draftCase && (
-                <a
-                  href={`/cases/${draftCase.id}`}
-                  className="btn-quiet py-1 px-3 text-xs font-semibold text-ink-900 hover:border-ink-400"
-                >
-                  {isHi ? "सत्यापन करें" : "Review Fields"} <IconArrowRight className="h-3 w-3 ml-1" />
-                </a>
-              )}
-            </div>
+                  ? "पुष्टि होने तक वे प्रारूप हैं।"
+                  : "Machine-read values stay drafts until a named person confirms them."}
+              </span>
+            </p>
+            <a href={`/cases/${draftCase.id}`} className="btn-quiet px-3 py-1.5 text-xs">
+              {isHi ? "समीक्षा करें" : "Review fields"} <IconArrowRight className="h-3 w-3" />
+            </a>
           </section>
         )}
 
-        {/* Full-featured Dashboard View Component */}
         {fetchedCases === null ? (
           <Empty title="The case list could not be loaded">
             The API did not answer. This says nothing about what you may open.
