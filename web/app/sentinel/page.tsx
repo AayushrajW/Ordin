@@ -92,6 +92,11 @@ export default async function SentinelPage() {
     }, {}),
   );
   const failing = results.filter((r) => r.outcome !== "pass");
+  // **A scenario that raised is not a claim shown false.** The headline counted both
+  // as "not holding" and said a promise was untrue, when six scenarios had merely
+  // failed to find their fixture: an error proves nothing in either direction.
+  const broken = failing.filter((r) => r.outcome === "error");
+  const refuted = failing.filter((r) => r.outcome !== "error");
   const critical = results.filter((r) => r.severity === "critical").length;
 
   const briefing = !run || !run.ok
@@ -143,12 +148,19 @@ export default async function SentinelPage() {
                 <Ring passing={run.data.passing} total={run.data.total} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-                    {failing.length === 0 ? "All claims holding" : `${failing.length} claim${failing.length === 1 ? "" : "s"} not holding`}
+                    {failing.length === 0
+                      ? "All claims holding"
+                      : [
+                          refuted.length ? `${refuted.length} claim${refuted.length === 1 ? "" : "s"} not holding` : null,
+                          broken.length ? `${broken.length} scenario${broken.length === 1 ? "" : "s"} could not run` : null,
+                        ].filter(Boolean).join(" · ")}
                   </p>
                   <p className="mt-2 font-serif text-[1.9rem] leading-tight text-white">
                     {failing.length === 0
                       ? "Every security claim held against the running system."
-                      : "Something this system promises is not currently true."}
+                      : refuted.length
+                        ? "Something this system promises is not currently true."
+                        : "Some claims went untested: their scenarios broke before deciding anything."}
                   </p>
                   <p className="mt-3 text-sm text-ink-300">
                     Ran {new Date(run.data.ran_at).toLocaleTimeString("en-IN", { hour12: false })} ·{" "}
