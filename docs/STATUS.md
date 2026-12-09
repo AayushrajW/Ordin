@@ -20,6 +20,30 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 **None. `docs/PLAN.md` and `docs/PLAN-PRODUCT.md` are both complete.**
 
+## Working system and interface pass, 2026-12-10
+
+Done without supervision; every item is committed with its reason in the message.
+
+- **OCR misread the digit 1** (ADR 0033). `hin+eng` made Hindi the primary model; the
+  specimen complaint's reference, date, address number and phone all came back wrong at
+  word confidence 0. Default is now `eng+hin`; `tests/test_ocr_language_order.py`.
+  Documents processed before this keep their old text.
+- **Sentinel could not run in the containers.** `fixtures/corpus/` is gitignored and was
+  never in the image, so six scenarios raised `FileNotFoundError`. The image now
+  generates the corpus at build time. The Sentinel headline now separates "could not
+  run" (an error) from "not holding" (a claim shown false).
+- **The case page guessed document class from the filename.** `web/app/lib/docClass.ts`
+  is now the single source; every screen reads the stored class.
+- **The brand seal was a shield with a tick** (AR-12). Now an "O" monogram; also the
+  favicon (`web/app/icon.svg`).
+- **Photographs could not be uploaded** from any screen although intake accepts them.
+- Interface: dashboard leads with cases; upload is two steps; shared `.panel`,
+  `.table-register`, `.segmented` primitives in `globals.css`; mobile frame shortened.
+
+**Open question for the builder:** the app database still holds the old specimen seed
+and the walkthrough officer's test case. Clearing it is `python tasks.py fresh` then
+`python tasks.py start`; that is destructive and was not done without a yes.
+
 ## From demo to product, 2026-09-20
 
 The builder's direction: *"I want the product that could be published or deployed. This
