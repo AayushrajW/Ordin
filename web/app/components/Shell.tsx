@@ -210,7 +210,7 @@ export default async function Shell({
           <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
         </nav>
 
-        <div className="relative mt-6 px-5 md:mt-auto">
+        <div className="relative mt-6 hidden px-5 md:mt-auto md:block">
           <div className="rounded-lg border border-brass-500/25 bg-brass-500/[0.07] px-3 py-2.5">
             <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
               {lang === "hi" ? "साक्ष्य अभिलेख" : lang === "bilingual" ? "Evidence Register · साक्ष्य अभिलेख" : "Evidence Register"}

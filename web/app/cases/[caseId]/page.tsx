@@ -273,7 +273,7 @@ export default async function CasePage({
             there alone now. **This strip once read "Cryptographic Integrity · 100% ·
             BSA § 63 Verified"** with nothing on the page having verified anything; no
             integrity call is made here, and none is implied. */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 animate-rise">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 animate-rise">
           <Stat
             label={lang === "hi" ? "दस्तावेज़" : "Documents"}
             value={displayDocs.length}

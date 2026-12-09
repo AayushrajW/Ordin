@@ -38,7 +38,7 @@ export const DICTIONARY = {
 
   // Navigation
   nav_cases: {
-    en: "Case Files",
+    en: "Case files",
     hi: "मुक़दमा पंजिका",
   },
   nav_search: {
@@ -205,11 +205,11 @@ export const DICTIONARY = {
     hi: "आपके लिए उपलब्ध मुक़दमे",
   },
   stat_documents: {
-    en: "Evidence documents filed",
+    en: "Documents",
     hi: "पंजीकृत साक्ष्य दस्तावेज़",
   },
   stat_awaiting: {
-    en: "Awaiting human IO attestation",
+    en: "Fields awaiting review",
     hi: "विवेचक सत्यापन शेष",
   },
   stat_sentinel: {

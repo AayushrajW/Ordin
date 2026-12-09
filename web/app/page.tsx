@@ -158,7 +158,7 @@ export default async function Home() {
       />
 
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Stat
             label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
             value={counted?.count ?? cases.length}

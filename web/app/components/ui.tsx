@@ -1,7 +1,7 @@
 /**
  * Small presentational pieces shared by the screens. Server components, no state.
  */
-import { IconAlert, IconCheck, IconClock, IconLock, IconX } from "./icons";
+import { IconAlert, IconCheck, IconClock, IconDoc, IconLock, IconX } from "./icons";
 import type { Language } from "../lib/i18n";
 
 /** Generic procedural stages — placeholders pending a statutory citation (ADR 0008). */
@@ -85,10 +85,10 @@ export function Stat({
     verified: "text-verified-600",
   }[tone];
   return (
-    <div className="surface px-5 py-4">
+    <div className="surface px-4 py-4 sm:px-5">
       <p className="eyebrow">{label}</p>
-      <p className={`num mt-2 font-display text-[1.9rem] font-semibold leading-none tracking-tight ${accent}`}>{value}</p>
-      {hint && <p className="mt-2 text-xs text-ink-500">{hint}</p>}
+      <p className={`num mt-2 font-display text-[1.6rem] font-semibold leading-none tracking-tight sm:text-[1.9rem] ${accent}`}>{value}</p>
+      {hint && <p className="mt-2 text-[0.6875rem] leading-snug text-ink-500 sm:text-xs">{hint}</p>}
     </div>
   );
 }
@@ -172,11 +172,13 @@ export function TrustStrip({
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Empty({ title, icon, children }: { title: string; icon?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="surface-quiet grid place-items-center px-6 py-14 text-center">
+    <div className="panel grid place-items-center px-6 py-12 text-center">
       <div className="mx-auto max-w-md">
-        <div className="mx-auto mb-4 h-10 w-10 rounded-full border border-dashed border-paper-400" />
+        <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
+          {icon ?? <IconDoc className="h-5 w-5" />}
+        </span>
         <p className="section-title">{title}</p>
         {children && <div className="mt-2 text-sm text-ink-500">{children}</div>}
       </div>
