@@ -323,8 +323,9 @@ export default async function Shell({
             <span>
               {lang === "hi" ? "प्रोटोटाइप · एसआईएच 2026" : "PROTOTYPE · SIH 2026"}
             </span>
-            <a href="/settings" className="hover:text-brass-300 transition text-[0.65rem] border border-ink-800 px-2 py-0.5 rounded bg-ink-900">
-              {lang === "hi" ? "भाषा: हिन्दी ⚙" : lang === "bilingual" ? "भाषा: द्विभाषी ⚙" : "Language: English ⚙"}
+            <a href="/settings" className="flex items-center gap-1.5 rounded border border-ink-800 bg-ink-900 px-2 py-0.5 text-[0.65rem] transition hover:text-brass-300">
+              <IconSettings className="h-3 w-3" />
+              {lang === "hi" ? "भाषा: हिन्दी" : lang === "bilingual" ? "भाषा: द्विभाषी" : "Language: English"}
             </a>
           </div>
         </div>
