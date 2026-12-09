@@ -146,7 +146,7 @@ export default async function LoginPage({
 
       <section className="flex items-center bg-paper-100 px-6 py-12 lg:px-14">
         <div className="mx-auto w-full max-w-sm">
-          <p className="eyebrow text-brass-600">Secure officer authentication</p>
+          <p className="eyebrow text-brass-600">Officer access</p>
           <h2 className="mt-2 font-serif text-3xl tracking-tight text-ink-900">
             Officer sign-in
           </h2>
@@ -177,8 +177,8 @@ export default async function LoginPage({
           <form method="post" action="/actions/auth" className="mt-4 space-y-4">
             <input type="hidden" name="mode" value="login" />
             <label className="block">
-              <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                Departmental Email
+              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+                Departmental email
               </span>
               <input
                 type="email"
@@ -193,7 +193,7 @@ export default async function LoginPage({
             <PasswordField autoComplete="current-password" />
 
             <button type="submit" className="btn-primary w-full justify-center py-2.5">
-              {lang === "hi" ? "पासवर्ड से प्रवेश करें" : lang === "bilingual" ? "Sign in with Password · प्रवेश" : "Sign in with Password"}
+              {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}
             </button>
           </form>
 

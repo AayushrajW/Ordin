@@ -71,7 +71,7 @@ export default async function SignupPage({
         <form method="post" action="/actions/auth" className="mt-6 space-y-4">
           <input type="hidden" name="mode" value="signup" />
           <label className="block">
-            <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            <span className="mb-1.5 block text-xs font-semibold text-ink-700">
               Name
             </span>
             <input
@@ -84,7 +84,7 @@ export default async function SignupPage({
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            <span className="mb-1.5 block text-xs font-semibold text-ink-700">
               Email
             </span>
             <input

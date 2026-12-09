@@ -38,7 +38,7 @@ export default function PasswordField({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-ink-500">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-ink-700">
         {label}
       </label>
       <span className="relative block">
