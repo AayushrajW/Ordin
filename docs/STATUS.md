@@ -40,9 +40,25 @@ Done without supervision; every item is committed with its reason in the message
 - Interface: dashboard leads with cases; upload is two steps; shared `.panel`,
   `.table-register`, `.segmented` primitives in `globals.css`; mobile frame shortened.
 
-**Open question for the builder:** the app database still holds the old specimen seed
-and the walkthrough officer's test case. Clearing it is `python tasks.py fresh` then
-`python tasks.py start`; that is destructive and was not done without a yes.
+- **A repeated upload now says so.** Identical bytes return the existing version
+  (unchanged); the response carries `duplicate` and the class held, a repeat may
+  classify a document filed as `other` (never re-classify), and the document page says
+  nothing new was stored.
+- **`GET /sentinel/claims`** lists every claim without running anything, so the Sentinel
+  page still shows them on a system holding real records, where the live run refuses.
+
+**The application database was cleared on 2026-12-10** at the builder's direction
+("do whatever you feel is right"). Backup first: `var/backups/2026-12-09T20-36-18/`
+(`database.sql`, `blobs.tar.gz`; restore with `scripts/restore.sh`). It now holds the
+administrator, the structure from `config/structure.yaml`, and one walkthrough officer
+with case `VRN-N/2026/W48764` carrying two documents, created through the real
+signup -> placement -> upload flow.
+
+**Verified at the end of the session:** 712 tests passing; Sentinel 28/28 both on the
+host and inside the rebuilt api image (`docker compose exec -e POSTGRES_DB=ordin_test
+api python -m sentinel.run`); the live stack walked end to end over HTTP (upload of a
+PDF and a photograph, OCR digits exact, integrity VERIFIED, re-filing as an FIR moves
+the checklist from 25% to 50%).
 
 ## From demo to product, 2026-09-20
 
