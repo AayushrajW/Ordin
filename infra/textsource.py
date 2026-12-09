@@ -102,7 +102,14 @@ class TesseractOcr(TextSource):
     method = "tesseract_ocr"
     production_adapter = "a managed OCR service, or Tesseract with a tuned model set"
 
-    def __init__(self, languages: str = "hin+eng", dpi: int = RASTER_DPI) -> None:
+    # **English first.** Tesseract treats the first language as primary, and with
+    # `hin+eng` the Hindi model read the Latin digit "1" as nothing or as "4": on the
+    # specimen complaint the reference, the date, the address number and the phone
+    # number all came back wrong at word confidence 0 - precisely the values the
+    # extractors propose. `eng+hin` is the same two models (CLAUDE.md's language
+    # set) and reads the Hindi specimen no worse. ADR 0033;
+    # tests/test_ocr_language_order.py.
+    def __init__(self, languages: str = "eng+hin", dpi: int = RASTER_DPI) -> None:
         self.languages = languages
         self.dpi = dpi
 

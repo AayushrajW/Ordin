@@ -41,7 +41,7 @@ def main() -> int:
         print("  no corpus - run `python tasks.py fixtures` first")
         return 1
 
-    ocr = TesseractOcr(languages="hin+eng")
+    ocr = TesseractOcr()  # the worker's own default, so this measures what runs
     measurements: list[Measurement] = []
     latencies: list[float] = []
     per_document: list[tuple[str, str, float, float]] = []
