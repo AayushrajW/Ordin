@@ -8,6 +8,8 @@ interface EvidenceUploaderProps {
   caseId: string;
   lang?: Language;
   onUploadSuccess?: (documentId?: string) => void;
+  /** Off where the surrounding page already titles this step. */
+  showHeader?: boolean;
 }
 
 // Document names, without the section numbers that used to follow them. The one on
@@ -40,6 +42,11 @@ const COUNTS_TOWARD: Record<string, { en: string; hi: string } | null> = {
   other: null,
 };
 
+// What intake sniffs for (infra/intake.py). The server decides from the content; these
+// only spare the person a round trip for an obviously wrong file.
+const ACCEPTED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp"];
+const ACCEPTED_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/tiff", "image/bmp"];
+
 const ERROR_MESSAGES: Record<string, string> = {
   // "Statutory evidence requires" and "statutory ingestion limit" described this
   // application's own config as law. 25 MB is MAX_BYTES in `infra/intake.py`.
@@ -56,7 +63,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   rate: "Too many upload requests. Please wait a moment.",
 };
 
-export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess }: EvidenceUploaderProps) {
+export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess, showHeader = true }: EvidenceUploaderProps) {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   // The option's index, not its value: several options share a class, and a select
@@ -106,10 +113,17 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
       setUploadError(isHi ? "फ़ाइल 25 एमबी की सीमा से अधिक है।" : "File exceeds this repository's 25 MB upload limit.");
       return;
     }
-    if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
-      // This uploader, not the repository: intake also takes photographs (ADR 0022),
-      // through the case page's uploader.
-      setUploadError(isHi ? "यह अपलोडर केवल पीडीएफ़ फ़ाइलें लेता है।" : "This uploader takes PDF files only.");
+    // **A hint, not the check.** Intake decides the type from the bytes (ADR 0022) and
+    // takes photographs as well as PDFs, re-encoding an image into a one-page PDF. This
+    // uploader used to refuse anything not named .pdf - and it is the only uploader in
+    // the interface, so no screen could file a photograph at all.
+    const name = file.name.toLowerCase();
+    if (!ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext)) && !ACCEPTED_TYPES.includes(file.type)) {
+      setUploadError(
+        isHi
+          ? "केवल पीडीएफ़ अथवा चित्र (PNG, JPEG, GIF, TIFF, BMP) स्वीकार्य हैं।"
+          : "Choose a PDF or an image (PNG, JPEG, GIF, TIFF or BMP).",
+      );
       return;
     }
     setSelectedFile(file);
@@ -134,8 +148,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
     if (!selectedFile) {
       setUploadError(
         isHi
-          ? "कृपया पहले एक पीडीएफ़ साक्ष्य दस्तावेज़ का चयन करें।"
-          : "Please select a PDF evidence file before submitting."
+          ? "कृपया पहले एक दस्तावेज़ चुनें।"
+          : "Choose a file first."
       );
       fileInputRef.current?.click();
       return;
@@ -214,36 +228,24 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
   };
 
   return (
-    <div className="surface overflow-hidden rounded-xl border border-paper-300 shadow-sm animate-rise">
-      <div className="border-b border-paper-200 bg-paper-50/80 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brass-100 text-brass-700">
-              <IconUpload className="h-5 w-5" />
-            </span>
-            <div>
-              <h3 className="font-serif font-bold text-ink-900 text-base">
-                {isHi ? "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण" : "Evidence Intake & Document Filing"}
-              </h3>
-              {lang !== "en" && (
-                <p lang="hi" className="hi text-xs text-ink-500">
-                  {isHi ? "दस्तावेज़ सफ़ाई एवं हैशिंग; एंकरिंग बाद में" : "साक्ष्य अंतर्ग्रहण एवं दस्तावेज़ पंजीकरण"}
-                </p>
-              )}
-            </div>
-          </div>
-          {/* Was a green "Hashed & anchored", shown before any file was chosen. This
-              request hashes; anchoring is the worker's last stage, after it returns.
-              A description of the process, in neutral styling, not a verdict. */}
-          <span className="chip text-[0.6875rem] bg-paper-100 text-ink-600">
-            {isHi ? "अपलोड पर हैश; एंकर वर्कर द्वारा" : "Hashed on upload; anchored by the worker"}
+    <div className="panel animate-rise">
+      {showHeader && <div className="panel-head">
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-paper-200 text-ink-600">
+            <IconUpload className="h-4 w-4" />
           </span>
+          <h3 className="panel-title">{isHi ? "दस्तावेज़ जोड़ें" : "Add a document"}</h3>
         </div>
-      </div>
+        {/* Was a green "Hashed & anchored", shown before any file was chosen. This
+            request hashes; anchoring is the worker's last stage, after it returns. */}
+        <span className="chip-draft">
+          {isHi ? "अपलोड पर हैश; एंकर वर्कर द्वारा" : "Hashed on upload · anchored by the worker"}
+        </span>
+      </div>}
 
       <form
         onSubmit={handleSubmit}
-        className="p-6 space-y-5"
+        className="space-y-5 p-5"
       >
         <input type="hidden" name="case_id" value={caseId} />
         <input type="hidden" name="next" value={`/cases/${caseId}`} />
@@ -266,8 +268,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           {/* Document Classification */}
           <div>
             <label className="block">
-              <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
-                {isHi ? "साक्ष्य प्रकार" : isBi ? "Evidence Class · दस्तावेज़ प्रकार" : "Evidence Class"}
+              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+                {isHi ? "दस्तावेज़ प्रकार" : isBi ? "Document class · दस्तावेज़ प्रकार" : "Document class"}
               </span>
               <select
                 value={classIndex}
@@ -296,7 +298,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           {/* Evidence Security Classification */}
           <div>
             <label className="block">
-              <span className="mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-wider text-ink-500">
+              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
                 {isHi ? "इसे कौन देख सकता है" : "Who can see it"}
               </span>
               {/* Was "Restricted to Authorized Station Officers & IO" beside a shield.
@@ -339,7 +341,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
               ? "border-verified-400 bg-verified-50/30"
               : uploadError
               ? "border-danger-300 bg-paper-50/60 hover:bg-paper-100/60"
-              : "border-paper-300 bg-paper-50/40 hover:bg-paper-100/60 hover:border-paper-400"
+              : "border-paper-300 bg-paper-100/50 hover:bg-paper-100 hover:border-ink-300"
           }`}
         >
           {/* Note: no 'required' on hidden input to prevent Chrome uncompressible focus abort */}
@@ -347,7 +349,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
             ref={fileInputRef}
             type="file"
             name="file"
-            accept=".pdf,application/pdf"
+            accept={[...ACCEPTED_EXTENSIONS, ...ACCEPTED_TYPES].join(",")}
             onChange={handleFileChange}
             className="hidden"
           />
@@ -368,7 +370,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <span className="inline-flex items-center gap-1 rounded-full bg-verified-100 px-2.5 py-0.5 text-[0.6875rem] font-semibold text-verified-800">
-                  <IconCheck className="h-3 w-3" /> {isHi ? "दस्तावेज़ चयनित" : "File Ready"}
+                  <IconCheck className="h-3 w-3" /> {isHi ? "दस्तावेज़ चयनित" : "Ready"}
                 </span>
                 {!uploading && (
                   <button
@@ -376,7 +378,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                     onClick={clearSelectedFile}
                     className="text-xs font-medium text-danger-700 hover:text-danger-900 hover:underline"
                   >
-                    {isHi ? "फ़ाइल बदलें" : "Change File"}
+                    {isHi ? "फ़ाइल बदलें" : "Change file"}
                   </button>
                 )}
               </div>
@@ -384,12 +386,12 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           ) : (
             <div>
               <p className="font-semibold text-sm text-ink-800">
-                {isHi ? "दस्तावेज़ चुनने के लिए यहाँ क्लिक करें या ड्रैग-एंड-ड्रॉप करें" : "Click to browse or drag & drop evidence file here"}
+                {isHi ? "फ़ाइल यहाँ छोड़ें, या चुनें" : "Drop a file here, or browse"}
               </p>
               <p className="mt-1 text-xs text-ink-500">
                 {isHi
-                  ? "पीडीएफ़ संचिका (प्राथमिकी, बयान, या प्रयोगशाला आख्या)"
-                  : "A PDF: FIR, statement, or FSL laboratory report"}
+                  ? "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो"
+                  : "A PDF, or a photograph of a page"}
               </p>
               <div className="mt-3">
                 <button
@@ -401,11 +403,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
                   className="btn-quiet py-1.5 px-3.5 text-xs font-medium text-ink-700 shadow-xs hover:border-ink-400"
                 >
                   <IconUpload className="h-3.5 w-3.5 mr-1 text-brass-600 inline" />
-                  {isHi ? "फ़ाइल चुनें (Browse PDF)" : "Choose PDF File"}
+                  {isHi ? "फ़ाइल चुनें" : "Choose file"}
                 </button>
               </div>
-              <p className="mt-2 text-[0.6875rem] font-medium text-brass-700">
-                {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं दस्तावेज़ मेटाडेटा हटाया जाता है" : "Max 25 MB · Removes active content and document metadata"}
+              <p className="mt-2 text-[0.6875rem] text-ink-400">
+                {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं मेटाडेटा हटाया जाता है" : "Up to 25 MB · active content and metadata are removed"}
               </p>
             </div>
           )}
@@ -432,29 +434,14 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
           </div>
         )}
 
-        {/* The steps intake takes, in order - numbered, not ticked. Four green checks
-            sat here before anything was uploaded, and the last said "Audit chain
-            anchor": the anchor is a separate chain from the audit log, written by the
-            worker after this request returns. */}
-        <ol className="grid gap-2 sm:grid-cols-4 text-[0.72rem]">
-          {[
-            { en: "Magic-bytes check", hi: "मैजिक बाइट्स परीक्षण" },
-            { en: "Active-content removal", hi: "सक्रिय सामग्री निष्कासन" },
-            { en: "SHA-256 digest", hi: "एसएचए-256 डाइजेस्ट" },
-            { en: "Then, in the worker: OCR, extract, sign, anchor", hi: "फिर वर्कर में: ओसीआर, निष्कर्षण, हस्ताक्षर, एंकर" },
-          ].map((step, i) => (
-            <li key={step.en} className="flex items-center gap-2 rounded-lg border border-paper-200 bg-white p-2 text-ink-600">
-              <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-paper-200 font-mono text-[0.6rem] text-ink-700">{i + 1}</span>
-              <span>{isHi ? step.hi : step.en}</span>
-            </li>
-          ))}
-        </ol>
-
+        {/* The four intake steps that stood here are explained once, beside the form,
+            on the upload page. They were numbered rather than ticked because ticks
+            before anything is uploaded claim work that has not happened. */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-paper-200">
           <p className="text-[0.6875rem] text-ink-400">
             {isHi
               ? "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं एंकरिंग हेतु पंक्तिबद्ध होगा।"
-              : "The uploaded document is queued for OCR extraction and anchoring."}
+              : "After upload the worker reads the text, proposes fields and anchors the digest."}
           </p>
           <button
             type="submit"
@@ -464,7 +451,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess 
             <IconUpload className="h-4 w-4" />
             {uploading
               ? (isHi ? "अपलोड एवं शोधन जारी..." : "Uploading & sanitising...")
-              : (isHi ? "साक्ष्य अपलोड करें" : "Upload Evidence")}
+              : (isHi ? "साक्ष्य अपलोड करें" : "Upload")}
           </button>
         </div>
       </form>

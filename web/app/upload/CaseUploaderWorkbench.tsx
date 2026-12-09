@@ -2,15 +2,9 @@
 
 import React, { useState } from "react";
 import EvidenceUploader from "../components/EvidenceUploader";
-import {
-  IconArrowRight,
-  IconCases,
-  IconChain,
-  IconCheck,
-  IconDoc,
-  IconLock,
-  IconUpload,
-} from "../components/icons";
+import { IconArrowRight, IconCases, IconCheck, IconDoc } from "../components/icons";
+import { stateLabel } from "../components/ui";
+import { docClassLabel } from "../lib/docClass";
 import type { Language } from "../lib/i18n";
 import type { CaseRecord, DocumentRecord } from "../lib/api";
 
@@ -21,277 +15,189 @@ interface CaseUploaderWorkbenchProps {
   lang?: Language;
 }
 
-export default function CaseUploaderWorkbench({
-  cases,
-  documentsMap,
-  defaultCaseId,
-  lang = "en",
-}: CaseUploaderWorkbenchProps) {
+/** What the intake stage does, in the order `infra/intake.py` does it. **This panel
+ *  used to cite two statutes it does not implement**, a court form, and a "neutralize
+ *  weaponized exploits" safety claim; its steps were also out of order (the digest of
+ *  what is stored is taken over the rebuilt bytes, so it comes last). */
+const INTAKE_STEPS = [
+  {
+    en: ["Type by content", "Decided by the bytes, never the file name: a PDF header, or a PNG/JPEG/GIF/TIFF/BMP signature (a photo becomes a one-page PDF). Anything else is refused."],
+    hi: ["सामग्री से प्रकार", "प्रकार फ़ाइल के नाम से नहीं, सामग्री से तय होता है। शेष सब अस्वीकृत।"],
+  },
+  {
+    // PyMuPDF opens a permissions-only encrypted PDF without asking, so only files
+    // that need a password are refused; the permissions-only kind is rebuilt.
+    en: ["Refuse", "Files that need a password to open, and anything over 200 pages, are refused."],
+    hi: ["अस्वीकृति", "पासवर्ड वाली अथवा 200 पृष्ठ से अधिक संचिका अस्वीकृत होती है।"],
+  },
+  {
+    en: ["Strip and rebuild", "Removes JavaScript, launch actions, XFA forms, annotations and links; rebuilds without metadata or embedded files, then re-checks. This is not a malware scan."],
+    hi: ["सक्रिय सामग्री निष्कासन", "जावास्क्रिप्ट, क्रियाएँ, फ़ॉर्म व लिंक हटाकर पुनर्निर्माण। यह मैलवेयर स्कैन नहीं है।"],
+  },
+  {
+    // Not "anchored to the station Merkle audit chain": LocalAnchorStore is a linear
+    // hash chain in our own Postgres, and anchoring is a separate retryable stage.
+    en: ["Digest, then anchor", "Records the SHA-256 of what arrived and of what was stored. The worker anchors it afterwards, so a new upload reads PENDING until then."],
+    hi: ["डाइजेस्ट, फिर एंकर", "जो आया और जो संचित हुआ, दोनों का डाइजेस्ट दर्ज। तब तक संस्करण PENDING।"],
+  },
+];
+
+export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCaseId, lang = "en" }: CaseUploaderWorkbenchProps) {
   const [selectedCaseId, setSelectedCaseId] = useState<string>(defaultCaseId);
-
   const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const t = (en: string, hi: string) => (isHi ? hi : en);
 
-  const selectedCase = cases.find((c) => c.id === selectedCaseId) ?? cases[0];
+  const workable = cases.filter((c) => !c.reference.startsWith("SNT-"));
+  const selectedCase = workable.find((c) => c.id === selectedCaseId) ?? workable[0];
   const caseDocs = (selectedCase ? documentsMap[selectedCase.id] : []) ?? [];
 
-  return (
-    <div className="space-y-8">
-      {/* Target Case Docket Selector */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-paper-200 pb-4">
-          <div>
-            <span className="eyebrow">
-              {isHi ? "गंतव्य मुक़दमा संचिका" : isBi ? "Target Docket · मुक़दमा चयन" : "Target Case Docket"}
-            </span>
-            <h2 className="mt-1 font-serif text-lg font-bold text-ink-900">
-              {isHi ? "साक्ष्य अंतर्ग्रहण हेतु मुक़दमा चुनें" : "Select Case Docket for Evidence Filing"}
-            </h2>
-          </div>
-          {selectedCase && (
-            <div className="flex items-center gap-2">
-              <span className="chip-verified text-xs font-semibold">
-                {isHi ? "सक्रिय मुक़दमा" : "Active Docket"}: {selectedCase.reference}
-              </span>
-              <a
-                href={`/cases/${selectedCase.id}`}
-                className="btn-quiet py-1 px-3 text-xs font-medium text-ink-700 hover:border-ink-400"
-              >
-                {isHi ? "मुक़दमा देखें" : "View Case"} <IconArrowRight className="h-3 w-3 ml-1" />
-              </a>
-            </div>
+  if (workable.length === 0) {
+    return (
+      <div className="panel px-6 py-12 text-center">
+        <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
+          <IconCases className="h-5 w-5" />
+        </span>
+        <p className="text-sm font-semibold text-ink-800">{t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं")}</p>
+        <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
+          {t(
+            "An administrator registers a case and designates you on it; it appears here once that is done.",
+            "प्रशासक मुक़दमा पंजीबद्ध कर आपको नामित करते हैं।",
           )}
-        </div>
+        </p>
+      </div>
+    );
+  }
 
-        {cases.filter((c) => !c.reference.startsWith("SNT-")).length === 0 ? (
-          <div className="py-8 text-center text-xs text-ink-500">
-            <IconCases className="h-8 w-8 mx-auto text-ink-400 mb-2 opacity-60" />
-            <p className="font-semibold text-ink-800 text-sm">
-              {isHi ? "कोई मुक़दमा संचिका उपलब्ध नहीं है" : "No Case Dockets Available"}
-            </p>
-            <p className="mt-1 text-ink-500 max-w-md mx-auto">
-              {isHi
-                ? "साक्ष्य अंतर्ग्रहण के लिए पहले प्रशासन केंद्र से मुक़दमा दर्ज करें।"
-                : "You must register a case docket in the Administration Center before uploading evidence documents."}
-            </p>
-            <div className="mt-4">
-              <a href="/admin" className="btn-primary inline-flex items-center gap-1.5 py-1.5 px-4 text-xs font-semibold shadow-xs">
-                <IconCases className="h-3.5 w-3.5" />
-                {isHi ? "नया मुक़दमा दर्ज करें" : "Register Case in Admin Center"}
-              </a>
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-6">
+        {/* Step 1 - the case */}
+        <section className="panel" aria-labelledby="step-case">
+          <div className="panel-head">
+            <div className="flex items-center gap-3">
+              <span className="num grid h-6 w-6 place-items-center rounded-full bg-ink-900 text-[0.6875rem] font-semibold text-white">1</span>
+              <h2 id="step-case" className="panel-title">{t("Choose the case", "मुक़दमा चुनें")}</h2>
             </div>
+            {selectedCase && (
+              <a href={`/cases/${selectedCase.id}`} className="text-xs font-medium text-ink-500 hover:text-ink-900">
+                {t("Open case", "मुक़दमा खोलें")} <IconArrowRight className="inline h-3 w-3" />
+              </a>
+            )}
           </div>
-        ) : (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cases.filter((c) => !c.reference.startsWith("SNT-")).map((c) => {
-              const isSelected = c.id === selectedCaseId;
+          <div className="panel-body grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-labelledby="step-case">
+            {workable.map((c) => {
+              const isSelected = c.id === selectedCase?.id;
               const docCount = documentsMap[c.id]?.length ?? 0;
               return (
                 <button
                   key={c.id}
                   type="button"
+                  role="radio"
+                  aria-checked={isSelected}
                   onClick={() => setSelectedCaseId(c.id)}
-                  className={`flex flex-col text-left rounded-xl border p-4 transition cursor-pointer ${
+                  className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-left transition ${
                     isSelected
-                      ? "border-brass-500 bg-brass-50/40 ring-2 ring-brass-400/30 shadow-xs"
-                      : "border-paper-300 bg-white hover:border-paper-400 hover:bg-paper-50/60"
+                      ? "border-ink-900 bg-white ring-1 ring-ink-900"
+                      : "border-paper-300 bg-white hover:border-ink-300"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-bold text-ink-900">{c.reference}</span>
-                    {isSelected && (
-                      <span className="grid h-5 w-5 place-items-center rounded-full bg-brass-600 text-white text-[0.625rem]">
-                        <IconCheck className="h-3 w-3" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2 text-xs text-ink-500">
-                    <span className="capitalize">{c.state.replace(/_/g, " ")}</span> · {docCount} {isHi ? "दस्तावेज़" : "documents"}
-                  </div>
+                  <span className="min-w-0">
+                    <span className="block truncate font-mono text-sm font-semibold text-ink-900">{c.reference}</span>
+                    <span className="mt-0.5 block text-xs text-ink-500">
+                      {stateLabel(c.state)} · {docCount} {t(docCount === 1 ? "document" : "documents", "दस्तावेज़")}
+                    </span>
+                  </span>
+                  <span
+                    className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                      isSelected ? "border-ink-900 bg-ink-900 text-white" : "border-paper-400"
+                    }`}
+                  >
+                    {isSelected && <IconCheck className="h-2.5 w-2.5" />}
+                  </span>
                 </button>
               );
             })}
           </div>
+        </section>
+
+        {/* Step 2 - the file */}
+        {selectedCase && (
+          <section aria-labelledby="step-file" className="space-y-3">
+            <div className="flex items-center gap-3 px-1">
+              <span className="num grid h-6 w-6 place-items-center rounded-full bg-ink-900 text-[0.6875rem] font-semibold text-white">2</span>
+              <h2 id="step-file" className="panel-title">
+                {t("Add the document", "दस्तावेज़ जोड़ें")}
+                <span className="ml-2 font-mono text-xs font-normal text-ink-500">{selectedCase.reference}</span>
+              </h2>
+            </div>
+            <EvidenceUploader key={selectedCase.id} caseId={selectedCase.id} lang={lang} showHeader={false} />
+          </section>
         )}
       </div>
 
-      {/* Main Evidence Uploader Component */}
-      {selectedCase && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="section-title">
-              {isHi ? "दस्तावेज़ अंतर्ग्रहण" : "Evidence Ingestion"}
-              <span className="font-mono text-xs font-normal text-ink-500 ml-2">
-                ({selectedCase.reference})
-              </span>
-            </h3>
-            <span className="text-xs text-ink-400">
-              {/* "Statutory PDF limit" was a claim about law. 25 MB is MAX_BYTES in
-                  `infra/intake.py` (mirrored in web/app/actions/upload/route.ts),
-                  chosen so the demo stays inside 8 GB of RAM. No statute says it. */}
-              {isHi ? "अधिकतम आकार: 25 एमबी" : "PDF, up to 25 MB"}
-            </span>
+      <aside className="space-y-6">
+        <section className="panel" aria-labelledby="intake-steps">
+          <div className="panel-head">
+            <h2 id="intake-steps" className="panel-title">{t("What happens on upload", "अपलोड पर क्या होता है")}</h2>
           </div>
+          <ol className="space-y-4 px-5 py-4">
+            {INTAKE_STEPS.map((step, i) => {
+              const [title, body] = isHi ? step.hi : step.en;
+              return (
+                <li key={title} className="flex gap-3">
+                  <span className="num mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper-200 text-[0.625rem] font-semibold text-ink-600">
+                    {i + 1}
+                  </span>
+                  <span>
+                    <span className="block text-xs font-semibold text-ink-900">{title}</span>
+                    <span className="mt-0.5 block text-[0.6875rem] leading-relaxed text-ink-500">{body}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          {/* 25 MB is MAX_BYTES in infra/intake.py, chosen to fit 8 GB of RAM. No
+              statute says it. */}
+          <p className="border-t border-paper-200 bg-paper-100/60 px-5 py-2.5 text-[0.6875rem] text-ink-500">
+            {t("PDF or image, up to 25 MB.", "पीडीएफ़ या चित्र, अधिकतम 25 एमबी।")}
+          </p>
+        </section>
 
-          <EvidenceUploader
-            key={selectedCase.id}
-            caseId={selectedCase.id}
-            lang={lang}
-          />
-        </div>
-      )}
-
-      {/* What the intake stage does, in the order `infra/intake.py` does it. **This
-          panel used to cite two statutes it does not implement** ("BSA 2023 § 63 &
-          BNSS § 193"), a court form, and a "neutralize weaponized exploits" safety
-          claim; its steps were also out of order (the digest of what is stored is
-          taken over the rebuilt bytes, so it comes last, not before the rebuild). */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 bg-paper-50/60 p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-3">
-          <IconDoc className="h-5 w-5 text-brass-600" />
-          <h3 className="font-serif text-sm font-bold text-ink-900">
-            {isHi
-              ? "अपलोड के समय प्रत्येक संचिका पर क्या होता है"
-              : "What happens to a file when you upload it"}
-          </h3>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
-          <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
-            <p className="font-semibold text-ink-900 mb-1">
-              1. {isHi ? "सामग्री से प्रकार" : "Type by content"}
-            </p>
-            <p className="text-ink-500 text-[0.72rem] leading-relaxed">
-              {isHi
-                ? "प्रकार फ़ाइल के नाम से नहीं, सामग्री से तय होता है: आरंभ के निकट पीडीएफ़ शीर्षक, या PNG/JPEG/GIF/TIFF/BMP हस्ताक्षर (फ़ोटो एक-पृष्ठ पीडीएफ़ में पुनः-एन्कोड होती है)। शेष सब अस्वीकृत।"
-                : "The type is decided by content, never by the file name: a PDF header near the start of the file, or a PNG/JPEG/GIF/TIFF/BMP signature (a photo is re-encoded into a one-page PDF). Anything else is refused."}
-            </p>
-          </div>
-          <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
-            <p className="font-semibold text-ink-900 mb-1">
-              2. {isHi ? "अस्वीकृति" : "Refuse"}
-            </p>
-            <p className="text-ink-500 text-[0.72rem] leading-relaxed">
-              {/* PyMuPDF opens a permissions-only encrypted PDF (empty user password)
-                  without asking, so only files that need a password are refused here;
-                  the permissions-only kind is accepted and its encryption dropped in
-                  the rebuild. */}
-              {isHi
-                ? "खोलने हेतु पासवर्ड माँगने वाली अथवा 200 पृष्ठ से अधिक संचिका अस्वीकृत होती है।"
-                : "Files that need a password to open, and anything over 200 pages, are refused."}
-            </p>
-          </div>
-          <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
-            <p className="font-semibold text-ink-900 mb-1">
-              3. {isHi ? "सक्रिय सामग्री निष्कासन एवं पुनर्निर्माण" : "Strip and rebuild"}
-            </p>
-            <p className="text-ink-500 text-[0.72rem] leading-relaxed">
-              {isHi
-                ? "जावास्क्रिप्ट, लॉन्च क्रियाएँ, एक्सएफए फॉर्म, एनोटेशन एवं लिंक हटाए जाते हैं; संचिका मेटाडेटा, संलग्न फ़ाइलों एवं अनुमति-मात्र कूटबद्धता के बिना पुनर्निर्मित होती है, फिर पुनः जाँची जाती है। यह मैलवेयर स्कैन नहीं है।"
-                : "Removes JavaScript, launch actions, XFA forms, annotations and links; rebuilds without metadata, embedded files or permissions-only encryption; re-checks the result and refuses it if anything survived. This is not a malware scan."}
-            </p>
-          </div>
-          <div className="rounded-lg border border-paper-200 bg-white p-3.5 shadow-xs">
-            <p className="font-semibold text-ink-900 mb-1">
-              4. {isHi ? "एसएचए-256 डाइजेस्ट" : "SHA-256 Digest"}
-            </p>
-            <p className="text-ink-500 text-[0.72rem] leading-relaxed">
-              {/* Not "anchored to the station Merkle audit chain": the anchor store is
-                  `LocalAnchorStore`, a linear hash chain in our own Postgres, and
-                  anchoring is a separate retryable worker stage - which is exactly why
-                  PENDING is one of the five states. */}
-              {isHi
-                ? "दोनों डाइजेस्ट दर्ज होते हैं — जो आया और जो संचित हुआ। एंकरिंग वर्कर का पृथक चरण है; तब तक संस्करण PENDING पढ़ता है।"
-                : "Records a 256-bit digest of what arrived and of what was stored. Anchoring is a separate worker stage, so a new upload reads PENDING until it runs."}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Case Exhibits Filed */}
-      <div className="surface overflow-hidden rounded-xl border border-paper-300 shadow-sm">
-        <div className="flex items-center justify-between border-b border-paper-200 bg-paper-50/80 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <IconDoc className="h-5 w-5 text-brass-600" />
-            <div>
-              <h3 className="font-serif font-bold text-ink-900 text-sm">
-                {isHi ? "मुक़दमे में हाल ही में दाखिल साक्ष्य" : "Exhibits Filed in Selected Docket"}
-              </h3>
-              <p className="text-xs text-ink-500">
-                {selectedCase ? selectedCase.reference : ""} · {caseDocs.length} {isHi ? "दस्तावेज़" : "exhibits"}
-              </p>
+        {selectedCase && (
+          <section className="panel" aria-labelledby="in-case">
+            <div className="panel-head">
+              <h2 id="in-case" className="panel-title">
+                {t("Already in this case", "इस मुक़दमे में")}
+                <span className="num ml-2 text-sm font-normal text-ink-400">{caseDocs.length}</span>
+              </h2>
             </div>
-          </div>
-          {/* "100% SHA-256 Anchored" was a quantified claim about cryptographic
-              state, rendered unconditionally for every case. The count of documents
-              is a fact this component actually holds. */}
-          <span className="chip-draft text-[0.6875rem]">
-            {caseDocs.length} {isHi ? "दस्तावेज़" : caseDocs.length === 1 ? "document" : "documents"}
-          </span>
-        </div>
-
-        {caseDocs.length === 0 ? (
-          <div className="p-8 text-center text-xs text-ink-400">
-            {isHi ? "इस मुक़दमे में अभी कोई दस्तावेज़ दाखिल नहीं है।" : "No exhibits filed in this docket yet."}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-paper-200 bg-paper-100/70 font-semibold text-ink-600">
-                <tr>
-                  <th className="px-4 py-3">{isHi ? "दस्तावेज़ शीर्षक" : "Document Title"}</th>
-                  <th className="px-4 py-3">{isHi ? "संस्करण" : "Version"}</th>
-                  <th className="px-4 py-3">{isHi ? "क्रिप्टोग्राफिक हैश" : "SHA-256 Hash"}</th>
-                  <th className="px-4 py-3">{isHi ? "स्थिति" : "Status"}</th>
-                  <th className="px-4 py-3 text-right">{isHi ? "कार्यवाही" : "Action"}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-paper-200">
-                {caseDocs.map((doc) => {
+            {caseDocs.length === 0 ? (
+              <p className="px-5 py-4 text-xs text-ink-500">{t("Nothing filed yet.", "अभी कुछ दाखिल नहीं।")}</p>
+            ) : (
+              <ul className="divide-y divide-paper-200">
+                {caseDocs.slice(0, 8).map((doc) => {
                   const latest = doc.versions.at(-1);
                   return (
-                    <tr key={doc.id} className="hover:bg-paper-50/80 transition">
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="grid h-7 w-7 place-items-center rounded-lg bg-paper-100 text-ink-700">
-                            <IconDoc className="h-4 w-4" />
+                    <li key={doc.id}>
+                      <a href={`/documents/${doc.id}`} className="flex items-center gap-3 px-5 py-2.5 transition hover:bg-paper-100/60">
+                        <IconDoc className="h-4 w-4 shrink-0 text-ink-400" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-ink-900">{doc.title}</span>
+                          <span className="block text-[0.6875rem] text-ink-500">
+                            {docClassLabel(doc, lang, true)} · v{latest?.version_no ?? 1}
+                            {latest?.lifecycle_state === "disposed" ? ` · ${t("disposed", "निस्तारित")}` : ""}
                           </span>
-                          <div>
-                            <p className="font-semibold text-ink-900">{doc.title}</p>
-                            <span className="font-mono text-[0.6875rem] text-ink-400">ID: {doc.id.slice(0, 8)}…</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-ink-700">
-                        v{latest?.version_no ?? 1}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-[0.72rem] text-ink-500">
-                        {latest?.sha256 ? `${latest.sha256.slice(0, 18)}…` : "—"}
-                      </td>
-                      {/* The lifecycle state, which this row actually carries, rather
-                          than an integrity verdict it never computed. */}
-                      <td className="px-4 py-3.5 text-[0.6875rem] text-ink-600">
-                        {latest?.lifecycle_state === "disposed"
-                          ? isHi ? "निपटाया गया" : "Disposed"
-                          : latest?.is_derivative
-                            ? isHi ? "संपादित" : "Redacted"
-                            : isHi ? "मूल" : "Original"}
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <a
-                          href={`/documents/${doc.id}`}
-                          className="btn-quiet py-1 px-3 text-xs font-semibold text-ink-900 hover:border-ink-400"
-                        >
-                          {isHi ? "कार्यक्षेत्र" : "Workbench"} <IconArrowRight className="h-3 w-3 ml-1" />
-                        </a>
-                      </td>
-                    </tr>
+                        </span>
+                        <IconArrowRight className="h-3 w-3 shrink-0 text-ink-300" />
+                      </a>
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            )}
+          </section>
         )}
-      </div>
+      </aside>
     </div>
   );
 }

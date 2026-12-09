@@ -705,9 +705,9 @@ export default async function DocumentPage({
                 <div className="flex items-baseline justify-between px-1">
                   <h2 className="section-title">
                     {lang === "hi" ? "निष्कर्षित क्षेत्र" : "Extracted fields"}
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      {lang === "hi" ? "विवेचना अभिलेख" : "निकाले गए क्षेत्र"}
-                    </span>
+                    {lang === "bilingual" && (
+                      <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">निकाले गए क्षेत्र</span>
+                    )}
                   </h2>
                   <span className="text-xs text-ink-400">
                     {drafts} {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-600"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
@@ -842,7 +842,7 @@ export default async function DocumentPage({
           </section>
 
           {/* ---- right -------------------------------------------------------- */}
-          <aside className="grid min-w-0 content-start gap-4 md:grid-cols-3 xl:col-span-2 2xl:col-span-1 2xl:grid-cols-1">
+          <aside className="grid min-w-0 content-start items-start gap-4 md:grid-cols-2 xl:col-span-2 2xl:col-span-1 2xl:grid-cols-1">
             {integrity && (
               <div className={`rounded-xl border px-4 py-4 ${INTEGRITY[integrity.state].tone}`}>
                 <div className="flex items-center gap-3">
@@ -939,63 +939,6 @@ export default async function DocumentPage({
               )}
             </div>
 
-            {/* **Two deliberate steps, behind a closed disclosure.** This was a single
-                red button beside a dropdown. It destroys bytes irreversibly, and AR-15
-                records that two-person approval was cut — so the interface is the only
-                friction left between an officer and permanent erasure, and it had none.
-                Typing the version number is not security (the API neither sees nor
-                checks it); it is the pause, and it is the part of the design that is
-                honest about being a pause. Works with scripting off: `required` and
-                `pattern` are the browser's own. */}
-            {original && !version.is_derivative && version.lifecycle_state !== "disposed" && (
-              <details className="surface-quiet px-4 py-4">
-                <summary className="cursor-pointer text-xs font-semibold text-danger-700">
-                  Disposal
-                </summary>
-                <form method="post" action="/actions/govern" className="mt-3 space-y-2">
-                  <p className="text-[0.6875rem] leading-relaxed text-ink-500">
-                    Destroys the stored bytes (kept only if another version shares them) and the derived text of{" "}
-                    <span className="mono font-semibold">v{version.version_no}</span>, after
-                    the anchor exists. <strong>This cannot be undone.</strong> The digest,
-                    the anchor and this disposal record survive, so the version will verify
-                    as disposed rather than as missing. Unilateral in this build:
-                    there is no second officer to approve it.
-                  </p>
-                  <input type="hidden" name="intent" value="dispose" />
-                  <input type="hidden" name="version_id" value={version.id} />
-                  <input type="hidden" name="next" value={here} />
-                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-                    Basis
-                    <select name="basis" className="field mt-1 text-xs" required defaultValue="">
-                      <option value="" disabled>
-                        Choose the basis
-                      </option>
-                      <option value="erroneous_upload">Erroneous upload</option>
-                      <option value="superseded_original">Superseded original</option>
-                      <option value="court_order">Court order</option>
-                      <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
-                    </select>
-                  </label>
-                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-                    Type <span className="mono normal-case">v{version.version_no}</span> to confirm
-                    <input
-                      type="text"
-                      name="confirm"
-                      required
-                      pattern={`v${version.version_no}`}
-                      autoComplete="off"
-                      placeholder={`v${version.version_no}`}
-                      className="field mt-1 w-28 text-xs"
-                      aria-label={`Type v${version.version_no} to confirm irreversible disposal`}
-                    />
-                  </label>
-                  <button type="submit" className="btn-danger w-full">
-                    Destroy v{version.version_no} permanently
-                  </button>
-                </form>
-              </details>
-            )}
-
             <div className="surface px-4 py-4">
               <p className="eyebrow">Text source</p>
               <p className="mt-1.5 text-[0.8125rem] font-semibold text-ink-900">
@@ -1043,6 +986,63 @@ export default async function DocumentPage({
                 </p>
               </div>
             )}
+            {/* **Two deliberate steps, behind a closed disclosure.** This was a single
+                red button beside a dropdown. It destroys bytes irreversibly, and AR-15
+                records that two-person approval was cut — so the interface is the only
+                friction left between an officer and permanent erasure, and it had none.
+                Typing the version number is not security (the API neither sees nor
+                checks it); it is the pause, and it is the part of the design that is
+                honest about being a pause. Works with scripting off: `required` and
+                `pattern` are the browser's own. */}
+            {original && !version.is_derivative && version.lifecycle_state !== "disposed" && (
+              <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
+                <summary className="cursor-pointer text-xs font-semibold text-danger-700">
+                  Disposal
+                </summary>
+                <form method="post" action="/actions/govern" className="mt-3 space-y-2">
+                  <p className="text-[0.6875rem] leading-relaxed text-ink-500">
+                    Destroys the stored bytes (kept only if another version shares them) and the derived text of{" "}
+                    <span className="mono font-semibold">v{version.version_no}</span>, after
+                    the anchor exists. <strong>This cannot be undone.</strong> The digest,
+                    the anchor and this disposal record survive, so the version will verify
+                    as disposed rather than as missing. Unilateral in this build:
+                    there is no second officer to approve it.
+                  </p>
+                  <input type="hidden" name="intent" value="dispose" />
+                  <input type="hidden" name="version_id" value={version.id} />
+                  <input type="hidden" name="next" value={here} />
+                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+                    Basis
+                    <select name="basis" className="field mt-1 text-xs" required defaultValue="">
+                      <option value="" disabled>
+                        Choose the basis
+                      </option>
+                      <option value="erroneous_upload">Erroneous upload</option>
+                      <option value="superseded_original">Superseded original</option>
+                      <option value="court_order">Court order</option>
+                      <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
+                    </select>
+                  </label>
+                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+                    Type <span className="mono normal-case">v{version.version_no}</span> to confirm
+                    <input
+                      type="text"
+                      name="confirm"
+                      required
+                      pattern={`v${version.version_no}`}
+                      autoComplete="off"
+                      placeholder={`v${version.version_no}`}
+                      className="field mt-1 w-28 text-xs"
+                      aria-label={`Type v${version.version_no} to confirm irreversible disposal`}
+                    />
+                  </label>
+                  <button type="submit" className="btn-danger w-full">
+                    Destroy v{version.version_no} permanently
+                  </button>
+                </form>
+              </details>
+            )}
+
           </aside>
         </div>
       </div>
