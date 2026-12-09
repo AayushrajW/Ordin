@@ -42,6 +42,19 @@ COPY policies/ ./policies/
 COPY alembic/ ./alembic/
 COPY alembic.ini seed.py ./
 
+# **The specimen corpus is generated here, not copied.** Sentinel's redaction,
+# verification and audit scenarios upload documents from `fixtures/corpus/`, which is
+# gitignored because `tasks.py fixtures` regenerates it. The image never had it, so six
+# live scenarios raised FileNotFoundError in the containers and the Sentinel page
+# reported six claims "not holding" that had never been tested. Generation is seeded
+# and offline (PyMuPDF and the bundled OFL font), so every build yields the same bytes.
+COPY fixtures/generate.py fixtures/scale.py ./fixtures/
+COPY fixtures/fonts/ ./fixtures/fonts/
+RUN python -m fixtures.scale \
+    && test -f fixtures/corpus/complaint-0001.pdf \
+    && test -f fixtures/corpus/complaint-0001.json \
+    && test -f fixtures/corpus/statement-0011.pdf
+
 # The blob root is `var/blobs` under the project root (api/config.py), and a named
 # volume mounted there takes the ownership of the directory it lands on. This made
 # `/app/data/blobs`, which nothing reads, so a fresh volume was root-owned and the
