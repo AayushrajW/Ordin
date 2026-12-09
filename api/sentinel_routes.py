@@ -62,6 +62,40 @@ class _Ctx:
         self.blobs = blobs
 
 
+class ClaimOut(BaseModel):
+    """A claim and the test behind it - deliberately without an outcome field."""
+
+    id: str
+    invariant: str
+    setup: str
+    expected: str
+    severity: str
+
+
+class ClaimsOut(BaseModel):
+    claims: list[ClaimOut]
+
+
+@router.get("/sentinel/claims")
+async def sentinel_claims(subject: Subject = Depends(require_subject)) -> ClaimsOut:
+    """Every claim Sentinel tests, read from the registry. Runs nothing, writes nothing.
+
+    Where the run is refused - a system holding real records - the page otherwise had
+    nothing to show but the refusal, and every claim the system makes went out of view.
+    There is no outcome here, so nothing on the page can read as a green result.
+    """
+    from sentinel.registry import REGISTRY
+
+    load_scenarios()
+    return ClaimsOut(
+        claims=[
+            ClaimOut(id=s.id, invariant=s.invariant, setup=s.setup, expected=s.expected,
+                     severity=str(s.severity))
+            for s in REGISTRY
+        ]
+    )
+
+
 @router.post("/sentinel/run")
 async def run_sentinel(
     request: Request, subject: Subject = Depends(require_subject)

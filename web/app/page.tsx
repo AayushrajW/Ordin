@@ -182,10 +182,12 @@ export default async function Home() {
           <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
             <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
             <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconPulse className="h-5 w-5 text-brass-400" /> {isHi ? "प्रहरी परीक्षण चलाएँ" : "Test the security claims"}
+              <IconPulse className="h-5 w-5 text-brass-400" /> {isHi ? "सुरक्षा दावे" : "Security claims"}
             </p>
+            {/* Not "runs live against this system": on a system holding real records
+                the scenarios run in the separate test database (ADR 0015). */}
             <p className="mt-2 flex items-center gap-1 text-xs text-ink-500 group-hover:text-ink-800">
-              {isHi ? "चालू प्रणाली पर सीधा परीक्षण" : "Runs live against this system"}
+              {isHi ? "प्रत्येक दावा और उसका परीक्षण" : "Each claim and the test behind it"}
               <IconArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>

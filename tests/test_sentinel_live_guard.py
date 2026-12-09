@@ -78,3 +78,34 @@ async def test_without_the_specimen_seed_sentinel_refuses_and_writes_nothing(api
     async with owner.connect() as conn:
         after = (await conn.execute(sa.text("SELECT count(*) FROM case_record"))).scalar_one()
     assert after == before, "a refused Sentinel run still registered cases"
+
+
+async def test_the_claims_can_be_read_without_running_anything(api):
+    """Where Sentinel may not run, the page still says what it checks.
+
+    On a system holding real records the run is refused, and the page was left with a
+    single notice: every claim the system makes disappeared from view. The catalogue -
+    claim, setup and expectation, never an outcome - is read-only and writes nothing.
+    """
+    client, owner = api
+    await _sign_in_placed(client, owner)
+    async with owner.connect() as conn:
+        before = (await conn.execute(sa.text("SELECT count(*) FROM case_record"))).scalar_one()
+
+    response = await client.get("/sentinel/claims")
+
+    assert response.status_code == 200, response.text[:300]
+    claims = response.json()["claims"]
+    assert len(claims) >= 28
+    assert {"id", "invariant", "setup", "expected", "severity"} <= set(claims[0])
+    assert all("outcome" not in c and "actual" not in c for c in claims), (
+        "the catalogue must not look like a result"
+    )
+    async with owner.connect() as conn:
+        after = (await conn.execute(sa.text("SELECT count(*) FROM case_record"))).scalar_one()
+    assert after == before
+
+
+async def test_the_claims_need_a_session(api):
+    client, _ = api
+    assert (await client.get("/sentinel/claims")).status_code == 401

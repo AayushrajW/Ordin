@@ -16,7 +16,7 @@
 import Shell, { PageHeader } from "../components/Shell";
 import { IconAlert, IconArrowRight, IconCheck, IconChevron, IconX, IconPulse } from "../components/icons";
 import { Notice } from "../components/ui";
-import { currentSubject, post } from "../lib/api";
+import { currentSubject, get, post } from "../lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,7 @@ type Result = {
   outcome: "pass" | "fail" | "error";
 };
 type Run = { ran_at: string; passing: number; total: number; results: Result[] };
+type Claim = Pick<Result, "id" | "invariant" | "setup" | "expected" | "severity">;
 
 const FAMILY: Record<string, string> = {
   AUTHZ: "Authorization",
@@ -91,6 +92,16 @@ export default async function SentinelPage() {
       return acc;
     }, {}),
   );
+  const runnable = !(run && !run.ok && run.code === "sentinel_needs_specimen_seed");
+  // Where the run is refused, the claims are still listed - read from the registry,
+  // never with an outcome, so nothing here can read as a pass.
+  const claims = !runnable ? ((await get<{ claims: Claim[] }>("/sentinel/claims"))?.claims ?? []) : [];
+  const claimFamilies = Object.entries(
+    claims.reduce<Record<string, Claim[]>>((acc, c) => {
+      (acc[c.id.split("-")[0]] ??= []).push(c);
+      return acc;
+    }, {}),
+  );
   const failing = results.filter((r) => r.outcome !== "pass");
   // **A scenario that raised is not a claim shown false.** The headline counted both
   // as "not holding" and said a promise was untrue, when six scenarios had merely
@@ -116,11 +127,18 @@ export default async function SentinelPage() {
         eyebrow="Live security verification"
         title="Sentinel"
         hindi="प्रहरी"
-        meta="Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load."
+        meta={
+          runnable
+            ? "Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load."
+            : "Each claim this system makes, expressed as something that can visibly go red. On a system holding real records the scenarios run in the separate test database."
+        }
+        // No "Run again" where nothing can run: it would reload the same refusal.
         actions={
-          <a href="/sentinel?run=1" className="btn-primary">
-            <IconPulse className="h-4 w-4" /> Run again
-          </a>
+          runnable ? (
+            <a href="/sentinel?run=1" className="btn-primary">
+              <IconPulse className="h-4 w-4" /> Run again
+            </a>
+          ) : undefined
         }
       />
 
@@ -136,7 +154,40 @@ export default async function SentinelPage() {
             test records into real ones. Nothing was run and nothing was written. Run{" "}
             <code>python tasks.py sentinel</code> to execute them in the separate test database.
           </Notice>
-        ) : !run.ok ? (
+        ) : null}
+
+        {claimFamilies.length > 0 && (
+          <div className="space-y-6">
+            {claimFamilies.map(([family, rows]) => (
+              <section key={family} className="panel" aria-labelledby={`claims-${family}`}>
+                <div className="panel-head">
+                  <h2 id={`claims-${family}`} className="panel-title">{FAMILY[family] ?? family}</h2>
+                  <span className="chip-draft">Not run here · {rows.length}</span>
+                </div>
+                <ul className="divide-y divide-paper-200">
+                  {rows.map((c) => (
+                    <li key={c.id} className="grid gap-x-6 gap-y-1 px-5 py-3.5 text-[0.8125rem] md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_5rem]">
+                      <span className="font-mono text-xs font-semibold text-ink-700">{c.id}</span>
+                      <span>
+                        <span className="block font-medium text-ink-900">{c.invariant}</span>
+                        <span className="mt-0.5 block text-xs text-ink-500">{c.setup}</span>
+                      </span>
+                      <span className="text-xs text-ink-600">
+                        <span className="font-semibold text-ink-700">Expected: </span>
+                        {c.expected}
+                      </span>
+                      <span className="md:text-right">
+                        <span className={SEVERITY[c.severity]}>{c.severity}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+
+        {!subject || !run || (!run.ok && run.code === "sentinel_needs_specimen_seed") ? null : !run.ok ? (
           <Notice tone="danger" title="The scenarios did not run">
             {run.reason} The runner is restricted to the development environment (ADR 0015).
           </Notice>
