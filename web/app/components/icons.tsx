@@ -105,8 +105,13 @@ export function Seal({ className = "h-9 w-9" }: P) {
       </defs>
       <circle cx="20" cy="20" r="19" fill="url(#seal-g)" />
       <circle cx="20" cy="20" r="15.2" fill="none" stroke="#0B1222" strokeOpacity="0.35" strokeWidth="0.8" strokeDasharray="1.4 1.6" />
-      <path d="M20 9.5 13 12.2v5.6c0 4.6 3 8 7 9.6 4-1.6 7-5 7-9.6v-5.6z" fill="#0B1222" />
-      <path d="M16.6 18.6 19 21l4.6-4.7" fill="none" stroke="#E4C487" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      {/* **An "O" monogram, not a shield.** The seal was a shield with a tick, on every
+          page and on the sign-in screen - the one image AR-12 rules out, because a
+          shield over evidence reads as "this file is safe". Ordin attests only that
+          bytes are the bytes that arrived. */}
+      <circle cx="20" cy="20" r="11" fill="#0B1222" />
+      <circle cx="20" cy="20" r="6.2" fill="none" stroke="#E4C487" strokeWidth="2.4" />
+      <path d="M20 11.6v3.2M20 25.2v3.2" stroke="#E4C487" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }
