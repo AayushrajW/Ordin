@@ -151,6 +151,12 @@ export type DemoSubject = { user_id: string; display_name: string; title: string
 
 /** GET /cases/{id}/transitions - the moves this case may make, as the move route
  *  itself would judge them. Only a designated reader of originals receives it. */
+/** GET /versions/{id}/processing - stage states, enumerated codes only. */
+export type Processing = {
+  stages: { stage: string; status: string; attempts: number; error_code: string | null }[];
+  exhausted: boolean;
+};
+
 export type CaseMoves = {
   current: string;
   policy: string;

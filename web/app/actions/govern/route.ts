@@ -68,6 +68,10 @@ export async function POST(request: Request) {
     }
     path = `/versions/${versionId}/dispose`;
     body = JSON.stringify({ basis });
+  } else if (intent === "reprocess") {
+    const versionId = form.get("version_id");
+    if (typeof versionId !== "string" || !UUID.test(versionId)) return back(target, "input");
+    path = `/versions/${versionId}/reprocess`;
   } else if (intent === "move") {
     const caseId = form.get("case_id");
     const state = form.get("state");
@@ -115,6 +119,7 @@ export async function POST(request: Request) {
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
     if (detail === "not_anchored") return back(target, "notanchored");
+    if (detail === "nothing_to_reprocess") return back(target, "nothingtoreprocess");
     return back(target, "refused");
   }
   if (upstream.status === 404) return back(target, "refused");
@@ -133,6 +138,10 @@ export async function POST(request: Request) {
     const outcome =
       result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "undisclosed";
     return back(`${base}?version=${String(versionId)}&disposed=${outcome}`);
+  }
+  if (intent === "reprocess") {
+    const base = target.split("?")[0];
+    return back(`${base}?version=${String(form.get("version_id"))}&reprocessing=1`);
   }
   if (intent === "move") {
     const base = target.split("?")[0];

@@ -368,6 +368,103 @@ async def get_document(
         )
 
 
+class StageStateOut(BaseModel):
+    stage: str
+    status: str
+    attempts: int
+    error_code: str | None
+
+
+class ProcessingOut(BaseModel):
+    stages: list[StageStateOut]
+    # True when some stage has run out of attempts: the worker will not try again
+    # until somebody re-arms it.
+    exhausted: bool
+
+
+async def _stage_states(conn, version_id: str) -> list[StageStateOut]:
+    rows = (
+        await conn.execute(
+            sa.text(
+                "SELECT stage, status, attempts, error_code FROM processing_job "
+                "WHERE document_version_id = :v ORDER BY created_at"
+            ),
+            {"v": version_id},
+        )
+    ).mappings().all()
+    return [StageStateOut(stage=r["stage"], status=r["status"], attempts=r["attempts"],
+                          error_code=r["error_code"]) for r in rows]
+
+
+@router.get("/versions/{version_id}/processing")
+async def version_processing(
+    version_id: str,
+    request: Request,
+    subject: Subject = Depends(require_subject),
+    policy: Policy = Depends(get_policy),
+) -> ProcessingOut:
+    """Where the worker got to with this version, stage by stage.
+
+    **"Not read" and "read, nothing found" were the same screen.** OCR killed five
+    times on an oversized scan left no fields, and the workbench said "No labelled
+    value was found on this page" - a statement that the page had been read. The
+    stage states and their enumerated error codes are what tell the two apart; they
+    carry no document content. Originals readers only, like the fields themselves.
+    """
+    from infra.pipeline import MAX_STAGE_ATTEMPTS
+
+    now = datetime.now(timezone.utc)
+    async with request.app.state.engine.connect() as conn:
+        _, _, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
+        await conn.commit()
+        _require_original(disclosure)
+        stages = await _stage_states(conn, version_id)
+    return ProcessingOut(
+        stages=stages,
+        exhausted=any(s.status != "succeeded" and s.attempts >= MAX_STAGE_ATTEMPTS for s in stages),
+    )
+
+
+@router.post("/versions/{version_id}/reprocess")
+async def reprocess_version(
+    version_id: str,
+    request: Request,
+    subject: Subject = Depends(require_subject),
+    policy: Policy = Depends(get_policy),
+):
+    """Re-arm the stages that ran out of attempts, so the worker tries them again.
+
+    The queue retires a version once any stage is exhausted - deliberately, so one bad
+    document cannot starve the rest (worker/intake_queue.py). That left no way back
+    once the cause was fixed: a scan that failed under a memory limit stayed unread for
+    good. Only stages that are neither succeeded nor live are reset; a succeeded stage
+    is never touched, so nothing already produced can be produced twice. Recorded in
+    the log with the actor; the audit chain's row shape belongs to case records.
+    """
+    from infra.pipeline import MAX_STAGE_ATTEMPTS
+
+    now = datetime.now(timezone.utc)
+    async with request.app.state.engine.connect() as conn:
+        _, _, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
+        _require_original(disclosure)
+        rearmed = (
+            await conn.execute(
+                sa.text(
+                    "UPDATE processing_job SET attempts = 0, status = 'failed' "
+                    "WHERE document_version_id = :v AND status <> 'succeeded' "
+                    "  AND attempts >= :cap RETURNING stage"
+                ),
+                {"v": version_id, "cap": MAX_STAGE_ATTEMPTS},
+            )
+        ).scalars().all()
+        await conn.commit()
+    if not rearmed:
+        raise HTTPException(status_code=409, detail="nothing_to_reprocess")
+    log.info("processing re-armed", extra={"actor": subject.user_id,
+                                           "version_id": version_id, "stages": list(rearmed)})
+    return {"rearmed": list(rearmed)}
+
+
 @router.get("/versions/{version_id}/fields")
 async def version_fields(
     version_id: str,

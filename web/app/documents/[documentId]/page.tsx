@@ -43,6 +43,7 @@ import {
   type ExtractedField,
   type Integrity,
   type OcrText,
+  type Processing,
   type PlanFinding,
   type RedactionPlan,
   type SpanBoxes,
@@ -52,6 +53,7 @@ export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   refused: "Not available to you. Nothing was changed.",
+  nothingtoreprocess: "No stage of this version has run out of attempts, so there is nothing to retry.",
   session: "Your session has ended. Choose an identity.",
   unreachable: "The API did not respond.",
   input: "That entry looked wrong. Nothing was written.",
@@ -379,10 +381,10 @@ export default async function DocumentPage({
   searchParams,
 }: {
   params: Promise<{ documentId: string }>;
-  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; redacted?: string; compare?: string; disposed?: string; page?: string }>;
+  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; reprocessing?: string; redacted?: string; compare?: string; disposed?: string; page?: string }>;
 }) {
   const { documentId } = await params;
-  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
+  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -423,12 +425,19 @@ export default async function DocumentPage({
   const original = document.disclosure === "original";
   const mode = rawMode === "redact" && original && !version.is_derivative ? "redact" : "review";
 
-  const [fields, ocr, integrity, activity] = await Promise.all([
+  const [fields, ocr, integrity, activity, processing] = await Promise.all([
     get<ExtractedField[]>(`/versions/${version.id}/fields`).then((f) => f ?? []),
     get<OcrText>(`/versions/${version.id}/text`),
     get<Integrity>(`/versions/${version.id}/integrity`),
     original ? get<Activity[]>(`/documents/${documentId}/activity`).then((a) => a ?? []) : Promise.resolve([] as Activity[]),
+    original && !version.is_derivative ? get<Processing>(`/versions/${version.id}/processing`) : Promise.resolve(null),
   ]);
+  // The stage that stopped the pipeline, if it ran out of attempts.
+  const stalled = processing?.exhausted
+    ? processing.stages.find((st) => st.status !== "succeeded" && st.attempts > 0) ??
+      processing.stages.find((st) => st.status !== "succeeded") ??
+      null
+    : null;
   const plan = mode === "redact" ? await get<RedactionPlan>(`/versions/${version.id}/redaction-plan`) : null;
 
   const selected =
@@ -631,6 +640,11 @@ export default async function DocumentPage({
               signing and anchoring within a few seconds — reload to see the fields.
             </Notice>
           )}
+          {reprocessing && !processing?.exhausted && (
+            <Notice tone="signal" title="Queued for another attempt">
+              The worker picks it up within a few seconds. Reload to see the fields.
+            </Notice>
+          )}
           {redacted && (
             <Notice tone="verified" title="Redacted derivative produced">
               This is the version a purpose-limited grantee receives. The removed content is
@@ -730,7 +744,28 @@ export default async function DocumentPage({
                       : "A page a human must read is not a page to run patterns over. Enter the values by hand below."}
                   </Notice>
                 )}
-                {fields.length === 0 && !ocr?.requires_manual_entry && (
+                {processing?.exhausted && (
+                  // **Never read is not read-and-empty.** This screen said "No labelled
+                  // value was found on this page" for a scan OCR had failed on five
+                  // times. The code shown is the pipeline's enumerated error, never text.
+                  <div role="alert" className="rounded-xl border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700">
+                    <p className="font-semibold">
+                      Processing stopped{stalled ? ` at ${stalled.stage.toUpperCase()}` : ""}
+                    </p>
+                    <p className="mt-1 text-[0.8125rem] opacity-90">
+                      The worker gave up after {stalled?.attempts ?? "repeated"} attempts
+                      {stalled?.error_code ? <> (<span className="mono">{stalled.error_code}</span>)</> : null}. This
+                      page has not been read, so nothing below is a finding about it.
+                    </p>
+                    <form method="post" action="/actions/govern" className="mt-2.5">
+                      <input type="hidden" name="intent" value="reprocess" />
+                      <input type="hidden" name="version_id" value={version.id} />
+                      <input type="hidden" name="next" value={here} />
+                      <button type="submit" className="btn-quiet text-xs">Retry processing</button>
+                    </form>
+                  </div>
+                )}
+                {fields.length === 0 && !ocr?.requires_manual_entry && !processing?.exhausted && (
                   <Empty title={ocr ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
                     {ocr ? "No labelled value was found on this page." : "The worker has not processed this version yet. Reload in a few seconds."}
                   </Empty>

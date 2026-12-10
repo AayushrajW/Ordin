@@ -893,3 +893,85 @@ async def test_a_redacted_derivative_is_anchored_at_birth(api):
     verdict = (await client.get(f"/versions/{made.json()['version_id']}/integrity")).json()
     assert verdict["state"] == "VERIFIED", verdict
     assert verdict["anchor_seq"] is not None
+
+
+# --- a stage that ran out of attempts -------------------------------------------------
+
+
+async def _exhaust_ocr(engine, version_id: str) -> None:
+    """Make the version's OCR job look as it does after five failed attempts."""
+    from infra.pipeline import MAX_STAGE_ATTEMPTS
+
+    async with engine.begin() as conn:
+        await conn.execute(
+            sa.text(
+                "UPDATE processing_job SET status = 'failed', attempts = :cap, "
+                "error_code = 'text_source_unavailable' "
+                "WHERE document_version_id = :v AND stage = 'ocr'"
+            ),
+            {"v": version_id, "cap": MAX_STAGE_ATTEMPTS},
+        )
+
+
+async def test_processing_state_says_when_reading_failed(api):
+    """'No labelled value was found on this page' was shown for a page never read.
+
+    A 35-megapixel scan killed OCR five times; the workbench then said the page had
+    been read and held nothing. The screen needs the stage states to say which it is.
+    """
+    client, ids, engine = api
+    await sign_in(client, ids["officer"])
+    await _exhaust_ocr(engine, ids["version"])
+
+    state = await client.get(f"/versions/{ids['version']}/processing")
+    assert state.status_code == 200, state.text
+    body = state.json()
+    assert body["exhausted"] is True
+    ocr = next(s for s in body["stages"] if s["stage"] == "ocr")
+    assert ocr["status"] == "failed" and ocr["error_code"] == "text_source_unavailable"
+
+
+async def test_reprocessing_rearms_only_the_stages_that_ran_out(api):
+    client, ids, engine = api
+    await sign_in(client, ids["officer"])
+    await _exhaust_ocr(engine, ids["version"])
+
+    async with engine.connect() as conn:
+        before = dict(
+            (await conn.execute(
+                sa.text("SELECT stage, attempts FROM processing_job WHERE document_version_id = :v"),
+                {"v": ids["version"]},
+            )).all()
+        )
+    response = await client.post(f"/versions/{ids['version']}/reprocess")
+    assert response.status_code == 200, response.text
+    assert response.json()["rearmed"] == ["ocr"]
+
+    async with engine.connect() as conn:
+        after = dict(
+            (await conn.execute(
+                sa.text("SELECT stage, attempts FROM processing_job WHERE document_version_id = :v"),
+                {"v": ids["version"]},
+            )).all()
+        )
+    assert after["ocr"] == 0
+    assert {k: v for k, v in after.items() if k != "ocr"} == {
+        k: v for k, v in before.items() if k != "ocr"
+    }, "a stage that had not run out was touched"
+    assert (await client.get(f"/versions/{ids['version']}/processing")).json()["exhausted"] is False
+
+
+async def test_reprocessing_with_nothing_exhausted_changes_nothing(api):
+    client, ids, engine = api
+    await sign_in(client, ids["officer"])
+    response = await client.post(f"/versions/{ids['version']}/reprocess")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "nothing_to_reprocess"
+
+
+async def test_a_grantee_can_neither_see_nor_rearm_processing(api):
+    client, ids, engine = api
+    await _exhaust_ocr(engine, ids["version"])
+    await sign_in(client, ids["grantee"])
+    assert (await client.get(f"/versions/{ids['version']}/processing")).status_code == 404
+    assert (await client.post(f"/versions/{ids['version']}/reprocess")).status_code == 404
