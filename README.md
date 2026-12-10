@@ -6,6 +6,31 @@ SIH 2026, problem statement 26190 (MHA / NCRB Women Safety Division). Team Valor
 **The product is the case record, not the document store.** A document only has
 meaning as evidence that a statutory transition in a case legitimately occurred.
 
+## How it works
+
+```mermaid
+flowchart LR
+    U["Upload<br/>PDF or photo"] --> I["Intake<br/>sanitise, hash,<br/>encrypt"]
+    I --> O["OCR<br/>Tesseract"]
+    O --> E["Extract<br/>draft fields"]
+    E --> H["Human review<br/>confirm / edit"]
+    O --> A["Sign + anchor<br/>hash chain"]
+    A --> V["Verify<br/>5 states"]
+    H --> S["Case stage<br/>checklist-gated"]
+    A --> R["Redact<br/>for grantees"]
+```
+
+An officer files a document into a case they are designated on. It is checked by
+content, stripped of active content, hashed and encrypted; a worker reads it, proposes
+fields that stay **drafts** until a named person confirms them, then signs and anchors
+its digest. Integrity is re-checked on demand and answers one of five states. A case
+moves to its next stage only when the filing checklist allows, and a prosecutor
+reaches it only through an expiring grant that delivers redacted copies.
+Access is decided by a versioned policy inside every database query.
+
+**Full diagrams — the document lifecycle, the four containers, and an access
+decision: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).**
+
 ---
 
 ## Running it
