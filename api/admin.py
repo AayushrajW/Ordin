@@ -28,6 +28,7 @@ protects.
 grant may not name its issuer as its grantee, which the `grant_not_self_issued`
 predicate already enforces at read time and this refuses at write time too.
 """
+import dataclasses
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -40,7 +41,12 @@ from api.deps import require_admin
 from domain.enums import AuditAction
 from domain.subject import Subject
 from infra.audit_log import append_audit
+from infra.authz import load_case_facts, load_subject
 from infra.system_actor import SYSTEM_ACTOR_ID
+
+# The `ordin.case_read` rule a designation is meant to satisfy. Named once: if the
+# policy renames it, every designation is refused - fail closed - rather than accepted.
+DESIGNATION_RULE = "designated-officer"
 
 log = logging.getLogger("ordin.api.admin")
 router = APIRouter(tags=["administration"], prefix="/admin")
@@ -276,7 +282,7 @@ def _refuse_self_designation(subject: Subject, user_id: str | None) -> None:
         raise HTTPException(status_code=400, detail="cannot_designate_yourself")
 
 
-async def _designate(conn, *, case_id: str, user_id: str, by: str) -> bool:
+async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bool:
     """Designate an account on a case. Returns False if it was already designated.
 
     One implementation for both routes that designate. Registration used to insert its
@@ -320,6 +326,31 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str) -> bool:
         ),
         {"c": case_id, "u": user_id, "by": by},
     )
+
+    # **Ask the read policy whether this designation opens the case**, inside the
+    # transaction that wrote it, and refuse - rolling the row back - if it would not.
+    # A prosecutor designated on a police case was accepted, announced as "that case is
+    # now open to them", and listed under full document access, while `ordin.case_read`
+    # admitted nothing: a designation holds only within the case's organization and
+    # jurisdiction. The decision is the policy's (invariant 3), not a comparison here.
+    #
+    # Two facts are set aside so that it is the designation being judged. The seal:
+    # a designated officer without sealed clearance is exactly who break-glass exists
+    # for. Any grant: a grant that already admits them is not this designation.
+    designee = await load_subject(conn, user_id)
+    facts = await load_case_facts(conn, designee, case_id, datetime.now(timezone.utc)) if designee else None
+    decision = (
+        policy.evaluate(
+            designee,
+            dataclasses.replace(facts, is_sealed=False, grant_active=False,
+                                grant_is_self_issued=False, grant_purpose=None),
+            datetime.now(timezone.utc),
+        )
+        if designee and facts
+        else None
+    )
+    if decision is None or decision.rule_id != DESIGNATION_RULE:
+        raise HTTPException(status_code=400, detail="designation_would_not_open")
     await append_audit(
         conn,
         case_id=case_id,
@@ -413,7 +444,8 @@ async def create_case(
         assigned = False
         if body.assigned_user_id:
             assigned = await _designate(
-                conn, case_id=case_id, user_id=body.assigned_user_id, by=subject.user_id
+                conn, case_id=case_id, user_id=body.assigned_user_id, by=subject.user_id,
+                policy=request.app.state.policy,
             )
 
     log.info(
@@ -631,7 +663,8 @@ async def assign_to_case(
             raise HTTPException(status_code=404, detail="no_such_case")
 
         created = await _designate(
-            conn, case_id=body.case_id, user_id=body.user_id, by=subject.user_id
+            conn, case_id=body.case_id, user_id=body.user_id, by=subject.user_id,
+            policy=request.app.state.policy,
         )
         if not created:
             return {"assigned": True, "already": True}

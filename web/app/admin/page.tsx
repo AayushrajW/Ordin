@@ -38,6 +38,8 @@ const MESSAGES: Record<string, string> = {
   reference_already_registered:
     "A case with that reference is already registered. Nothing changed.",
   no_such_jurisdiction: "That jurisdiction is not on record. Nothing changed.",
+  designation_would_not_open:
+    "That designation would not open the case: a designation holds only for a post in the case's own organization and jurisdiction, with current clearance. Across organizations, issue a grant instead. Nothing changed.",
   unknown: "Unrecognised action. Nothing changed.",
   cannot_designate_yourself:
     "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",

@@ -298,6 +298,7 @@ const NAMED_REFUSALS = [
   // duplicate tells an administrator nothing they could not read beside the form.
   "reference_already_registered",
   "no_such_jurisdiction",
+  "designation_would_not_open",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 

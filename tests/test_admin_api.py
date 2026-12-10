@@ -653,3 +653,74 @@ async def test_the_pipeline_account_is_not_offered_and_cannot_be_placed(api):
             )
         ).scalar_one()
     assert post_id is None, "the pipeline account was given a post"
+
+
+# --- a designation that would open nothing ------------------------------------------
+
+
+async def test_a_designation_the_read_policy_would_not_honour_is_refused(api):
+    """A row that looks like access and grants none is the thing to refuse.
+
+    Designating a prosecutor on a police case was accepted: the row was written, the
+    screen said "Designated. That case is now open to them", and "Who holds access now"
+    listed them under full document access - while `ordin.case_read` admitted nothing,
+    because a designation holds only within the case's organization and jurisdiction.
+
+    The check asks the read policy itself, not a hand-written comparison (invariant 3),
+    with the seal set aside: a designated officer without sealed clearance is exactly
+    who break-glass exists for, so that designation must still be allowed.
+    """
+    client, engine, ids = api
+    await _sign_in_admin(client)
+    async with engine.connect() as conn:
+        prosecutor = str(
+            (
+                await conn.execute(
+                    sa.select(app_user.c.id).where(app_user.c.display_name == "PP Arjun Nair")
+                )
+            ).scalar_one()
+        )
+        before = (
+            await conn.execute(sa.text("SELECT count(*) FROM case_assignment"))
+        ).scalar_one()
+
+    response = await client.post(
+        "/admin/assignments", json={"user_id": prosecutor, "case_id": ids["case"]}
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "designation_would_not_open"
+    async with engine.connect() as conn:
+        after = (await conn.execute(sa.text("SELECT count(*) FROM case_assignment"))).scalar_one()
+    assert after == before, "a refused designation still wrote a row"
+
+
+async def test_designating_an_officer_without_sealed_clearance_is_still_allowed(api):
+    """The seal is break-glass's obstacle, not a reason to refuse the designation."""
+    client, engine, ids = api
+    await _sign_in_admin(client)
+    async with engine.connect() as conn:
+        sealed = str(
+            (
+                await conn.execute(
+                    sa.select(case_record.c.id).where(case_record.c.access_class == "sealed").limit(1)
+                )
+            ).scalar_one()
+        )
+        same_place = (
+            await conn.execute(
+                sa.text(
+                    "SELECT 1 FROM app_user u JOIN post p ON p.id = u.post_id "
+                    "JOIN case_record c ON c.id = :c "
+                    "WHERE u.id = :u AND p.organization_id = c.organization_id "
+                    "AND p.jurisdiction_id = c.jurisdiction_id"
+                ),
+                {"c": sealed, "u": ids["officer"]},
+            )
+        ).first()
+    if same_place is None:
+        pytest.skip("the specimen officer is not in the sealed case's station")
+
+    response = await client.post(
+        "/admin/assignments", json={"user_id": ids["officer"], "case_id": sealed}
+    )
+    assert response.status_code == 200, response.text
