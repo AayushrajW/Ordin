@@ -452,7 +452,7 @@ export default async function CasePage({
                       // **The stored class, never a guess from the filename** (lib/docClass.ts).
                       // And the document's real title, unaltered: a fabricated record
                       // identifier is never cosmetic.
-                      const typeLabel = docClassLabel(d, lang);
+                      const typeLabel = docClassLabel(d, lang, true);
 
                       return (
                         <tr key={d.id}>
@@ -463,7 +463,7 @@ export default async function CasePage({
                               </span>
                               <span className="min-w-0">
                                 <span className="block truncate font-semibold text-ink-900 group-hover:text-brass-600">{d.title}</span>
-                                <span className="flex items-center gap-2 text-[0.6875rem] text-ink-500">
+                                <span className="flex items-center gap-2 whitespace-nowrap text-[0.6875rem] text-ink-500">
                                   {typeLabel}
                                   <span className="text-ink-300">·</span>
                                   <code className="font-mono text-ink-400">
@@ -474,8 +474,8 @@ export default async function CasePage({
                             </a>
                           </td>
                           <td className="whitespace-nowrap">
-                            <span className="num font-mono font-semibold text-ink-800">v{latestVersion?.version_no ?? 1}</span>
-                            <span className="ml-1.5 text-[0.6875rem] text-ink-400">
+                            <span className="num block font-mono font-semibold text-ink-800">v{latestVersion?.version_no ?? 1}</span>
+                            <span className="block text-[0.6875rem] text-ink-400">
                               {originals} {lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}
                               {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
                             </span>
@@ -500,15 +500,19 @@ export default async function CasePage({
                             {/* **No "Anchored" chip on any row** - it came back three times.
                                 This table makes no integrity call, so it carries no verdict:
                                 only a link to the page that computes one. */}
-                            <a
-                              href={`/cases/${caseId}/integrity?docId=${d.id}`}
-                              className="mr-3 text-[0.6875rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
-                            >
-                              {lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
-                            </a>
-                            <a href={`/documents/${d.id}`} className="btn-quiet px-3 py-1 text-xs">
-                              {lang === "hi" ? "कार्यक्षेत्र" : "Workbench"} <IconArrowRight className="h-3 w-3" />
-                            </a>
+                            <span className="inline-flex items-center gap-1">
+                              <a
+                                href={`/cases/${caseId}/integrity?docId=${d.id}`}
+                                className="rounded-md p-1.5 text-ink-400 transition hover:bg-paper-200 hover:text-ink-900"
+                                title={lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
+                                aria-label={lang === "hi" ? "अखंडता जाँचें" : `Check the integrity of ${d.title}`}
+                              >
+                                <IconChain className="h-4 w-4" />
+                              </a>
+                              <a href={`/documents/${d.id}`} className="btn-quiet px-3 py-1 text-xs">
+                                {lang === "hi" ? "खोलें" : "Open"} <IconArrowRight className="h-3 w-3" />
+                              </a>
+                            </span>
                           </td>
                         </tr>
                       );
