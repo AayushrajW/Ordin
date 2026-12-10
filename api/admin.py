@@ -40,6 +40,7 @@ from api.deps import require_admin
 from domain.enums import AuditAction
 from domain.subject import Subject
 from infra.audit_log import append_audit
+from infra.system_actor import SYSTEM_ACTOR_ID
 
 log = logging.getLogger("ordin.api.admin")
 router = APIRouter(tags=["administration"], prefix="/admin")
@@ -157,8 +158,12 @@ async def list_accounts(
                     "  FROM app_user u "
                     "  LEFT JOIN post p ON p.id = u.post_id "
                     "  LEFT JOIN organization o ON o.id = p.organization_id "
+                    # The pipeline's own account is an attribution, not a person: it
+                    # was listed as awaiting placement beside a Place button.
+                    " WHERE u.id <> :system "
                     " ORDER BY u.post_id IS NOT NULL, u.display_name"
-                )
+                ),
+                {"system": SYSTEM_ACTOR_ID},
             )
         ).mappings().all()
     now = datetime.now(timezone.utc)
@@ -512,10 +517,14 @@ async def place_account(
                 sa.text(
                     "UPDATE app_user SET post_id = :p, clearance_level = :c, "
                     "is_active = :a, failed_attempts = 0, locked_until = NULL "
-                    "WHERE id = :u RETURNING id"
+                    # **Never the pipeline account.** infra/system_actor.py rests on it
+                    # holding no post, so that it can never resolve as a subject;
+                    # placing it would make the actor every anchor names a principal.
+                    # Refused as if it did not exist, in the query itself.
+                    "WHERE id = :u AND id <> :system RETURNING id"
                 ),
                 {"p": body.post_id, "c": body.clearance_level, "a": body.is_active,
-                 "u": user_id},
+                 "u": user_id, "system": SYSTEM_ACTOR_ID},
             )
         ).scalar_one_or_none()
         if updated is None:
@@ -552,8 +561,11 @@ async def suspend_account(
     async with engine.begin() as conn:
         updated = (
             await conn.execute(
-                sa.text("UPDATE app_user SET is_active = false WHERE id = :u RETURNING id"),
-                {"u": user_id},
+                sa.text(
+                    "UPDATE app_user SET is_active = false "
+                    "WHERE id = :u AND id <> :system RETURNING id"
+                ),
+                {"u": user_id, "system": SYSTEM_ACTOR_ID},
             )
         ).scalar_one_or_none()
     if updated is None:
@@ -591,9 +603,9 @@ async def restore_account(
                 sa.text(
                     "UPDATE app_user "
                     "SET is_active = true, failed_attempts = 0, locked_until = NULL "
-                    "WHERE id = :u RETURNING id"
+                    "WHERE id = :u AND id <> :system RETURNING id"
                 ),
-                {"u": user_id},
+                {"u": user_id, "system": SYSTEM_ACTOR_ID},
             )
         ).scalar_one_or_none()
     if updated is None:

@@ -609,3 +609,47 @@ async def test_only_an_administrator_can_restore(api):
 
     refused = await client.post(f"/admin/users/{ids['officer']}/restore")
     assert refused.status_code in (403, 404), refused.text
+
+
+# --- the pipeline's own account ---------------------------------------------------
+
+
+async def test_the_pipeline_account_is_not_offered_and_cannot_be_placed(api):
+    """The machine that anchors and signs must never become a principal.
+
+    `infra/system_actor.py` rests on the pipeline account holding no post, so that it
+    "can never be a subject". It was listed under "awaiting placement" beside a Place
+    button, and placing it would have given the account every anchor is attributed to
+    an organization, a jurisdiction and a clearance. It is now absent from the list, and
+    every account action refuses it exactly as it refuses an account that does not
+    exist.
+    """
+    from infra.system_actor import SYSTEM_ACTOR_ID, ensure_system_actor
+
+    client, engine, _ = api
+    async with engine.begin() as conn:
+        await ensure_system_actor(conn)
+    await _sign_in_admin(client)
+
+    users = (await client.get("/admin/users")).json()
+    assert str(SYSTEM_ACTOR_ID) not in {u["user_id"] for u in users}
+
+    posts = (await client.get("/admin/posts")).json()
+    ordinary = next(p for p in posts if not p["is_administrative"])
+    placed = await client.post(
+        f"/admin/users/{SYSTEM_ACTOR_ID}/place",
+        json={"post_id": ordinary["post_id"], "clearance_level": 3, "is_active": True},
+    )
+    assert placed.status_code == 404
+    assert placed.json()["detail"] == "no_such_account"
+    for action in ("suspend", "restore"):
+        response = await client.post(f"/admin/users/{SYSTEM_ACTOR_ID}/{action}")
+        assert response.status_code == 404, action
+
+    async with engine.connect() as conn:
+        post_id = (
+            await conn.execute(
+                sa.select(app_user.c.post_id).where(app_user.c.id == SYSTEM_ACTOR_ID)
+            )
+        ).scalar_one()
+    assert post_id is None, "the pipeline account was given a post"
