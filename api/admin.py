@@ -812,6 +812,122 @@ async def revoke_grant(
     return {"revoked": True}
 
 
+# Thresholds for "needs attention". Operational judgement, not policy: none of these
+# changes what anyone may read, they only decide what the administrator is shown.
+DORMANT_AFTER_DAYS = 30
+GRANT_WARNING_DAYS = 7
+CLEARANCE_WARNING_DAYS = 14
+
+
+@router.get("/oversight")
+async def oversight(request: Request, subject: Subject = Depends(require_admin)):
+    """What an administrator should act on, computed rather than left to be noticed.
+
+    Every row here is something the administration screen already shows - names,
+    posts, case references, dates (AR-19). No document, field or text is read, and the
+    pipeline's own account is excluded throughout, as everywhere on this screen.
+    """
+    from infra.pipeline import MAX_STAGE_ATTEMPTS
+
+    params = {"system": SYSTEM_ACTOR_ID}
+    async with request.app.state.engine.connect() as conn:
+        async def rows(sql: str, extra: dict | None = None):
+            return (await conn.execute(sa.text(sql), {**params, **(extra or {})})).mappings().all()
+
+        # A case with no in-force designation cannot be worked by anybody: a grant
+        # reads redacted copies, and an administrator reads nothing.
+        unassigned = await rows(
+            "SELECT c.id, c.reference, c.state FROM case_record c "
+            "WHERE NOT EXISTS (SELECT 1 FROM case_assignment a WHERE a.case_id = c.id "
+            "                  AND (a.valid_to IS NULL OR a.valid_to > now())) "
+            "  AND c.state <> 'closed' ORDER BY c.created_at"
+        )
+        # Live access held by an account nobody has used recently - the account most
+        # worth asking about, because nobody would notice it being used.
+        dormant = await rows(
+            "SELECT u.id, u.display_name, u.last_login_at, "
+            "  (SELECT count(*) FROM case_assignment a WHERE a.user_id = u.id "
+            "     AND (a.valid_to IS NULL OR a.valid_to > now())) AS designations, "
+            "  (SELECT count(*) FROM access_grant g WHERE g.grantee_id = u.id "
+            "     AND g.revoked_at IS NULL AND g.expires_at > now()) AS grants "
+            "FROM app_user u WHERE u.id <> :system AND u.is_active "
+            "  AND (u.last_login_at IS NULL OR u.last_login_at < now() - make_interval(days => :days)) "
+            "ORDER BY u.last_login_at NULLS FIRST, u.display_name",
+            {"days": DORMANT_AFTER_DAYS},
+        )
+        dormant = [r for r in dormant if r["designations"] or r["grants"]]
+        expiring = await rows(
+            "SELECT g.id, u.id AS user_id, u.display_name, c.reference, g.expires_at "
+            "FROM access_grant g JOIN app_user u ON u.id = g.grantee_id "
+            "JOIN case_record c ON c.id = g.case_id "
+            "WHERE g.revoked_at IS NULL AND g.expires_at > now() "
+            "  AND g.expires_at < now() + make_interval(days => :days) ORDER BY g.expires_at",
+            {"days": GRANT_WARNING_DAYS},
+        )
+        suspended = await rows(
+            "SELECT u.id, u.display_name, count(a.id) AS cases FROM app_user u "
+            "JOIN case_assignment a ON a.user_id = u.id AND (a.valid_to IS NULL OR a.valid_to > now()) "
+            "WHERE u.id <> :system AND NOT u.is_active GROUP BY u.id, u.display_name "
+            "ORDER BY u.display_name"
+        )
+        # A lapsed clearance closes every case its holder works at once (the
+        # lapsed-clearance rule denies first), so warn while it can still be renewed.
+        lapsing = await rows(
+            "SELECT u.id, u.display_name, u.clearance_valid_to FROM app_user u "
+            "WHERE u.id <> :system AND u.is_active AND u.clearance_valid_to IS NOT NULL "
+            "  AND u.clearance_valid_to < now() + make_interval(days => :days) "
+            "ORDER BY u.clearance_valid_to",
+            {"days": CLEARANCE_WARNING_DAYS},
+        )
+        locked = await rows(
+            "SELECT id, display_name, locked_until FROM app_user "
+            "WHERE id <> :system AND locked_until > now() ORDER BY locked_until"
+        )
+        stalled = (await conn.execute(
+            sa.text(
+                "SELECT count(DISTINCT document_version_id) FROM processing_job "
+                "WHERE status <> 'succeeded' AND attempts >= :cap"
+            ),
+            {"cap": MAX_STAGE_ATTEMPTS},
+        )).scalar_one()
+        by_stage = await rows(
+            "SELECT j.name AS jurisdiction, c.state, count(*) AS n FROM case_record c "
+            "JOIN jurisdiction j ON j.id = c.jurisdiction_id "
+            "GROUP BY j.name, c.state ORDER BY j.name, c.state"
+        )
+        awaiting = (await conn.execute(
+            sa.text("SELECT count(*) FROM app_user WHERE post_id IS NULL AND id <> :system"),
+            params,
+        )).scalar_one()
+
+    def iso(value):
+        return value.isoformat() if value else None
+
+    return {
+        "unassigned_cases": [{"case_id": str(r["id"]), "reference": r["reference"], "state": r["state"]}
+                             for r in unassigned],
+        "dormant_with_access": [{"user_id": str(r["id"]), "display_name": r["display_name"],
+                                 "last_login_at": iso(r["last_login_at"]),
+                                 "live_designations": r["designations"], "live_grants": r["grants"]}
+                                for r in dormant],
+        "grants_expiring": [{"grant_id": str(r["id"]), "user_id": str(r["user_id"]),
+                             "display_name": r["display_name"], "reference": r["reference"],
+                             "expires_at": iso(r["expires_at"])} for r in expiring],
+        "suspended_with_designations": [{"user_id": str(r["id"]), "display_name": r["display_name"],
+                                         "case_count": r["cases"]} for r in suspended],
+        "clearance_lapsing": [{"user_id": str(r["id"]), "display_name": r["display_name"],
+                               "clearance_valid_to": iso(r["clearance_valid_to"])} for r in lapsing],
+        "locked_accounts": [{"user_id": str(r["id"]), "display_name": r["display_name"],
+                             "locked_until": iso(r["locked_until"])} for r in locked],
+        "stalled_documents": int(stalled),
+        "cases_by_stage": [{"jurisdiction": r["jurisdiction"], "state": r["state"], "count": r["n"]}
+                           for r in by_stage],
+        "awaiting_placement": int(awaiting),
+        "thresholds": {"dormant_days": DORMANT_AFTER_DAYS, "grant_days": GRANT_WARNING_DAYS,
+                       "clearance_days": CLEARANCE_WARNING_DAYS},
+    }
+
+
 @router.get("/access")
 async def current_access(
     request: Request, subject: Subject = Depends(require_admin)

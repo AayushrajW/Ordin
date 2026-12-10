@@ -18,8 +18,8 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
-import { IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
-import { Empty, Notice, Stat, relative } from "../components/ui";
+import { IconAlert, IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
+import { Empty, Notice, Stat, relative, stateLabel, STATES } from "../components/ui";
 import {
   currentSubject,
   get,
@@ -29,6 +29,7 @@ import {
   type AdminJurisdiction,
   type AdminAuditFeed,
   type CurrentAccess,
+  type Oversight,
 } from "../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,174 @@ const DONE: Record<string, string> = {
   create_case: "Case registered. Its creation is recorded on the audit chain.",
 };
 
+/** One row of "Needs attention": what is wrong, about whom, and the action that fixes it. */
+function AttentionRow({ tone, title, detail, action }: {
+  tone: "danger" | "caution" | "signal";
+  title: React.ReactNode;
+  detail?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  const dot = { danger: "bg-danger-500", caution: "bg-caution-500", signal: "bg-signal-500" }[tone];
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink-900">{title}</span>
+        {detail && <span className="block text-xs text-ink-500">{detail}</span>}
+      </span>
+      {action}
+    </li>
+  );
+}
+
+function PostButton({ action, fields, label, danger = false }: {
+  action: string; fields: Record<string, string>; label: string; danger?: boolean;
+}) {
+  return (
+    <form method="post" action="/actions/admin">
+      <input type="hidden" name="action" value={action} />
+      {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <button type="submit" className={`btn-quiet px-3 py-1 text-xs ${danger ? "text-danger-700 hover:bg-danger-50" : ""}`}>{label}</button>
+    </form>
+  );
+}
+
+/**
+ * **What needs the administrator, computed rather than left to be noticed.** The
+ * screen listed every account and every live access row and left the reader to spot
+ * the case nobody could work, the unused account still holding access, the grant
+ * about to lapse mid-prosecution. GET /admin/oversight answers those; each row carries
+ * the action that resolves it where one exists.
+ */
+function NeedsAttention({ o }: { o: Oversight }) {
+  const t = o.thresholds;
+  const items: React.ReactNode[] = [];
+  for (const c of o.unassigned_cases) {
+    items.push(
+      <AttentionRow key={`u-${c.case_id}`} tone="danger"
+        title={<>Nobody is designated on <span className="font-mono">{c.reference}</span></>}
+        detail={`${stateLabel(c.state)} · no officer can work this case until someone is designated`}
+        action={<a href="#designate" className="btn-quiet px-3 py-1 text-xs">Designate <IconArrowRight className="h-3 w-3" /></a>} />,
+    );
+  }
+  for (const u of o.suspended_with_designations) {
+    items.push(
+      <AttentionRow key={`s-${u.user_id}`} tone="caution"
+        title={<>{u.display_name} is suspended but still designated on {u.case_count} {u.case_count === 1 ? "case" : "cases"}</>}
+        detail="Their designations admit nothing while suspended; end them or restore the account"
+        action={<a href="#access" className="btn-quiet px-3 py-1 text-xs">Review <IconArrowRight className="h-3 w-3" /></a>} />,
+    );
+  }
+  for (const u of o.locked_accounts) {
+    items.push(
+      <AttentionRow key={`l-${u.user_id}`} tone="caution"
+        title={<>{u.display_name} is locked out after repeated failed sign-ins</>}
+        detail={`Unlocks by itself ${relative(u.locked_until)}`}
+        action={<PostButton action="restore" fields={{ user_id: u.user_id }} label="Unlock now" />} />,
+    );
+  }
+  for (const u of o.clearance_lapsing) {
+    items.push(
+      <AttentionRow key={`c-${u.user_id}`} tone="caution"
+        title={<>{u.display_name}&rsquo;s clearance lapses {relative(u.clearance_valid_to)}</>}
+        detail="A lapsed clearance closes every case its holder works, all at once" />,
+    );
+  }
+  for (const g of o.grants_expiring) {
+    items.push(
+      <AttentionRow key={`g-${g.grant_id}`} tone="signal"
+        title={<>{g.display_name}&rsquo;s grant on <span className="font-mono">{g.reference}</span> expires {relative(g.expires_at)}</>}
+        detail="Issue a new grant if the purpose still stands; grants are never extended in place" />,
+    );
+  }
+  for (const u of o.dormant_with_access) {
+    items.push(
+      <AttentionRow key={`d-${u.user_id}`} tone="signal"
+        title={<>{u.display_name} holds live access but {u.last_login_at ? `last signed in ${relative(u.last_login_at)}` : "has never signed in"}</>}
+        detail={`${u.live_designations} designation${u.live_designations === 1 ? "" : "s"} · ${u.live_grants} grant${u.live_grants === 1 ? "" : "s"} · unused access is access nobody would notice being misused`}
+        action={<PostButton action="suspend" fields={{ user_id: u.user_id }} label="Suspend" danger />} />,
+    );
+  }
+  if (o.awaiting_placement > 0) {
+    items.push(
+      <AttentionRow key="await" tone="signal"
+        title={`${o.awaiting_placement} ${o.awaiting_placement === 1 ? "account is" : "accounts are"} waiting to be placed`}
+        action={<a href="#awaiting" className="btn-quiet px-3 py-1 text-xs">Place <IconArrowRight className="h-3 w-3" /></a>} />,
+    );
+  }
+  if (o.stalled_documents > 0) {
+    items.push(
+      <AttentionRow key="stalled" tone="caution"
+        title={`${o.stalled_documents} ${o.stalled_documents === 1 ? "document has" : "documents have"} stopped processing`}
+        detail="An officer on the case can retry from the document page; an administrator cannot open it" />,
+    );
+  }
+
+  // Stage counts per station, as a small matrix.
+  const stations = [...new Set(o.cases_by_stage.map((r) => r.jurisdiction))];
+  const count = (j: string, st: string) => o.cases_by_stage.find((r) => r.jurisdiction === j && r.state === st)?.count ?? 0;
+
+  return (
+    <section id="attention" className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="panel">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title flex items-center gap-2">
+              <IconAlert className="h-4 w-4 text-caution-600" /> Needs attention
+              {items.length > 0 && <span className="chip-caution">{items.length}</span>}
+            </h2>
+            <p className="panel-sub">
+              Computed from accounts, access and case references only - never case content.
+              Dormant means no sign-in for {t.dormant_days} days.
+            </p>
+          </div>
+        </div>
+        {items.length === 0 ? (
+          <p className="flex items-center gap-2 px-5 py-6 text-sm text-verified-700">
+            <IconCheck className="h-4 w-4" /> Nothing needs attention. Every open case has an officer, and no access is lapsing or unused.
+          </p>
+        ) : (
+          <ul className="divide-y divide-paper-200">{items}</ul>
+        )}
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title">Cases by stage</h2>
+            <p className="panel-sub">Counts per station; references only.</p>
+          </div>
+        </div>
+        {stations.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-ink-500">No case is registered yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table-register">
+              <thead>
+                <tr>
+                  <th>Station</th>
+                  {STATES.map((st) => <th key={st.key} className="text-right">{st.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {stations.map((j) => (
+                  <tr key={j}>
+                    <td className="whitespace-nowrap text-xs font-medium text-ink-800">{j}</td>
+                    {STATES.map((st) => {
+                      const n = count(j, st.key);
+                      return <td key={st.key} className={`num text-right text-xs ${n ? "font-semibold text-ink-900" : "text-ink-300"}`}>{n}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -69,13 +238,14 @@ export default async function AdminPage({
   const subject = await currentSubject();
   if (!subject) redirect("/login");
 
-  const [accounts, posts, cases, access, jurisdictions, auditFeed] = await Promise.all([
+  const [accounts, posts, cases, access, jurisdictions, auditFeed, oversight] = await Promise.all([
     get<AdminAccount[]>("/admin/users"),
     get<AdminPost[]>("/admin/posts"),
     get<AdminCase[]>("/admin/cases"),
     get<CurrentAccess>("/admin/access"),
     get<AdminJurisdiction[]>("/admin/jurisdictions"),
     get<AdminAuditFeed>("/admin/audit-feed"),
+    get<Oversight>("/admin/oversight"),
   ]);
 
   if (accounts === null) {
@@ -145,8 +315,10 @@ export default async function AdminPage({
         />
       </div>
 
+      {oversight && <NeedsAttention o={oversight} />}
+
       {/* Case Docket Registration */}
-      <section className="mt-8">
+      <section id="register" className="scroll-mt-6 mt-8">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
             <IconCases className="h-5 w-5 text-brass-600" />
@@ -218,7 +390,7 @@ export default async function AdminPage({
       </section>
 
       {/* 1. The queue. */}
-      <section className="mt-10">
+      <section id="awaiting" className="scroll-mt-6 mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900">Awaiting placement</h2>
           <span className="text-xs text-ink-500">
@@ -290,7 +462,7 @@ export default async function AdminPage({
       </section>
 
       {/* 2. Everyone. */}
-      <section className="mt-10">
+      <section id="accounts" className="scroll-mt-6 mt-10">
         <h2 className="font-serif text-xl tracking-tight text-ink-900">Accounts</h2>
         <div className="surface mt-4 overflow-hidden">
           <table className="w-full text-left text-sm">
@@ -388,7 +560,7 @@ export default async function AdminPage({
       </section>
 
       {/* 3. Designations and grants. */}
-      <section className="mt-10 grid gap-6 lg:grid-cols-2">
+      <section id="designate" className="scroll-mt-6 mt-10 grid gap-6 lg:grid-cols-2">
         <div>
           <h2 className="font-serif text-xl tracking-tight text-ink-900">Designate on a case</h2>
           <p className="mt-1 text-xs leading-relaxed text-ink-500">
@@ -500,7 +672,7 @@ export default async function AdminPage({
       </section>
 
       {/* Who currently holds access — AR-14. */}
-      <section className="mt-10">
+      <section id="access" className="scroll-mt-6 mt-10">
         <h2 className="font-serif text-xl tracking-tight text-ink-900">Who holds access now</h2>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
           Both routes, live. The threat model recorded the absence of this answer as an
@@ -570,7 +742,7 @@ export default async function AdminPage({
       </section>
 
       {/* 4. Administrative audit trail */}
-      <section className="mt-10">
+      <section id="audit" className="scroll-mt-6 mt-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
             <IconPulse className="h-5 w-5 text-verified-600" />

@@ -157,6 +157,20 @@ export type Processing = {
   exhausted: boolean;
 };
 
+/** GET /admin/oversight - what an administrator should act on. No case content. */
+export type Oversight = {
+  unassigned_cases: { case_id: string; reference: string; state: string }[];
+  dormant_with_access: { user_id: string; display_name: string; last_login_at: string | null; live_designations: number; live_grants: number }[];
+  grants_expiring: { grant_id: string; user_id: string; display_name: string; reference: string; expires_at: string }[];
+  suspended_with_designations: { user_id: string; display_name: string; case_count: number }[];
+  clearance_lapsing: { user_id: string; display_name: string; clearance_valid_to: string }[];
+  locked_accounts: { user_id: string; display_name: string; locked_until: string }[];
+  stalled_documents: number;
+  cases_by_stage: { jurisdiction: string; state: string; count: number }[];
+  awaiting_placement: number;
+  thresholds: { dormant_days: number; grant_days: number; clearance_days: number };
+};
+
 export type CaseMoves = {
   current: string;
   policy: string;
