@@ -1,5 +1,6 @@
 /**
- * Writes that govern a record: break-glass on a seal, disposal of a version.
+ * Writes that govern a record: break-glass on a seal, disposal of a version, and moving
+ * a case to its next stage.
  *
  * Form posts, same shape as `/actions/field`. The API re-authorizes every request.
  */
@@ -9,6 +10,7 @@ import { isCrossSite, refuse } from "../../lib/guard";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STAGES = new Set(["under_investigation", "filed", "in_trial", "closed"]);
 const BASES = new Set([
   "retention_expiry",
   "court_order",
@@ -66,6 +68,17 @@ export async function POST(request: Request) {
     }
     path = `/versions/${versionId}/dispose`;
     body = JSON.stringify({ basis });
+  } else if (intent === "move") {
+    const caseId = form.get("case_id");
+    const state = form.get("state");
+    if (typeof caseId !== "string" || !UUID.test(caseId)) return back(target, "input");
+    if (typeof state !== "string" || !STAGES.has(state)) return back(target, "input");
+    // Closing is terminal: nothing moves a case out of "closed". The confirmation is
+    // re-checked here for the same reason disposal's is - a pause a form post can
+    // skip is not a pause.
+    if (state === "closed" && form.get("confirm") !== "closed") return back(target, "confirmclose");
+    path = `/cases/${caseId}/state`;
+    body = JSON.stringify({ state });
   } else {
     return back(target, "input");
   }
@@ -90,10 +103,14 @@ export async function POST(request: Request) {
   if (upstream.status === 409) {
     let detail = "";
     try {
-      detail = String(((await upstream.json()) as { detail?: unknown }).detail ?? "");
+      const raw = ((await upstream.json()) as { detail?: unknown }).detail;
+      // The completeness refusal is an object; only its enumerated reason is read.
+      detail =
+        raw && typeof raw === "object" ? String((raw as { reason?: unknown }).reason ?? "") : String(raw ?? "");
     } catch {
       detail = "";
     }
+    if (intent === "move") return back(target, detail === "incomplete" ? "incomplete" : "badmove");
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
@@ -116,6 +133,10 @@ export async function POST(request: Request) {
     const outcome =
       result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "undisclosed";
     return back(`${base}?version=${String(versionId)}&disposed=${outcome}`);
+  }
+  if (intent === "move") {
+    const base = target.split("?")[0];
+    return back(`${base}?moved=${encodeURIComponent(String(form.get("state")))}`);
   }
   return back(target);
 }

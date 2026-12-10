@@ -34,6 +34,7 @@ import {
   type CaseRecord,
   type CaseSummary,
   DOC_CLASSES,
+  type CaseMoves,
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
@@ -55,6 +56,9 @@ const UPLOAD_ERRORS: Record<string, string> = {
   notsealed: "This case is not sealed, so there is no seal to declare an exception to.",
   alreadydisposed: "That version was already disposed. Nothing was changed.",
   notanchored: "That version has no anchor yet, so it cannot be disposed.",
+  incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
+  badmove: "That move is not permitted from the case's current stage. Nothing changed.",
+  confirmclose: "Closing is permanent. Tick the confirmation to close the case. Nothing changed.",
 };
 
 function grouped(rows: Activity[]) {
@@ -81,10 +85,10 @@ export default async function CasePage({
   searchParams,
 }: {
   params: Promise<{ caseId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; moved?: string }>;
 }) {
   const { caseId } = await params;
-  const { error } = await searchParams;
+  const { error, moved } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -98,14 +102,17 @@ export default async function CasePage({
   // `completeness` is null for a grantee: the endpoint requires disclosure ORIGINAL, and
   // a redacted-derivative route reaches this page, so the panel does not render rather
   // than showing zeros.
-  const [summary, documents, completeness, activity] = record
+  const [summary, documents, completeness, activity, stageMoves] = record
     ? await Promise.all([
         get<CaseSummary>(`/cases/${caseId}/summary`),
         get<DocumentRecord[]>(`/cases/${caseId}/documents`).then((d) => d ?? []),
         get<Completeness>(`/cases/${caseId}/completeness`),
         get<Activity[]>(`/cases/${caseId}/activity`).then((a) => a ?? []),
+        // 404 (so null) for anyone but a designated reader of originals: a grant is
+        // read access, not custody, and may not move the case.
+        get<CaseMoves>(`/cases/${caseId}/transitions`),
       ])
-    : [null, [], null, []];
+    : [null, [], null, [], null];
 
   if (!record) {
     return (
@@ -382,6 +389,11 @@ export default async function CasePage({
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">
         <section className="min-w-0 space-y-4">
           {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
+          {moved && (
+            <Notice tone="verified" title={`Moved to ${stateLabel(moved)}`}>
+              The change is on the case's audit chain, attributed to you.
+            </Notice>
+          )}
 
           <nav className="jump-nav" aria-label="On this page">
             <a href="#documents">{lang === "hi" ? "दस्तावेज़ पंजिका" : "Documents"}</a>
@@ -557,6 +569,70 @@ export default async function CasePage({
         </section>
 
         <aside className="space-y-4">
+          {stageMoves && (
+            <section id="stage" className="panel scroll-mt-6" aria-labelledby="stage-heading">
+              <div className="panel-head">
+                <h2 id="stage-heading" className="panel-title">Case stage</h2>
+                <span className="chip-brass">{stateLabel(stageMoves.current)}</span>
+              </div>
+              <div className="space-y-3 px-5 py-4">
+                {stageMoves.moves.length === 0 ? (
+                  <p className="text-xs text-ink-500">This case is closed. No stage follows it, and it cannot be reopened.</p>
+                ) : (
+                  stageMoves.moves.map((m) =>
+                    m.state === "closed" ? (
+                      <details key={m.state} className="rounded-lg border border-paper-300 px-3 py-2.5">
+                        <summary className="cursor-pointer text-xs font-semibold text-ink-700">Close the case…</summary>
+                        <form method="post" action="/actions/govern" className="mt-2 space-y-2">
+                          <input type="hidden" name="intent" value="move" />
+                          <input type="hidden" name="case_id" value={caseId} />
+                          <input type="hidden" name="state" value="closed" />
+                          <input type="hidden" name="next" value={`/cases/${caseId}`} />
+                          <label className="flex items-start gap-2 text-[0.6875rem] leading-snug text-ink-600">
+                            <input type="checkbox" name="confirm" value="closed" required className="mt-0.5" />
+                            Closing is permanent: a closed case cannot be reopened or moved again. Its
+                            records and audit chain stay readable.
+                          </label>
+                          <button type="submit" className="btn-danger w-full text-xs">Close case</button>
+                        </form>
+                      </details>
+                    ) : m.may_proceed === false ? (
+                      <div key={m.state} className="rounded-lg border border-caution-200 bg-caution-50 px-3 py-2.5">
+                        <p className="flex items-center justify-between gap-2 text-xs font-semibold text-caution-800">
+                          Move to {stateLabel(m.state)}
+                          <span className="chip-caution">blocked</span>
+                        </p>
+                        <ul className="mt-1.5 space-y-0.5 text-[0.6875rem] text-caution-700">
+                          {m.missing.map((x) => (
+                            <li key={x.class}>
+                              {x.label}: {x.present} of {x.required} present
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <form key={m.state} method="post" action="/actions/govern">
+                        <input type="hidden" name="intent" value="move" />
+                        <input type="hidden" name="case_id" value={caseId} />
+                        <input type="hidden" name="state" value={m.state} />
+                        <input type="hidden" name="next" value={`/cases/${caseId}`} />
+                        <button type="submit" className="btn-primary w-full justify-between text-xs">
+                          Move to {stateLabel(m.state)} <IconArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    ),
+                  )
+                )}
+                {/* The checklist is a versioned policy file in this repository, not a
+                    statute; stage names are placeholders pending a source (ADR 0008). */}
+                <p className="text-[0.625rem] leading-snug text-ink-400">
+                  Each move is checked against <span className="mono">{stageMoves.policy}</span> and
+                  recorded on the audit chain. Stage names are generic placeholders, not statutory ones.
+                </p>
+              </div>
+            </section>
+          )}
+
           {completeness && (
             <div id="completeness" className="surface overflow-hidden scroll-mt-6 rounded-xl border border-paper-300">
               <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">

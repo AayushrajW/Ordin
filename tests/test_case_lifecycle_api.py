@@ -313,3 +313,64 @@ async def test_a_grantee_cannot_move_a_case_through_its_lifecycle(api):
             )
         ).scalar_one()
     assert still == CaseState.REGISTERED.value, f"the case moved anyway: {still}"
+
+
+# --- what the next move would be --------------------------------------------------
+
+
+async def test_the_next_moves_are_listed_with_what_blocks_them(api):
+    """The state change existed with no screen that could make it.
+
+    An officer could not move a case past "registered" from the interface, so the
+    completeness gate - the reason a document is evidence of a transition at all - was
+    never met by anybody using the product. The screen needs to know, before anyone
+    clicks, which moves exist and which the checklist would refuse.
+    """
+    client, engine, ids = api
+    await sign_in(client, ids["officer"])
+    case_id = (await client.post("/cases", json={"reference": _reference()})).json()["case_id"]
+
+    first = await client.get(f"/cases/{case_id}/transitions")
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert body["current"] == CaseState.REGISTERED.value
+    assert {m["state"] for m in body["moves"]} == {
+        CaseState.UNDER_INVESTIGATION.value, CaseState.CLOSED.value,
+    }
+
+    await client.post(f"/cases/{case_id}/state", json={"state": CaseState.UNDER_INVESTIGATION.value})
+    moves = {m["state"]: m for m in (await client.get(f"/cases/{case_id}/transitions")).json()["moves"]}
+    filed = moves[CaseState.FILED.value]
+    assert filed["may_proceed"] is False, "an empty case may not be filed"
+    assert filed["missing"] and all(
+        {"class", "label", "required", "present"} <= set(m) for m in filed["missing"]
+    )
+    # And the listing agrees with the move itself.
+    refused = await client.post(f"/cases/{case_id}/state", json={"state": CaseState.FILED.value})
+    assert refused.status_code == 409
+
+
+async def test_a_terminal_case_lists_no_moves(api):
+    client, _, ids = api
+    await sign_in(client, ids["officer"])
+    case_id = (await client.post("/cases", json={"reference": _reference()})).json()["case_id"]
+    await client.post(f"/cases/{case_id}/state", json={"state": CaseState.CLOSED.value})
+    assert (await client.get(f"/cases/{case_id}/transitions")).json()["moves"] == []
+
+
+async def test_a_grantee_is_shown_no_moves_and_cannot_tell_the_case_exists(api):
+    client, engine, ids = api
+    await sign_in(client, ids["officer"])
+    case_id = (await client.post("/cases", json={"reference": _reference()})).json()["case_id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            sa.text(
+                "INSERT INTO access_grant (id, grantee_id, case_id, purpose, expires_at, granted_by) "
+                "VALUES (gen_random_uuid(), :g, :c, 'review', now() + interval '30 days', :by)"
+            ),
+            {"g": ids["grantee"], "c": case_id, "by": ids["officer"]},
+        )
+    await client.delete("/session")
+    await sign_in(client, ids["grantee"])
+    assert (await client.get(f"/cases/{case_id}/transitions")).status_code == 404
+    assert (await client.get(f"/cases/{uuid.uuid4()}/transitions")).status_code == 404

@@ -545,6 +545,73 @@ async def change_case_state(
     return {"case_id": case_id, "from": current, "to": target.value}
 
 
+class MoveOut(BaseModel):
+    state: str
+    # None when the policy has no checklist for that state: nothing to satisfy.
+    may_proceed: bool | None
+    missing: list[dict]
+
+
+class MovesOut(BaseModel):
+    current: str
+    policy: str
+    moves: list[MoveOut]
+
+
+@router.get("/cases/{case_id}/transitions")
+async def list_case_moves(
+    case_id: str,
+    request: Request,
+    subject: Subject = Depends(require_subject),
+    policy: Policy = Depends(get_policy),
+) -> MovesOut:
+    """Every move this case may make next, and what the checklist says about each.
+
+    **The state change had no screen.** `POST /cases/{id}/state` was built, gated and
+    tested, and nothing in the interface called it, so no case could leave
+    "registered" and the completeness gate was never met by anyone using the product.
+    This answers the question the screen asks first, with the same two components the
+    move itself uses - `ALLOWED_TRANSITIONS` and `assess` - so the two cannot disagree.
+
+    Same gate as the move: only a designated reader of originals, and 404 for everyone
+    else, indistinguishable from a case that does not exist (INS-04). Writes nothing.
+    """
+    from api.documents import _case_disclosure
+    from domain.case import ALLOWED_TRANSITIONS
+
+    engine = request.app.state.engine
+    at = datetime.now(timezone.utc)
+    async with engine.connect() as conn:
+        disclosure = await _case_disclosure(conn, policy, subject, case_id, at)
+        if disclosure is not Disclosure.ORIGINAL:
+            raise HTTPException(status_code=404, detail="not_found")
+        current = (
+            await conn.execute(
+                sa.text("SELECT state FROM case_record WHERE id = :c"), {"c": case_id}
+            )
+        ).scalar_one_or_none()
+        if current is None:
+            raise HTTPException(status_code=404, detail="not_found")
+        counts = await _class_counts(conn, case_id)
+
+    # Listed in lifecycle order, closing last, so the screen need not sort.
+    order = list(CaseState)
+    moves = []
+    for target in sorted(ALLOWED_TRANSITIONS.get(CaseState(current), frozenset()),
+                         key=lambda s: (s is CaseState.CLOSED, order.index(s))):
+        report = assess(request.app.state.completeness, target_state=target.value, counts=counts)
+        moves.append(MoveOut(
+            state=target.value,
+            may_proceed=report.may_proceed,
+            missing=[
+                {"class": s.doc_class, "label": s.label,
+                 "required": s.required, "present": s.present}
+                for s in report.blocking
+            ],
+        ))
+    return MovesOut(current=current, policy=request.app.state.completeness.policy_id, moves=moves)
+
+
 async def _class_counts(conn, case_id: str) -> dict[str, int]:
     """How many documents of each class this case holds.
 

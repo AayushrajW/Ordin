@@ -149,6 +149,18 @@ export const DOC_CLASSES = [
 
 export type DemoSubject = { user_id: string; display_name: string; title: string };
 
+/** GET /cases/{id}/transitions - the moves this case may make, as the move route
+ *  itself would judge them. Only a designated reader of originals receives it. */
+export type CaseMoves = {
+  current: string;
+  policy: string;
+  moves: {
+    state: string;
+    may_proceed: boolean | null;
+    missing: { class: string; label: string; required: number; present: number }[];
+  }[];
+};
+
 export type CaseRecord = {
   id: string;
   reference: string;
