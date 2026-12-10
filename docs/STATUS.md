@@ -65,6 +65,29 @@ Test accounts now in the database (credentials in gitignored
 `VRN-N/2026/W48764` and `VRN-N/2026/0002`) and a walkthrough prosecutor (placed; their
 grant was issued, used and revoked; a redacted derivative of the FIR exists).
 
+**Later the same day** (builder: "do everything; something new and better for the
+administrator"):
+
+- **Security fix, ADR 0034.** An administrator could read a case by creating one:
+  `POST /cases` designates its creator. `case_read` v3 denies administrative posts first.
+- **Needs attention** (`GET /admin/oversight`): unassigned open cases, dormant accounts
+  holding access, grants and clearances about to lapse, suspended-but-designated,
+  locked accounts, stalled documents, cases by stage per station - with actions.
+- **Restore drill** (`python tasks.py restore-drill`): replays the newest backup into a
+  throwaway container and checks records, the audit chain and every version's bytes.
+  AR-18 closed.
+- Officers register their own cases (New case on the dashboard); "Review fields" opens
+  the first document with fields waiting; documents show "N to review".
+- Case stages can be moved from the case page; processing that stopped can be retried;
+  field review shows compact rows and a real "Correct the value".
+- The administrator password in `.env` was replaced with a 24-character random one.
+- Architecture diagrams: `docs/ARCHITECTURE.md`; fresh-machine guide: `SETUP.md`.
+
+Verified: 740 tests, Sentinel 28/28, restore drill RESTORABLE.
+
+**Still needs the builder:** the real names of the case stages (currently generic
+placeholders - CLAUDE.md forbids guessing statutory stages; give a source).
+
 **The application database was cleared on 2026-12-10** at the builder's direction
 ("do whatever you feel is right"). Backup first: `var/backups/2026-12-09T20-36-18/`
 (`database.sql`, `blobs.tar.gz`; restore with `scripts/restore.sh`). It now holds the
