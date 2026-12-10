@@ -146,6 +146,29 @@ export default function DashboardView({
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            {/* An officer opens a case in their own station and is designated on it.
+                The station is never chosen here: the API takes it from their post. */}
+            <details className="relative">
+              <summary className="btn-primary cursor-pointer list-none px-3 py-1.5 text-xs">
+                + {t("New case", "नया मुक़दमा")}
+              </summary>
+              <form method="post" action="/actions/govern" className="panel absolute right-0 z-20 mt-2 w-80 space-y-3 p-4 shadow-lift">
+                <input type="hidden" name="intent" value="create-case" />
+                <input type="hidden" name="next" value="/" />
+                <label className="block text-xs font-semibold text-ink-700">
+                  {t("Case reference", "मुक़दमा संदर्भ")}
+                  <input name="reference" required minLength={3} maxLength={64} placeholder="VRN-N/2026/0005" className="field mt-1 font-mono text-sm" />
+                </label>
+                <label className="flex items-start gap-2 text-[0.6875rem] leading-snug text-ink-600">
+                  <input type="checkbox" name="sealed" className="mt-0.5" />
+                  {t("Sealed - only open to those with sealed-records clearance", "मुहरबंद")}
+                </label>
+                <p className="text-[0.6875rem] leading-snug text-ink-500">
+                  {t("Registered in your own station, with you designated on it.", "आपके थाने में, आप नामित।")}
+                </p>
+                <button type="submit" className="btn-primary w-full text-xs">{t("Register case", "पंजीबद्ध करें")}</button>
+              </form>
+            </details>
             <div className="segmented" role="group" aria-label={t("Filter cases by stage", "चरण अनुसार")}>
               {tabs.map((tab) => (
                 <button
@@ -270,8 +293,11 @@ export default function DashboardView({
                                 <IconDoc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                                 <span className="truncate font-medium text-ink-800">{d.title}</span>
                               </span>
-                              <span className="num shrink-0 font-mono text-[0.6875rem] text-ink-400">
-                                v{d.versions.at(-1)?.version_no ?? 1}
+                              <span className="flex shrink-0 items-center gap-2">
+                                {(d.drafts_awaiting ?? 0) > 0 && (
+                                  <span className="chip-caution py-0 text-[0.625rem]">{d.drafts_awaiting} {t("to review", "शेष")}</span>
+                                )}
+                                <span className="num font-mono text-[0.6875rem] text-ink-400">v{d.versions.at(-1)?.version_no ?? 1}</span>
                               </span>
                             </a>
                           </li>

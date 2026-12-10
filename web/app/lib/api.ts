@@ -204,6 +204,8 @@ export type DocumentRecord = {
   case_id?: string | null;
   disclosure: "original" | "redacted" | "none";
   versions: Version[];
+  /** Fields awaiting a person; null for a reader of derivatives only. */
+  drafts_awaiting?: number | null;
 };
 
 export type ExtractedField = {

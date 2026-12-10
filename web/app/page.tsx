@@ -17,7 +17,7 @@ import { redirect } from "next/navigation";
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
 import { IconArrowRight, IconChain, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
-import { Empty, Stat, TechnicalDetails, Bi } from "./components/ui";
+import { Empty, Notice, Stat, TechnicalDetails, Bi } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
 import {
   authStatus,
@@ -66,7 +66,18 @@ const PROMISES = [
   },
 ];
 
-export default async function Home() {
+const HOME_ERRORS: Record<string, string> = {
+  badreference: "A case reference needs 3 to 64 characters. Nothing was registered.",
+  referenceused: "That reference is already in use. Nothing was registered.",
+  unreadablecase: "You could not open a case registered like that - a sealed case needs sealed-records clearance. Nothing was registered.",
+  refused: "That was refused. Nothing was registered.",
+  input: "That request looked wrong. Nothing was registered.",
+  session: "Your session has ended. Sign in again.",
+  unreachable: "The API did not respond.",
+};
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
@@ -238,6 +249,8 @@ export default async function Home() {
           </a>
         </div>
 
+        {error && <Notice tone="danger" title={HOME_ERRORS[error] ?? HOME_ERRORS.refused} />}
+
         {drafts > 0 && originalReader && draftCase && (
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-3.5">
             <p className="flex items-center gap-3 text-sm text-caution-800">
@@ -255,7 +268,14 @@ export default async function Home() {
                   : "Machine-read values stay drafts until a named person confirms them."}
               </span>
             </p>
-            <a href={`/cases/${draftCase.id}`} className="btn-quiet px-3 py-1.5 text-xs">
+            {/* Straight to the first document with fields waiting, not to its case. */}
+            <a
+              href={(() => {
+                const doc = documentsList.flat().find((d) => (d.drafts_awaiting ?? 0) > 0);
+                return doc ? `/documents/${doc.id}` : `/cases/${draftCase.id}`;
+              })()}
+              className="btn-quiet px-3 py-1.5 text-xs"
+            >
               {isHi ? "समीक्षा करें" : "Review fields"} <IconArrowRight className="h-3 w-3" />
             </a>
           </section>

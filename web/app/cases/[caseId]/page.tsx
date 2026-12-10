@@ -85,10 +85,10 @@ export default async function CasePage({
   searchParams,
 }: {
   params: Promise<{ caseId: string }>;
-  searchParams: Promise<{ error?: string; moved?: string }>;
+  searchParams: Promise<{ error?: string; moved?: string; created?: string }>;
 }) {
   const { caseId } = await params;
-  const { error, moved } = await searchParams;
+  const { error, moved, created } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -327,6 +327,11 @@ export default async function CasePage({
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">
         <section className="min-w-0 space-y-4">
           {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
+          {created && (
+            <Notice tone="verified" title="Case registered, with you designated on it">
+              Add its first document below. Its registration is on the case's audit chain.
+            </Notice>
+          )}
           {moved && (
             <Notice tone="verified" title={`Moved to ${stateLabel(moved)}`}>
               The change is on the case's audit chain, attributed to you.
@@ -426,6 +431,9 @@ export default async function CasePage({
                                 <span className="chip-draft">{lang === "hi" ? "प्रतिस्थापित" : "Superseded"}</span>
                               ) : (
                                 <span className="chip-draft">{lang === "hi" ? "सक्रिय" : "Active"}</span>
+                              )}
+                              {(d.drafts_awaiting ?? 0) > 0 && (
+                                <span className="chip-caution">{d.drafts_awaiting} to review</span>
                               )}
                               {(derivatives > 0 || isDerivativeOnly) && (
                                 <span className="chip-signal">

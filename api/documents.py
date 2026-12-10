@@ -78,6 +78,9 @@ class DocumentOut(BaseModel):
     disclosure: str
     case_id: str | None = None
     versions: list["VersionOut"] = []
+    # Machine fields still waiting for a person, for readers of the originals only -
+    # None otherwise, never zero, so "you may not know" is not read as "nothing waits".
+    drafts_awaiting: int | None = None
 
 
 class VersionOut(BaseModel):
@@ -283,6 +286,28 @@ async def list_documents(
             )
         ).mappings().all()
 
+        # Same predicate as the case summary's count, grouped per document, so the two
+        # can never disagree. Only an original reader learns it.
+        waiting: dict[str, int] = {}
+        if disclosure is Disclosure.ORIGINAL:
+            waiting = {
+                str(r[0]): r[1]
+                for r in (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT dv.document_id, count(*) FROM extracted_field f "
+                            "JOIN document_version dv ON dv.id = f.version_id "
+                            "WHERE f.case_id = :c AND f.status = 'draft' "
+                            "  AND NOT EXISTS (SELECT 1 FROM extracted_field h "
+                            "    WHERE h.version_id = f.version_id "
+                            "      AND h.field_key = f.field_key AND h.source = 'human') "
+                            "GROUP BY dv.document_id"
+                        ),
+                        {"c": case_id},
+                    )
+                ).all()
+            }
+
         out: list[DocumentOut] = []
         for d in documents:
             version_ids = await readable_version_ids(
@@ -300,6 +325,9 @@ async def list_documents(
                     disclosure=disclosure.value,
                     case_id=case_id,
                     versions=await _versions(conn, version_ids),
+                    drafts_awaiting=(
+                        waiting.get(str(d["id"]), 0) if disclosure is Disclosure.ORIGINAL else None
+                    ),
                 )
             )
     return out

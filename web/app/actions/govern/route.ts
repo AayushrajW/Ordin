@@ -68,6 +68,15 @@ export async function POST(request: Request) {
     }
     path = `/versions/${versionId}/dispose`;
     body = JSON.stringify({ basis });
+  } else if (intent === "create-case") {
+    // The organization and station are not sent: the API takes them from the post the
+    // officer holds, so nobody can file a case into another station.
+    const reference = form.get("reference");
+    if (typeof reference !== "string" || reference.trim().length < 3 || reference.trim().length > 64) {
+      return back(target, "badreference");
+    }
+    path = "/cases";
+    body = JSON.stringify({ reference: reference.trim(), sealed: form.get("sealed") === "on" });
   } else if (intent === "reprocess") {
     const versionId = form.get("version_id");
     if (typeof versionId !== "string" || !UUID.test(versionId)) return back(target, "input");
@@ -115,6 +124,9 @@ export async function POST(request: Request) {
       detail = "";
     }
     if (intent === "move") return back(target, detail === "incomplete" ? "incomplete" : "badmove");
+    if (intent === "create-case") {
+      return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : "refused");
+    }
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
@@ -138,6 +150,10 @@ export async function POST(request: Request) {
     const outcome =
       result.bytes_destroyed === true ? "destroyed" : result.bytes_destroyed === false ? "retained" : "undisclosed";
     return back(`${base}?version=${String(versionId)}&disposed=${outcome}`);
+  }
+  if (intent === "create-case") {
+    const created = (await upstream.json().catch(() => ({}))) as { case_id?: string };
+    return created.case_id && UUID.test(created.case_id) ? back(`/cases/${created.case_id}?created=1`) : back(target);
   }
   if (intent === "reprocess") {
     const base = target.split("?")[0];

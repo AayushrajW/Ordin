@@ -975,3 +975,16 @@ async def test_a_grantee_can_neither_see_nor_rearm_processing(api):
     await sign_in(client, ids["grantee"])
     assert (await client.get(f"/versions/{ids['version']}/processing")).status_code == 404
     assert (await client.post(f"/versions/{ids['version']}/reprocess")).status_code == 404
+
+
+async def test_each_document_says_how_many_fields_await_review(api):
+    """So the screen can send someone to the document that needs them, not the case."""
+    client, ids, engine = api
+    await sign_in(client, ids["officer"])
+    docs = (await client.get(f"/cases/{ids['case']}/documents")).json()
+    mine = next(d for d in docs if d["id"] == ids["document"])
+    fields = (await client.get(f"/versions/{ids['version']}/fields")).json()
+    waiting = sum(1 for f in fields if f["status"] == "draft" and not f["superseded"] and f["source"] != "human")
+    assert mine["drafts_awaiting"] == waiting
+    summary = (await client.get(f"/cases/{ids['case']}/summary")).json()
+    assert sum(d["drafts_awaiting"] or 0 for d in docs) == summary["drafts_awaiting"]
