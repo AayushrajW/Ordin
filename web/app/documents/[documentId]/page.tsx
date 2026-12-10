@@ -765,11 +765,18 @@ export default async function DocumentPage({
                     </form>
                   </div>
                 )}
-                {fields.length === 0 && !ocr?.requires_manual_entry && !processing?.exhausted && (
-                  <Empty title={ocr ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
-                    {ocr ? "No labelled value was found on this page." : "The worker has not processed this version yet. Reload in a few seconds."}
-                  </Empty>
-                )}
+                {fields.length === 0 && !ocr?.requires_manual_entry && !processing?.exhausted && (() => {
+                  // "Read, nothing found" only once extraction has actually run; a
+                  // queued version said it before the worker had touched it.
+                  const extracted = processing
+                    ? processing.stages.some((st) => st.stage === "extract" && st.status === "succeeded")
+                    : Boolean(ocr);
+                  return (
+                    <Empty title={extracted ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
+                      {extracted ? "No labelled value was found on this page." : "The worker has not finished reading this version. Reload in a few seconds."}
+                    </Empty>
+                  );
+                })()}
                 <ul className="space-y-2.5">
                   {fields.map((f) => (
                     <FieldCard key={f.id} f={f} selected={selected?.id === f.id}

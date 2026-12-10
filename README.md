@@ -10,6 +10,9 @@ meaning as evidence that a statutory transition in a case legitimately occurred.
 
 ## Running it
 
+**New machine? Follow [SETUP.md](SETUP.md)** — prerequisites, clone, setup, first sign-in
+and first case, step by step.
+
 Needs [Docker](https://docs.docker.com/get-docker/) and Python 3.11.
 
 ```bash

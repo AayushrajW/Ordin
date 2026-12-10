@@ -19,7 +19,10 @@ PROJECT="${COMPOSE_PROJECT_NAME:-ordin-build}"
 DB_CONTAINER="${ORDIN_DB_CONTAINER:-${PROJECT}-postgres}"
 DB_USER="${POSTGRES_OWNER_USER:-ordin_owner}"
 DB_NAME="${POSTGRES_DB:-ordin}"
-BLOB_VOLUME="${ORDIN_BLOB_VOLUME:-ordin_blobs}"
+# Back into the volume the backup came from, as its MANIFEST records, unless told
+# otherwise: the two stacks use different volume names (see backup.sh).
+RECORDED="$( [ -f "${SRC}/MANIFEST" ] && sed -n 's/^blob_volume=//p' "${SRC}/MANIFEST" )"
+BLOB_VOLUME="${ORDIN_BLOB_VOLUME:-${RECORDED:-ordin_build_blobs}}"
 
 [ -f "${SRC}/database.sql" ] || { echo "  no database.sql in ${SRC}"; exit 1; }
 

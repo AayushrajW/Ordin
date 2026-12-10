@@ -49,6 +49,10 @@ work on a machine where nothing is set up yet — that is the situation it is fo
 
 ## The sequence
 
+**For the working system, follow [SETUP.md](../SETUP.md)**: `setup`, then `start`. The
+sequence below is the *development and specimen-demo* path: `up` runs the api, worker
+and web natively, and **`demo` wipes the database** and loads the specimen case file.
+
 ```bash
 git clone <your remote> ordin && cd ordin
 python tasks.py setup      # venv, dependencies, .env with a fresh key, fixtures

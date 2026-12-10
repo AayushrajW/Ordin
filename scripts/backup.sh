@@ -20,7 +20,18 @@ PROJECT="${COMPOSE_PROJECT_NAME:-ordin-build}"
 DB_CONTAINER="${ORDIN_DB_CONTAINER:-${PROJECT}-postgres}"
 DB_USER="${POSTGRES_OWNER_USER:-ordin_owner}"
 DB_NAME="${POSTGRES_DB:-ordin}"
-BLOB_VOLUME="${ORDIN_BLOB_VOLUME:-ordin_blobs}"
+# **Whichever stack is running.** The default was the production overlay's volume,
+# `ordin_blobs`; the standard stack (`tasks.py start`) uses `ordin_build_blobs`, so a
+# backup taken with defaults found no volume, said so in one line, and archived the
+# database without a single document. A backup that drops the evidence is worse than
+# none, because it looks like one.
+if [ -n "${ORDIN_BLOB_VOLUME:-}" ]; then
+    BLOB_VOLUME="$ORDIN_BLOB_VOLUME"
+elif docker volume inspect ordin_blobs >/dev/null 2>&1; then
+    BLOB_VOLUME=ordin_blobs
+else
+    BLOB_VOLUME=ordin_build_blobs
+fi
 
 STAMP="$(date -u +%Y-%m-%dT%H-%M-%S)"
 OUT="${DEST}/${STAMP}"
