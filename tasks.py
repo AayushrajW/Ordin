@@ -956,6 +956,36 @@ def cmd_start() -> int:
     return 1
 
 
+def cmd_restore_drill() -> int:
+    """Replay a backup into a throwaway database and check it. Touches nothing live.
+
+    `python tasks.py restore-drill` uses the newest folder under var/backups;
+    `python tasks.py restore-drill <folder>` names one. AR-18: a backup nobody has
+    restored is a belief. This restores it somewhere disposable and checks the records,
+    the audit chain from genesis, and that every live version's bytes are archived.
+    """
+    from infra.restore_drill import latest_backup, run_drill
+
+    target = Path(sys.argv[2]) if len(sys.argv) > 2 else latest_backup(ROOT / "var" / "backups")
+    if target is None:
+        print("  no backup found under var/backups - take one with scripts/backup.sh first")
+        return 1
+    print(f"  restore drill: {target}")
+    print("  replaying into a throwaway postgres container (the live stack is not touched)")
+    report = run_drill(Path(target))
+    for table, n in report.counts.items():
+        print(f"    {table:<18} {n}")
+    print(f"    audit chain        {report.audit_rows} rows, {report.audit_status}")
+    print(f"    document bytes     {report.versions_checked - len(report.missing_blobs)}"
+          f" of {report.versions_checked} live versions present in blobs.tar.gz")
+    for problem in report.problems:
+        print(f"  ! {problem}")
+    for version_id in report.missing_blobs:
+        print(f"  ! no bytes in the archive for version {version_id}")
+    print("\n  RESTORABLE" if report.ok else "\n  NOT RESTORABLE - see above")
+    return 0 if report.ok else 1
+
+
 def cmd_fresh() -> int:
     print("  destroying the database volume")
     run(["docker", "compose", "down", "-v"], check=False)
@@ -1088,6 +1118,7 @@ COMMANDS = {
     "demo": cmd_demo,
     "setup": cmd_setup,
     "verify-compose": cmd_verify_compose,
+    "restore-drill": cmd_restore_drill,
 }
 
 def _running_in_venv() -> bool:

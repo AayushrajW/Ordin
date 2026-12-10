@@ -131,7 +131,8 @@ Neither touches the system's records.
 | Start again | `python tasks.py start` |
 | Update to the latest code | `git pull`, then `python tasks.py start` |
 | Back up | `sh scripts/backup.sh "/absolute/path/to/backups"` (database, then documents) |
-| Restore | `sh scripts/restore.sh <backup folder>` |
+| Prove a backup restores (touches nothing live) | `python tasks.py restore-drill` |
+| Restore for real (overwrites the database) | `sh scripts/restore.sh <backup folder>` |
 
 **Back up `.env` separately and keep it secret.** Without its `ORDIN_MASTER_KEY`, the
 stored documents cannot be decrypted. There is no recovery from a lost key.
