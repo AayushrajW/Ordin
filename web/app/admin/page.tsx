@@ -516,10 +516,21 @@ export default async function AdminPage({
               <p className="mt-2 text-sm text-ink-500">None in force.</p>
             ) : (
               <ul className="mt-3 space-y-2">
-                {access!.designations.map((d, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="font-semibold text-ink-900">{d.display_name}</span>
-                    <span className="font-mono text-xs text-ink-500">{d.reference}</span>
+                {access!.designations.map((d) => (
+                  <li key={`${d.case_id}-${d.user_id}`} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-ink-900">{d.display_name}</span>
+                      <span className="font-mono text-xs text-ink-500">{d.reference}</span>
+                    </span>
+                    {/* **There was no way to end a designation from this screen**: the
+                        action existed and nothing rendered it. Ending keeps the row with
+                        its validity window closed; it is not a deletion. */}
+                    <form method="post" action="/actions/admin">
+                      <input type="hidden" name="action" value="unassign" />
+                      <input type="hidden" name="user_id" value={d.user_id} />
+                      <input type="hidden" name="case_id" value={d.case_id} />
+                      <button type="submit" className="btn-quiet text-xs">End</button>
+                    </form>
                   </li>
                 ))}
               </ul>

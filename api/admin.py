@@ -827,7 +827,8 @@ async def current_access(
         assignments = (
             await conn.execute(
                 sa.text(
-                    "SELECT c.reference, u.id AS user_id, u.display_name, a.valid_from, a.valid_to "
+                    "SELECT c.id AS case_id, c.reference, u.id AS user_id, u.display_name, "
+                    "       a.valid_from, a.valid_to "
                     "  FROM case_assignment a "
                     "  JOIN case_record c ON c.id = a.case_id "
                     "  JOIN app_user u ON u.id = a.user_id "
@@ -854,7 +855,10 @@ async def current_access(
             # per account, and joining them on a DISPLAY NAME merges two officers who
             # share one - which reports each of them holding the other's access, on the
             # one screen whose job is to answer "who currently has access, and why".
-            {"reference": r["reference"], "user_id": str(r["user_id"]),
+            # `case_id` so the screen can end a designation: it could create one and
+            # had no control that ended one.
+            {"case_id": str(r["case_id"]), "reference": r["reference"],
+             "user_id": str(r["user_id"]),
              "display_name": r["display_name"],
              "since": r["valid_from"].isoformat() if r["valid_from"] else None}
             for r in assignments

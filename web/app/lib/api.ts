@@ -90,7 +90,7 @@ export type AdminAuditFeed = {
 };
 
 export type CurrentAccess = {
-  designations: { reference: string; user_id: string; display_name: string; since: string | null }[];
+  designations: { case_id: string; reference: string; user_id: string; display_name: string; since: string | null }[];
   grants: {
     user_id: string;
     grant_id: string;

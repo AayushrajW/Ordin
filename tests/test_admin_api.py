@@ -463,6 +463,8 @@ async def test_current_access_answers_who_can_see_what(api):
     body = response.json()
     assert "designations" in body and "grants" in body
     assert any(d["reference"] for d in body["designations"]), body
+    # The screen ends a designation by (user, case); without the id it could not.
+    assert all(d["case_id"] for d in body["designations"]), body
 
 
 # --- undoing things ---------------------------------------------------------------
