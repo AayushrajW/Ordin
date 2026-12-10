@@ -47,6 +47,24 @@ Done without supervision; every item is committed with its reason in the message
 - **`GET /sentinel/claims`** lists every claim without running anything, so the Sentinel
   page still shows them on a system holding real records, where the live run refuses.
 
+**Administrator pass, 2026-12-10** (signed in as the administrator and as a grantee,
+and used every control on the Administration screen):
+
+- The pipeline's system account was offered for placement; placing it would have made
+  the actor every anchor names a principal. Now excluded and refused in the query.
+- A designation the read policy would not honour (a prosecutor on a police case) was
+  accepted and listed as full access. `_designate` now asks `ordin.case_read` and
+  rolls back if `designated-officer` would not fire (seal and grants set aside).
+- There was no control to end a designation; each row now has End.
+- Post choices did not name their jurisdiction (two identical SHO options).
+- A duplicate case reference now says so; grantees are no longer offered upload.
+- Administrators land on a page describing their role, not an officer's zeros.
+
+Test accounts now in the database (credentials in gitignored
+`var/walkthrough-accounts.txt`): the walkthrough officer (designated on
+`VRN-N/2026/W48764` and `VRN-N/2026/0002`) and a walkthrough prosecutor (placed; their
+grant was issued, used and revoked; a redacted derivative of the FIR exists).
+
 **The application database was cleared on 2026-12-10** at the builder's direction
 ("do whatever you feel is right"). Backup first: `var/backups/2026-12-09T20-36-18/`
 (`database.sql`, `blobs.tar.gz`; restore with `scripts/restore.sh`). It now holds the
