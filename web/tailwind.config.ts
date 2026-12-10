@@ -103,7 +103,9 @@ export default {
       borderRadius: { xl: "0.875rem", "2xl": "1.125rem" },
       letterSpacing: { eyebrow: "0.14em" },
       keyframes: {
-        rise: { "0%": { opacity: "0", transform: "translateY(6px)" }, "100%": { opacity: "1", transform: "none" } },
+        // Starts partly visible: from opacity 0, a paused animation (background tab, a
+        // browser saving power) left titles and cards invisible or washed out.
+        rise: { "0%": { opacity: "0.55", transform: "translateY(4px)" }, "100%": { opacity: "1", transform: "none" } },
         pulseRing: { "0%": { boxShadow: "0 0 0 0 rgba(200,156,75,0.55)" }, "100%": { boxShadow: "0 0 0 10px rgba(200,156,75,0)" } },
         sweep: { "0%": { opacity: "0.2" }, "50%": { opacity: "0.55" }, "100%": { opacity: "0.2" } },
       },

@@ -320,70 +320,8 @@ export default async function CasePage({
           />
         </div>
 
-        {/* The pipeline every document passes through, and where this case stands in
-            it. **Stages 1 and 2 were once the literal "Done"**, stages 4 and 5 were
-            invented figures ("75% Ready", "6 days to filing", "Schedule Part A & B");
-            each now says only what this page actually holds. */}
-        <ol className="panel grid grid-cols-1 divide-y divide-paper-200 text-xs sm:grid-cols-2 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
-          {[
-            {
-              n: 1,
-              title: lang === "hi" ? "प्राप्ति" : "Intake",
-              badge: displayDocs.length > 0 ? `${displayDocs.length} ${lang === "hi" ? "प्राप्त" : "received"}` : (lang === "hi" ? "कोई नहीं" : "None yet"),
-              tone: "chip-draft",
-              body: lang === "hi" ? "अपलोड पर डाइजेस्ट दर्ज; एंकर वर्कर में।" : "Digest recorded at upload; the worker anchors it after.",
-            },
-            {
-              n: 2,
-              title: lang === "hi" ? "पैटर्न निष्कर्षण" : "Pattern extraction",
-              badge: lang === "hi" ? "वर्कर" : "Worker",
-              tone: "chip-draft",
-              body: lang === "hi" ? "लेबल-पैटर्न प्रारूप क्षेत्र प्रस्तावित करते हैं।" : "Labelled patterns propose draft fields, each with its source span.",
-            },
-            {
-              n: 3,
-              title: lang === "hi" ? "मानव पुष्टि" : "Human review",
-              badge: draftsAwaiting === null ? "—" : draftsAwaiting > 0 ? `${draftsAwaiting} ${lang === "hi" ? "शेष" : "waiting"}` : (lang === "hi" ? "कोई नहीं" : "None waiting"),
-              tone: draftsAwaiting ? "chip-caution" : "chip-draft",
-              // Committing a field is an attributed database write; nothing is signed.
-              body:
-                draftsAwaiting === null
-                  ? (lang === "hi" ? "केवल मूल प्रति पाठकों को।" : "Visible only to readers of the originals.")
-                  : (lang === "hi" ? "पुष्टि तक हर क्षेत्र प्रारूप रहता है।" : "Every field stays a draft until a named person commits it."),
-            },
-            {
-              n: 4,
-              title: lang === "hi" ? "पूर्णता" : "Completeness",
-              badge: compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`,
-              tone: completeness?.may_proceed === true ? "chip-verified" : completeness?.may_proceed === false ? "chip-caution" : "chip-draft",
-              body: !completeness
-                ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं।" : "Not available on your access route.")
-                : completeness.may_proceed === false
-                  ? `${lang === "hi" ? "अवरोधक मद अनुपस्थित" : "A blocking item for"} ${stateLabel(completeness.target_state)}${lang === "hi" ? "" : " is missing."}`
-                  : completeness.may_proceed === true
-                    ? `${lang === "hi" ? "कोई अवरोधक मद अनुपस्थित नहीं" : "Nothing blocking"} ${lang === "hi" ? "" : stateLabel(completeness.target_state) + "."}`
-                    : (lang === "hi" ? "इस अवस्था हेतु कोई सूची नहीं।" : `No checklist for ${stateLabel(completeness.target_state)}.`),
-            },
-            {
-              n: 5,
-              title: lang === "hi" ? "अखंडता" : "Integrity",
-              badge: lang === "hi" ? "प्रति दस्तावेज़" : "Per document",
-              tone: "chip-draft",
-              body: lang === "hi" ? "हर दस्तावेज़ अपने एंकर से जाँचा जाता है।" : "Each document checked against its anchored digest, one state each.",
-            },
-          ].map((step) => (
-            <li key={step.n} className="px-4 py-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 font-semibold text-ink-900">
-                  <span className="num grid h-5 w-5 place-items-center rounded-full bg-paper-200 text-[0.625rem] text-ink-600">{step.n}</span>
-                  {step.title}
-                </span>
-                <span className={step.tone}>{step.badge}</span>
-              </div>
-              <p className="mt-1.5 text-[0.6875rem] leading-snug text-ink-500">{step.body}</p>
-            </li>
-          ))}
-        </ol>
+        {/* A five-step "pipeline" strip stood here. With the stage rail in the header
+            and the Case stage panel beside the documents it only repeated them. */}
       </div>
 
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">

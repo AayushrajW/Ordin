@@ -183,35 +183,67 @@ function FieldCard({
       </li>
     );
   }
+  const flagged = !verified && warnings.length > 0;
+  // **Compact unless selected.** Every card used to carry its provider, span, pattern,
+  // three buttons and two lines of fine print, so one field filled the column and five
+  // needed a long scroll. Unselected fields are now rows; the selected one opens.
+  if (!selected) {
+    return (
+      <li>
+        <a
+          href={href}
+          className={`group flex items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 transition hover:border-ink-300 hover:shadow-card ${
+            flagged ? "border-caution-200" : "border-paper-300/80"
+          }`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.6875rem] font-medium text-ink-500">{fieldLabel}</span>
+            <span className={`block truncate text-sm font-semibold ${flagged ? "text-caution-700" : "text-ink-900"}`}>{f.value}</span>
+          </span>
+          {verified ? (
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-verified-50 text-verified-600" title="Verified">
+              <IconCheck className="h-3.5 w-3.5" />
+            </span>
+          ) : flagged ? (
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-caution-50 text-caution-600" title="Needs a closer look">
+              <IconAlert className="h-3.5 w-3.5" />
+            </span>
+          ) : (
+            <span className="h-2 w-2 shrink-0 rounded-full bg-paper-400" title="Draft" />
+          )}
+        </a>
+      </li>
+    );
+  }
+
   return (
-    <li className={`surface overflow-hidden transition ${selected ? "border-brass-300 shadow-lift ring-1 ring-brass-300/60" : "hover:border-ink-200"}`}>
-      <a href={href} className="block px-4 pb-3 pt-3.5">
+    <li className={`overflow-hidden rounded-xl border bg-white shadow-lift ring-1 ${flagged ? "border-caution-300 ring-caution-200" : "border-brass-300 ring-brass-200/70"}`}>
+      <div className="px-4 pb-3 pt-3.5">
         <div className="flex items-start justify-between gap-3">
-          <p className="eyebrow">{fieldLabel}</p>
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-500">{fieldLabel}</p>
           {verified ? (
             <span className="chip-verified"><IconCheck className="h-3 w-3" /> {lang === "hi" ? "सत्यापित" : "Verified"}</span>
-          ) : warnings.length ? (
+          ) : flagged ? (
             <span className="chip-caution"><IconAlert className="h-3 w-3" /> {lang === "hi" ? "जाँचें" : "Check"}</span>
           ) : (
             <span className="chip-draft">{lang === "hi" ? "प्रारूप" : "Draft"}</span>
           )}
         </div>
-        <p className={`mt-1.5 break-words text-[0.95rem] font-semibold leading-snug ${warnings.length && !verified ? "text-caution-700" : "text-ink-900"}`}>
+        <p className={`mt-1 break-words text-lg font-semibold leading-snug ${flagged ? "text-caution-700" : "text-ink-900"}`}>
           {f.value}
         </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-1.5">
           {f.source === "human" ? (
             <span className="flex items-center gap-1 text-[0.6875rem] text-ink-500"><IconPen className="h-3 w-3" /> {lang === "hi" ? "व्यक्ति द्वारा प्रविष्ट" : "Entered by a person"}</span>
           ) : (
             <Confidence value={f.ocr_confidence} />
           )}
-          <span className="mono text-[0.6875rem] text-ink-400">{f.source}</span>
         </div>
-      </a>
+      </div>
 
       {!verified && warnings.map((a) => (
         <div key={a.code} className="border-t border-caution-100 bg-caution-50/70 px-4 py-2.5">
-          <p className="flex gap-2 text-xs leading-relaxed text-caution-700">
+          <p className="flex gap-2 text-xs leading-relaxed text-caution-800">
             <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {a.message}
           </p>
           {a.suggestion && (
@@ -222,7 +254,7 @@ function FieldCard({
               <input type="hidden" name="value" value={a.suggestion} />
               <input type="hidden" name="next" value={here} />
               <button type="submit" className="btn-quiet w-full justify-between py-1.5 text-xs">
-                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-brass-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Commit suggested value"}</span>
+                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-brass-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Use suggested value"}</span>
                 <span className="mono font-semibold text-ink-900">{a.suggestion}</span>
               </button>
             </form>
@@ -235,75 +267,72 @@ function FieldCard({
         </p>
       ))}
 
-      {selected && (
-        <div className="border-t border-paper-200 bg-paper-50/80 px-4 py-3">
-          <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-[0.6875rem]">
+      <div className="border-t border-paper-200 bg-paper-100/50 px-4 py-3">
+        {!verified ? (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <form method="post" action="/actions/field" className="flex-1">
+                <input type="hidden" name="intent" value="verify" />
+                <input type="hidden" name="field_id" value={f.id} />
+                <input type="hidden" name="next" value={here} />
+                {/* "Confirm & eSign" named a real service; confirming signs nothing - it
+                    is an attributed update plus an audit row. */}
+                <button type="submit" className={`btn-primary w-full py-2 text-xs ${flagged ? "bg-caution-600 hover:bg-caution-700" : ""}`}>
+                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें" : lang === "bilingual" ? "Confirm · पुष्टि" : "Confirm"}
+                </button>
+              </form>
+              <form method="post" action="/actions/field">
+                <input type="hidden" name="intent" value="enter" />
+                <input type="hidden" name="version_id" value={versionId} />
+                <input type="hidden" name="field_key" value={f.field_key} />
+                <input type="hidden" name="value" value="[DISCARDED / REJECTED]" />
+                <input type="hidden" name="next" value={here} />
+                <button type="submit" className="btn-quiet px-3 py-2 text-xs text-danger-700 hover:bg-danger-50" title={lang === "hi" ? "अस्वीकार" : "Reject this reading"}>
+                  <IconX className="h-3.5 w-3.5" /> {lang === "hi" ? "अस्वीकार" : "Reject"}
+                </button>
+              </form>
+            </div>
+            {/* **Edit used to edit nothing**: it re-submitted the machine's own value as
+                a human entry, with no input. It now opens one, pre-filled. The machine's
+                reading is kept as the evidence the extractor erred. */}
+            <details className="group rounded-lg border border-paper-300 bg-white">
+              <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-700">
+                <IconPen className="h-3.5 w-3.5" /> {lang === "hi" ? "मान संशोधित करें" : "Correct the value"}
+              </summary>
+              <form method="post" action="/actions/field" className="space-y-2 border-t border-paper-200 px-3 py-2.5">
+                <input type="hidden" name="intent" value="enter" />
+                <input type="hidden" name="version_id" value={versionId} />
+                <input type="hidden" name="field_key" value={f.field_key} />
+                <input type="hidden" name="next" value={here} />
+                <input name="value" required defaultValue={f.value} className="field text-sm" aria-label={`Corrected ${fieldLabel}`} />
+                <button type="submit" className="btn-primary w-full py-1.5 text-xs">
+                  {lang === "hi" ? "संशोधित मान दर्ज करें" : "Record corrected value"}
+                </button>
+              </form>
+            </details>
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-[0.6875rem] text-verified-700">
+            <IconCheck className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि।" : "Confirmed by a named person."}
+          </p>
+        )}
+        <details className="mt-2.5 text-[0.6875rem]">
+          <summary className="cursor-pointer text-ink-400 hover:text-ink-700">{lang === "hi" ? "विवरण" : "Where this came from"}</summary>
+          <dl className="mt-2 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1">
             <dt className="text-ink-400">{lang === "hi" ? "प्रदाता" : "Provider"}</dt>
             <dd className="mono text-ink-700">{f.provider ?? "—"}{f.model ? ` · ${f.model}` : ""}</dd>
             <dt className="text-ink-400">{lang === "hi" ? "मूल स्थान" : "Source span"}</dt>
             <dd className="mono text-ink-700">
               {f.source_span_start === null ? (lang === "hi" ? "मानव प्रविष्टि" : "none — typed by a person") : `chars ${f.source_span_start}–${f.source_span_end}`}
             </dd>
-            <dt className="text-ink-400">{lang === "hi" ? "पैटर्न" : "Pattern"}</dt>
-            <dd className="text-ink-700">{f.confidence === null ? "—" : "deterministic match"}</dd>
+            <dt className="text-ink-400">{lang === "hi" ? "पैटर्न" : "Method"}</dt>
+            <dd className="text-ink-700">{f.source === "human" ? "typed by a person" : f.confidence === null ? "—" : "deterministic pattern"}</dd>
           </dl>
-          {!verified ? (
-            <div className="mt-3 space-y-2">
-              <form method="post" action="/actions/field">
-                <input type="hidden" name="intent" value="verify" />
-                <input type="hidden" name="field_id" value={f.id} />
-                <input type="hidden" name="next" value={here} />
-                <button
-                  type="submit"
-                  className={`btn-primary w-full flex items-center justify-center gap-2 py-2 text-xs font-semibold ${
-                    warnings.length ? "border-caution-500 bg-caution-600 hover:bg-caution-700" : ""
-                  }`}
-                >
-                  {/* "Confirm & eSign": confirming signs nothing (verify_field is an
-                      attributed UPDATE plus an audit row), and eSign names a real
-                      service - the stand-in rule CLAUDE.md puts first. */}
-                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें" : lang === "bilingual" ? "Confirm · पुष्टि करें" : "Confirm"}
-                </button>
-              </form>
-
-              <div className="grid grid-cols-2 gap-2">
-                <form method="post" action="/actions/field">
-                  <input type="hidden" name="intent" value="enter" />
-                  <input type="hidden" name="version_id" value={versionId} />
-                  <input type="hidden" name="field_key" value={f.field_key} />
-                  <input type="hidden" name="value" value={f.value} />
-                  <input type="hidden" name="next" value={here} />
-                  <button type="submit" className="btn-quiet w-full flex items-center justify-center gap-1.5 py-1.5 text-xs">
-                    <IconPen className="h-3.5 w-3.5" /> {lang === "hi" ? "संशोधन" : "Edit"}
-                  </button>
-                </form>
-
-                <form method="post" action="/actions/field">
-                  <input type="hidden" name="intent" value="enter" />
-                  <input type="hidden" name="version_id" value={versionId} />
-                  <input type="hidden" name="field_key" value={f.field_key} />
-                  <input type="hidden" name="value" value="[DISCARDED / REJECTED]" />
-                  <input type="hidden" name="next" value={here} />
-                  <button type="submit" className="btn-quiet w-full flex items-center justify-center gap-1.5 py-1.5 text-xs text-danger-700 hover:bg-danger-50">
-                    <IconX className="h-3.5 w-3.5" /> {lang === "hi" ? "अस्वीकार" : "Reject"}
-                  </button>
-                </form>
-              </div>
-
-              <a href={here} className="block text-center text-[0.6875rem] text-ink-500 hover:text-ink-800">
-                {lang === "hi" ? "प्रारूप के रूप में रखें (अपुष्ट)" : "Save as draft (remain uncommitted)"}
-              </a>
-              <p className="text-center text-[0.625rem] text-ink-400">
-                {lang === "hi" ? "पुष्टि करने पर इस मान के साथ आपका नाम दर्ज होगा और ऑडिट प्रविष्टि जुड़ेगी। कोई हस्ताक्षर नहीं होता।" : "Confirming records your name against this value and appends a hash-chained audit row. No signature is made."}
-              </p>
-            </div>
-          ) : (
-            <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-verified-50 px-3 py-2 text-[0.6875rem] text-verified-700">
-              <IconCheck className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि। डेटाबेस बिना नाम के इस स्थिति को अस्वीकार करता है।" : "Committed by a named person. The database refuses this state without one."}
-            </p>
-          )}
-        </div>
-      )}
+          <p className="mt-2 leading-snug text-ink-400">
+            {lang === "hi" ? "पुष्टि करने पर आपका नाम इस मान के साथ दर्ज होता है; कोई हस्ताक्षर नहीं होता।" : "Confirming records your name against this value and appends a hash-chained audit row. Nothing is signed."}
+          </p>
+        </details>
+      </div>
     </li>
   );
 }
@@ -598,30 +627,8 @@ export default async function DocumentPage({
       />
 
       <div className="mx-auto max-w-[96rem] px-6 py-6 lg:px-8">
-        {original && !version.is_derivative && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brass-400/80 bg-brass-50/70 p-4 shadow-sm animate-rise">
-            <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brass-200 text-brass-800">
-                <IconPen className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-ink-900">
-                  {/* There is no AI in this build: fields come from labelled regex
-                      patterns, as the field panel says ("deterministic match"). */}
-                  {lang === "hi" ? "स्वचालित (पैटर्न) निष्कर्षण प्रारूप है — मानव सत्यापन आवश्यक" : "Machine-extracted values are drafts. Verify before commit."}
-                </p>
-                <p className="text-xs text-ink-600">
-                  {lang === "hi"
-                    ? "निष्कर्षित मान, फ़ील्ड सीमाएं एवं विसंगतियाँ मशीन प्रारूप हैं। पुष्टि हेतु स्पष्ट मानव सत्यापन आवश्यक है।"
-                    : "Extracted values, field boundaries, and anomalies are machine drafts. Confirmation requires explicit human verification."}
-                </p>
-              </div>
-            </div>
-            <span className="chip-brass shrink-0 text-[0.6875rem]">
-              {lang === "hi" ? "मानव सत्यापन आवश्यक" : "Human verification required"}
-            </span>
-          </div>
-        )}
+        {/* A permanent banner restated "drafts until verified" on every visit; that is
+            said once, beside the fields it is about (see the field column header). */}
 
         <div className="mb-4 space-y-2">
           {error && <Notice tone="danger" title={ERRORS[error] ?? "The request was refused."} />}
@@ -737,6 +744,12 @@ export default async function DocumentPage({
                     {drafts} {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-600"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
                   </span>
                 </div>
+                {/* There is no AI in this build: fields come from labelled patterns. */}
+                <p className="px-1 text-[0.6875rem] leading-snug text-ink-500">
+                  {lang === "hi"
+                    ? "मशीन-पठित मान प्रारूप हैं; आपकी पुष्टि तक सत्यापित नहीं।"
+                    : "Machine-read values are drafts until you confirm them. Select one to see where it was read from."}
+                </p>
                 {ocr?.requires_manual_entry && (
                   <Notice tone="caution" title={lang === "hi" ? "ओसीआर विश्वसनीयता कम — हस्तलिखित प्रविष्टि अपेक्षित" : "OCR confidence too low to extract"}>
                     {lang === "hi"

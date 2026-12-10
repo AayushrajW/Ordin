@@ -216,20 +216,7 @@ export default async function Shell({
           <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
         </nav>
 
-        <div className="relative mt-6 hidden px-5 md:mt-auto md:block">
-          <div className="rounded-lg border border-brass-500/25 bg-brass-500/[0.07] px-3 py-2.5">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-              {lang === "hi" ? "साक्ष्य अभिलेख" : lang === "bilingual" ? "Evidence Register · साक्ष्य अभिलेख" : "Evidence Register"}
-            </p>
-            <p className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
-              {lang === "hi"
-                ? "प्रत्येक दस्तावेज़ का डाइजेस्ट दर्ज होता है। पहुँच प्रत्येक अनुरोध पर नीति, पद एवं अधिकार क्षेत्र से पुनर्निर्धारित होती है।"
-                : "Every document's digest is recorded at upload; the worker anchors it afterwards. Access is re-decided on each request by policy, post and jurisdiction."}
-            </p>
-          </div>
-        </div>
-
-        <div className="relative border-t border-ink-800 p-3 md:mt-4">
+        <div className="relative mt-6 border-t border-ink-800 p-3 md:mt-auto">
           {subject ? (
             <details className="group">
               <summary className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-ink-850">
