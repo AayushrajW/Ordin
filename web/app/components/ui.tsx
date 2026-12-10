@@ -13,7 +13,18 @@ export const STATES = [
   { key: "closed", label: "Closed" },
 ] as const;
 
-export function stateLabel(key: string): string {
+// Plain Hindi for the same generic placeholder stages - ordinary words, not statutory
+// terms, because the stages themselves are placeholders (ADR 0008).
+const STATE_HI: Record<string, string> = {
+  registered: "पंजीकृत",
+  under_investigation: "विवेचना",
+  filed: "दाखिल",
+  in_trial: "विचारण",
+  closed: "बंद",
+};
+
+export function stateLabel(key: string, lang: Language | string = "en"): string {
+  if (lang === "hi" && STATE_HI[key]) return STATE_HI[key];
   return STATES.find((s) => s.key === key)?.label ?? key.replace(/_/g, " ");
 }
 

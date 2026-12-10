@@ -522,17 +522,17 @@ export default async function CasePage({
           {stageMoves && (
             <section id="stage" className="panel scroll-mt-6" aria-labelledby="stage-heading">
               <div className="panel-head">
-                <h2 id="stage-heading" className="panel-title">Case stage</h2>
-                <span className="chip-brass">{stateLabel(stageMoves.current)}</span>
+                <h2 id="stage-heading" className="panel-title">{lang === "hi" ? "मुक़दमे का चरण" : "Case stage"}</h2>
+                <span className="chip-brass">{stateLabel(stageMoves.current, lang)}</span>
               </div>
               <div className="space-y-3 px-5 py-4">
                 {stageMoves.moves.length === 0 ? (
-                  <p className="text-xs text-ink-500">This case is closed. No stage follows it, and it cannot be reopened.</p>
+                  <p className="text-xs text-ink-500">{lang === "hi" ? "यह मुक़दमा बंद है; आगे कोई चरण नहीं, और इसे पुनः खोला नहीं जा सकता।" : "This case is closed. No stage follows it, and it cannot be reopened."}</p>
                 ) : (
                   stageMoves.moves.map((m) =>
                     m.state === "closed" ? (
                       <details key={m.state} className="rounded-lg border border-paper-300 px-3 py-2.5">
-                        <summary className="cursor-pointer text-xs font-semibold text-ink-700">Close the case…</summary>
+                        <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमा बंद करें…" : "Close the case…"}</summary>
                         <form method="post" action="/actions/govern" className="mt-2 space-y-2">
                           <input type="hidden" name="intent" value="move" />
                           <input type="hidden" name="case_id" value={caseId} />
@@ -540,22 +540,23 @@ export default async function CasePage({
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
                           <label className="flex items-start gap-2 text-[0.6875rem] leading-snug text-ink-600">
                             <input type="checkbox" name="confirm" value="closed" required className="mt-0.5" />
-                            Closing is permanent: a closed case cannot be reopened or moved again. Its
-                            records and audit chain stay readable.
+                            {lang === "hi"
+                              ? "बंद करना स्थायी है: बंद मुक़दमा पुनः खोला या आगे बढ़ाया नहीं जा सकता। उसके अभिलेख पढ़े जा सकते हैं।"
+                              : "Closing is permanent: a closed case cannot be reopened or moved again. Its records and audit chain stay readable."}
                           </label>
-                          <button type="submit" className="btn-danger w-full text-xs">Close case</button>
+                          <button type="submit" className="btn-danger w-full text-xs">{lang === "hi" ? "मुक़दमा बंद करें" : "Close case"}</button>
                         </form>
                       </details>
                     ) : m.may_proceed === false ? (
                       <div key={m.state} className="rounded-lg border border-caution-200 bg-caution-50 px-3 py-2.5">
                         <p className="flex items-center justify-between gap-2 text-xs font-semibold text-caution-800">
-                          Move to {stateLabel(m.state)}
-                          <span className="chip-caution">blocked</span>
+                          {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`}
+                          <span className="chip-caution">{lang === "hi" ? "अवरुद्ध" : "blocked"}</span>
                         </p>
                         <ul className="mt-1.5 space-y-0.5 text-[0.6875rem] text-caution-700">
                           {m.missing.map((x) => (
                             <li key={x.class}>
-                              {x.label}: {x.present} of {x.required} present
+                              {x.label}: {x.present} {lang === "hi" ? "/" : "of"} {x.required} {lang === "hi" ? "उपस्थित" : "present"}
                             </li>
                           ))}
                         </ul>
@@ -567,7 +568,7 @@ export default async function CasePage({
                         <input type="hidden" name="state" value={m.state} />
                         <input type="hidden" name="next" value={`/cases/${caseId}`} />
                         <button type="submit" className="btn-primary w-full justify-between text-xs">
-                          Move to {stateLabel(m.state)} <IconArrowRight className="h-3.5 w-3.5" />
+                          {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`} <IconArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </form>
                     ),
