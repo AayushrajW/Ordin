@@ -367,7 +367,7 @@ export default async function CasePage({
           </div>
 
           {documents.length === 0 ? (
-            <Empty title={lang === "hi" ? "कोई दस्तावेज़ उपलब्ध नहीं" : "No documents you may receive"}>
+            <Empty title={original ? (lang === "hi" ? "अभी कोई दस्तावेज़ नहीं" : "No documents yet") : (lang === "hi" ? "कोई दस्तावेज़ उपलब्ध नहीं" : "No documents you may receive")}>
               {original
                 ? "Nothing has been filed in this case yet. Add the first document below."
                 : "No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed."}

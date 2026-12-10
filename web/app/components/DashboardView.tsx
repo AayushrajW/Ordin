@@ -152,7 +152,7 @@ export default function DashboardView({
               <summary className="btn-primary cursor-pointer list-none px-3 py-1.5 text-xs">
                 + {t("New case", "नया मुक़दमा")}
               </summary>
-              <form method="post" action="/actions/govern" className="panel absolute right-0 z-20 mt-2 w-80 space-y-3 p-4 shadow-lift">
+              <form method="post" action="/actions/govern" className="panel absolute left-0 z-20 mt-2 w-80 space-y-3 p-4 shadow-lift">
                 <input type="hidden" name="intent" value="create-case" />
                 <input type="hidden" name="next" value="/" />
                 <label className="block text-xs font-semibold text-ink-700">
