@@ -294,6 +294,10 @@ const NAMED_REFUSALS = [
   "cannot_designate_yourself",
   "account_holds_no_post",
   "sentinel_needs_specimen_seed",
+  // The administration screen already lists every reference (AR-19), so naming a
+  // duplicate tells an administrator nothing they could not read beside the form.
+  "reference_already_registered",
+  "no_such_jurisdiction",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 

@@ -31,7 +31,14 @@ export default async function UploadPage({
   const isHi = lang === "hi";
   const isBi = lang === "bilingual";
 
-  const cases = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
+  const reachable = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
+  // **Only cases this person can file into.** A grant admits redacted derivatives and
+  // refuses an upload (test_a_grantee_cannot_upload), so a prosecutor holding grants
+  // was offered a form whose every submission came back refused.
+  const summaries = await Promise.all(
+    reachable.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`)),
+  );
+  const cases = reachable.filter((_, i) => summaries[i]?.disclosure === "original");
   const nonSentinelCases = cases.filter((c) => !c.reference.startsWith("SNT-"));
   const primaryCase = nonSentinelCases[0] ?? cases[0] ?? null;
   const targetCase =

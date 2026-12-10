@@ -34,7 +34,10 @@ import {
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
-  refused: "That was refused. Check your inputs or case reference uniqueness.",
+  refused: "That was refused. Nothing changed.",
+  reference_already_registered:
+    "A case with that reference is already registered. Nothing changed.",
+  no_such_jurisdiction: "That jurisdiction is not on record. Nothing changed.",
   unknown: "Unrecognised action. Nothing changed.",
   cannot_designate_yourself:
     "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",
@@ -254,9 +257,13 @@ export default async function AdminPage({
                     Post
                   </span>
                   <select name="post_id" required className="field min-w-[15rem] text-xs">
+                    {/* **The jurisdiction is part of the post.** Each station has its own
+                        SHO and Sub-Inspector, and without it the list showed two
+                        identical "Station House Officer — Vranaspur City Police"
+                        options: placing someone in the wrong area was a coin toss. */}
                     {ordinaryPosts.map((p) => (
                       <option key={p.post_id} value={p.post_id}>
-                        {p.title} — {p.organization}
+                        {p.title} — {p.jurisdiction} · {p.organization}
                       </option>
                     ))}
                   </select>

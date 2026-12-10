@@ -153,10 +153,14 @@ export default async function Home() {
                   <IconSearch className="h-3.5 w-3.5 text-ink-400" />
                   {isHi ? "खोज" : "Search"}
                 </a>
-                <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
-                  <IconUpload className="h-3.5 w-3.5 text-brass-300" />
-                  {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
-                </a>
+                {/* Only someone who receives originals on some case can file into it;
+                    a grantee's upload is refused by the API (test_a_grantee_cannot_upload). */}
+                {originalReader && (
+                  <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
+                    <IconUpload className="h-3.5 w-3.5 text-brass-300" />
+                    {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+                  </a>
+                )}
               </>
             )}
           </>

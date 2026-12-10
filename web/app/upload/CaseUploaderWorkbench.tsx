@@ -60,7 +60,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         <p className="text-sm font-semibold text-ink-800">{t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं")}</p>
         <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
           {t(
-            "An administrator registers a case and designates you on it; it appears here once that is done.",
+            "Documents are filed into cases you are designated on. A grant gives you redacted copies to read, not a case to file into.",
             "प्रशासक मुक़दमा पंजीबद्ध कर आपको नामित करते हैं।",
           )}
         </p>

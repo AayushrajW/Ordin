@@ -199,7 +199,7 @@ async def list_posts(
                     "  FROM post p "
                     "  JOIN organization o ON o.id = p.organization_id "
                     "  JOIN jurisdiction j ON j.id = p.jurisdiction_id "
-                    " ORDER BY o.name, p.title"
+                    " ORDER BY o.name, j.name, p.title"
                 )
             )
         ).mappings().all()

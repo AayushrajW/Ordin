@@ -307,6 +307,7 @@ export default function DashboardView({
                         )}
                       </span>
                       <span className="flex items-center gap-1">
+                        {s?.disclosure === "original" && (
                         <a
                           href={`/upload?case_id=${c.id}`}
                           className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
@@ -315,6 +316,7 @@ export default function DashboardView({
                         >
                           <IconUpload className="h-4 w-4" />
                         </a>
+                        )}
                         <a
                           href={`/cases/${c.id}/integrity`}
                           className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
