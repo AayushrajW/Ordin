@@ -19,7 +19,7 @@ import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
 import { IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
-import { Empty, Notice, relative } from "../components/ui";
+import { Empty, Notice, Stat, relative } from "../components/ui";
 import {
   currentSubject,
   get,
@@ -113,38 +113,31 @@ export default async function AdminPage({
       {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
       {error && <Notice tone="danger" title={MESSAGES[error] ?? MESSAGES.refused} />}
 
-      {/* Admin KPI Ribbon */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-6">
-        <div className="surface p-4 border-l-4 border-brass-500">
-          <p className="eyebrow text-ink-400">Total Personnel</p>
-          <p className="mt-1 text-2xl font-serif text-ink-900">{accounts.length}</p>
-          {/* "Operational" counted suspended accounts: placed means only that a post is set. */}
-          <p className="mt-1 text-xs text-ink-500">
-            {placed.filter((a) => a.is_active).length} active · {placed.filter((a) => !a.is_active).length} suspended · {waiting.length} unplaced
-          </p>
-        </div>
-        <div className="surface p-4 border-l-4 border-signal-500">
-          <p className="eyebrow text-ink-400">Registered Dockets</p>
-          <p className="mt-1 text-2xl font-serif text-ink-900">{(cases ?? []).length}</p>
-          <p className="mt-1 text-xs text-ink-500">{(jurisdictions ?? []).length} jurisdictions on record</p>
-        </div>
-        <div className="surface p-4 border-l-4 border-verified-500">
-          <p className="eyebrow text-ink-400">Active Authorizations</p>
-          <p className="mt-1 text-2xl font-serif text-ink-900">
-            {(access?.designations.length ?? 0) + (access?.grants.length ?? 0)}
-          </p>
-          <p className="mt-1 text-xs text-ink-500">{access?.designations.length ?? 0} designations · {access?.grants.length ?? 0} grants</p>
-        </div>
-        <div className="surface p-4 border-l-4 border-ink-600">
-          {/* The total comes from the API under the same filter as the rows; the
-              page length capped at 30 and read 30 over a chain of hundreds. */}
-          <p className="eyebrow text-ink-400">Administrative audit entries</p>
-          <p className="mt-1 text-2xl font-serif text-ink-900">{auditFeed?.total ?? 0}</p>
-          {/* Was "Immutable SHA-256 Merkle chain": not a Merkle tree, and not
-              immutable — append-only, enforced by the app role holding no UPDATE or
-              DELETE grant, which is a property worth stating accurately. */}
-          <p className="mt-1 text-xs text-ink-500">Latest {auditFeed?.entries.length ?? 0} shown (up to 30) · append-only, SHA-256 hash-chained</p>
-        </div>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {/* "Operational" counted suspended accounts: placed means only that a post is set. */}
+        <Stat
+          label="Accounts"
+          value={accounts.length}
+          hint={`${placed.filter((a) => a.is_active).length} active · ${placed.filter((a) => !a.is_active).length} suspended · ${waiting.length} awaiting placement`}
+        />
+        <Stat
+          label="Cases registered"
+          value={(cases ?? []).length}
+          hint={`${(jurisdictions ?? []).length} jurisdictions on record`}
+        />
+        <Stat
+          label="Live access"
+          value={(access?.designations.length ?? 0) + (access?.grants.length ?? 0)}
+          hint={`${access?.designations.length ?? 0} designations · ${access?.grants.length ?? 0} grants`}
+        />
+        {/* The total comes from the API under the same filter as the rows. Was
+            "Immutable SHA-256 Merkle chain": not a Merkle tree, and not immutable -
+            append-only, enforced by the app role holding no UPDATE or DELETE grant. */}
+        <Stat
+          label="Administrative audit rows"
+          value={auditFeed?.total ?? 0}
+          hint={`Latest ${auditFeed?.entries.length ?? 0} shown · append-only, hash-chained`}
+        />
       </div>
 
       {/* Case Docket Registration */}
@@ -152,9 +145,8 @@ export default async function AdminPage({
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
             <IconCases className="h-5 w-5 text-brass-600" />
-            Register New Case Docket
+            Register a case
           </h2>
-          <span className="text-xs text-ink-500">Case Registration</span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
           Register a case record in Ordin, bound to a station jurisdiction, and optionally designate an initial Investigating Officer.

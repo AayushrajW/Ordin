@@ -100,6 +100,10 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
         active={active === "cases"}
         lang={lang}
       />
+      {/* Hidden from an administrator, who reads no case: both would only ever
+          return nothing. */}
+      {!isAdmin && (
+        <>
       <NavLink
         href="/upload"
         label={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
@@ -116,6 +120,8 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
         active={active === "search"}
         lang={lang}
       />
+        </>
+      )}
       <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
         {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
       </p>

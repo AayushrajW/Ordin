@@ -145,18 +145,51 @@ export default async function Home() {
                 {isHi ? "प्रशासन" : "Administration"}
               </a>
             )}
-            <a href="/search" className="btn-quiet px-3 py-1.5 text-xs">
-              <IconSearch className="h-3.5 w-3.5 text-ink-400" />
-              {isHi ? "खोज" : "Search"}
-            </a>
-            <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
-              <IconUpload className="h-3.5 w-3.5 text-brass-300" />
-              {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
-            </a>
+            {/* An administrator reads no case, so search and upload can do nothing
+                for them; the buttons were offered anyway. */}
+            {!subject.is_administrative && (
+              <>
+                <a href="/search" className="btn-quiet px-3 py-1.5 text-xs">
+                  <IconSearch className="h-3.5 w-3.5 text-ink-400" />
+                  {isHi ? "खोज" : "Search"}
+                </a>
+                <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
+                  <IconUpload className="h-3.5 w-3.5 text-brass-300" />
+                  {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+                </a>
+              </>
+            )}
           </>
         }
       />
 
+      {subject.is_administrative ? (
+        // **An administrator decides who may look, and does not look** (ADR 0025).
+        // This screen showed them an officer's dashboard of zeros, called them a
+        // "grantee", and said "redacted derivatives only" - all wrong for the role.
+        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+          <section className="panel">
+            <div className="grid gap-8 px-6 py-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div>
+                <p className="eyebrow">{isHi ? "प्रशासक" : "Administrator"}</p>
+                <h2 className="mt-2 font-serif text-2xl tracking-tight text-ink-900">
+                  {isHi ? "आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।" : "You decide who may look. You do not look."}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
+                  {isHi
+                    ? "प्रशासनिक पद किसी मुक़दमे तक नहीं पहुँचता। खाते स्थापित करें, मुक़दमे पंजीबद्ध करें और अधिकारी नामित करें।"
+                    : "An administrative post opens no case record, here or anywhere: the case list, search and every document are decided by the same policy that refuses you. Place accounts, register cases and designate officers from Administration."}
+                </p>
+              </div>
+              <a href="/admin" className="btn-primary self-start px-4 py-2 text-sm md:self-center">
+                <IconLock className="h-4 w-4 text-brass-300" />
+                {isHi ? "प्रशासन खोलें" : "Open Administration"}
+                <IconArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </section>
+        </div>
+      ) : (
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Stat
@@ -248,6 +281,7 @@ export default async function Home() {
           </ul>
         </TechnicalDetails>
       </div>
+      )}
     </Shell>
   );
 }
