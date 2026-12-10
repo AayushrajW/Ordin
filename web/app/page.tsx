@@ -90,9 +90,17 @@ export default async function Home() {
     cases.map((c) => get<DocumentRecord[]>(`/cases/${c.id}/documents`).then((d) => d ?? []))
   );
 
-  // Fetch recent chain of custody activities for primary case
-  const primaryCase = cases.find((c) => c.reference === "VRN-N/2026/0001") ?? cases[0];
-  const activities = primaryCase ? ((await get<Activity[]>(`/cases/${primaryCase.id}/activity`)) ?? []) : [];
+  // **Activity across every case, not one.** The panel read a single case - the
+  // specimen reference if present, else whichever came first - so an officer with
+  // several cases never saw what happened on the others. Each case's rows come through
+  // its own authorized endpoint; capped at ten cases to bound the requests.
+  const primaryCase = cases[0];
+  const perCase = await Promise.all(
+    cases.slice(0, 10).map(async (c) =>
+      ((await get<Activity[]>(`/cases/${c.id}/activity`)) ?? []).map((a) => ({ ...a, caseRef: c.reference })),
+    ),
+  );
+  const activities = perCase.flat().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
 
   const documents = summaries.reduce((n, s) => n + (s?.documents ?? 0), 0);
   // The banner sums drafts across every case; its button opens a case that has some,
@@ -269,7 +277,6 @@ export default async function Home() {
             completenessList={completenessList}
             documentsList={documentsList}
             activities={activities}
-            activityCaseRef={primaryCase?.reference ?? null}
             subject={subject}
             lang={lang}
           />

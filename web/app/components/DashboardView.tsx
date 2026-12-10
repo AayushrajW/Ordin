@@ -21,9 +21,8 @@ interface DashboardViewProps {
   summaries: (CaseSummary | null)[];
   completenessList: (Completeness | null)[];
   documentsList: DocumentRecord[][];
-  activities: Activity[];
-  /** The one case `activities` were read from: the panel shows a single case's rows. */
-  activityCaseRef?: string | null;
+  /** Newest first, across the subject's cases, each naming its case. */
+  activities: (Activity & { caseRef: string })[];
   subject: Subject;
   lang?: Language;
 }
@@ -46,7 +45,6 @@ export default function DashboardView({
   completenessList,
   documentsList,
   activities,
-  activityCaseRef = null,
   subject,
   lang = "en",
 }: DashboardViewProps) {
@@ -499,7 +497,6 @@ export default function DashboardView({
             <div>
               <h2 id="audit-heading" className="panel-title">
                 {t("Recent activity", "हालिया गतिविधि")}
-                {activityCaseRef && <span className="ml-2 font-mono text-sm font-normal text-ink-500">{activityCaseRef}</span>}
               </h2>
               <p className="panel-sub">{t("Append-only audit rows; each commits to the one before it.", "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ।")}</p>
             </div>
@@ -509,8 +506,8 @@ export default function DashboardView({
           </div>
           <ol className="divide-y divide-paper-200">
             {activities.slice(0, 6).map((act) => (
-              <li key={act.seq} className="flex items-center gap-4 px-5 py-2.5 text-[0.8125rem]">
-                <span className="num w-14 shrink-0 font-mono text-[0.6875rem] text-ink-400">#{String(act.seq).padStart(4, "0")}</span>
+              <li key={`${act.caseRef}-${act.seq}`} className="flex items-center gap-4 px-5 py-2.5 text-[0.8125rem]">
+                <span className="w-36 shrink-0 truncate font-mono text-[0.6875rem] text-ink-500">{act.caseRef}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium text-ink-900">{act.action.replace(/_/g, " ")}</span>
                   <span className="text-ink-500">
