@@ -37,6 +37,8 @@ from dataclasses import dataclass
 
 import fitz
 
+from infra.textsource import raster_dpi
+
 RASTER_DPI = 150
 
 
@@ -95,7 +97,10 @@ def redact(pdf_bytes: bytes, regions: list[Region], *, dpi: int = RASTER_DPI) ->
         derivative = fitz.open()
         try:
             for page in source:
-                pixmap = page.get_pixmap(dpi=dpi)
+                # Capped per page like OCR's raster (infra/textsource.raster_dpi): an
+                # oversized photographed page at full density is a 35-megapixel image
+                # in a process with 256 MB. Still well above legible for the reader.
+                pixmap = page.get_pixmap(dpi=min(dpi, raster_dpi(page.rect.width, page.rect.height)))
                 new_page = derivative.new_page(width=page.rect.width, height=page.rect.height)
                 new_page.insert_image(new_page.rect, pixmap=pixmap)
 

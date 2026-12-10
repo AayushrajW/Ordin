@@ -7,6 +7,12 @@
 # Every service carries an explicit mem_limit. On a 7.8 GB host the Linux OOM
 # killer selects by size, and an unbounded worker takes postgres with it — where
 # the audit chain, the job queue and the case record all live (threat OPS-03).
+#
+# Measured, not guessed: at 256m the worker was killed reading a 35-megapixel phone
+# scan, and the job recorded `text_source_unavailable`. OCR now caps its raster at
+# 12 megapixels a page (infra/textsource.MAX_RASTER_PIXELS) and the worker has 512m.
+# The python services also carry pids_limit, and the OOM killer is biased away from
+# postgres and towards the worker - the one process that parses hostile documents.
 
 # Pinned so the project name does not track the folder name. Without this, compose
 # derives it from the directory, so renaming the checkout orphans the containers,
@@ -44,6 +50,8 @@ services:
       # Runs once, on first initialisation of an empty volume.
       - ./db/init:/docker-entrypoint-initdb.d:ro
     mem_limit: 256m
+    # Last to go: the audit chain, the job queue and every case record live here.
+    oom_score_adj: -500
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_OWNER_USER:-ordin_owner} -d ${POSTGRES_DB:-ordin}"]
       interval: 5s
@@ -90,6 +98,7 @@ services:
     ports:
       - "127.0.0.1:${ORDIN_API_PORT:-8001}:8000"
     mem_limit: 256m
+    pids_limit: 128
     healthcheck:
       # Uses the api's own contract: 503 when a dependency is down, so this goes
       # unhealthy for the same reasons the health page goes red.
@@ -113,7 +122,10 @@ services:
     volumes:
       - ordin_build_blobs:/app/var/blobs
     command: ["python", "-m", "worker.main"]
-    mem_limit: 256m
+    mem_limit: 512m
+    pids_limit: 128
+    # First to go under memory pressure: a killed worker loses one job, which retries.
+    oom_score_adj: 500
 
   web:
     build:

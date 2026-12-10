@@ -30,6 +30,26 @@ import fitz
 
 RASTER_DPI = 200
 
+# **A ceiling on the image OCR reads, per page.** A photograph is filed as a one-page
+# PDF sized so one image pixel is one pixel at RASTER_DPI, so a 35-megapixel phone scan
+# came back as a 35-megapixel raster: Tesseract exceeded the worker's memory limit, was
+# killed, and the job was recorded as `text_source_unavailable`. Twelve megapixels is
+# an A4 page at about 340 dpi - more than OCR needs - and the stored evidence is never
+# touched: only the temporary raster is smaller, and word boxes are scaled by the
+# density actually used. tests/test_ocr_raster_cap.py.
+MAX_RASTER_PIXELS = 12_000_000
+MIN_RASTER_DPI = 72
+
+
+def raster_dpi(width_pt: float, height_pt: float) -> int:
+    """The density to read a page at: RASTER_DPI, unless that exceeds the ceiling."""
+    if width_pt <= 0 or height_pt <= 0:
+        return RASTER_DPI
+    square_inches = (width_pt / 72.0) * (height_pt / 72.0)
+    if square_inches * RASTER_DPI * RASTER_DPI <= MAX_RASTER_PIXELS:
+        return RASTER_DPI
+    return max(MIN_RASTER_DPI, int((MAX_RASTER_PIXELS / square_inches) ** 0.5))
+
 # **Confidence is 0..1 everywhere in this system.** Tesseract reports 0..100 and the
 # figure was stored raw, so `ocr_text.mean_confidence` held 92.5 while
 # `extracted_field.confidence` held 1.0 — two columns with the same name, the same
@@ -146,7 +166,10 @@ class TesseractOcr(TextSource):
         with fitz.open(stream=pdf_bytes, filetype="pdf") as doc, tempfile.TemporaryDirectory() as tmp:
             for page_no, page in enumerate(doc):
                 image_path = Path(tmp) / f"p{page_no}.png"
-                page.get_pixmap(dpi=self.dpi).save(str(image_path))
+                # The configured density, capped for an oversized page (see
+                # MAX_RASTER_PIXELS); boxes below are scaled by whatever was used.
+                dpi = min(self.dpi, raster_dpi(page.rect.width, page.rect.height))
+                page.get_pixmap(dpi=dpi).save(str(image_path))
 
                 result = subprocess.run(
                     [binary, str(image_path), "stdout", "-l", self.languages, "--psm", "6", "tsv"],
@@ -157,7 +180,7 @@ class TesseractOcr(TextSource):
                         f"tesseract exited {result.returncode} on page {page_no}"
                     )
 
-                scale = 72.0 / self.dpi  # back to PDF points, so boxes match the page
+                scale = 72.0 / dpi  # back to PDF points, so boxes match the page
                 # Tesseract reports block, paragraph and line numbers, and they
                 # matter. Assembling every word into one long line makes every
                 # `Label: value` pattern fail, because the value can never reach a

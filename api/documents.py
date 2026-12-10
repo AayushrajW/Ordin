@@ -53,6 +53,17 @@ router = APIRouter(tags=["documents"])
 
 # Rendered at 2x for a legible scan on a laptop screen without shipping a 4 MB PNG.
 PAGE_ZOOM = 2.0
+# A screen shows a page around a thousand pixels wide; an oversized photographed page at
+# 2x was ~18 megapixels rendered inside a 256 MB api process to be drawn that small.
+MAX_PAGE_PIXELS = 4_000_000
+
+
+def page_zoom(width_pt: float, height_pt: float) -> float:
+    """PAGE_ZOOM, reduced so a rendered page never exceeds MAX_PAGE_PIXELS."""
+    if width_pt <= 0 or height_pt <= 0:
+        return PAGE_ZOOM
+    fitting = (MAX_PAGE_PIXELS / (width_pt * height_pt)) ** 0.5
+    return min(PAGE_ZOOM, fitting)
 
 NOT_FOUND = HTTPException(status_code=404, detail="not_found")
 
@@ -666,7 +677,8 @@ async def version_page(
     with fitz.open(stream=data, filetype="pdf") as doc:
         target = doc[page]
         _watermark(target, viewer=viewer, stamp=stamp)
-        pixmap = target.get_pixmap(matrix=fitz.Matrix(PAGE_ZOOM, PAGE_ZOOM))
+        zoom = page_zoom(target.rect.width, target.rect.height)
+        pixmap = target.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
         png = pixmap.tobytes("png")
 
     return Response(
