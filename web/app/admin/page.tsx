@@ -169,7 +169,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
   const count = (j: string, st: string) => o.cases_by_stage.find((r) => r.jurisdiction === j && r.state === st)?.count ?? 0;
 
   return (
-    <section id="attention" className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+    <section id="attention" className="mt-8 grid gap-6 xl:grid-cols-2">
       <div className="panel">
         <div className="panel-head">
           <div>
@@ -207,7 +207,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
               <thead>
                 <tr>
                   <th>Station</th>
-                  {STATES.map((st) => <th key={st.key} className="text-right">{st.label}</th>)}
+                  {STATES.map((st) => <th key={st.key} className="!px-2 text-right">{st.label}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -216,7 +216,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
                     <td className="whitespace-nowrap text-xs font-medium text-ink-800">{j}</td>
                     {STATES.map((st) => {
                       const n = count(j, st.key);
-                      return <td key={st.key} className={`num text-right text-xs ${n ? "font-semibold text-ink-900" : "text-ink-300"}`}>{n}</td>;
+                      return <td key={st.key} className={`num !px-2 text-right text-xs ${n ? "font-semibold text-ink-900" : "text-ink-300"}`}>{n}</td>;
                     })}
                   </tr>
                 ))}

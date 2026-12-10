@@ -726,3 +726,18 @@ async def test_designating_an_officer_without_sealed_clearance_is_still_allowed(
         "/admin/assignments", json={"user_id": ids["officer"], "case_id": sealed}
     )
     assert response.status_code == 200, response.text
+
+
+async def test_an_administrator_cannot_open_a_case_by_creating_one(api):
+    """Creating a case designates its creator - which must never make an admin a reader.
+
+    `ordin.case_read` names no administrative rule; it relies on an administrator never
+    being designated. Self-designation is refused on both admin routes, but the
+    officer's own `POST /cases` designated whoever called it, administrators included:
+    register a case, be designated on it, read every document filed into it.
+    """
+    client, engine, _ = api
+    await _sign_in_admin(client)
+    created = await client.post("/cases", json={"reference": f"ADM-{uuid.uuid4().hex[:6].upper()}"})
+    assert created.status_code in (403, 404, 409), created.text
+    assert (await client.get("/cases")).json() == [], "an administrator was handed a case"
