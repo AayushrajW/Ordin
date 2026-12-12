@@ -450,8 +450,7 @@ async def version_signature(
     Returned with everything it is bound to, so it can be checked again offline with
     the published public key. `verified` is computed, never stored.
     """
-    from infra.esign import Signature
-    from infra.signing import verify_with_public_key
+    from infra.signing import Signature, verify_with_public_key
 
     now = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
@@ -498,7 +497,7 @@ async def version_signature(
         "bound_to": bound_to,
         "verified": verified,
         "note": ("Ed25519 under this deployment's key - verifiable with the published public "
-                 "key; not an officer's DSC or Aadhaar eSign.")
+                 "key; not an officer's DSC or an Aadhaar-based e-signature.")
                 if row["algorithm"] == "Ed25519"
                 else "HMAC stand-in - anyone who can verify it holds the key that makes it.",
     }

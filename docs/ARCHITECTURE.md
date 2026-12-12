@@ -14,17 +14,18 @@ legitimately happened. This is the path every upload takes.
 flowchart TD
     A["Officer uploads a PDF or photo<br/><i>web/app/actions/upload</i>"] --> B
     B["Intake: type by content, refuse encrypted or oversized,<br/>strip active content, rebuild<br/><i>infra/intake.py</i>"] --> C
-    C["SHA-256 digest recorded, bytes encrypted at rest,<br/>version row + audit row<br/><i>infra/pipeline.py, infra/crypto.py</i>"] --> Q
+    C["SHA-256 and SHA3-512 recorded, bytes encrypted at rest,<br/>version row + audit row<br/><i>infra/pipeline.py, infra/crypto.py</i>"] --> Q
     Q[("Job queue in Postgres<br/>FOR UPDATE SKIP LOCKED")] --> D
 
     subgraph W["Worker - each stage idempotent, retried, never repeated"]
         D["OCR - Tesseract eng+hin<br/><i>infra/textsource.py</i>"] --> E
         E["Extract - labelled patterns propose<br/>DRAFT fields with source spans<br/><i>domain/extraction.py</i>"] --> F
-        F["Sign - SimulatedESignProvider<br/>(declared stand-in)"] --> G
-        G["Anchor - digest appended to<br/>LocalAnchorStore hash chain"]
+        F["Sign - Ed25519 over case, document, version,<br/>SHA-256 + SHA3-512, actor, time<br/><i>infra/signing.py</i>"] --> G
+        G["Anchor - digest appended to<br/>LocalAnchorStore hash chain;<br/>chain head signed at checkpoints"]
     end
 
     E --> H["Officer reviews each field on the page:<br/>Confirm, Edit or Reject<br/><i>web/app/documents</i>"]
+    G --> AR["Authenticity review by a named person<br/>(another officer on the case, or an Evidence Examiner;<br/>never the uploader): accepted / doubtful / rejected<br/><i>api/reviews.py, policies/review.v1.yaml</i>"]
     H --> I["Field becomes VERIFIED,<br/>attributed to a named person"]
 
     G --> V{"Integrity check<br/><i>domain/integrity.py</i>"}

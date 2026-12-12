@@ -173,6 +173,10 @@ async def test_it_carries_nothing_wider_than_the_anchor_tuple(processed):
     allowed = {
         "id", "version_id", "value", "algorithm", "provider", "maturity",
         "case_id", "document_id", "content_sha256", "actor_id", "signed_at",
+        # Slice 12 (migration 0017), deliberately: a second digest of the same bytes
+        # and the fingerprint of the public key that verifies. Neither names a person
+        # or carries content - they are the digest dimension made stronger, not wider.
+        "content_sha3_512", "key_id",
     }
     assert columns == allowed, f"unexpected columns: {sorted(columns - allowed)}"
 

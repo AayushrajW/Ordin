@@ -98,8 +98,13 @@ Open **http://127.0.0.1:3001** and sign in as the administrator.
    Within a few seconds the worker reads it, proposes fields, signs and anchors it.
 5. **The officer reviews each field** on the document page (*Confirm*, *Edit* or
    *Reject*). Nothing machine-read is ever marked verified without a person.
-6. **The case moves through its stages** from the *Case stage* panel on the case page.
-   A move the filing checklist blocks names the documents still missing.
+6. **Someone else checks each document is genuine**: Review, in the sidebar. Another
+   officer on the case, or an *Evidence Examiner* (a reviewer post in
+   `config/structure.yaml`; place someone in it like any post), examines the page and
+   records accepted, doubtful or rejected. Nobody reviews what they uploaded.
+7. **The case moves through its stages** from the *Case stage* panel on the case page.
+   A move the filing checklist blocks names the documents still missing; documents
+   not yet accepted in review are flagged, but do not block.
 
 An administrator reads no case, by design. A grantee (for example a prosecutor) sees
 only redacted copies, and only until the grant expires or is revoked.
@@ -132,10 +137,12 @@ Neither touches the system's records.
 | Update to the latest code | `git pull`, then `python tasks.py start` |
 | Back up | `sh scripts/backup.sh "/absolute/path/to/backups"` (database, then documents) |
 | Prove a backup restores (touches nothing live) | `python tasks.py restore-drill` |
+| Check nobody rewrote the audit history | `python tasks.py verify-audit` |
 | Restore for real (overwrites the database) | `sh scripts/restore.sh <backup folder>` |
 
 **Back up `.env` separately and keep it secret.** Without its `ORDIN_MASTER_KEY`, the
-stored documents cannot be decrypted. There is no recovery from a lost key.
+stored documents cannot be decrypted, and its `ORDIN_SIGNING_KEY` is what signs every
+document and audit checkpoint. There is no recovery from a lost key.
 
 ## Commands that delete data
 

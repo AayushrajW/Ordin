@@ -1,5 +1,9 @@
 # Slice 12 — Stronger integrity, and human authenticity review
 
+**Status: built 2026-12-12** — A1-A3 and B1-B5 landed with their tests; ADR 0035.
+One deviation from the plan: B2 did not add a case_read v4. A reviewer post reaches
+documents only through the review endpoints, so it gained no case read at all.
+
 Approved by the builder on 2026-12-12: all three integrity upgrades; review by another
 officer on the case *or* a dedicated reviewer post; unreviewed documents warn but do
 not block a case's stage moves.

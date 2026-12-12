@@ -63,6 +63,8 @@ export default async function ReviewPage({
     redirect(status?.authenticated ? "/awaiting-placement" : "/login");
   }
   const queue = await get<ReviewQueue>("/reviews/queue");
+  const waitingCount = queue?.counts.pending ?? 0;
+  const doubtfulCount = queue?.counts.doubtful ?? 0;
 
   const tabs = [
     { key: "waiting", label: "Waiting", count: queue?.counts.pending ?? 0 },
@@ -72,7 +74,7 @@ export default async function ReviewPage({
 
   return (
     <Shell subject={subject} returnTo="/review" active="review"
-           voice={{ briefing: `Review. ${queue?.counts.pending ?? 0} documents waiting, ${queue?.counts.doubtful ?? 0} doubtful.` }}>
+           voice={{ briefing: `Review. ${waitingCount} documents waiting, ${doubtfulCount} doubtful.` }}>
       <PageHeader
         eyebrow={subject.is_reviewer ? "Evidence examiner" : subject.title}
         title="Authenticity review"
