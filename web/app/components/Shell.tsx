@@ -30,9 +30,10 @@ import {
   Seal,
   IconChecklist,
   IconLock,
+  IconEye,
 } from "./icons";
 
-type Nav = "cases" | "upload" | "search" | "sentinel" | "health" | "admin" | "settings";
+type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -83,7 +84,7 @@ function NavLink({
   );
 }
 
-function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: boolean; lang?: Language }) {
+function WorkspaceNav({ active, isAdmin, isReviewer = false, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; lang?: Language }) {
   const isHi = lang === "hi";
   const isBi = lang === "bilingual";
 
@@ -102,7 +103,7 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
       />
       {/* Hidden from an administrator, who reads no case: both would only ever
           return nothing. */}
-      {!isAdmin && (
+      {!isAdmin && !isReviewer && (
         <>
       <NavLink
         href="/upload"
@@ -121,6 +122,18 @@ function WorkspaceNav({ active, isAdmin, lang = "en" }: { active: Nav; isAdmin: 
         lang={lang}
       />
         </>
+      )}
+      {/* Authenticity review (slice 12): officers on a case and reviewer posts. An
+          administrator reviews nothing, so it is not offered. */}
+      {!isAdmin && (
+        <NavLink
+          href="/review"
+          label={isHi ? "प्रामाणिकता समीक्षा" : "Review"}
+          hindi={isHi ? "Authenticity review" : "प्रामाणिकता समीक्षा"}
+          icon={<IconEye />}
+          active={active === "review"}
+          lang={lang}
+        />
       )}
       <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
         {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
@@ -207,13 +220,13 @@ export default async function Shell({
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} lang={lang} />
             </nav>
           </details>
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} lang={lang} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} lang={lang} />
         </nav>
 
         <div className="relative mt-6 border-t border-ink-800 p-3 md:mt-auto">

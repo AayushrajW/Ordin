@@ -434,6 +434,12 @@ export default async function CasePage({
                               ) : (
                                 <span className="chip-draft">{lang === "hi" ? "सक्रिय" : "Active"}</span>
                               )}
+                              {d.review_state && d.review_state !== "accepted" && (
+                                <span className={d.review_state === "rejected" ? "chip-danger" : d.review_state === "doubtful" ? "chip-caution" : "chip-draft"}>
+                                  {d.review_state === "pending" ? "Not reviewed" : d.review_state === "doubtful" ? "Doubtful" : "Rejected"}
+                                </span>
+                              )}
+                              {d.review_state === "accepted" && <span className="chip-verified">Reviewed</span>}
                               {(d.drafts_awaiting ?? 0) > 0 && (
                                 <span className="chip-caution">{d.drafts_awaiting} to review</span>
                               )}
@@ -576,6 +582,21 @@ export default async function CasePage({
                     ),
                   )
                 )}
+                {/* **Warns, never blocks** (the builder's choice, slice 12): a case may
+                    move with documents nobody has reviewed, but not without being told. */}
+                {(() => {
+                  const open = displayDocs.filter((d) => d.review_state && d.review_state !== "accepted");
+                  if (open.length === 0 || stageMoves.moves.length === 0) return null;
+                  const rejected = open.filter((d) => d.review_state === "rejected").length;
+                  return (
+                    <p className={`rounded-lg px-3 py-2 text-[0.6875rem] leading-snug ${rejected ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-800"}`}>
+                      {lang === "hi"
+                        ? `${open.length} दस्तावेज़ों की प्रामाणिकता समीक्षा पूरी नहीं।`
+                        : `${open.length} ${open.length === 1 ? "document has" : "documents have"} not been accepted in authenticity review${rejected ? ` (${rejected} rejected)` : ""}. You can still move the case.`}{" "}
+                      <a href="/review" className="font-semibold underline underline-offset-2">{lang === "hi" ? "समीक्षा" : "Review"}</a>
+                    </p>
+                  );
+                })()}
                 {/* The checklist is a versioned policy file in this repository, not a
                     statute; stage names are placeholders pending a source (ADR 0008). */}
                 <p className="text-[0.625rem] leading-snug text-ink-400">

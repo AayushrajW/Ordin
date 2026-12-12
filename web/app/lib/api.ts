@@ -30,6 +30,8 @@ export type Subject = {
   clearance_level: number;
   /** From the post, resolved server-side. Shows a link; decides nothing (threat EXT-06). */
   is_administrative: boolean;
+  /** A reviewer post: the Review screen is home. Shows links; decides nothing. */
+  is_reviewer?: boolean;
   provider: string;
   maturity: string;
 }
@@ -171,6 +173,47 @@ export type Oversight = {
   thresholds: { dormant_days: number; grant_days: number; clearance_days: number };
 };
 
+/** GET /reviews/queue (slice 12). */
+export type ReviewItem = {
+  version_id: string;
+  document_id: string;
+  title: string;
+  doc_class: string | null;
+  case_id: string;
+  case_reference: string;
+  uploaded_at: string;
+  uploader: string | null;
+  state: string;
+};
+export type ReviewQueue = {
+  items: ReviewItem[];
+  doubtful: ReviewItem[];
+  mine: { review_id: string; version_id: string; decision: string; reviewed_at: string; title: string; case_reference: string }[];
+  counts: { pending: number; doubtful: number; accepted: number; rejected: number };
+  checklist: Record<string, string>;
+};
+export type ReviewDetail = {
+  version_id: string;
+  document_id: string;
+  title: string;
+  doc_class: string | null;
+  version_no: number;
+  case_id: string;
+  case_reference: string;
+  uploaded_at: string;
+  uploaded_by: string[];
+  sha256: string;
+  sha3_512: string | null;
+  integrity: { state: string; detail: string };
+  signature: string | null;
+  page_count: number;
+  route: "designation" | "reviewer_post";
+  may_decide: boolean;
+  state: "pending" | "accepted" | "doubtful" | "rejected";
+  history: { decision: string; reason: string | null; checklist: Record<string, boolean>; route: string; reviewed_at: string; reviewer: string }[];
+  checklist: Record<string, string>;
+};
+
 export type CaseMoves = {
   current: string;
   policy: string;
@@ -206,6 +249,8 @@ export type DocumentRecord = {
   versions: Version[];
   /** Fields awaiting a person; null for a reader of derivatives only. */
   drafts_awaiting?: number | null;
+  /** Latest authenticity review of the newest original; readers of originals only. */
+  review_state?: "pending" | "accepted" | "doubtful" | "rejected" | null;
 };
 
 export type ExtractedField = {

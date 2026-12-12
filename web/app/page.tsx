@@ -83,6 +83,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
     const status = await authStatus();
     redirect(status?.authenticated ? "/awaiting-placement" : "/login");
   }
+  // A reviewer post reaches no case; its work is the Review screen (slice 12).
+  if (subject.is_reviewer) redirect("/review");
 
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";

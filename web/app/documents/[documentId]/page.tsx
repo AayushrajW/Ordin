@@ -607,6 +607,13 @@ export default async function DocumentPage({
                 {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
               </a>
             )}
+            {/* Authenticity review (slice 12): the separate Review screen, for the
+                original. Shown to readers of originals; the API decides who may decide. */}
+            {original && !version.is_derivative && (
+              <a href={`/review/${version.id}`} className="btn-quiet">
+                {lang === "hi" ? "प्रामाणिकता समीक्षा" : "Authenticity review"}
+              </a>
+            )}
             <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
               {lang === "hi" ? "यह संस्करण निर्यात करें" : lang === "bilingual" ? "Export Version · संचिका निर्यात" : "Export this version"}
             </a>
