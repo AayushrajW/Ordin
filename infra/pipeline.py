@@ -472,11 +472,13 @@ class Pipeline:
         await conn.execute(
             sa.text(
                 "INSERT INTO document_version "
-                "(id, document_id, version_no, sha256, source_sha256) "
-                "VALUES (:i,:d,:n,:h,:src)"
+                "(id, document_id, version_no, sha256, source_sha256, sha3_512) "
+                "VALUES (:i,:d,:n,:h,:src,:h3)"
             ),
+            # SHA3-512 of the same stored bytes: a second, independent digest that
+            # integrity checks alongside the anchored SHA-256 (slice 12, A1).
             {"i": version_id, "d": document_id, "n": next_no, "h": content_sha256,
-             "src": source_sha256 or content_sha256},
+             "src": source_sha256 or content_sha256, "h3": hashlib.sha3_512(data).hexdigest()},
         )
         return document_id, version_id, True
 

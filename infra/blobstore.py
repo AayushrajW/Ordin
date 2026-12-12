@@ -151,6 +151,23 @@ class LocalBlobStore(BlobStore):
         path.unlink()
         return True
 
+    def digests_of_stored(self, address: str) -> tuple[str, str] | None:
+        """SHA-256 and SHA3-512 of what is held, from one read (slice 12, A1).
+
+        Same failure rule as `digest_of_stored`: an envelope that will not open yields
+        the digests of the raw file, which cannot match, so the verdict is MISMATCH.
+        """
+        import hashlib
+
+        try:
+            data = self.get(address)
+        except DecryptionFailed:
+            path = self._path(address)
+            data = path.read_bytes() if path.exists() else None
+        if data is None:
+            return None
+        return sha256_bytes(data), hashlib.sha3_512(data).hexdigest()
+
     def digest_of_stored(self, address: str) -> str | None:
         """Hash what is actually held, re-reading rather than trusting the address.
 

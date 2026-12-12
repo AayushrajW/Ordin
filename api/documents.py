@@ -838,7 +838,7 @@ async def version_integrity(
         row = (
             await conn.execute(
                 sa.text(
-                    "SELECT dv.sha256, dv.lifecycle_state, a.content_sha256 AS anchored, "
+                    "SELECT dv.sha256, dv.sha3_512, dv.lifecycle_state, a.content_sha256 AS anchored, "
                     "       a.seq, a.utc_ts AS anchored_at, "
                     "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
                     "         AS disposed "
@@ -849,18 +849,22 @@ async def version_integrity(
             )
         ).mappings().one()
 
+    live = request.app.state.blobs.digests_of_stored(row["sha256"])
     verdict = verify_version(VersionFacts(
         version_id=version_id,
         lifecycle_state=row["lifecycle_state"],
         recorded_sha256=row["sha256"],
         anchor=AnchorFacts(row["anchored"]) if row["anchored"] else None,
-        live_sha256=request.app.state.blobs.digest_of_stored(row["sha256"]),
+        live_sha256=live[0] if live else None,
         disposition_recorded=bool(row["disposed"]),
+        recorded_sha3_512=row["sha3_512"],
+        live_sha3_512=live[1] if live else None,
     ))
     return {
         "state": verdict.state.value,
         "detail": verdict.detail,
         "sha256": row["sha256"],
+        "sha3_512": row["sha3_512"],
         "anchor_seq": row["seq"],
         "anchored_at": row["anchored_at"],
         "checked_at": now,

@@ -108,7 +108,7 @@ async def _verdict(conn, blobs, version_id: str) -> tuple[VerificationState, dic
     row = (
         await conn.execute(
             sa.text(
-                "SELECT dv.id, dv.document_id, dv.version_no, dv.sha256, "
+                "SELECT dv.id, dv.document_id, dv.version_no, dv.sha256, dv.sha3_512, "
                 "       dv.lifecycle_state, d.title, "
                 "       a.content_sha256 AS anchored, "
                 "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
@@ -121,13 +121,16 @@ async def _verdict(conn, blobs, version_id: str) -> tuple[VerificationState, dic
             {"v": version_id},
         )
     ).mappings().one()
+    live = blobs.digests_of_stored(row["sha256"])
     verdict = verify_version(VersionFacts(
         version_id=str(row["id"]),
         lifecycle_state=row["lifecycle_state"],
         recorded_sha256=row["sha256"],
         anchor=AnchorFacts(row["anchored"]) if row["anchored"] else None,
-        live_sha256=blobs.digest_of_stored(row["sha256"]),
+        live_sha256=live[0] if live else None,
         disposition_recorded=bool(row["disposed"]),
+        recorded_sha3_512=row["sha3_512"],
+        live_sha3_512=live[1] if live else None,
     ))
     return verdict.state, dict(row)
 

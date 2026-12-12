@@ -48,6 +48,11 @@ class VersionFacts:
     anchor: AnchorFacts | None    # None means never anchored
     live_sha256: str | None       # digest of the bytes on disk now; None if absent
     disposition_recorded: bool = False
+    # A second, independent digest (slice 12, A1). SHA-256 stays the anchored one;
+    # SHA3-512 is a different construction, so a collision crafted against one does
+    # not carry to the other. None on versions recorded before it existed.
+    recorded_sha3_512: str | None = None
+    live_sha3_512: str | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +119,13 @@ def verify_version(facts: VersionFacts) -> Verification:
             VerificationState.MISMATCH,
             facts.version_id,
             "version record does not match the anchored digest",
+        )
+    # 5. The second digest, where one is on record. Bytes must match both.
+    if facts.recorded_sha3_512 is not None and facts.live_sha3_512 != facts.recorded_sha3_512:
+        return Verification(
+            VerificationState.MISMATCH,
+            facts.version_id,
+            "stored bytes match SHA-256 but not the recorded SHA3-512 digest",
         )
 
     return Verification(

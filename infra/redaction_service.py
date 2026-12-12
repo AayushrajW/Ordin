@@ -22,6 +22,7 @@ same mapping slice 5b+ draws on the screen. That has two consequences worth stat
 The manifest never stores removed text — only geometry, a rule id and a per-manifest
 salted hash (ADR 0009's reasoning, and threat VIC-04).
 """
+import hashlib
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -257,11 +258,12 @@ async def create_redacted_version(
     await conn.execute(
         sa.text(
             "INSERT INTO document_version (id, document_id, version_no, sha256, "
-            " derived_from_version_id, redaction_manifest_hash) "
-            "VALUES (:i,:d,:n,:h,:p,:m)"
+            " derived_from_version_id, redaction_manifest_hash, sha3_512) "
+            "VALUES (:i,:d,:n,:h,:p,:m,:h3)"
         ),
         {"i": derivative_id, "d": parent["document_id"], "n": next_no,
-         "h": derivative_sha, "p": parent_version_id, "m": result.manifest_hash},
+         "h": derivative_sha, "p": parent_version_id, "m": result.manifest_hash,
+         "h3": hashlib.sha3_512(result.pdf_bytes).hexdigest()},
     )
 
     manifest_id = uuid.uuid4()
