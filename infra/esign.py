@@ -69,7 +69,10 @@ class SimulatedESignProvider:
         ).encode("utf-8")
 
     def sign(self, *, case_id: str, document_id: str, version_id: str,
-             content_sha256: str, actor_id: str, at: datetime) -> Signature:
+             content_sha256: str, actor_id: str, at: datetime,
+             content_sha3_512: str | None = None) -> Signature:
+        # `content_sha3_512` is accepted so both signers share one call, and not bound:
+        # changing this payload would break every HMAC signature already stored.
         signed_at = at.isoformat()
         bound_to = {
             "case_id": str(case_id),

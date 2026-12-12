@@ -988,3 +988,45 @@ async def test_each_document_says_how_many_fields_await_review(api):
     assert mine["drafts_awaiting"] == waiting
     summary = (await client.get(f"/cases/{ids['case']}/summary")).json()
     assert sum(d["drafts_awaiting"] or 0 for d in docs) == summary["drafts_awaiting"]
+
+
+async def test_a_version_signed_with_ed25519_verifies_from_the_published_key(live_settings, tmp_path):
+    """Slice 12, A2, end to end: pipeline signs, API serves it, the public key checks it."""
+    import seed as seed_module
+    from infra.signing import LocalEd25519Signer, generate_signing_key, verify_with_public_key
+    from infra.esign import Signature
+
+    await seed_module.seed()
+    signer = LocalEd25519Signer(generate_signing_key())
+    owner = create_async_engine(live_settings.owner_dsn)
+    async with owner.connect() as conn:
+        case_a = (await conn.execute(sa.select(case_record.c.id).where(case_record.c.reference == "VRN-N/2026/0001"))).scalar_one()
+        actor = (await conn.execute(sa.select(app_user.c.id).where(app_user.c.display_name.like("SHO Rahul%")))).scalar_one()
+        result = await Pipeline(
+            blobs=LocalBlobStore(tmp_path / "blobs"), text_source=EmbeddedTextLayer(),
+            signer=signer, anchors=LocalAnchorStore(),
+        ).run(conn, case_id=case_a, filename="signed.pdf", data=FIXTURE.read_bytes(), actor_id=actor)
+        await conn.commit()
+        sha3 = (await conn.execute(sa.text("SELECT sha3_512 FROM document_version WHERE id = :v"), {"v": result.version_id})).scalar_one()
+    await owner.dispose()
+
+    app = create_app(live_settings)
+    engine = create_async_engine(live_settings.app_dsn)
+    app.state.engine = engine
+    app.state.signer = signer
+    officer = None
+    async with engine.connect() as conn:
+        officer = str((await conn.execute(sa.select(app_user.c.id).where(app_user.c.display_name.like("SI Kavya%")))).scalar_one())
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        published = (await client.get("/signing/public-key")).json()
+        assert published["algorithm"] == "Ed25519" and published["key_id"] == signer.key_id
+        await sign_in(client, officer)
+        body = (await client.get(f"/versions/{result.version_id}/signature")).json()
+    await engine.dispose()
+
+    assert body["signed"] and body["algorithm"] == "Ed25519" and body["verified"] is True
+    assert body["bound_to"]["content_sha3_512"] == sha3 and sha3
+    stored = Signature(value=body["value"], algorithm="Ed25519", provider=body["provider"],
+                       maturity=body["maturity"], signed_at=body["bound_to"]["signed_at"],
+                       bound_to=body["bound_to"])
+    assert verify_with_public_key(published["public_key_b64"], stored)

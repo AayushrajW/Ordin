@@ -86,6 +86,9 @@ services:
       # .env directly, did neither. `python tasks.py setup` writes both to .env.
       ORDIN_SESSION_SECRET: ${ORDIN_SESSION_SECRET:?ORDIN_SESSION_SECRET must be set - run python tasks.py setup}
       ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?ORDIN_MASTER_KEY must be set - run python tasks.py newkey}
+      # Ed25519 signing key (slice 12). Empty falls back to the declared HMAC stand-in
+      # in development; the production overlay requires it.
+      ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:-}
     # One blob store for both. The api writes uploads and redactions, and reads for
     # page renders, integrity checks and exports; the worker reads for OCR and writes
     # derivatives. Without a shared volume each container had its own private copy,

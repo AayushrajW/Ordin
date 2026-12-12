@@ -72,14 +72,21 @@ def test_the_generated_key_actually_loads():
     assert EnvironmentMasterKey.from_setting(value) is not None
 
 
-def test_the_advertised_administrator_is_configured(rendered):
-    """`web/app/login/page.tsx` prints these. If they are not set, the screen is lying."""
+def test_the_administrator_is_configured(rendered):
+    """Without a password argument, the short demo one - and only then the weak flag."""
     assert rendered["ORDIN_ADMIN_EMAIL"] == "admin@gmail.com"
     assert rendered["ORDIN_ADMIN_PASSWORD"] == "admin"
-    # Five characters. `admin.py` refuses it unless the environment is a development one
-    # AND this flag is set, and that double condition is the control - so the flag being
-    # present here is exactly as far as it should go.
     assert rendered["ORDIN_ADMIN_ALLOW_WEAK"] == "1"
+
+
+def test_setup_passes_a_strong_administrator_password_and_no_weak_flag():
+    """What `cmd_setup` actually does now: a generated password, so a fresh machine is
+    never deployable with admin/admin, and the escape hatch stays closed."""
+    body = tasks.render_env(EXAMPLE, KEY, "c2lnbmluZy1rZXk=", "a-generated-strong-password")
+    lines = dict(l.split("=", 1) for l in body.splitlines() if "=" in l and not l.startswith("#"))
+    assert lines["ORDIN_ADMIN_PASSWORD"] == "a-generated-strong-password"
+    assert lines["ORDIN_ADMIN_ALLOW_WEAK"] == ""
+    assert lines["ORDIN_SIGNING_KEY"] == "c2lnbmluZy1rZXk="
 
 
 def test_the_environment_stays_development(rendered):

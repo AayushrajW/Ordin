@@ -396,6 +396,90 @@ async def get_document(
         )
 
 
+@router.get("/signing/public-key")
+async def signing_public_key(request: Request):
+    """The key that verifies this deployment's signatures. Public by nature: it can only
+    check a signature, never make one. Absent when only the HMAC stand-in is configured,
+    which has no public half to publish."""
+    signer = request.app.state.signer
+    public = getattr(signer, "public_key_b64", None)
+    return {
+        "algorithm": signer.algorithm,
+        "provider": type(signer).__name__,
+        "maturity": signer.maturity,
+        "key_id": getattr(signer, "key_id", None),
+        "public_key_b64": public,
+        "encoding": "raw 32-byte Ed25519 public key, base64" if public else None,
+        "verifies": "canonical JSON of bound_to (sorted keys, no spaces), signature hex",
+    }
+
+
+@router.get("/versions/{version_id}/signature")
+async def version_signature(
+    version_id: str,
+    request: Request,
+    subject: Subject = Depends(require_subject),
+    policy: Policy = Depends(get_policy),
+):
+    """The stored signature for a version, re-verified now.
+
+    Returned with everything it is bound to, so it can be checked again offline with
+    the published public key. `verified` is computed, never stored.
+    """
+    from infra.esign import Signature
+    from infra.signing import verify_with_public_key
+
+    now = datetime.now(timezone.utc)
+    async with request.app.state.engine.connect() as conn:
+        await _resolve_version(conn, policy, subject, version_id, now)
+        await conn.commit()
+        row = (
+            await conn.execute(
+                sa.text(
+                    "SELECT value, algorithm, provider, maturity, case_id, document_id, "
+                    "content_sha256, content_sha3_512, actor_id, signed_at, key_id "
+                    "FROM version_signature WHERE version_id = :v"
+                ),
+                {"v": version_id},
+            )
+        ).mappings().one_or_none()
+    if row is None:
+        return {"signed": False}
+
+    bound_to = {
+        "case_id": str(row["case_id"]), "document_id": str(row["document_id"]),
+        "version_id": str(version_id), "content_sha256": row["content_sha256"],
+        "actor_id": str(row["actor_id"]), "signed_at": row["signed_at"],
+    }
+    if row["algorithm"] == "Ed25519":
+        bound_to.update({"content_sha3_512": row["content_sha3_512"], "key_id": row["key_id"]})
+    signature = Signature(value=row["value"], algorithm=row["algorithm"], provider=row["provider"],
+                          maturity=row["maturity"], signed_at=row["signed_at"], bound_to=bound_to)
+    signer = request.app.state.signer
+    if row["algorithm"] == "Ed25519":
+        # Made with a key this deployment no longer holds (rotated) is not "forged":
+        # it is unverifiable here, and says which key would verify it.
+        current = getattr(signer, "key_id", None)
+        verified = (verify_with_public_key(signer.public_key_b64, signature)
+                    if row["key_id"] == current else None)
+    else:
+        verified = request.app.state.legacy_signer.verify(signature)
+    return {
+        "signed": True,
+        "algorithm": row["algorithm"],
+        "provider": row["provider"],
+        "maturity": row["maturity"],
+        "key_id": row["key_id"],
+        "value": row["value"],
+        "bound_to": bound_to,
+        "verified": verified,
+        "note": ("Ed25519 under this deployment's key - verifiable with the published public "
+                 "key; not an officer's DSC or Aadhaar eSign.")
+                if row["algorithm"] == "Ed25519"
+                else "HMAC stand-in - anyone who can verify it holds the key that makes it.",
+    }
+
+
 class StageStateOut(BaseModel):
     stage: str
     status: str

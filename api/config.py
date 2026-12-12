@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # SecretStr for the same reason as the session secret: a plain string reaches a
     # log, a traceback or a repr eventually, and this one decrypts every document.
     ordin_master_key: SecretStr = SecretStr("")
+    # Ed25519 seed for LocalEd25519Signer (slice 12, A2). Empty in a development
+    # checkout means the declared HMAC stand-in signs instead; a deployment refuses it.
+    ordin_signing_key: SecretStr = SecretStr("")
 
     # --- derived ---
     def _dsn(self, user: str, password: SecretStr) -> str:
@@ -133,6 +136,12 @@ class Settings(BaseSettings):
             problems.append(
                 "ORDIN_SESSION_SECRET is shorter than 32 characters. Generate one with "
                 "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+
+        if not reveal(self.ordin_signing_key).strip():
+            problems.append(
+                "ORDIN_SIGNING_KEY is unset, so documents would be signed with the "
+                "development HMAC stand-in. Generate one with `python tasks.py newkey`."
             )
 
         if not reveal(self.ordin_master_key).strip():

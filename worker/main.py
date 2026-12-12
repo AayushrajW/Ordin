@@ -122,7 +122,7 @@ def _build_pipeline(settings):
     from infra.anchor import LocalAnchorStore
     from infra.blobstore import LocalBlobStore
     from infra.crypto import EnvironmentMasterKey
-    from infra.esign import SimulatedESignProvider
+    from infra.signing import build_signer
     from infra.pipeline import Pipeline
     from infra.textsource import TesseractOcr
 
@@ -148,7 +148,7 @@ def _build_pipeline(settings):
             ),
         ),
         text_source=source,
-        signer=SimulatedESignProvider(settings.ordin_session_secret.get_secret_value()),
+        signer=build_signer(settings),
         anchors=LocalAnchorStore(),
     )
 

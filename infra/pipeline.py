@@ -557,9 +557,14 @@ class Pipeline:
 
     async def _stage_sign(self, conn, *, case_id, document_id, version_id, actor_id,
                           content_sha256, at):
+        sha3 = (
+            await conn.execute(
+                sa.text("SELECT sha3_512 FROM document_version WHERE id = :v"), {"v": version_id}
+            )
+        ).scalar_one_or_none()
         signature = self.signer.sign(
             case_id=case_id, document_id=document_id, version_id=version_id,
-            content_sha256=content_sha256, actor_id=actor_id, at=at,
+            content_sha256=content_sha256, actor_id=actor_id, at=at, content_sha3_512=sha3,
         )
         # **Persisted, because it used to be discarded.** The stage returned
         # `signature:{value[:16]}` as the job's output_ref and stored nothing else, so
@@ -574,8 +579,9 @@ class Pipeline:
             sa.text(
                 "INSERT INTO version_signature "
                 "(id, version_id, value, algorithm, provider, maturity, "
-                " case_id, document_id, content_sha256, actor_id, signed_at) "
-                "VALUES (:i, :v, :val, :alg, :prov, :mat, :c, :d, :h, :a, :ts) "
+                " case_id, document_id, content_sha256, actor_id, signed_at, "
+                " content_sha3_512, key_id) "
+                "VALUES (:i, :v, :val, :alg, :prov, :mat, :c, :d, :h, :a, :ts, :h3, :k) "
                 "ON CONFLICT (version_id) DO NOTHING"
             ),
             {
@@ -587,6 +593,8 @@ class Pipeline:
                 "h": signature.bound_to["content_sha256"],
                 "a": signature.bound_to["actor_id"],
                 "ts": signature.bound_to["signed_at"],
+                "h3": signature.bound_to.get("content_sha3_512"),
+                "k": signature.bound_to.get("key_id"),
             },
         )
         return str(signature_id), signature.provider, signature.maturity

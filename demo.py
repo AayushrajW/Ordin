@@ -37,7 +37,7 @@ from api.config import Settings  # noqa: E402
 from infra.anchor import LocalAnchorStore  # noqa: E402
 from infra.blobstore import LocalBlobStore
 from infra.crypto import EnvironmentMasterKey  # noqa: E402
-from infra.esign import SimulatedESignProvider  # noqa: E402
+from infra.signing import build_signer  # noqa: E402
 from infra.pipeline import Pipeline  # noqa: E402
 from infra.redaction_service import RedactionUnavailable, create_redacted_version  # noqa: E402
 from infra.textsource import TesseractOcr, TextSourceUnavailable  # noqa: E402
@@ -94,7 +94,7 @@ async def load_demo() -> int:
     pipeline = Pipeline(
         blobs=blobs,
         text_source=TesseractOcr(),
-        signer=SimulatedESignProvider(settings.ordin_session_secret.get_secret_value()),
+        signer=build_signer(settings),
         anchors=LocalAnchorStore(),
     )
 

@@ -98,6 +98,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
     app.state.completeness = load_completeness_policy(policies / "completeness.v1.yaml")
+    # What the worker signs with, held here to publish its public key and to verify
+    # stored signatures (slice 12, A2). The HMAC stand-in is kept for signatures made
+    # before a signing key existed, which only it can check.
+    from infra.esign import SimulatedESignProvider
+    from infra.signing import build_signer
+
+    app.state.signer = build_signer(settings)
+    app.state.legacy_signer = SimulatedESignProvider(settings.ordin_session_secret.get_secret_value())
     # One store, constructed once. A relative root resolves against the project
     # root so the api and the worker address the same bytes without either owning
     # the path (the worker builds its own store from the same setting).

@@ -64,6 +64,7 @@ services:
       # `refuse_unsafe_production` will not start without it; omitting it here meant
       # this overlay could not start at all.
       ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?required}
+      ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:?required}
       ORDIN_ENV: production
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
     read_only: true
@@ -91,6 +92,7 @@ services:
       ORDIN_APP_PASSWORD: ${ORDIN_APP_PASSWORD:?required}
       ORDIN_SESSION_SECRET: ${ORDIN_SESSION_SECRET:?required}
       ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?required}
+      ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:?required}
       ORDIN_ENV: production
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
     # Not read_only: Tesseract and PyMuPDF write temporary files, and the blob store

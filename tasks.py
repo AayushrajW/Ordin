@@ -240,7 +240,8 @@ def cmd_migrate() -> int:
     return 0
 
 
-def render_env(example: str, master_key: str) -> str:
+def render_env(example: str, master_key: str, signing_key: str = "",
+               admin_password: str = "admin") -> str:
     """Turn `.env.example` into a working `.env` for a fresh machine.
 
     Pulled out of `cmd_setup` so it can be tested. The rest of setup creates a venv,
@@ -273,9 +274,12 @@ def render_env(example: str, master_key: str) -> str:
         "ORDIN_APP_PASSWORD": "dev_app_pw_local_only",
         "ORDIN_SESSION_SECRET": "dev_session_secret_local_only",
         "ORDIN_MASTER_KEY": master_key,
+        "ORDIN_SIGNING_KEY": signing_key,
         "ORDIN_ADMIN_EMAIL": "admin@gmail.com",
-        "ORDIN_ADMIN_PASSWORD": "admin",
-        "ORDIN_ADMIN_ALLOW_WEAK": "1",
+        "ORDIN_ADMIN_PASSWORD": admin_password,
+        # Only a short password needs the development-only escape hatch; setup now
+        # passes a generated one, so a fresh machine never sets it.
+        "ORDIN_ADMIN_ALLOW_WEAK": "1" if len(admin_password) < 12 else "",
     }
 
     # **Line by line, filling only what is unset.** A `str.replace` pass is the obvious
@@ -352,16 +356,20 @@ def cmd_setup() -> int:
         print("  .env             : already present, left alone")
     elif example.exists():
         sys.path.insert(0, str(ROOT))
+        import secrets as _secrets
+
         from infra.crypto import generate_master_key
+        from infra.signing import generate_signing_key
 
         env_file.write_text(
-            render_env(example.read_text(encoding="utf-8"), generate_master_key()),
+            render_env(example.read_text(encoding="utf-8"), generate_master_key(),
+                       generate_signing_key(), _secrets.token_urlsafe(18)),
             encoding="utf-8",
         )
-        print("  .env             : created, with a fresh master key and demo admin")
-        print("    ! the demo administrator is admin@gmail.com / admin - a five")
-        print("      character password, accepted only because ORDIN_ENV is dev.")
-        print("      Change both before this is reachable by anyone else.")
+        # The password is not printed: it is in .env, and a terminal is scrollback.
+        print("  .env             : created, with a fresh master key, signing key and a")
+        print("                     generated administrator password (ORDIN_ADMIN_PASSWORD)")
+        print("    ! set ORDIN_ADMIN_EMAIL in .env to a real address before deploying")
     else:
         print("  .env             : MISSING and no .env.example to copy")
         problems += 1
@@ -525,11 +533,16 @@ def cmd_newkey() -> int:
     """
     sys.path.insert(0, str(ROOT))
     from infra.crypto import generate_master_key
+    from infra.signing import generate_signing_key
 
     print("")
     print("  ORDIN_MASTER_KEY=" + generate_master_key())
+    print("  ORDIN_SIGNING_KEY=" + generate_signing_key())
     print("")
-    print("  Put that in .env, or in the deployment environment.")
+    print("  Put them in .env, or in the deployment environment.")
+    print("  ORDIN_SIGNING_KEY signs every stored version. Keep it as private as the")
+    print("  master key; rotating it leaves older signatures verifiable only with the")
+    print("  public key published while it was in use.")
     print("")
     print("  It wraps the data key of every stored document. Lose it and every blob")
     print("  is unreadable, with no recovery path - so back it up somewhere that is")
