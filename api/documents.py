@@ -81,6 +81,9 @@ class DocumentOut(BaseModel):
     # Machine fields still waiting for a person, for readers of the originals only -
     # None otherwise, never zero, so "you may not know" is not read as "nothing waits".
     drafts_awaiting: int | None = None
+    # The latest authenticity review of the document's newest original - pending,
+    # accepted, doubtful or rejected (slice 12). Readers of originals only.
+    review_state: str | None = None
 
 
 class VersionOut(BaseModel):
@@ -308,6 +311,26 @@ async def list_documents(
                 ).all()
             }
 
+        reviews: dict[str, str] = {}
+        if disclosure is Disclosure.ORIGINAL:
+            reviews = {
+                str(r[0]): r[1]
+                for r in (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT DISTINCT ON (dv.document_id) dv.document_id, "
+                            "  coalesce((SELECT r.decision FROM document_review r WHERE r.version_id = dv.id "
+                            "            ORDER BY r.reviewed_at DESC LIMIT 1), 'pending') "
+                            "FROM document_version dv JOIN document d ON d.id = dv.document_id "
+                            "WHERE d.case_id = :c AND dv.derived_from_version_id IS NULL "
+                            "  AND dv.lifecycle_state = 'active' "
+                            "ORDER BY dv.document_id, dv.version_no DESC"
+                        ),
+                        {"c": case_id},
+                    )
+                ).all()
+            }
+
         out: list[DocumentOut] = []
         for d in documents:
             version_ids = await readable_version_ids(
@@ -328,6 +351,7 @@ async def list_documents(
                     drafts_awaiting=(
                         waiting.get(str(d["id"]), 0) if disclosure is Disclosure.ORIGINAL else None
                     ),
+                    review_state=reviews.get(str(d["id"])) if disclosure is Disclosure.ORIGINAL else None,
                 )
             )
     return out

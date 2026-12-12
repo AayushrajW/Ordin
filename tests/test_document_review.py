@@ -169,3 +169,15 @@ async def test_an_administrator_has_no_review_route(api, live_settings):
                                            "password": "administrator password here"})
     assert (await client.get("/reviews/queue")).json()["items"] == []
     assert (await client.post(f"/reviews/{ids['version']}", json=_accept())).status_code == 404
+
+
+async def test_the_case_document_list_carries_each_documents_review_state(api):
+    client, _, ids = api
+    await _as(client, ids["colleague"])
+    before = {d["id"]: d for d in (await client.get(f"/cases/{ids['case']}/documents")).json()}
+    reviewed = next(d for d in before.values() if any(v["id"] == ids["version"] for v in d["versions"]))
+    assert reviewed["review_state"] == "pending"
+    await client.post(f"/reviews/{ids['version']}", json={
+        "decision": "rejected", "checklist": {}, "reason": "The stamp on page one is pasted on."})
+    after = {d["id"]: d for d in (await client.get(f"/cases/{ids['case']}/documents")).json()}
+    assert after[reviewed["id"]]["review_state"] == "rejected"

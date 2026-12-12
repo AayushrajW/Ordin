@@ -49,6 +49,8 @@ class SubjectOut(BaseModel):
     jurisdiction_id: str
     clearance_level: int
     is_administrative: bool = False
+    # Shows the Review screen as home; decides nothing (policies/review.v1.yaml does).
+    is_reviewer: bool = False
     provider: str = "SimulatedSubjectProvider"
     maturity: str = "mvp"
 
@@ -146,4 +148,5 @@ async def current_session(
         # From the post, resolved server-side like every other dimension. The web
         # tier uses it to show a link; the API decides the access by policy.
         is_administrative=subject.post_is_administrative,
+        is_reviewer=subject.post_is_reviewer,
     )
