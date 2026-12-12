@@ -67,9 +67,19 @@ async def test_the_worker_checkpoint_catches_an_owner_rewrite(live_settings):
     signer = _signer()
     owner = create_async_engine(live_settings.owner_dsn)
     try:
+        from domain.enums import AuditAction
+        from infra.audit_log import append_audit
+
         async with owner.begin() as conn:
-            assert (await conn.execute(sa.text("SELECT count(*) FROM audit_event"))).scalar_one() > 0
-            await conn.execute(sa.text("DELETE FROM audit_checkpoint"))
+            # Its own rows, through the real append path - never whatever an earlier
+            # test happened to leave behind.
+            await conn.execute(sa.text("TRUNCATE audit_event, audit_checkpoint RESTART IDENTITY CASCADE"))
+            case_id, actor_id = (await conn.execute(sa.text(
+                "SELECT c.id, u.id FROM case_record c, app_user u LIMIT 1"))).one()
+            for _ in range(3):
+                await append_audit(conn, case_id=case_id, actor_id=actor_id,
+                                   action=AuditAction.CASE_CREATED, object_type="case_record",
+                                   object_id=case_id, at=AT)
             first = await write_checkpoint(conn, signer, at=AT)
             assert first is not None
             assert await write_checkpoint(conn, signer, at=AT) is None, "an unchanged head was signed twice"
