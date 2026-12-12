@@ -93,14 +93,17 @@ function WorkspaceNav({ active, isAdmin, isReviewer = false, lang = "en" }: { ac
       <p className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
         {isHi ? "कार्यक्षेत्र" : isBi ? "Workspace · कार्यक्षेत्र" : "Workspace"}
       </p>
-      <NavLink
-        href="/"
-        label={isHi ? "मुक़दमा पंजिका" : "Case files"}
-        hindi={isHi ? "Case files" : "मामला पंजिका"}
-        icon={<IconCases />}
-        active={active === "cases"}
-        lang={lang}
-      />
+      {/* A reviewer post reads no case; its home is Review. */}
+      {!isReviewer && (
+        <NavLink
+          href="/"
+          label={isHi ? "मुक़दमा पंजिका" : "Case files"}
+          hindi={isHi ? "Case files" : "मामला पंजिका"}
+          icon={<IconCases />}
+          active={active === "cases"}
+          lang={lang}
+        />
+      )}
       {/* Hidden from an administrator, who reads no case: both would only ever
           return nothing. */}
       {!isAdmin && !isReviewer && (
