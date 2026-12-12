@@ -969,6 +969,42 @@ def cmd_start() -> int:
     return 1
 
 
+def cmd_verify_audit() -> int:
+    """Recompute the audit chain and check every signed checkpoint against it.
+
+    Reads the live database, writes nothing. A chain that recomputes but disagrees with a
+    signed checkpoint was rewritten and re-chained (slice 12, A3).
+    """
+    import asyncio
+
+    from api.config import Settings
+    from infra.checkpoints import load_and_verify
+    from infra.signing import LocalEd25519Signer
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    settings = Settings()
+    key = settings.ordin_signing_key.get_secret_value().strip()
+    if not key:
+        print("  ORDIN_SIGNING_KEY is not set, so there are no checkpoints to verify")
+        return 1
+    public = LocalEd25519Signer(key).public_key_b64
+
+    async def run():
+        engine = create_async_engine(settings.owner_dsn)
+        try:
+            async with engine.connect() as conn:
+                return await load_and_verify(conn, public)
+        finally:
+            await engine.dispose()
+
+    report = asyncio.run(run())
+    print(f"  checkpoints checked : {report.checked}")
+    print(f"  verified through    : audit row {report.verified_through}")
+    for problem in report.problems:
+        print(f"  ! {problem}")
+    return 0 if not report.problems else 1
+
+
 def cmd_restore_drill() -> int:
     """Replay a backup into a throwaway database and check it. Touches nothing live.
 
@@ -1132,6 +1168,7 @@ COMMANDS = {
     "setup": cmd_setup,
     "verify-compose": cmd_verify_compose,
     "restore-drill": cmd_restore_drill,
+    "verify-audit": cmd_verify_audit,
 }
 
 def _running_in_venv() -> bool:

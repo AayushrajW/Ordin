@@ -92,6 +92,18 @@ async def run() -> int:
                             await conn.commit()
                         if done:
                             log.info("intake batch", extra={"versions": done})
+                    # Sign the audit chain head when it has moved (slice 12, A3).
+                    # Cheap when nothing changed; never stops the pipeline.
+                    from datetime import datetime, timezone
+
+                    from infra.checkpoints import write_checkpoint
+
+                    async with engine.connect() as conn:
+                        point = await write_checkpoint(conn, pipeline.signer,
+                                                       at=datetime.now(timezone.utc))
+                        await conn.commit()
+                    if point is not None:
+                        log.info("audit checkpoint signed", extra={"seq": point.seq})
                 except Exception as exc:  # noqa: BLE001
                     # Type only, never the message. A parser error can carry a
                     # fragment of the document (invariant 12, threat CD-01).
