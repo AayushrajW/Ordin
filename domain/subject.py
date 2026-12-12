@@ -36,6 +36,9 @@ class Subject:
     # check CLAUDE.md forbids by name, and a column called `is_admin` would only have
     # moved it into the database.
     post_is_administrative: bool = False
+    # A post that reviews documents for authenticity across its own organization and
+    # jurisdiction (slice 12). Read only by policies/review.v1.yaml - never case_read.
+    post_is_reviewer: bool = False
 
     def clearance_is_current(self, at: datetime) -> bool:
         """Clearance carries its own clock, independent of assignment and grant.

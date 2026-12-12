@@ -160,6 +160,11 @@ def _post_is_administrative(
     return sa.true() if s.post_is_administrative else sa.false()
 
 
+def _post_is_reviewer(s: Subject, case: sa.Table, tables: dict, at: datetime) -> ColumnElement:
+    """A property of the subject; lifts to a constant. Used by ordin.review only."""
+    return sa.true() if s.post_is_reviewer else sa.false()
+
+
 SQL_REGISTRY = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -172,6 +177,7 @@ SQL_REGISTRY = {
     "break_glass_active": _break_glass_active,
     "subject_is_active": _subject_is_active,
     "post_is_administrative": _post_is_administrative,
+    "post_is_reviewer": _post_is_reviewer,
 }
 
 

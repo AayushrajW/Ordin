@@ -41,3 +41,13 @@ posts:
   - title: Public Prosecutor
     organization: Vranaspur District Prosecution
     jurisdiction: VRN-S
+  # Reviews documents for authenticity across its own station (slice 12). Sees
+  # documents only through the Review screen; opens no case and moves nothing.
+  - title: Evidence Examiner
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    reviewer: true
+  - title: Evidence Examiner
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    reviewer: true

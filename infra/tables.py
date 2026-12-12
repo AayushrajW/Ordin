@@ -71,6 +71,7 @@ post = sa.Table(
     sa.Column("title", sa.Text()),
     # Administration is an office, not a personal attribute (migration 0009).
     sa.Column("is_administrative", sa.Boolean()),
+    sa.Column("is_reviewer", sa.Boolean()),
 )
 
 party = sa.Table(

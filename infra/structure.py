@@ -45,6 +45,9 @@ class PostSpec(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     organization: str
     jurisdiction: str
+    # Reviews documents for authenticity across its own organization and jurisdiction
+    # (policies/review.v1.yaml). Reads no case through it - review endpoints only.
+    reviewer: bool = False
 
 
 class StructureSpec(BaseModel):
@@ -131,6 +134,7 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             "o": org_ids[post.organization],
             "j": jur_ids[post.jurisdiction],
             "t": post.title,
+            "r": post.reviewer,
         }
         found = (
             await conn.execute(
@@ -146,8 +150,8 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             # `admin.py`, by somebody with shell access, and nowhere else.
             await conn.execute(
                 sa.text(
-                    "INSERT INTO post (id, organization_id, jurisdiction_id, title) "
-                    "VALUES (gen_random_uuid(), :o, :j, :t)"
+                    "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer) "
+                    "VALUES (gen_random_uuid(), :o, :j, :t, :r)"
                 ),
                 params,
             )

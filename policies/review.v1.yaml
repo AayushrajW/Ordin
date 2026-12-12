@@ -1,0 +1,61 @@
+# Who may review documents in a case for authenticity (slice 12, B2).
+#
+# Versioned data, not code (invariant 3), compiled into the review queue's SQL by the
+# same compiler as case_read, so the queue never lists what the caller may not review.
+#
+# Two routes, chosen by the builder on 2026-12-12: an officer designated on the case,
+# or a post marked as a reviewer in the case's own organization and jurisdiction. The
+# reviewer post reaches documents only through the review endpoints - this policy is
+# not case_read, and a reviewer post gains no upload, field, export or stage power.
+#
+# Four eyes (nobody reviews what they uploaded) is about the document, not the case,
+# and is enforced beside this policy in domain/review.py and the queue's SQL.
+
+policy_id: ordin.review
+version: 1
+maturity: mvp
+production_adapter: OPA
+
+description: >
+  An officer designated on the case, or a reviewer post in the case's organization and
+  jurisdiction, may review its documents - never an administrator, never an inactive
+  or lapsed subject, and never past a seal without sealed-records clearance.
+
+rules:
+  - id: administrative-post
+    effect: deny
+    when:
+      - post_is_administrative
+
+  - id: inactive-subject
+    effect: deny
+    when:
+      - not subject_is_active
+
+  - id: lapsed-clearance
+    effect: deny
+    when:
+      - not clearance_current
+
+  - id: sealed-without-clearance
+    effect: deny
+    when:
+      - case_is_sealed
+      - not clearance_permits_sealed
+
+  - id: designated-reviewer
+    effect: allow
+    when:
+      - assignment_active
+      - same_organization
+      - same_jurisdiction
+
+  - id: station-reviewer
+    effect: allow
+    when:
+      - post_is_reviewer
+      - same_organization
+      - same_jurisdiction
+
+  - id: default-deny
+    effect: deny

@@ -97,6 +97,11 @@ def _post_is_administrative(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.post_is_administrative
 
 
+def _post_is_reviewer(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Does the subject hold a reviewer post? Used by ordin.review only."""
+    return s.post_is_reviewer
+
+
 REGISTRY: dict[str, Predicate] = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -109,6 +114,7 @@ REGISTRY: dict[str, Predicate] = {
     "break_glass_active": _break_glass_active,
     "subject_is_active": _subject_is_active,
     "post_is_administrative": _post_is_administrative,
+    "post_is_reviewer": _post_is_reviewer,
 }
 
 

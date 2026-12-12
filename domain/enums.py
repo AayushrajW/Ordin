@@ -120,3 +120,6 @@ class AuditAction(StrEnum):
     # with the extractor" and "a human overrode it" are different claims.
     FIELD_VERIFIED = "field_verified"
     FIELD_ENTERED = "field_entered"
+    # Slice 12: a named person's authenticity decision on a document version. The
+    # decision and reason live in `document_review`; this row carries its id.
+    DOCUMENT_REVIEWED = "document_reviewed"

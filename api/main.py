@@ -27,6 +27,7 @@ from api.health import build_report
 from api.logging import CorrelationIdMiddleware, configure_logging
 from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
+from api.reviews import router as reviews_router
 from api.security import SecurityMiddleware
 from api.session import router as session_router
 from domain.completeness import load_completeness_policy
@@ -94,6 +95,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # exception count", so it is a separate policy (ADR 0029). Merging them would let
     # the rule that admits a grantee to a case also let that grantee past a seal.
     app.state.break_glass_policy = load_policy(latest_policy_path(policies, "break_glass"))
+    # Who may review documents for authenticity (slice 12) - a separate question from
+    # who may read a case, so a reviewer post gains no case read from it.
+    app.state.review_policy = load_policy(latest_policy_path(policies, "review"))
     # Procedural configuration rather than authorization, but loaded the same way
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
@@ -158,6 +162,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(export_router)
     app.include_router(search_router)
     app.include_router(sentinel_router)
+    app.include_router(reviews_router)
 
     @app.get("/health")
     async def health() -> JSONResponse:
