@@ -1,0 +1,130 @@
+"""Text and Word documents are filed; formats that cannot be read are refused by name.
+
+Measured on the live stack (2026-12-12): PDF, PNG, JPEG, BMP and TIFF went through
+the whole pipeline, while XML, TXT, CSV, JSON, HTML and .docx were all refused as
+"neither a PDF nor a supported image" - and so were iPhone HEIC and WhatsApp WebP
+photos, with nothing to say why or what to do instead.
+
+Text arrives as text: it is typeset, exactly as received, into a PDF that the rest of
+the pipeline reads like any other. A .docx is a zip whose words are in
+word/document.xml; its paragraph text is typeset the same way (layout and pictures are
+not carried). In both cases the digest of the file as it arrived is kept as
+`original_sha256`, as it already is for a photograph, so the original can be matched.
+"""
+import io
+import zipfile
+
+import fitz
+import pytest
+
+from infra.blobstore import sha256_bytes
+from infra.intake import RejectionCode, UploadRejected, sanitise
+
+STATEMENT = (
+    "Complaint Record\n"
+    "Reference: VRN-N/2026/7001\n"
+    "Complainant Name: Rohan Kulkarni\n"
+    "Complainant Phone: 0900000777\n"
+)
+
+
+def _text_of(pdf: bytes) -> str:
+    with fitz.open(stream=pdf, filetype="pdf") as doc:
+        return "\n".join(page.get_text() for page in doc)
+
+
+def _docx(paragraphs: list[str]) -> bytes:
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/'
+            f'wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>',
+        )
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        STATEMENT.encode(),
+        f"<?xml version='1.0'?><record><body>{STATEMENT}</body></record>".encode(),
+        b"field,value\nComplainant Name,Rohan Kulkarni\n",
+        b'{"complainant": "Rohan Kulkarni"}',
+        b"<html><body><p>Complainant Name: Rohan Kulkarni</p></body></html>",
+    ],
+    ids=["txt", "xml", "csv", "json", "html"],
+)
+def test_text_is_typeset_exactly_as_it_arrived(payload):
+    intake = sanitise(payload)
+    assert intake.pages >= 1
+    assert intake.original_sha256 == sha256_bytes(payload)
+    rendered = _text_of(intake.data)
+    assert "Rohan Kulkarni" in rendered
+
+
+def test_text_keeps_its_markup_rather_than_interpreting_it():
+    """An XML or HTML file is shown as the text that arrived, tags included."""
+    rendered = _text_of(sanitise(b"<record><name>Rohan</name></record>").data)
+    assert "<name>Rohan</name>" in rendered
+
+
+def test_long_text_runs_onto_further_pages():
+    payload = ("Line of a long statement.\n" * 400).encode()
+    assert sanitise(payload).pages > 1
+
+
+def test_devanagari_text_is_typeset_with_a_face_that_has_it():
+    rendered = _text_of(sanitise("शिकायतकर्ता का नाम: मीरा जोशी\n".encode()).data)
+    assert "मीरा" in rendered
+
+
+def test_a_word_document_is_filed_as_its_paragraph_text():
+    intake = sanitise(_docx(["Complainant Name: Rohan Kulkarni", "Phone: 0900000777"]))
+    rendered = _text_of(intake.data)
+    assert "Complainant Name: Rohan Kulkarni" in rendered
+    assert "<w:t>" not in rendered
+
+
+def test_a_word_document_that_expands_enormously_is_refused():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<w:t>" + "A" * (60 * 1024 * 1024) + "</w:t>")
+    with pytest.raises(UploadRejected) as refused:
+        sanitise(buf.getvalue())
+    assert refused.value.code is RejectionCode.TOO_LARGE
+
+
+def test_binary_that_is_not_text_is_still_refused():
+    with pytest.raises(UploadRejected) as refused:
+        sanitise(b"MZ\x90\x00\x03\x00\x00\x00" + bytes(range(256)) * 4)
+    assert refused.value.code is RejectionCode.NOT_A_PDF
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"RIFF\x22\x00\x00\x00WEBPVP8 " + b"\x00" * 32,
+        b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 32,
+        b"\x00\x00\x00\x18ftypheix\x00\x00\x00\x00mif1heix" + b"\x00" * 32,
+    ],
+    ids=["webp", "heic", "heix"],
+)
+def test_phone_image_formats_are_refused_by_name(payload):
+    with pytest.raises(UploadRejected) as refused:
+        sanitise(payload)
+    assert refused.value.code is RejectionCode.UNSUPPORTED_IMAGE
+
+
+def test_other_office_formats_are_refused_by_name():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("xl/workbook.xml", "<workbook/>")
+    for payload in (buf.getvalue(), b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 512):
+        with pytest.raises(UploadRejected) as refused:
+            sanitise(payload)
+        assert refused.value.code is RejectionCode.UNSUPPORTED_OFFICE

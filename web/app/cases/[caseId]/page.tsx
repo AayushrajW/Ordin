@@ -42,7 +42,9 @@ import {
 export const dynamic = "force-dynamic";
 
 const UPLOAD_ERRORS: Record<string, string> = {
-  notpdf: "That file is neither a PDF nor an image. The content decides, not the extension.",
+  notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx. The content decides, not the extension.",
+  unsupportedimage: "iPhone HEIC and WebP photos cannot be read yet. On the phone, share or export the photo as JPEG (iPhone: Settings, Camera, Formats, Most Compatible), then upload that.",
+  unsupportedoffice: "Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF.",
   toolarge: "That file is over the size limit and was not read.",
   encrypted: "That PDF is encrypted. It is refused rather than guessed at.",
   unreadable: "That PDF could not be parsed and was refused.",

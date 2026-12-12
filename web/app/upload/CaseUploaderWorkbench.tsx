@@ -21,7 +21,7 @@ interface CaseUploaderWorkbenchProps {
  *  what is stored is taken over the rebuilt bytes, so it comes last). */
 const INTAKE_STEPS = [
   {
-    en: ["Type by content", "Decided by the bytes, never the file name: a PDF header, or a PNG/JPEG/GIF/TIFF/BMP signature (a photo becomes a one-page PDF). Anything else is refused."],
+    en: ["Type by content", "Decided by the bytes, never the file name. A photo becomes a one-page PDF; a text file or Word .docx is typeset into one. The original's digest is kept. Anything else is refused."],
     hi: ["सामग्री से प्रकार", "प्रकार फ़ाइल के नाम से नहीं, सामग्री से तय होता है। शेष सब अस्वीकृत।"],
   },
   {
@@ -159,7 +159,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
           {/* 25 MB is MAX_BYTES in infra/intake.py, chosen to fit 8 GB of RAM. No
               statute says it. */}
           <p className="border-t border-paper-200 bg-paper-100/60 px-5 py-2.5 text-[0.6875rem] text-ink-500">
-            {t("PDF or image, up to 25 MB.", "पीडीएफ़ या चित्र, अधिकतम 25 एमबी।")}
+            {t("PDF, image, text file or Word .docx, up to 25 MB.", "पीडीएफ़, चित्र, टेक्स्ट या Word .docx, अधिकतम 25 एमबी।")}
           </p>
         </section>
 

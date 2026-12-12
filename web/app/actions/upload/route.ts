@@ -24,6 +24,8 @@ const DOC_CLASSES = [
 
 const CODES: Record<string, string> = {
   content_is_not_pdf: "notpdf",
+  unsupported_image_format: "unsupportedimage",
+  unsupported_office_format: "unsupportedoffice",
   exceeds_pixel_limit: "toolarge",
   exceeds_size_limit: "toolarge",
   exceeds_page_limit: "toolarge",

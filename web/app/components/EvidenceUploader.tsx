@@ -44,13 +44,24 @@ const COUNTS_TOWARD: Record<string, { en: string; hi: string } | null> = {
 
 // What intake sniffs for (infra/intake.py). The server decides from the content; these
 // only spare the person a round trip for an obviously wrong file.
-const ACCEPTED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp"];
-const ACCEPTED_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/tiff", "image/bmp"];
+// Text is typeset into a PDF exactly as it arrived, and a .docx is filed as its
+// paragraph text (infra/intake.py); the digest of the original is kept either way.
+const ACCEPTED_EXTENSIONS = [
+  ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp",
+  ".txt", ".text", ".log", ".md", ".xml", ".csv", ".json", ".html", ".htm", ".docx",
+];
+const ACCEPTED_TYPES = [
+  "application/pdf", "image/png", "image/jpeg", "image/gif", "image/tiff", "image/bmp",
+  "text/plain", "text/xml", "application/xml", "text/csv", "application/json", "text/html", "text/markdown",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
 
 const ERROR_MESSAGES: Record<string, string> = {
   // "Statutory evidence requires" and "statutory ingestion limit" described this
   // application's own config as law. 25 MB is MAX_BYTES in `infra/intake.py`.
-  notpdf: "The file content is neither a PDF nor a supported image.",
+  notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx.",
+  unsupportedimage: "iPhone HEIC and WebP photos cannot be read yet. On the phone, share or export the photo as JPEG (iPhone: Settings, Camera, Formats, Most Compatible), then upload that.",
+  unsupportedoffice: "Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF.",
   // Three server codes map here: the size, page and pixel caps.
   toolarge: "The file exceeds this repository's limits: 25 MB, 200 pages, or 80 megapixels per image.",
   encrypted: "The PDF needs a password to open, so it cannot be read or verified.",
@@ -118,11 +129,19 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
     // uploader used to refuse anything not named .pdf - and it is the only uploader in
     // the interface, so no screen could file a photograph at all.
     const name = file.name.toLowerCase();
+    if ([".heic", ".heif", ".webp", ".avif"].some((ext) => name.endsWith(ext))) {
+      setUploadError(ERROR_MESSAGES.unsupportedimage);
+      return;
+    }
+    if ([".doc", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".rtf"].some((ext) => name.endsWith(ext))) {
+      setUploadError(ERROR_MESSAGES.unsupportedoffice);
+      return;
+    }
     if (!ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext)) && !ACCEPTED_TYPES.includes(file.type)) {
       setUploadError(
         isHi
-          ? "केवल पीडीएफ़ अथवा चित्र (PNG, JPEG, GIF, TIFF, BMP) स्वीकार्य हैं।"
-          : "Choose a PDF or an image (PNG, JPEG, GIF, TIFF or BMP).",
+          ? "यह फ़ाइल प्रकार स्वीकार्य नहीं। पीडीएफ़, चित्र, टेक्स्ट फ़ाइलें एवं Word .docx स्वीकार्य हैं।"
+          : ERROR_MESSAGES.notpdf,
       );
       return;
     }
@@ -391,7 +410,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               <p className="mt-1 text-xs text-ink-500">
                 {isHi
                   ? "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो"
-                  : "A PDF, or a photograph of a page"}
+                  : "PDF, photo or scan, text file, or Word .docx"}
               </p>
               <div className="mt-3">
                 <button

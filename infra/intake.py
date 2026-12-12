@@ -32,8 +32,12 @@ What this does NOT do: scan for malware. That is `MalwareScanner`, a declared st
 (CLAUDE.md), and stripping active content is not the same claim. A PDF whose *pixels*
 are a phishing page passes here, correctly — it carries no executable content.
 """
+import html
+import io
 import re
 import struct
+import zipfile
+from pathlib import Path
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -94,6 +98,9 @@ class RejectionCode(StrEnum):
     TOO_MANY_PIXELS = "exceeds_pixel_limit"
     ENCRYPTED = "encrypted_pdf"
     SANITISATION_FAILED = "active_content_survived_sanitisation"
+    # Named so the officer is told what to do instead, not just "not a PDF".
+    UNSUPPORTED_IMAGE = "unsupported_image_format"
+    UNSUPPORTED_OFFICE = "unsupported_office_format"
 
 
 class UploadRejected(ValueError):
@@ -162,7 +169,151 @@ def sniff(data: bytes) -> str:
     for magic, kind in IMAGE_MAGIC:
         if data.startswith(magic):
             return kind
+    # Phone formats the PDF library cannot decode: iPhone HEIC/HEIF (and AVIF), and
+    # WebP from messaging apps. Refused by name so the screen can say what to do.
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        raise UploadRejected(RejectionCode.UNSUPPORTED_IMAGE)
+    if data[4:8] == b"ftyp" and data[8:12] in HEIF_BRANDS:
+        raise UploadRejected(RejectionCode.UNSUPPORTED_IMAGE)
+    if data.startswith(OLE_MAGIC):
+        # Legacy .doc / .xls / .ppt. Reading them needs an office suite.
+        raise UploadRejected(RejectionCode.UNSUPPORTED_OFFICE)
+    if data.startswith(b"PK\x03\x04"):
+        return _sniff_zip(data)
+    if _looks_like_text(data):
+        return "text"
     raise UploadRejected(RejectionCode.NOT_A_PDF)
+
+
+HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1", b"avif"}
+OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+# The uncompressed size a .docx's document.xml may declare. A zip is the classic
+# decompression bomb, and MAX_BYTES bounds only what arrived.
+MAX_DOCX_XML = 20 * 1024 * 1024
+
+
+def _sniff_zip(data: bytes) -> str:
+    """A .docx is filed as its text; any other zip (xlsx, pptx, odt, archives) is not."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = set(z.namelist())
+    except zipfile.BadZipFile:
+        raise UploadRejected(RejectionCode.NOT_A_PDF) from None
+    if "word/document.xml" in names:
+        return "docx"
+    if "[Content_Types].xml" in names or "mimetype" in names:
+        raise UploadRejected(RejectionCode.UNSUPPORTED_OFFICE)
+    raise UploadRejected(RejectionCode.NOT_A_PDF)
+
+
+def _decode_text(data: bytes) -> str | None:
+    """The text, if these bytes are text: UTF-8 (BOM optional) or BOM-marked UTF-16."""
+    for bom, codec in ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
+        if data.startswith(bom):
+            try:
+                return data[2:].decode(codec)
+            except UnicodeDecodeError:
+                return None
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+
+
+def _looks_like_text(data: bytes) -> bool:
+    text = _decode_text(data)
+    if text is None or "\x00" in text:
+        return False
+    controls = sum(1 for ch in text if ord(ch) < 32 and ch not in "\t\n\r\f")
+    return controls <= max(2, len(text) // 200)
+
+
+def docx_text(data: bytes) -> str:
+    """The paragraph text of a .docx, read with a pattern rather than an XML parser.
+
+    No parser means no entity-expansion attack to defend against; `html.unescape`
+    turns the five XML entities and numeric references back into characters. Layout,
+    tables-as-tables and pictures are not carried: what is filed is the words.
+    """
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        info = z.getinfo("word/document.xml")
+        if info.file_size > MAX_DOCX_XML:
+            raise UploadRejected(RejectionCode.TOO_LARGE)
+        with z.open(info) as handle:
+            xml = handle.read(MAX_DOCX_XML + 1)
+    if len(xml) > MAX_DOCX_XML:
+        raise UploadRejected(RejectionCode.TOO_LARGE)
+    source = xml.decode("utf-8", "replace")
+    paragraphs = []
+    for paragraph in re.split(r"</w:p>", source):
+        pieces = re.findall(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>|<w:(tab|br)\b[^>]*/>", paragraph)
+        line = "".join(text if text else ("\t" if kind == "tab" else "\n") for text, kind in pieces)
+        paragraphs.append(html.unescape(line))
+    return "\n".join(paragraphs).strip("\n") + "\n"
+
+
+# Typesetting for text. A4, plain, nothing added that was not in the file - no header,
+# no footer, no title: the page is the text that arrived.
+TEXT_PAGE = (595.0, 842.0)
+TEXT_MARGIN = 50.0
+TEXT_SIZE = 10.5
+TEXT_LEADING = 14.0
+DEVANAGARI = re.compile("[\u0900-\u097F]")
+DEVANAGARI_FONT = Path(__file__).resolve().parents[1] / "fixtures" / "fonts" / "NotoSansDevanagari.ttf"
+
+
+def pdf_from_text(text: str) -> bytes:
+    """Typeset text into A4 pages, wrapping long lines; refuses beyond MAX_PAGES."""
+    import fitz
+
+    latin = fitz.Font("helv")
+    deva = fitz.Font(fontfile=str(DEVANAGARI_FONT)) if DEVANAGARI_FONT.exists() else None
+    width = TEXT_PAGE[0] - 2 * TEXT_MARGIN
+    per_page = int((TEXT_PAGE[1] - 2 * TEXT_MARGIN) // TEXT_LEADING)
+
+    def wrap(line: str, font) -> list[str]:
+        line = line.expandtabs(4).rstrip()
+        if not line:
+            return [""]
+        out, current = [], ""
+        for word in re.split(r"(\s+)", line):
+            candidate = current + word
+            if font.text_length(candidate, fontsize=TEXT_SIZE) <= width:
+                current = candidate
+                continue
+            if current.strip():
+                out.append(current.rstrip())
+            current = word.lstrip()
+            while font.text_length(current, fontsize=TEXT_SIZE) > width:
+                cut = len(current)
+                while cut > 1 and font.text_length(current[:cut], fontsize=TEXT_SIZE) > width:
+                    cut -= 1
+                out.append(current[:cut])
+                current = current[cut:]
+        out.append(current.rstrip())
+        return out
+
+    lines: list[tuple[str, bool]] = []
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        hindi = bool(deva and DEVANAGARI.search(raw))
+        for piece in wrap(raw, deva if hindi else latin):
+            lines.append((piece, hindi))
+            if len(lines) > per_page * MAX_PAGES:
+                raise UploadRejected(RejectionCode.TOO_MANY_PAGES)
+
+    doc = fitz.open()
+    for start in range(0, max(len(lines), 1), per_page):
+        page = doc.new_page(width=TEXT_PAGE[0], height=TEXT_PAGE[1])
+        if deva:
+            page.insert_font(fontname="noto-deva", fontfile=str(DEVANAGARI_FONT))
+        y = TEXT_MARGIN + TEXT_SIZE
+        for piece, hindi in lines[start:start + per_page]:
+            if piece:
+                page.insert_text((TEXT_MARGIN, y), piece, fontsize=TEXT_SIZE,
+                                 fontname="noto-deva" if hindi else "helv")
+            y += TEXT_LEADING
+    return doc.tobytes(garbage=3, deflate=True)
 
 
 def declared_pixel_size(data: bytes) -> tuple[int, int] | None:
@@ -418,7 +569,13 @@ def sanitise(data: bytes) -> Intake:
 
     kind = sniff(data)
     original_sha256 = sha256_bytes(data)
-    if kind != "pdf":
+    if kind == "text":
+        # Text is typeset exactly as it arrived - markup shown, not interpreted - so
+        # it can be read, hashed, anchored and redacted like any other document.
+        data = pdf_from_text(_decode_text(data) or "")
+    elif kind == "docx":
+        data = pdf_from_text(docx_text(data))
+    elif kind != "pdf":
         # A photograph becomes a one-page document before anything else looks at it,
         # with its EXIF left behind. `original_sha256` stays the digest of what
         # actually arrived, which is what migration 0008 records.
