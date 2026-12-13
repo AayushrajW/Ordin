@@ -113,7 +113,7 @@ export async function POST(request: Request) {
   if (!upstream.ok) return seeOther("/login?error=refused");
 
   const result = (await upstream.json().catch(() => ({}))) as {
-    placed?: boolean; second_factor?: boolean; challenge_id?: string; options?: unknown;
+    placed?: boolean; second_factor?: boolean; challenge_id?: string; options?: unknown; must_change_password?: boolean;
   };
   // **The password was right, and it is not enough** (ADR 0036). No session exists yet;
   // the one-time challenge goes to the fingerprint page in a short-lived httpOnly cookie
@@ -128,6 +128,8 @@ export async function POST(request: Request) {
   if (!(await adoptSession(upstream))) return seeOther("/login?error=refused");
 
   const placed = Boolean(result.placed);
+  // A temporary password opens nothing but the step that replaces it (slice 13).
+  if ((result as { must_change_password?: boolean }).must_change_password) return seeOther("/account/password");
   // An account nobody has placed yet is told so, rather than landing on an empty
   // dashboard that looks like a fault.
   return seeOther(placed ? "/" : "/awaiting-placement");

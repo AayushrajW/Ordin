@@ -462,6 +462,8 @@ export type AuthStatus = {
   placed: boolean;
   display_name: string | null;
   awaiting_placement: boolean;
+  /** A temporary password is in force: only /account/password opens (slice 13). */
+  must_change_password?: boolean;
 };
 
 /**

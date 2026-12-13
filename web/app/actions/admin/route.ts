@@ -10,6 +10,8 @@
  * The API answers a non-administrator with 404, not 403, so a mistake here surfaces as
  * "not available" rather than as confirmation that an administration surface exists.
  */
+import { cookies } from "next/headers";
+
 import { isCrossSite, refuse } from "../../lib/guard";
 import { post as apiPost, del as apiDelete, type NamedRefusal } from "../../lib/api";
 
@@ -45,6 +47,19 @@ export async function POST(request: Request) {
         required: text(form, "required", 8) === "true",
       });
       break;
+
+    // Slice 13: a one-time password, shown once to the administrator on the next page.
+    case "temp_password": {
+      const userId = text(form, "user_id", 64);
+      const issued = await apiPost<{ temporary_password: string }>(`/admin/users/${userId}/temporary-password`);
+      if (issued.ok) {
+        (await cookies()).set("ordin_temp_pw", JSON.stringify({ user_id: userId, password: issued.data.temporary_password }), {
+          httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", maxAge: 120, path: "/admin",
+        });
+      }
+      result = issued;
+      break;
+    }
 
     case "suspend":
       result = await apiPost(`/admin/users/${text(form, "user_id", 64)}/suspend`);

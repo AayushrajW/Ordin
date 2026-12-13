@@ -23,7 +23,7 @@ export default async function UploadPage({
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
-    redirect(status?.authenticated ? "/awaiting-placement" : "/login");
+    redirect(status?.must_change_password ? "/account/password" : status?.authenticated ? "/awaiting-placement" : "/login");
   }
 
   const jar = await cookies();

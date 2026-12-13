@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
   expired: "The fingerprint step timed out. Sign in again.",
+  code: "That backup code was not accepted. Sign in again and use another one.",
   refused: "Those credentials do not match an account.",
   // Not "from this address": logins reach the API through the web server, so the
   // limiter sees one address for every browser.
@@ -72,13 +73,14 @@ const ASSURANCES = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; reset?: string }>;
 }) {
-  const { error, created } = await searchParams;
+  const { error, created, reset } = await searchParams;
 
   const subject = await currentSubject();
   if (subject) redirect("/");
   const status = await authStatus();
+  if (status?.authenticated && status.must_change_password) redirect("/account/password");
   if (status?.authenticated && status.awaiting_placement) redirect("/awaiting-placement");
 
   const jar = await cookies();
@@ -167,6 +169,11 @@ export default async function LoginPage({
               anything — sign in now to check its status.
             </p>
           )}
+          {reset && (
+            <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
+              Password changed. Sign in with the new one.
+            </p>
+          )}
           {error && (
             <p
               role="alert"
@@ -193,6 +200,9 @@ export default async function LoginPage({
             </label>
 
             <PasswordField autoComplete="current-password" />
+            <p className="-mt-2 text-right text-xs">
+              <a href="/forgot" className="text-ink-500 underline underline-offset-2 hover:text-ink-900">Forgot password?</a>
+            </p>
 
             <button type="submit" className="btn-primary w-full justify-center py-2.5">
               {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}

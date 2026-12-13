@@ -60,7 +60,7 @@ export default async function ReviewPage({
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
-    redirect(status?.authenticated ? "/awaiting-placement" : "/login");
+    redirect(status?.must_change_password ? "/account/password" : status?.authenticated ? "/awaiting-placement" : "/login");
   }
   const queue = await get<ReviewQueue>("/reviews/queue");
   const waitingCount = queue?.counts.pending ?? 0;

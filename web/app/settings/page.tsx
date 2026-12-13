@@ -22,12 +22,14 @@ import {
   IconChain,
   IconSettings,
 } from "../components/icons";
-import { AddPasskey, PasskeyAction } from "../components/PasskeyButtons";
+import { AddPasskey, BackupCodes, PasskeyAction } from "../components/PasskeyButtons";
+import { ChangePasswordForm, RECOVERY_ERRORS } from "../components/RecoveryForms";
 import { relative } from "../components/ui";
 import { currentSubject, get } from "../lib/api";
 
 type MyPasskeys = {
   required: boolean;
+  recovery_codes_left?: number;
   passkeys: { id: string; name: string; created_at: string; last_used_at: string | null }[];
 };
 import { type Language } from "../lib/i18n";
@@ -37,9 +39,9 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; passkey?: string }>;
+  searchParams: Promise<{ saved?: string; passkey?: string; password?: string; error?: string }>;
 }) {
-  const { saved, passkey } = await searchParams;
+  const { saved, passkey, password, error } = await searchParams;
   const subject = await currentSubject();
   const mine = subject ? await get<MyPasskeys>("/auth/passkeys") : null;
   const signing = await get<{ algorithm: string; maturity: string; key_id: string | null; second_digest?: boolean }>("/signing/public-key");
@@ -67,6 +69,21 @@ export default async function SettingsPage({
 
         <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-8">
+            {subject && (
+              <section className="panel" aria-labelledby="password-heading">
+                <div className="panel-head">
+                  <div>
+                    <h2 id="password-heading" className="panel-title">Password</h2>
+                    <p className="panel-sub">Change the password you sign in with.</p>
+                  </div>
+                </div>
+                <div className="max-w-md space-y-3 px-5 py-4">
+                  {password === "changed" && <p className="text-xs font-medium text-verified-700">Password changed. Every other device using this account was signed out.</p>}
+                  {error && RECOVERY_ERRORS[error] && <p role="alert" className="text-xs text-danger-700">{RECOVERY_ERRORS[error]}</p>}
+                  <ChangePasswordForm next="/settings" />
+                </div>
+              </section>
+            )}
             {mine && (
               // ADR 0036. The device checks the fingerprint; Ordin stores a public key.
               <section className="panel" aria-labelledby="passkeys-heading">
@@ -100,6 +117,7 @@ export default async function SettingsPage({
                     <p className="text-xs text-ink-500">No passkey yet. Add one from the device you sign in on.</p>
                   )}
                   <AddPasskey />
+                  {mine.passkeys.length > 0 && <BackupCodes left={mine.recovery_codes_left ?? 0} />}
                   <div className="flex items-center justify-between gap-4 rounded-lg bg-paper-100 px-4 py-3">
                     <p className="text-xs leading-snug text-ink-700">
                       <span className="block font-semibold">Require fingerprint after my password</span>

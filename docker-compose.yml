@@ -97,6 +97,14 @@ services:
       ORDIN_ADMIN_EMAIL: ${ORDIN_ADMIN_EMAIL:-}
       ORDIN_ADMIN_PASSWORD: ${ORDIN_ADMIN_PASSWORD:-}
       ORDIN_ADMIN_NAME: ${ORDIN_ADMIN_NAME:-Administrator}
+      # Optional e-mail for "forgot password" (slice 13). Empty host = no e-mail.
+      ORDIN_SMTP_HOST: ${ORDIN_SMTP_HOST:-}
+      ORDIN_SMTP_PORT: ${ORDIN_SMTP_PORT:-587}
+      ORDIN_SMTP_USERNAME: ${ORDIN_SMTP_USERNAME:-}
+      ORDIN_SMTP_PASSWORD: ${ORDIN_SMTP_PASSWORD:-}
+      ORDIN_SMTP_FROM: ${ORDIN_SMTP_FROM:-Ordin <no-reply@localhost>}
+      ORDIN_SMTP_STARTTLS: ${ORDIN_SMTP_STARTTLS:-true}
+      ORDIN_PUBLIC_URL: ${ORDIN_PUBLIC_URL:-http://localhost:3001}
     # One blob store for both. The api writes uploads and redactions, and reads for
     # page renders, integrity checks and exports; the worker reads for OCR and writes
     # derivatives. Without a shared volume each container had its own private copy,
@@ -132,7 +140,8 @@ services:
       context: .
       dockerfile: docker/python.Dockerfile
       target: worker
-    container_name: ordin-build-worker
+    # No container_name: a fixed name made `--scale worker=N` impossible. The queue claims
+    # with FOR UPDATE SKIP LOCKED, so several workers share it without duplicate work.
     restart: unless-stopped
     depends_on:
       postgres:

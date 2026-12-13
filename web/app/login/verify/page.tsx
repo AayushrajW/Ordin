@@ -38,6 +38,16 @@ export default async function VerifyPage() {
             </p>
           </div>
           <SecondStep challengeId={pending.challenge_id} options={pending.options} />
+          {/* Slice 13: a lost or broken phone. One code, used once. */}
+          <details className="rounded-lg border border-paper-300 px-3 py-2.5">
+            <summary className="cursor-pointer text-xs font-semibold text-ink-700">Lost your phone? Use a backup code</summary>
+            <form method="post" action="/actions/account" className="mt-3 space-y-2">
+              <input type="hidden" name="intent" value="backup-code" />
+              <input name="code" required minLength={6} maxLength={40} autoComplete="one-time-code"
+                     placeholder="abcde-fghjk" className="field w-full font-mono text-sm" aria-label="Backup code" />
+              <button type="submit" className="btn-quiet w-full justify-center text-xs">Use backup code</button>
+            </form>
+          </details>
           <a href="/login" className="block text-center text-xs text-ink-500 underline underline-offset-2">Use a different account</a>
         </section>
         <p className="mt-4 text-center text-[0.6875rem] text-ink-400">Your fingerprint never leaves your device.</p>

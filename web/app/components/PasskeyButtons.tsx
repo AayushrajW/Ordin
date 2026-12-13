@@ -157,3 +157,42 @@ export function PasskeyAction({ op, id, required, label, danger = false }: {
     </span>
   );
 }
+
+/** Ten backup codes, shown once (slice 13). Generating again voids the earlier set. */
+export function BackupCodes({ left }: { left: number }) {
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function go() {
+    setError(null);
+    try {
+      const data = await passkeyCall("recovery-codes");
+      setCodes(data.codes as string[]);
+    } catch {
+      setError("Could not create backup codes. Try again.");
+    }
+  }
+  if (codes) {
+    return (
+      <div className="space-y-2 rounded-lg border border-caution-200 bg-caution-50 p-4">
+        <p className="text-xs font-semibold text-caution-800">Save these now - they will not be shown again.</p>
+        <ol className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-sm text-ink-900">
+          {codes.map((c) => <li key={c}>{c}</li>)}
+        </ol>
+        <p className="text-[0.6875rem] text-caution-800">Each works once, in place of your fingerprint, if you lose your device. Keep them somewhere safe and offline.</p>
+        <button type="button" onClick={() => window.location.reload()} className="btn-quiet px-3 py-1 text-xs">I have saved them</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg bg-paper-100 px-4 py-3">
+      <p className="text-xs leading-snug text-ink-700">
+        <span className="block font-semibold">Backup codes</span>
+        {left > 0 ? `${left} unused. For a lost or broken phone.` : "None yet. For a lost or broken phone."}
+      </p>
+      <span className="flex flex-col items-end">
+        <button type="button" onClick={go} className="btn-quiet px-3 py-1 text-xs">{left > 0 ? "Make new codes" : "Create codes"}</button>
+        {error && <span role="alert" className="mt-1 text-[0.6875rem] text-danger-700">{error}</span>}
+      </span>
+    </div>
+  );
+}

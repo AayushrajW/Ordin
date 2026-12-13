@@ -23,6 +23,7 @@ const ROUTES: Record<string, { path: (b: Record<string, unknown>) => string; met
   login: { path: () => "/auth/passkeys/login", opens: true },
   "second-factor": { path: () => "/auth/passkeys/second-factor", opens: true },
   required: { path: () => "/auth/passkeys/required" },
+  "recovery-codes": { path: () => "/auth/passkeys/recovery-codes" },
   remove: { path: (b) => `/auth/passkeys/${String(b.id)}`, method: "DELETE" },
 };
 

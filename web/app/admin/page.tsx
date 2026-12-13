@@ -15,6 +15,7 @@
  *  3. **Who currently has access to what** — the question AR-14 recorded as
  *     unanswerable.
  */
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
@@ -59,6 +60,7 @@ const DONE: Record<string, string> = {
   revoke: "Grant revoked. Effective on the next request; delivered bytes are beyond reach.",
   // Registering a case anchors nothing - LocalAnchorStore anchors document versions
   // only. It appends a CASE_CREATED row to the audit chain.
+  temp_password: "Temporary password issued - see below. It works once.",
   second_factor: "Fingerprint requirement updated. It applies from that account's next sign-in.",
   create_case: "Case registered. Its creation is recorded on the audit chain.",
 };
@@ -237,6 +239,13 @@ export default async function AdminPage({
   searchParams: Promise<{ error?: string; done?: string }>;
 }) {
   const { error, done } = await searchParams;
+  const tempRaw = (await cookies()).get("ordin_temp_pw")?.value;
+  let issuedTemp: { user_id: string; password: string } | null = null;
+  try {
+    issuedTemp = done === "temp_password" && tempRaw ? JSON.parse(tempRaw) : null;
+  } catch {
+    issuedTemp = null;
+  }
   const subject = await currentSubject();
   if (!subject) redirect("/login");
 
@@ -288,6 +297,21 @@ export default async function AdminPage({
 
       <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
       {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
+      {/* Slice 13. Held for two minutes in an httpOnly cookie scoped to /admin, never in
+          the URL, so it reaches no history, log or referrer. */}
+      {issuedTemp && (
+        <div className="mt-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-4">
+          <p className="text-sm font-semibold text-caution-900">
+            Temporary password for {accounts.find((x) => x.user_id === issuedTemp.user_id)?.display_name ?? "the account"}
+          </p>
+          <p className="mt-2 select-all font-mono text-lg tracking-wider text-ink-900">{issuedTemp.password}</p>
+          <p className="mt-2 text-xs leading-snug text-caution-800">
+            Give it to them in person or over the phone - not by e-mail or chat. It works once: they must choose
+            their own password the moment they sign in. Their other sessions have already been signed out.
+            This box disappears in two minutes.
+          </p>
+        </div>
+      )}
       {error && <Notice tone="danger" title={MESSAGES[error] ?? MESSAGES.refused} />}
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -541,6 +565,13 @@ export default async function AdminPage({
                         <button type="submit" className="btn-quiet text-xs">
                           {a.second_factor_required ? "Stop requiring fingerprint" : "Require fingerprint"}
                         </button>
+                      </form>
+                    )}
+                    {a.is_active && a.user_id !== subject.user_id && a.email && (
+                      <form method="post" action="/actions/admin">
+                        <input type="hidden" name="action" value="temp_password" />
+                        <input type="hidden" name="user_id" value={a.user_id} />
+                        <button type="submit" className="btn-quiet text-xs">Temporary password</button>
                       </form>
                     )}
                     {a.is_active && a.user_id !== subject.user_id && (
