@@ -88,6 +88,18 @@ Verified: 740 tests, Sentinel 28/28, restore drill RESTORABLE.
 **Still needs the builder:** the real names of the case stages (currently generic
 placeholders - CLAUDE.md forbids guessing statutory stages; give a source).
 
+**2026-12-14 — HEIC, optional fingerprints, clean database**
+
+- iPhone HEIC and WebP photos are filed (Pillow + pi-heif, decode-only), upright.
+- The second digest is a setting: `ORDIN_SECOND_DIGEST` (default true).
+- Passkeys (ADR 0036): sign in with a fingerprint/face/PIN, or require it after the
+  password (officer or administrator). Needs a domain origin: use
+  `http://localhost:3001` locally, an HTTPS hostname when deployed
+  (`ORDIN_WEBAUTHN_RP_ID`, `ORDIN_WEBAUTHN_ORIGIN`). No biometric is stored.
+- Test data cleared (backup `var/backups/2026-12-13T19-00-36`, drill RESTORABLE). The
+  database holds the administrator, the pipeline account and the structure only.
+- Verified: 808 tests, Sentinel 28/28.
+
 **2026-12-12 — deployment readiness, slice 12** (builder: deploying, not SIH):
 
 - File types measured end to end on the live stack: PDF, PNG, JPEG, BMP, TIFF, GIF,
