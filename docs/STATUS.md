@@ -88,6 +88,20 @@ Verified: 740 tests, Sentinel 28/28, restore drill RESTORABLE.
 **Still needs the builder:** the real names of the case stages (currently generic
 placeholders - CLAUDE.md forbids guessing statutory stages; give a source).
 
+**2026-12-14 — slice 13: account recovery and capacity, verified in production**
+
+- Change password (Settings), administrator-issued temporary passwords (forced change
+  at next sign-in), "forgot password" by e-mail when `ORDIN_SMTP_HOST` is set, backup
+  codes for a lost fingerprint device. A password change or reset ends every other
+  session (tokens carry a millisecond issue time).
+- Workers scale: `--scale worker=N`; a worker no longer idles 10 s between documents.
+- Stage timings are real (`clock_timestamp()`); reset e-mails are plain 7-bit.
+- Verified on the production overlay with two workers and a real SMTP server: 35/35
+  walkthrough checks and 22/22 recovery and scaling checks. 829 tests, Sentinel 28/28.
+
+Still needs the builder: real stage names, and `config/structure.yaml` for the real
+stations before building the production images.
+
 **2026-12-14 — deployment readiness, verified by deploying**
 
 The production overlay was deployed onto empty volumes with production secrets and
