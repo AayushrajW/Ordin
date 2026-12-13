@@ -65,6 +65,10 @@ services:
       # this overlay could not start at all.
       ORDIN_MASTER_KEY: ${ORDIN_MASTER_KEY:?required}
       ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:?required}
+      # Passkeys only work for the exact domain people open (ADR 0036). Without these a
+      # deployment would default to localhost and fingerprint sign-in would silently fail.
+      ORDIN_WEBAUTHN_RP_ID: ${ORDIN_WEBAUTHN_RP_ID:?required - your domain, e.g. ordin.example.gov.in}
+      ORDIN_WEBAUTHN_ORIGIN: ${ORDIN_WEBAUTHN_ORIGIN:?required - e.g. https://ordin.example.gov.in}
       ORDIN_ENV: production
       ORDIN_LOG_LEVEL: ${ORDIN_LOG_LEVEL:-INFO}
     read_only: true

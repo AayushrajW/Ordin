@@ -97,6 +97,41 @@ async def write_checkpoint(conn, signer, *, at: datetime) -> Checkpoint | None:
     return point
 
 
+def main() -> int:
+    """`python -m infra.checkpoints` - verify the audit chain's signed checkpoints.
+
+    Runs inside the api container (`docker compose exec api python -m infra.checkpoints`),
+    because a deployment publishes no database port for the host to reach.
+    """
+    import asyncio
+
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from api.config import Settings
+
+    settings = Settings()
+    key = settings.ordin_signing_key.get_secret_value().strip()
+    if not key:
+        print("  ORDIN_SIGNING_KEY is not set, so there are no checkpoints to verify")
+        return 1
+
+    async def run():
+        engine = create_async_engine(settings.owner_dsn)
+        try:
+            async with engine.connect() as conn:
+                return await load_and_verify(conn, LocalEd25519Signer(key).public_key_b64)
+        finally:
+            await engine.dispose()
+
+    report = asyncio.run(run())
+    print(f"  checkpoints checked : {report.checked}")
+    print(f"  verified through    : audit row {report.verified_through}")
+    for problem in report.problems:
+        print(f"  ! {problem}")
+    print("  INTACT" if not report.problems else "  HISTORY WAS ALTERED")
+    return 0 if not report.problems else 1
+
+
 async def load_and_verify(conn, public_key_b64: str) -> CheckpointReport:
     chain = {r[0]: r[1] for r in (await conn.execute(sa.text("SELECT seq, row_hash FROM audit_event"))).all()}
     points = [
@@ -106,3 +141,7 @@ async def load_and_verify(conn, public_key_b64: str) -> CheckpointReport:
             "SELECT seq, row_hash, signed_at, key_id, signature FROM audit_checkpoint"))).mappings().all()
     ]
     return verify_checkpoints(chain, points, public_key_b64)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

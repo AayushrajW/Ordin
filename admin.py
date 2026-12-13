@@ -176,6 +176,21 @@ def configured(name: str, default: str | None = None) -> str | None:
     return default
 
 
+async def _an_administrator_exists() -> bool:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from api.config import Settings
+
+    engine = create_async_engine(Settings().owner_dsn)
+    try:
+        async with engine.connect() as conn:
+            return bool((await conn.execute(sa.text(
+                "SELECT 1 FROM app_user u JOIN post p ON p.id = u.post_id "
+                "WHERE p.is_administrative LIMIT 1"))).first())
+    finally:
+        await engine.dispose()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Create or update an administrator.")
     parser.add_argument("--email", default=configured("ORDIN_ADMIN_EMAIL"))
@@ -188,6 +203,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Development only: accept a password shorter than the minimum.",
     )
     parser.add_argument(
+        "--if-absent",
+        action="store_true",
+        help="Deployment bootstrap: create the configured administrator only when no "
+             "administrator exists yet; never reset an existing one. Run by the api at start.",
+    )
+    parser.add_argument(
         "--if-configured",
         action="store_true",
         help="Exit quietly when no administrator is configured. Used by `tasks.py demo`.",
@@ -195,12 +216,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not args.email or not args.password:
-        if args.if_configured:
+        if args.if_configured or args.if_absent:
             return 0
         print("  usage: python tasks.py admin --email <address> --password <password>")
         print("  or set ORDIN_ADMIN_EMAIL and ORDIN_ADMIN_PASSWORD in .env, which also")
         print("  lets `python tasks.py demo` restore the account after it reseeds.")
         return 2
+
+    if args.if_absent and asyncio.run(_an_administrator_exists()):
+        # Deployment: the account already exists. Re-applying the environment's
+        # password on every restart would silently undo any change made since.
+        print("  administrator already present - left unchanged")
+        return 0
 
     asyncio.run(
         ensure_admin(

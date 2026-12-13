@@ -149,3 +149,36 @@ def test_a_heic_that_declares_too_many_pixels_is_refused_before_decoding(monkeyp
     with pytest.raises(UploadRejected) as refused:
         sanitise((MEDIA / "complaint-rotated.heic").read_bytes())
     assert refused.value.code is RejectionCode.TOO_MANY_PIXELS
+
+
+def test_a_photo_larger_than_the_filing_ceiling_is_filed_scaled_down(monkeypatch):
+    """A 48 MP phone photo killed the api (256 MB) while being decoded. Photos are filed
+    at most MAX_FILED_PIXELS - the ceiling OCR already reads at - and JPEGs are decoded
+    at reduced size from the start. The original's digest is still recorded."""
+    import infra.intake as intake_module
+
+    monkeypatch.setattr(intake_module, "MAX_FILED_PIXELS", 200_000)
+    for name in ("complaint-rotated.heic", "complaint.webp"):
+        data = (MEDIA / name).read_bytes()
+        intake = sanitise(data)
+        assert intake.original_sha256 == sha256_bytes(data)
+        with fitz.open(stream=intake.data, filetype="pdf") as doc:
+            image = doc.extract_image(doc[0].get_images()[0][0])
+            assert image["width"] * image["height"] <= 200_000, name
+
+
+def test_a_large_jpeg_is_scaled_down_and_turned_upright(monkeypatch):
+    import infra.intake as intake_module
+    from PIL import Image
+
+    page = Image.open(MEDIA / "complaint.webp").convert("RGB")
+    sideways = page.rotate(90, expand=True)
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = __import__("io").BytesIO()
+    sideways.save(buf, format="JPEG", quality=85, exif=exif.tobytes())
+    monkeypatch.setattr(intake_module, "MAX_FILED_PIXELS", 300_000)
+    with fitz.open(stream=sanitise(buf.getvalue()).data, filetype="pdf") as doc:
+        info = doc.extract_image(doc[0].get_images()[0][0])
+        assert info["width"] * info["height"] <= 300_000
+        assert info["height"] > info["width"], "a sideways JPEG was filed sideways"

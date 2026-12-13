@@ -37,7 +37,10 @@ MIN_FREE_MB = 800
 
 
 def run(cmd: list[str], check: bool = True, **kw) -> subprocess.CompletedProcess:
-    print(f"  $ {' '.join(cmd)}")
+    # Never echo a password: `tasks.py admin --password <pw>` printed it in full, into
+    # terminal scrollback and any screen share (invariant 12).
+    shown = ["***" if i and cmd[i - 1] in ("--password", "-p") else part for i, part in enumerate(cmd)]
+    print(f"  $ {' '.join(shown)}")
     return subprocess.run(cmd, check=check, cwd=ROOT, **kw)
 
 

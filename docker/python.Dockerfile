@@ -40,7 +40,12 @@ COPY infra/ ./infra/
 COPY sentinel/ ./sentinel/
 COPY policies/ ./policies/
 COPY alembic/ ./alembic/
-COPY alembic.ini seed.py ./
+COPY alembic.ini seed.py admin.py ./
+# The organization structure and the first-administrator bootstrap run inside the api at
+# start (docker-compose.yml). A deployment publishes no database port, so nothing on the
+# host can reach the database to do either - this was found by deploying the overlay.
+# Edit config/structure.yaml before building to describe your own stations and posts.
+COPY config/ ./config/
 
 # **The specimen corpus is generated here, not copied.** Sentinel's redaction,
 # verification and audit scenarios upload documents from `fixtures/corpus/`, which is

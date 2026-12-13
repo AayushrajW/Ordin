@@ -163,8 +163,10 @@ class Settings(BaseSettings):
             ("POSTGRES_OWNER_PASSWORD", self.postgres_owner_password),
         ):
             text = reveal(value)
-            if not text or text.startswith("change_me"):
-                problems.append(f"{name} is unset or still the template value.")
+            # `dev_*_local_only` are the laptop defaults `tasks.py setup` writes - fine on
+            # loopback, a known value anywhere else.
+            if not text or text.startswith(("change_me", "dev_")):
+                problems.append(f"{name} is unset, the template value, or the development default.")
 
         if problems:
             raise RuntimeError(

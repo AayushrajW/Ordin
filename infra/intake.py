@@ -151,6 +151,14 @@ IMAGE_MAGIC: tuple[tuple[bytes, str], ...] = (
 # postgres down with it).
 MAX_PIXELS = 80_000_000
 
+# **The largest photo that is filed as-is.** A 48 MP phone photo is ~145 MB of RGB; the
+# wrap-in-PDF path holds several copies at once and the api (where intake runs) was
+# killed by the OOM killer mid-upload - found by deploying. Larger photos are filed
+# scaled to this, the same ceiling OCR reads at (textsource.MAX_RASTER_PIXELS), with
+# JPEGs decoded at reduced size from the start. A standard 12 MP phone photo is untouched.
+# The digest of the photo as it arrived is still recorded as `original_sha256`.
+MAX_FILED_PIXELS = 12_000_000
+
 # The page is sized so one image pixel is one pixel at the OCR path's raster density.
 # Fitting a photograph to A4 instead would throw away half the detail OCR needs.
 IMAGE_PAGE_DPI = 200
@@ -229,6 +237,14 @@ def _looks_like_text(data: bytes) -> bool:
     return controls <= max(2, len(text) // 200)
 
 
+def _fit(width: int, height: int) -> tuple[int, int]:
+    """Dimensions scaled to fit MAX_FILED_PIXELS, aspect kept; unchanged if they fit."""
+    if width * height <= MAX_FILED_PIXELS:
+        return width, height
+    factor = (MAX_FILED_PIXELS / (width * height)) ** 0.5
+    return max(1, int(width * factor)), max(1, int(height * factor))
+
+
 def png_from_photo(data: bytes) -> bytes:
     """Decode a HEIC/HEIF/AVIF or WebP photo to PNG, upright, with nothing else kept.
 
@@ -249,7 +265,18 @@ def png_from_photo(data: bytes) -> bytes:
             width, height = image.size
             if width * height > MAX_PIXELS:
                 raise UploadRejected(RejectionCode.TOO_MANY_PIXELS)
-            upright = ImageOps.exif_transpose(image).convert("RGB")
+            target = _fit(width, height)
+            if target != (width, height) and image.format == "JPEG":
+                # Decode at 1/2, 1/4 or 1/8 scale inside the decoder: a 48 MP JPEG
+                # never exists in memory at full size.
+                image.draft("RGB", target)
+            try:
+                upright = ImageOps.exif_transpose(image).convert("RGB")
+            except Exception:  # noqa: BLE001 - malformed EXIF: file the pixels unrotated
+                upright = image.convert("RGB")
+            fitted = _fit(*upright.size)
+            if fitted != upright.size:
+                upright = upright.resize(fitted, Image.LANCZOS)
             out = io.BytesIO()
             upright.save(out, format="PNG")
             return out.getvalue()
@@ -471,6 +498,11 @@ def pdf_from_image(data: bytes) -> bytes:
         raise UploadRejected(RejectionCode.UNREADABLE)
     if declared[0] * declared[1] > MAX_PIXELS:
         raise UploadRejected(RejectionCode.TOO_MANY_PIXELS)
+    if declared[0] * declared[1] > MAX_FILED_PIXELS or data.startswith(b"\xff\xd8\xff"):
+        # Too large to file as-is, or a JPEG - which is how phone cameras save, often
+        # sideways with an EXIF orientation flag. Pillow scales it (JPEGs decoded small
+        # from the start) and turns it upright; the result is wrapped below.
+        data = png_from_photo(data)
 
     try:
         pixmap = fitz.Pixmap(data)

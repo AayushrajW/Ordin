@@ -92,18 +92,31 @@ services:
       ORDIN_SECOND_DIGEST: ${ORDIN_SECOND_DIGEST:-true}
       ORDIN_WEBAUTHN_RP_ID: ${ORDIN_WEBAUTHN_RP_ID:-localhost}
       ORDIN_WEBAUTHN_ORIGIN: ${ORDIN_WEBAUTHN_ORIGIN:-http://localhost:3001}
+      # Read once, at start, to create the first administrator if none exists. Shared
+      # with the worker through this anchor, which never reads them.
+      ORDIN_ADMIN_EMAIL: ${ORDIN_ADMIN_EMAIL:-}
+      ORDIN_ADMIN_PASSWORD: ${ORDIN_ADMIN_PASSWORD:-}
+      ORDIN_ADMIN_NAME: ${ORDIN_ADMIN_NAME:-Administrator}
     # One blob store for both. The api writes uploads and redactions, and reads for
     # page renders, integrity checks and exports; the worker reads for OCR and writes
     # derivatives. Without a shared volume each container had its own private copy,
     # so a document uploaded through the api was invisible to the worker.
     volumes:
       - ordin_build_blobs:/app/var/blobs
+    # Schema, then the organization structure (additive), then the first administrator
+    # if none exists yet - all inside the container, because a deployment publishes no
+    # database port for anything on the host to reach.
     command: >
       sh -c "python -m alembic upgrade head &&
+             python -m infra.structure config/structure.yaml &&
+             python admin.py --if-absent &&
              python -m uvicorn api.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "127.0.0.1:${ORDIN_API_PORT:-8001}:8000"
-    mem_limit: 256m
+    # Uploads are sanitised here, photos included. At 256m a 48 MP phone photo got the
+    # api OOM-killed mid-request (found by deploying); photos are now filed at most
+    # 12 MP, and this is the headroom for decoding one.
+    mem_limit: 768m
     pids_limit: 128
     healthcheck:
       # Uses the api's own contract: 503 when a dependency is down, so this goes

@@ -12,6 +12,33 @@ below rather than discovered.
 
 ---
 
+## Quick reference: a production `.env`
+
+Verified end to end on 2026-12-14 by deploying the overlay onto empty volumes and
+running signup, placement, case registration, uploads of every accepted file type,
+review, backup and restore drill through it. Every value below is required; the overlay
+refuses to start without it.
+
+```ini
+ORDIN_ENV=production                        # set by the overlay; shown for clarity
+POSTGRES_DB=ordin
+POSTGRES_OWNER_USER=ordin_owner
+POSTGRES_OWNER_PASSWORD=<random, step 2>
+ORDIN_APP_USER=ordin_app
+ORDIN_APP_PASSWORD=<random, step 2>
+ORDIN_SESSION_SECRET=<random, step 1>
+ORDIN_MASTER_KEY=<python tasks.py newkey>
+ORDIN_SIGNING_KEY=<python tasks.py newkey>
+ORDIN_WEBAUTHN_RP_ID=ordin.example.gov.in   # your domain, no scheme or port
+ORDIN_WEBAUTHN_ORIGIN=https://ordin.example.gov.in
+ORDIN_ADMIN_EMAIL=<first administrator>     # step 5
+ORDIN_ADMIN_PASSWORD=<at least 12 characters>
+```
+
+`python tasks.py newkey` prints both keys. Generate everything on the server, never
+reuse the laptop `.env`: its database passwords are the `dev_*_local_only` defaults,
+which the production guard now refuses.
+
 ## Before either: the five things that must be true
 
 ### 1. Generate the session secret
@@ -63,14 +90,21 @@ writes, and that both hold a key.
 environment your process manager provides. If you must use a file, `chmod 600` it and
 keep it outside the checkout.
 
-### 5. Create the first administrator
+### 5. Create the first administrator, and describe your stations
 
-```bash
-python tasks.py admin --email you@agency.gov.in --password '<at least 12 characters>'
-```
+Set `ORDIN_ADMIN_EMAIL` and `ORDIN_ADMIN_PASSWORD` before the first start. The api
+creates that administrator at start **only if no administrator exists yet**, and never
+touches it again - so a restart does not undo a later change, and you may remove the
+password from the environment once you have signed in.
 
-The screen that creates administrators requires an administrator; this closes that
-circle from the command line, by somebody who already has shell access.
+It also applies `config/structure.yaml` - your organizations, stations (jurisdictions)
+and posts, including any reviewer posts - on every start, additively. **Edit that file
+before building the images**: it is baked into the api image, and it ships with a
+fictional "Vranaspur" example.
+
+(This used to say `python tasks.py admin` on the host. That cannot work: the production
+overlay publishes no database port, so nothing on the host can reach the database. Found
+by deploying, and moved inside the api container.)
 
 ---
 
@@ -112,14 +146,25 @@ ordin.example.gov.in {
 }
 ```
 
-That obtains and renews a certificate by itself. nginx with certbot is equally fine.
+That obtains and renews a certificate by itself. nginx with certbot is equally fine, with
+two settings it does not default to: `client_max_body_size 30m;` (nginx refuses bodies
+over 1 MB, which is most scans) and `proxy_set_header Host $host;` (the cross-site guard
+compares the browser's Origin with the Host it sees).
+
+Open the site at the same address you put in `ORDIN_WEBAUTHN_ORIGIN`, or fingerprint
+sign-in will be refused by the browser.
 
 ### Verify it
 
 ```bash
-curl -sf https://your-host/health | python -m json.tool     # three checks up
-python tasks.py sentinel                                     # 21 scenarios, live
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps            # four up, api healthy
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs api | grep -E "structure|administrator"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api python -m infra.checkpoints
 ```
+
+The last one verifies the audit chain's signed checkpoints, inside the container (the
+host cannot reach a production database). `python tasks.py sentinel` runs the security
+scenarios on a development machine's test database, not against a deployment.
 
 Then sign in and confirm the specimen switcher is gone: `https://your-host/specimen`
 must redirect to the login page, and `POST /session` at the API must 404.
@@ -140,8 +185,17 @@ It dumps Postgres and tars the blob volume **in that order**, into one timestamp
 directory, because a blob store newer than its database is recoverable and a database
 newer than its blobs references bytes that do not exist.
 
-**Run the restore once, before you need it.** A backup nobody has restored is a belief,
-not a backup:
+The script finds the production blob volume (`ordin_blobs`) by itself. Then prove the
+backup restores - into a throwaway container, touching nothing live:
+
+```bash
+python tasks.py restore-drill /var/backups/ordin/<the new folder>
+```
+
+Back up `.env` (or wherever the secrets live) separately: without `ORDIN_MASTER_KEY` the
+blobs cannot be decrypted, and a backup holding both is a backup that is also a breach.
+
+Restoring for real overwrites the database:
 
 ```bash
 ./scripts/restore.sh /var/backups/ordin/2026-09-20T14-00-00
