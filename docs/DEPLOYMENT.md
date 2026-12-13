@@ -35,6 +35,27 @@ ORDIN_ADMIN_EMAIL=<first administrator>     # step 5
 ORDIN_ADMIN_PASSWORD=<at least 12 characters>
 ```
 
+Optional - e-mailed password reset links. Without these, "Forgot password?" tells people
+to ask the administrator, who issues a one-time temporary password from Administration:
+
+```ini
+ORDIN_SMTP_HOST=smtp.example.gov.in
+ORDIN_SMTP_PORT=587
+ORDIN_SMTP_USERNAME=ordin
+ORDIN_SMTP_PASSWORD=<the relay's password>
+ORDIN_SMTP_FROM=Ordin <no-reply@example.gov.in>
+ORDIN_PUBLIC_URL=https://ordin.example.gov.in   # used in the e-mailed link
+```
+
+More documents than one worker keeps up with (it reads one at a time, up to 180 s a
+page): run several - the queue hands each document to exactly one of them.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --scale worker=3
+```
+
+Each worker can use up to 512 MB; size the host accordingly.
+
 `python tasks.py newkey` prints both keys. Generate everything on the server, never
 reuse the laptop `.env`: its database passwords are the `dev_*_local_only` defaults,
 which the production guard now refuses.

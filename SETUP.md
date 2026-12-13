@@ -161,6 +161,9 @@ system; take a backup first if you use them.
 
 | Symptom | Likely cause |
 |---|---|
+| An officer forgot their password | Administration → their row → *Temporary password*; give it to them in person. They choose their own at sign-in |
+| An officer lost the phone their fingerprint is required on | They use a backup code (Settings → *Backup codes*, made beforehand), or the administrator turns *Require fingerprint* off |
+| Uploads queue up behind a long scan | Run more workers: `docker compose up -d --scale worker=2` |
 | `start` says Docker is not running | Start Docker Desktop and wait until it says running |
 | A port is already in use | Change the port in `.env` (step 4), then `start` again |
 | Sign-in refuses a new officer | They have no post yet; the administrator places them |
