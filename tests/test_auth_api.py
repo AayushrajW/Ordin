@@ -193,9 +193,15 @@ async def test_a_short_password_is_refused_with_a_reason(api):
 # --- the switcher must not exist in production ----------------------------------
 
 
-async def test_the_specimen_switcher_is_refused_outside_dev(live_settings):
+async def test_the_specimen_switcher_is_refused_outside_dev(live_settings, monkeypatch):
     """`POST /session` takes no credential. In a deployment that is a bypass."""
     import seed as seed_module
+    from api.config import Settings
+
+    # This test connects to the development database, whose passwords are the
+    # `dev_*_local_only` defaults the production guard now refuses (correctly). The
+    # guard has its own tests; here it would stop the app being built at all.
+    monkeypatch.setattr(Settings, "refuse_unsafe_production", lambda self: None)
 
     await seed_module.seed()
     # A real session secret as well as a production environment: `create_app` now calls

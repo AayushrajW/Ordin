@@ -111,3 +111,11 @@ def test_anything_that_is_not_development_is_treated_as_production(env, producti
     running on development defaults.
     """
     assert Settings(ordin_env=env).is_production is production
+
+
+@pytest.mark.parametrize("name", ["ordin_app_password", "postgres_owner_password"])
+def test_the_laptop_database_passwords_are_refused_in_production(name):
+    """`tasks.py setup` writes `dev_*_local_only` passwords. Fine on a loopback laptop,
+    a published known value anywhere else - found while checking deployment readiness."""
+    with pytest.raises(RuntimeError, match="development default"):
+        _settings(**{name: "dev_owner_pw_local_only"}).refuse_unsafe_production()
