@@ -112,14 +112,22 @@ export async function POST(request: Request) {
   if (upstream.status === 429) return seeOther("/login?error=throttled");
   if (!upstream.ok) return seeOther("/login?error=refused");
 
+  const result = (await upstream.json().catch(() => ({}))) as {
+    placed?: boolean; second_factor?: boolean; challenge_id?: string; options?: unknown;
+  };
+  // **The password was right, and it is not enough** (ADR 0036). No session exists yet;
+  // the one-time challenge goes to the fingerprint page in a short-lived httpOnly cookie
+  // that only the server reads. Useless without the account's own passkey.
+  if (result.second_factor && result.challenge_id) {
+    (await cookies()).set("ordin_second_step", JSON.stringify({ challenge_id: result.challenge_id, options: result.options }), {
+      httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 5 * 60, path: "/",
+    });
+    return seeOther("/login/verify");
+  }
+
   if (!(await adoptSession(upstream))) return seeOther("/login?error=refused");
 
-  let placed = false;
-  try {
-    placed = Boolean((await upstream.json())?.placed);
-  } catch {
-    placed = false;
-  }
+  const placed = Boolean(result.placed);
   // An account nobody has placed yet is told so, rather than landing on an empty
   // dashboard that looks like a fault.
   return seeOther(placed ? "/" : "/awaiting-placement");

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { PasskeySignIn } from "../components/PasskeyButtons";
 import PasswordField from "../components/PasswordField";
 import { IconChain, IconEye, IconLock, Seal } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
@@ -21,6 +22,7 @@ import type { Language } from "../lib/i18n";
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
+  expired: "The fingerprint step timed out. Sign in again.",
   refused: "Those credentials do not match an account.",
   // Not "from this address": logins reach the API through the web server, so the
   // limiter sees one address for every browser.
@@ -196,6 +198,12 @@ export default async function LoginPage({
               {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}
             </button>
           </form>
+
+          {/* ADR 0036: the device checks the fingerprint; Ordin never sees it. */}
+          <div className="mt-4 flex items-center gap-3 text-[0.6875rem] text-ink-400">
+            <span className="h-px flex-1 bg-paper-300" /> or <span className="h-px flex-1 bg-paper-300" />
+          </div>
+          <PasskeySignIn />
 
           <p className="mt-6 border-t border-paper-300 pt-5 text-xs text-ink-500">
             No account?{" "}

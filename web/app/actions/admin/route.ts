@@ -39,6 +39,13 @@ export async function POST(request: Request) {
       });
       break;
 
+    // ADR 0036: require (or stop requiring) the fingerprint step for an account.
+    case "second_factor":
+      result = await apiPost(`/admin/users/${text(form, "user_id", 64)}/second-factor`, {
+        required: text(form, "required", 8) === "true",
+      });
+      break;
+
     case "suspend":
       result = await apiPost(`/admin/users/${text(form, "user_id", 64)}/suspend`);
       break;

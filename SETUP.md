@@ -84,7 +84,8 @@ The first run builds the images (several minutes). It then migrates the database
 applies `config/structure.yaml`, creates the administrator from `.env`, and starts the
 four containers in the background. It deletes nothing and is safe to run again.
 
-Open **http://127.0.0.1:3001** and sign in as the administrator.
+Open **http://localhost:3001** and sign in as the administrator. (Use `localhost`, not
+`127.0.0.1`: browsers allow fingerprint sign-in only on a name, never a bare IP.)
 
 ## 7. First use
 
@@ -98,11 +99,17 @@ Open **http://127.0.0.1:3001** and sign in as the administrator.
    Within a few seconds the worker reads it, proposes fields, signs and anchors it.
 5. **The officer reviews each field** on the document page (*Confirm*, *Edit* or
    *Reject*). Nothing machine-read is ever marked verified without a person.
-6. **Someone else checks each document is genuine**: Review, in the sidebar. Another
+6. **Optional: fingerprint sign-in.** In Settings, *Fingerprint & passkeys* → *Add
+   passkey* registers the phone or laptop you are on (fingerprint, face or PIN). You can
+   then sign in with it, or turn on *Require fingerprint after my password*; the
+   administrator can require it for any account that has a passkey. The fingerprint
+   never leaves the device. When deployed, set `ORDIN_WEBAUTHN_RP_ID` and
+   `ORDIN_WEBAUTHN_ORIGIN` in `.env` to your HTTPS domain.
+7. **Someone else checks each document is genuine**: Review, in the sidebar. Another
    officer on the case, or an *Evidence Examiner* (a reviewer post in
    `config/structure.yaml`; place someone in it like any post), examines the page and
    records accepted, doubtful or rejected. Nobody reviews what they uploaded.
-7. **The case moves through its stages** from the *Case stage* panel on the case page.
+8. **The case moves through its stages** from the *Case stage* panel on the case page.
    A move the filing checklist blocks names the documents still missing; documents
    not yet accepted in review are flagged, but do not block.
 

@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   reference_already_registered:
     "A case with that reference is already registered. Nothing changed.",
   no_such_jurisdiction: "That jurisdiction is not on record. Nothing changed.",
+  no_passkey_registered: "That account has no passkey yet, so a fingerprint cannot be required. Nothing changed.",
   designation_would_not_open:
     "That designation would not open the case: a designation holds only for a post in the case's own organization and jurisdiction, with current clearance. Across organizations, issue a grant instead. Nothing changed.",
   unknown: "Unrecognised action. Nothing changed.",
@@ -58,6 +59,7 @@ const DONE: Record<string, string> = {
   revoke: "Grant revoked. Effective on the next request; delivered bytes are beyond reach.",
   // Registering a case anchors nothing - LocalAnchorStore anchors document versions
   // only. It appends a CASE_CREATED row to the audit chain.
+  second_factor: "Fingerprint requirement updated. It applies from that account's next sign-in.",
   create_case: "Case registered. Its creation is recorded on the audit chain.",
 };
 
@@ -510,6 +512,12 @@ export default async function AdminPage({
                   </td>
                   <td className="px-4 py-3 text-xs text-ink-500">
                     {a.last_login_at ? relative(a.last_login_at) : "never"}
+                    {(a.passkeys ?? 0) > 0 && (
+                      <span className="mt-1 block text-[0.6875rem] text-ink-500">
+                        {a.passkeys} passkey{a.passkeys === 1 ? "" : "s"}
+                        {a.second_factor_required ? " · fingerprint required" : ""}
+                      </span>
+                    )}
                     {a.locked && (
                       <span className="chip-caution mt-1 inline-flex">
                         <IconLock className="h-3 w-3" /> locked
@@ -523,6 +531,18 @@ export default async function AdminPage({
                       eight wrong guesses by anybody held a named officer out for
                       fifteen minutes, renewably, and the badge below just said so. */}
                   <td className="space-y-1 px-4 py-3 text-right">
+                    {/* ADR 0036. Only offered once the account has a passkey: requiring
+                        one it cannot present would lock it out (the API refuses too). */}
+                    {(a.passkeys ?? 0) > 0 && (
+                      <form method="post" action="/actions/admin">
+                        <input type="hidden" name="action" value="second_factor" />
+                        <input type="hidden" name="user_id" value={a.user_id} />
+                        <input type="hidden" name="required" value={a.second_factor_required ? "false" : "true"} />
+                        <button type="submit" className="btn-quiet text-xs">
+                          {a.second_factor_required ? "Stop requiring fingerprint" : "Require fingerprint"}
+                        </button>
+                      </form>
+                    )}
                     {a.is_active && a.user_id !== subject.user_id && (
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="suspend" />

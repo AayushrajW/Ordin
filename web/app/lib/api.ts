@@ -48,6 +48,9 @@ export type AdminAccount = {
   is_administrative: boolean;
   last_login_at: string | null;
   locked: boolean;
+  /** ADR 0036: passkeys held, and whether a password alone is refused. */
+  passkeys?: number;
+  second_factor_required?: boolean;
 }
 
 export type AdminPost = {
@@ -370,6 +373,7 @@ export async function get<T>(path: string): Promise<T | null> {
  * keeps the rule below: no API text crosses this boundary, only a value chosen here.
  */
 const NAMED_REFUSALS = [
+  "no_passkey_registered",
   "cannot_designate_yourself",
   "account_holds_no_post",
   "sentinel_needs_specimen_seed",

@@ -22,7 +22,14 @@ import {
   IconChain,
   IconSettings,
 } from "../components/icons";
-import { currentSubject } from "../lib/api";
+import { AddPasskey, PasskeyAction } from "../components/PasskeyButtons";
+import { relative } from "../components/ui";
+import { currentSubject, get } from "../lib/api";
+
+type MyPasskeys = {
+  required: boolean;
+  passkeys: { id: string; name: string; created_at: string; last_used_at: string | null }[];
+};
 import { type Language } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +37,11 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; passkey?: string }>;
 }) {
-  const { saved } = await searchParams;
+  const { saved, passkey } = await searchParams;
   const subject = await currentSubject();
+  const mine = subject ? await get<MyPasskeys>("/auth/passkeys") : null;
   const jar = await cookies();
   const currentLang = (jar.get("ordin_lang")?.value as Language) || "en";
 
@@ -57,6 +65,49 @@ export default async function SettingsPage({
 
         <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-8">
+            {mine && (
+              // ADR 0036. The device checks the fingerprint; Ordin stores a public key.
+              <section className="panel" aria-labelledby="passkeys-heading">
+                <div className="panel-head">
+                  <div>
+                    <h2 id="passkeys-heading" className="panel-title">Fingerprint &amp; passkeys</h2>
+                    <p className="panel-sub">
+                      Sign in with your phone or laptop&rsquo;s fingerprint, face or PIN. Your fingerprint never
+                      leaves the device; Ordin keeps only a public key.
+                    </p>
+                  </div>
+                  {mine.required && <span className="chip-verified">Required at sign-in</span>}
+                </div>
+                <div className="space-y-4 px-5 py-4">
+                  {passkey === "added" && <p className="text-xs font-medium text-verified-700">Passkey added. You can now sign in with it.</p>}
+                  {mine.passkeys.length > 0 ? (
+                    <ul className="divide-y divide-paper-200 rounded-lg border border-paper-300">
+                      {mine.passkeys.map((k) => (
+                        <li key={k.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold text-ink-900">{k.name}</span>
+                            <span className="block text-xs text-ink-500">
+                              Added {relative(k.created_at)} · {k.last_used_at ? `last used ${relative(k.last_used_at)}` : "not used yet"}
+                            </span>
+                          </span>
+                          <PasskeyAction op="remove" id={k.id} label="Remove" danger />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-ink-500">No passkey yet. Add one from the device you sign in on.</p>
+                  )}
+                  <AddPasskey />
+                  <div className="flex items-center justify-between gap-4 rounded-lg bg-paper-100 px-4 py-3">
+                    <p className="text-xs leading-snug text-ink-700">
+                      <span className="block font-semibold">Require fingerprint after my password</span>
+                      A stolen password alone will not open your account.
+                    </p>
+                    <PasskeyAction op="required" required={!mine.required} label={mine.required ? "Turn off" : "Turn on"} />
+                  </div>
+                </div>
+              </section>
+            )}
             {/* Section 1: Language & Terminology Preference */}
             <div className="surface overflow-hidden rounded-xl border border-paper-300">
               <div className="border-b border-paper-200 bg-paper-50/60 px-6 py-4">
