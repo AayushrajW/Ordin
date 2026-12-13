@@ -43,7 +43,9 @@ class SmtpMailer(Mailer):
     def send(self, mail: OutgoingMail) -> bool:
         message = EmailMessage()
         message["From"], message["To"], message["Subject"] = self.sender, mail.to, mail.subject
-        message.set_content(mail.body)
+        # 7-bit, not quoted-printable: QP turned "=" into "=3D" and soft-wrapped the reset
+        # link, which plain-text mail viewers then showed broken (found by deploying).
+        message.set_content(mail.body, cte="7bit" if mail.body.isascii() else "8bit")
         try:
             with smtplib.SMTP(self.host, self.port, timeout=15) as smtp:
                 if self.starttls:

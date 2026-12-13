@@ -163,7 +163,7 @@ class Pipeline:
                 sa.text(
                     "INSERT INTO processing_job "
                     "(id, document_version_id, stage, status, idempotency_key, attempts, started_at) "
-                    "VALUES (:id, :v, :stage, 'running', :key, 1, now()) "
+                    "VALUES (:id, :v, :stage, 'running', :key, 1, clock_timestamp()) "
                     "ON CONFLICT (idempotency_key) DO NOTHING RETURNING id"
                 ),
                 {"id": uuid.uuid4(), "v": version_id, "stage": stage, "key": key},
@@ -192,7 +192,7 @@ class Pipeline:
         await conn.execute(
             sa.text(
                 "UPDATE processing_job SET status='running', attempts = attempts + 1, "
-                "started_at = now(), error_code = NULL WHERE idempotency_key = :key"
+                "started_at = clock_timestamp(), error_code = NULL WHERE idempotency_key = :key"
             ),
             {"key": key},
         )
@@ -203,7 +203,7 @@ class Pipeline:
                       maturity: str | None = None) -> None:
         await conn.execute(
             sa.text(
-                "UPDATE processing_job SET status=:s, finished_at=now(), "
+                "UPDATE processing_job SET status=:s, finished_at=clock_timestamp(), "
                 "output_ref=:o, error_code=:e, provider=:p, maturity=:m "
                 "WHERE idempotency_key = :key"
             ),

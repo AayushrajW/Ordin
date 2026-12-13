@@ -82,6 +82,7 @@ async def run() -> int:
                     "heartbeat failed",
                     extra={"error_type": type(exc).__name__, "consecutive": failures},
                 )
+            done_this_tick = 0
             if pipeline is not None:
                 try:
                     if actor_id is None:
@@ -92,6 +93,7 @@ async def run() -> int:
                             await conn.commit()
                         if done:
                             log.info("intake batch", extra={"versions": done})
+                        done_this_tick = done
                     # Sign the audit chain head when it has moved (slice 12, A3).
                     # Cheap when nothing changed; never stops the pipeline.
                     from datetime import datetime, timezone
@@ -111,6 +113,12 @@ async def run() -> int:
                         "intake batch failed", extra={"error_type": type(exc).__name__}
                     )
 
+            # **Straight on while there is a backlog.** Waiting the full interval after
+            # every document halved throughput and kept a second worker from ever
+            # overlapping the first (found by deploying two). Idle only when the queue
+            # came back empty.
+            if pipeline is not None and done_this_tick:
+                continue
             try:
                 await asyncio.wait_for(
                     _shutdown.wait(), timeout=HEARTBEAT_INTERVAL_SECONDS
