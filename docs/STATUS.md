@@ -88,6 +88,18 @@ Verified: 740 tests, Sentinel 28/28, restore drill RESTORABLE.
 **Still needs the builder:** the real names of the case stages (currently generic
 placeholders - CLAUDE.md forbids guessing statutory stages; give a source).
 
+**2026-12-12 — deployment readiness, slice 12** (builder: deploying, not SIH):
+
+- File types measured end to end on the live stack: PDF, PNG, JPEG, BMP, TIFF, GIF,
+  and now TXT, XML, CSV, JSON, HTML and Word .docx (typeset into a PDF; the original's
+  digest kept). HEIC/WebP and .doc/.xlsx/.pptx are refused by name with what to do.
+  Every accepted file: rows in Postgres, encrypted bytes in the blob volume.
+- Integrity: SHA3-512 beside SHA-256; Ed25519 signatures (`ORDIN_SIGNING_KEY`,
+  public key at `/signing/public-key`); signed audit checkpoints (`verify-audit`).
+- Authenticity review: `/review` dashboard and workbench; another officer on the case
+  or an Evidence Examiner post; four eyes; warns, never blocks. ADR 0035.
+- `setup` now generates a strong administrator password and a signing key.
+
 **The application database was cleared on 2026-12-10** at the builder's direction
 ("do whatever you feel is right"). Backup first: `var/backups/2026-12-09T20-36-18/`
 (`database.sql`, `blobs.tar.gz`; restore with `scripts/restore.sh`). It now holds the
