@@ -29,6 +29,7 @@ from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
+from api.account import router as account_router
 from api.security import SecurityMiddleware
 from api.session import router as session_router
 from domain.completeness import load_completeness_policy
@@ -110,6 +111,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from infra.signing import build_signer
 
     app.state.signer = build_signer(settings)
+    from infra.mailer import build_mailer
+
+    app.state.mailer = build_mailer(settings)
     app.state.legacy_signer = SimulatedESignProvider(settings.ordin_session_secret.get_secret_value())
     # One store, constructed once. A relative root resolves against the project
     # root so the api and the worker address the same bytes without either owning
@@ -165,6 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sentinel_router)
     app.include_router(reviews_router)
     app.include_router(passkeys_router)
+    app.include_router(account_router)
 
     @app.get("/health")
     async def health() -> JSONResponse:

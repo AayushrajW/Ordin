@@ -61,12 +61,26 @@ class SimulatedSubjectProvider:
         now = now or datetime.now(timezone.utc)
         payload = _b64(
             json.dumps(
-                {"sub": str(user_id), "exp": int((now + lifetime).timestamp())},
+                # `iat`: a session older than the account's last password change is
+                # refused (slice 13) - that is what makes a change throw out a thief.
+                {"sub": str(user_id), "exp": int((now + lifetime).timestamp()),
+                 # Milliseconds: a reset and the session it must end can fall in one
+                 # second, and whole seconds let that session survive (found by test).
+                 "iat": round(now.timestamp(), 3)},
                 separators=(",", ":"),
                 sort_keys=True,
             ).encode("utf-8")
         )
         return f"{payload}.{self._sign(payload)}"
+
+    def issued_at(self, token: str | None, *, now: datetime | None = None) -> float | None:
+        """The issue time of a VALID token, 0 for one issued before tokens carried it."""
+        if self.parse(token, now=now) is None:
+            return None
+        try:
+            return float(json.loads(_unb64(token.rpartition(".")[0])).get("iat", 0))
+        except Exception:  # noqa: BLE001
+            return None
 
     def parse(self, token: str | None, *, now: datetime | None = None) -> str | None:
         """Return the user id, or None. Never raises, never partially trusts.

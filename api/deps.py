@@ -40,6 +40,30 @@ def break_glass_policy(request: Request) -> Policy:
     return request.app.state.break_glass_policy
 
 
+async def require_current_session(conn, request: Request, user_id: str, token: str | None,
+                                  *, allow_pending_change: bool = False) -> None:
+    """Refuse a session issued before the last password change, and - unless this is
+    the change-password step itself - any session while a temporary password stands.
+
+    The first is what makes changing a password throw out whoever else had it; the
+    second is what makes an administrator's temporary password good for one thing only.
+    """
+    import sqlalchemy as sa
+
+    row = (await conn.execute(sa.text(
+        "SELECT password_changed_at, must_change_password FROM app_user WHERE id = :u"),
+        {"u": user_id})).one_or_none()
+    if row is None:
+        raise HTTPException(status_code=401, detail="session_required")
+    changed_at, must_change = row
+    if changed_at is not None:
+        issued = provider(request).issued_at(token) or 0
+        if issued < changed_at.timestamp():
+            raise HTTPException(status_code=401, detail="session_required")
+    if must_change and not allow_pending_change:
+        raise HTTPException(status_code=403, detail="password_change_required")
+
+
 async def require_subject(request: Request) -> Subject:
     """Resolve the subject server-side, or refuse.
 
@@ -49,12 +73,14 @@ async def require_subject(request: Request) -> Subject:
     immediately instead of at the end of an eight-hour session (threats INS-13,
     SESS-02, AZM-06).
     """
-    user_id = provider(request).parse(request.cookies.get(COOKIE_NAME))
+    token = request.cookies.get(COOKIE_NAME)
+    user_id = provider(request).parse(token)
     if not user_id:
         raise HTTPException(status_code=401, detail="session_required")
 
     engine = request.app.state.engine
     async with engine.connect() as conn:
+        await require_current_session(conn, request, user_id, token)
         subject = await load_subject(conn, user_id)
 
     if subject is None or not subject.is_active:

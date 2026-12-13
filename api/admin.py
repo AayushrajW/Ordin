@@ -609,6 +609,30 @@ async def require_second_factor(
     return {"required": body.required}
 
 
+@router.post("/users/{user_id}/temporary-password")
+async def issue_temporary_password(user_id: str, request: Request, subject: Subject = Depends(require_admin)):
+    """A one-time password for someone locked out of their account (slice 13).
+
+    Returned once, to the administrator, to pass on in person. The account must replace
+    it at its next sign-in before anything opens; every existing session of the account
+    ends now. Never for your own account (change it in Settings), never the pipeline's.
+    """
+    from infra.recovery import set_password, temporary_password
+
+    if user_id == subject.user_id:
+        raise HTTPException(status_code=400, detail="use_settings_for_your_own")
+    password = temporary_password()
+    async with request.app.state.engine.begin() as conn:
+        exists = (await conn.execute(sa.text(
+            "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system AND email IS NOT NULL"),
+            {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="no_such_account")
+        await set_password(conn, user_id, password, at=datetime.now(timezone.utc), must_change=True)
+    log.info("temporary password issued", extra={"actor": subject.user_id, "user_id": user_id})
+    return {"temporary_password": password}
+
+
 @router.post("/users/{user_id}/suspend")
 async def suspend_account(
     user_id: str, request: Request, subject: Subject = Depends(require_admin)

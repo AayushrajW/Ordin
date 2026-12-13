@@ -70,6 +70,16 @@ class Settings(BaseSettings):
     # Several origins may be given, comma-separated.
     ordin_webauthn_rp_id: str = "localhost"
     ordin_webauthn_origin: str = "http://localhost:3001"
+    # Optional e-mail (slice 13). Empty host = no e-mail: "forgot password" then tells
+    # the person to ask their administrator for a temporary password.
+    ordin_smtp_host: str = ""
+    ordin_smtp_port: int = 587
+    ordin_smtp_username: str = ""
+    ordin_smtp_password: SecretStr = SecretStr("")
+    ordin_smtp_from: str = "Ordin <no-reply@localhost>"
+    ordin_smtp_starttls: bool = True
+    # The address people open; used in e-mailed links.
+    ordin_public_url: str = "http://localhost:3001"
 
     # --- derived ---
     def _dsn(self, user: str, password: SecretStr) -> str:

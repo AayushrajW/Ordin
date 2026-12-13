@@ -126,7 +126,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         # Passkey sign-in mints sessions too, so it shares the same per-address bucket.
         if method == "POST" and (path in ("/session", "/auth/login", "/auth/signup")
                                  or path.startswith("/auth/passkeys/login")
-                                 or path.startswith("/auth/passkeys/second-factor")):
+                                 or path.startswith("/auth/passkeys/second-factor")
+                                 or path in ("/auth/forgot", "/auth/reset", "/auth/password")):
             return self.sessions, f"addr:{client}"
         if method in {"POST", "PUT", "PATCH", "DELETE"}:
             return self.writes, who

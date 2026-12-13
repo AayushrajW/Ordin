@@ -58,6 +58,8 @@ class StatusOut(BaseModel):
     placed: bool
     display_name: str | None = None
     awaiting_placement: bool = False
+    # An administrator issued a temporary password: nothing opens until it is replaced.
+    must_change_password: bool = False
 
 
 def _set_session(request: Request, response: Response, user_id: str) -> None:
@@ -162,12 +164,14 @@ async def login(body: LoginRequest, request: Request, response: Response):
 
     async with engine.connect() as conn:
         subject = await load_subject(conn, result.user_id)
+        must_change = (await conn.execute(sa.text(
+            "SELECT must_change_password FROM app_user WHERE id = :u"), {"u": result.user_id})).scalar_one()
 
     log.info(
         "login",
         extra={"user_id": result.user_id, "placed": subject is not None},
     )
-    return {"opened": True, "placed": subject is not None}
+    return {"opened": True, "placed": subject is not None, "must_change_password": bool(must_change)}
 
 
 @router.post("/logout")
@@ -184,26 +188,37 @@ async def status(request: Request) -> StatusOut:
     route and useless here: after a successful login the person needs to be told they are
     awaiting placement rather than bounced back to the login form for ever.
     """
-    user_id = provider(request).parse(request.cookies.get(COOKIE_NAME))
+    token = request.cookies.get(COOKIE_NAME)
+    user_id = provider(request).parse(token)
     if not user_id:
         return StatusOut(authenticated=False, placed=False)
 
     import sqlalchemy as sa
+    from fastapi import HTTPException as _Refused
+
+    from api.deps import require_current_session
 
     engine = request.app.state.engine
     async with engine.connect() as conn:
-        name = (
+        try:
+            await require_current_session(conn, request, user_id, token, allow_pending_change=True)
+        except _Refused:
+            # Issued before the last password change: no longer a session at all.
+            return StatusOut(authenticated=False, placed=False)
+        row = (
             await conn.execute(
-                sa.text("SELECT display_name FROM app_user WHERE id = :i"), {"i": user_id}
+                sa.text("SELECT display_name, must_change_password FROM app_user WHERE id = :i"),
+                {"i": user_id},
             )
-        ).scalar_one_or_none()
-        subject = await load_subject(conn, user_id) if name else None
+        ).one_or_none()
+        subject = await load_subject(conn, user_id) if row else None
 
-    if name is None:
+    if row is None:
         return StatusOut(authenticated=False, placed=False)
     return StatusOut(
         authenticated=True,
         placed=subject is not None,
-        display_name=name,
+        display_name=row[0],
         awaiting_placement=subject is None,
+        must_change_password=bool(row[1]),
     )
