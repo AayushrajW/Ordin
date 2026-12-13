@@ -957,9 +957,10 @@ def cmd_start() -> int:
             status, body = _http_json(f"{api_url}/health")
             if status == 200 and body.get("status") == "healthy":
                 print()
-                print(f"  Ordin is running at {web_url}")
+                # Shown as localhost: browsers refuse passkeys on a bare IP (ADR 0036).
+                print(f"  Ordin is running at {web_url.replace('127.0.0.1', 'localhost')}")
                 print("  sign in with the administrator from .env; officers sign up at "
-                      f"{web_url}/signup and are placed from the Administration screen")
+                      f"{web_url.replace('127.0.0.1', 'localhost')}/signup and are placed from the Administration screen")
                 print("  stop it with `python tasks.py down` (keeps every record)")
                 return 0
         except (urllib.error.URLError, OSError, ValueError):
