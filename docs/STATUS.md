@@ -88,6 +88,22 @@ Verified: 740 tests, Sentinel 28/28, restore drill RESTORABLE.
 **Still needs the builder:** the real names of the case stages (currently generic
 placeholders - CLAUDE.md forbids guessing statutory stages; give a source).
 
+**2026-12-14 — deployment readiness, verified by deploying**
+
+The production overlay was deployed onto empty volumes with production secrets and
+walked through: signup, placement, case registration, uploads of PDF, PNG, HEIC, WebP,
+DOCX, TXT and 48 MP photos, review, in-container audit verification, backup and restore
+drill. Fixed on the way: no way to create the first administrator or the structure in
+production (now done by the api at start, `admin.py --if-absent`); a 48 MP photo
+OOM-killed the api (photos filed at most 12 MP, api 768 MB); password echoed by
+`tasks.py admin`; laptop DB passwords accepted in production; passkey origin not
+required. DEPLOYMENT.md corrected. 814 tests, Sentinel 28/28.
+
+**Known limits for a deployment** (documented, not blocking): one worker processes
+documents one at a time (OCR timeout 180 s/page, 5 attempts); the worker's
+`container_name` prevents `--scale`; no self-service password reset (the administrator
+cannot reset an officer's password either); no email; no lost-passkey recovery code.
+
 **2026-12-14 — HEIC, optional fingerprints, clean database**
 
 - iPhone HEIC and WebP photos are filed (Pillow + pi-heif, decode-only), upright.
