@@ -66,6 +66,16 @@ dependencies = [
     #   production  : unchanged
     "pillow>=11,<13",
     "pi-heif>=0.18,<2",
+    # webauthn (py_webauthn, Duo Labs). Passkeys - fingerprint/face sign-in and an
+    # optional second step (ADR 0036). Asked for by the builder on 2026-12-14. Verifies
+    # WebAuthn attestations and assertions; CLAUDE.md forbids hand-rolling this.
+    #   purpose     : verify passkey registration and sign-in signatures
+    #   licence     : BSD-3-Clause; pulls cbor2 (MIT), pyasn1 + pyasn1-modules (BSD),
+    #                 pyOpenSSL (Apache-2.0)
+    #   RAM         : a few MB resident; no background work
+    #   alternative : fido2 (python-fido2, BSD), heavier and client-oriented
+    #   production  : unchanged; the deployment sets ORDIN_WEBAUTHN_RP_ID/ORIGIN
+    "webauthn>=2.2,<3",
 ]
 
 [project.optional-dependencies]

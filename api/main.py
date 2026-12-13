@@ -28,6 +28,7 @@ from api.logging import CorrelationIdMiddleware, configure_logging
 from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.reviews import router as reviews_router
+from api.passkeys import router as passkeys_router
 from api.security import SecurityMiddleware
 from api.session import router as session_router
 from domain.completeness import load_completeness_policy
@@ -163,6 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(sentinel_router)
     app.include_router(reviews_router)
+    app.include_router(passkeys_router)
 
     @app.get("/health")
     async def health() -> JSONResponse:

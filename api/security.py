@@ -123,7 +123,10 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         # unauthenticated caller can use to guess, so it is keyed on the address and
         # shares the tightest bucket. `infra/accounts.py` also counts failures on the
         # account row, because this limiter is per process and resets on restart.
-        if method == "POST" and path in ("/session", "/auth/login", "/auth/signup"):
+        # Passkey sign-in mints sessions too, so it shares the same per-address bucket.
+        if method == "POST" and (path in ("/session", "/auth/login", "/auth/signup")
+                                 or path.startswith("/auth/passkeys/login")
+                                 or path.startswith("/auth/passkeys/second-factor")):
             return self.sessions, f"addr:{client}"
         if method in {"POST", "PUT", "PATCH", "DELETE"}:
             return self.writes, who

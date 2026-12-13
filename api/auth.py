@@ -139,6 +139,25 @@ async def login(body: LoginRequest, request: Request, response: Response):
         )
         raise HTTPException(status_code=401, detail=GENERIC_FAILURE)
 
+    # **A password alone opens nothing for an account that requires its fingerprint**
+    # (ADR 0036). No session is issued; the caller gets a single-use challenge that only
+    # one of this account's own passkeys can answer.
+    import sqlalchemy as sa
+
+    from api.passkeys import relying_party
+    from infra.passkeys import authentication_options, now
+
+    async with engine.begin() as conn:
+        required = (await conn.execute(sa.text(
+            "SELECT u.require_second_factor AND EXISTS (SELECT 1 FROM passkey_credential p "
+            "WHERE p.user_id = u.id) FROM app_user u WHERE u.id = :u"), {"u": result.user_id})).scalar_one()
+        if required:
+            step = await authentication_options(conn, relying_party(request), purpose="second_factor",
+                                                user_id=result.user_id, at=now())
+    if required:
+        log.info("login awaiting second factor", extra={"user_id": result.user_id})
+        return {"opened": False, "second_factor": True, **step}
+
     _set_session(request, response, result.user_id)
 
     async with engine.connect() as conn:

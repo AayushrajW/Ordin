@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     # Record SHA3-512 beside SHA-256 on new versions (slice 12, A1). A deployment
     # choice, on by default; SHA-256 - the anchored digest - is never optional.
     ordin_second_digest: bool = True
+    # Passkeys (ADR 0036). Browsers allow WebAuthn only on a domain - "localhost" or a
+    # real HTTPS hostname, never a bare IP - and only from the exact origin listed.
+    # Several origins may be given, comma-separated.
+    ordin_webauthn_rp_id: str = "localhost"
+    ordin_webauthn_origin: str = "http://localhost:3001"
 
     # --- derived ---
     def _dsn(self, user: str, password: SecretStr) -> str:

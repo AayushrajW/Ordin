@@ -66,6 +66,14 @@ class AccountOut(BaseModel):
     is_administrative: bool
     last_login_at: datetime | None
     locked: bool
+    # Passkeys (ADR 0036): how many the account holds, and whether a password alone
+    # is refused for it.
+    passkeys: int = 0
+    second_factor_required: bool = False
+
+
+class SecondFactorRequest(BaseModel):
+    required: bool
 
 
 class PostOut(BaseModel):
@@ -159,7 +167,8 @@ async def list_accounts(
             await conn.execute(
                 sa.text(
                     "SELECT u.id, u.display_name, u.email, u.is_active, u.clearance_level, "
-                    "       u.last_login_at, u.locked_until, u.post_id, "
+                    "       u.last_login_at, u.locked_until, u.post_id, u.require_second_factor, "
+                    "       (SELECT count(*) FROM passkey_credential k WHERE k.user_id = u.id) AS passkeys, "
                     "       p.title AS post_title, p.is_administrative, o.name AS organization "
                     "  FROM app_user u "
                     "  LEFT JOIN post p ON p.id = u.post_id "
@@ -186,6 +195,8 @@ async def list_accounts(
             is_administrative=bool(r["is_administrative"]),
             last_login_at=r["last_login_at"],
             locked=bool(r["locked_until"] and r["locked_until"] > now),
+            passkeys=r["passkeys"],
+            second_factor_required=bool(r["require_second_factor"]),
         )
         for r in rows
     ]
@@ -573,6 +584,29 @@ async def place_account(
                "clearance": body.clearance_level, "active": body.is_active},
     )
     return {"placed": True}
+
+
+@router.post("/users/{user_id}/second-factor")
+async def require_second_factor(
+    user_id: str, body: SecondFactorRequest, request: Request, subject: Subject = Depends(require_admin)
+):
+    """Require (or stop requiring) the fingerprint step after the password for an account.
+
+    Refused while the account has no passkey: requiring one it cannot present would lock
+    it out. Never the pipeline account. Recorded in the log with the administrator.
+    """
+    from api.passkeys import _set_required
+
+    async with request.app.state.engine.begin() as conn:
+        exists = (await conn.execute(sa.text(
+            "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system"),
+            {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="no_such_account")
+        await _set_required(conn, user_id, body.required)
+    log.info("second factor set by administrator",
+             extra={"actor": subject.user_id, "user_id": user_id, "required": body.required})
+    return {"required": body.required}
 
 
 @router.post("/users/{user_id}/suspend")
