@@ -89,6 +89,7 @@ services:
       # Ed25519 signing key (slice 12). Empty falls back to the declared HMAC stand-in
       # in development; the production overlay requires it.
       ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:-}
+      ORDIN_SECOND_DIGEST: ${ORDIN_SECOND_DIGEST:-true}
     # One blob store for both. The api writes uploads and redactions, and reads for
     # page renders, integrity checks and exports; the worker reads for OCR and writes
     # derivatives. Without a shared volume each container had its own private copy,

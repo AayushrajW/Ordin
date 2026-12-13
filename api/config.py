@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # Ed25519 seed for LocalEd25519Signer (slice 12, A2). Empty in a development
     # checkout means the declared HMAC stand-in signs instead; a deployment refuses it.
     ordin_signing_key: SecretStr = SecretStr("")
+    # Record SHA3-512 beside SHA-256 on new versions (slice 12, A1). A deployment
+    # choice, on by default; SHA-256 - the anchored digest - is never optional.
+    ordin_second_digest: bool = True
 
     # --- derived ---
     def _dsn(self, user: str, password: SecretStr) -> str:

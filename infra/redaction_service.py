@@ -180,7 +180,7 @@ async def create_redacted_version(
     parent = (
         await conn.execute(
             sa.text(
-                "SELECT dv.id, dv.document_id, dv.sha256, dv.version_no "
+                "SELECT dv.id, dv.document_id, dv.sha256, dv.sha3_512, dv.version_no "
                 "FROM document_version dv WHERE dv.id = :v"
             ),
             {"v": parent_version_id},
@@ -263,7 +263,8 @@ async def create_redacted_version(
         ),
         {"i": derivative_id, "d": parent["document_id"], "n": next_no,
          "h": derivative_sha, "p": parent_version_id, "m": result.manifest_hash,
-         "h3": hashlib.sha3_512(result.pdf_bytes).hexdigest()},
+         # A derivative follows its original: a second digest exactly when it has one.
+         "h3": hashlib.sha3_512(result.pdf_bytes).hexdigest() if parent["sha3_512"] else None},
     )
 
     manifest_id = uuid.uuid4()

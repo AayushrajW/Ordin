@@ -95,6 +95,7 @@ async def load_demo() -> int:
         blobs=blobs,
         text_source=TesseractOcr(),
         signer=build_signer(settings),
+        second_digest=settings.ordin_second_digest,
         anchors=LocalAnchorStore(),
     )
 

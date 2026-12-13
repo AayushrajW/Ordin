@@ -1245,7 +1245,8 @@ async def upload_document(
 
     # No text source and no signer: `ingest` runs no stage, so it needs neither. An
     # api holding an OCR engine is the thing this split exists to avoid.
-    pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None)
+    pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
+                        second_digest=request.app.state.settings.ordin_second_digest)
 
     async with request.app.state.engine.connect() as conn:
         try:

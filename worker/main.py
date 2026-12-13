@@ -161,6 +161,7 @@ def _build_pipeline(settings):
         ),
         text_source=source,
         signer=build_signer(settings),
+        second_digest=settings.ordin_second_digest,
         anchors=LocalAnchorStore(),
     )
 

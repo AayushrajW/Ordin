@@ -109,6 +109,11 @@ class PipelineResult:
         return all(s.status != JobStatus.FAILED for s in self.stages)
 
 
+def second_digest(data: bytes, *, enabled: bool) -> str | None:
+    """SHA3-512 of the stored bytes, or None where the deployment has switched it off."""
+    return hashlib.sha3_512(data).hexdigest() if enabled else None
+
+
 class Pipeline:
     def __init__(
         self,
@@ -117,7 +122,9 @@ class Pipeline:
         signer: SimulatedESignProvider,
         anchors: LocalAnchorStore | None = None,
         scanner: MalwareScanner | None = None,
+        second_digest: bool = True,
     ) -> None:
+        self.second_digest = second_digest
         self.blobs = blobs
         self.text_source = text_source
         self.signer = signer
@@ -478,7 +485,8 @@ class Pipeline:
             # SHA3-512 of the same stored bytes: a second, independent digest that
             # integrity checks alongside the anchored SHA-256 (slice 12, A1).
             {"i": version_id, "d": document_id, "n": next_no, "h": content_sha256,
-             "src": source_sha256 or content_sha256, "h3": hashlib.sha3_512(data).hexdigest()},
+             "src": source_sha256 or content_sha256,
+             "h3": second_digest(data, enabled=self.second_digest)},
         )
         return document_id, version_id, True
 
