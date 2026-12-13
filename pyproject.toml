@@ -53,6 +53,19 @@ dependencies = [
     #   production  : unchanged. The part that changes is where the MASTER key lives -
     #                 `EnvironmentMasterKey` declares maturity mvp and names a KMS.
     "cryptography>=43,<47",
+    # Pillow + pi-heif. Decoding phone photos: iPhone HEIC/HEIF and WhatsApp WebP
+    # (infra/intake.png_from_photo). Asked for by the builder on 2026-12-14.
+    #   purpose     : decode HEIC/HEIF/WebP to pixels, upright, before filing as PDF
+    #   licence     : Pillow HPND (permissive); pi-heif BSD-3-Clause, bundling
+    #                 libheif and libde265 (LGPL-3.0, dynamically linked). pi-heif is
+    #                 the DECODE-ONLY build: pillow-heif also bundles the x265 encoder
+    #                 (GPL-2.0), which this never needs.
+    #   RAM         : a few MB resident; decoding is bounded by MAX_PIXELS (80 MP)
+    #   alternative : refusing HEIC and asking officers to export JPEG (the previous
+    #                 behaviour); ImageMagick, far heavier
+    #   production  : unchanged
+    "pillow>=11,<13",
+    "pi-heif>=0.18,<2",
 ]
 
 [project.optional-dependencies]

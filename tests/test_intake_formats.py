@@ -104,19 +104,11 @@ def test_binary_that_is_not_text_is_still_refused():
     assert refused.value.code is RejectionCode.NOT_A_PDF
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        b"RIFF\x22\x00\x00\x00WEBPVP8 " + b"\x00" * 32,
-        b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 32,
-        b"\x00\x00\x00\x18ftypheix\x00\x00\x00\x00mif1heix" + b"\x00" * 32,
-    ],
-    ids=["webp", "heic", "heix"],
-)
-def test_phone_image_formats_are_refused_by_name(payload):
+def test_a_corrupt_heic_is_refused_as_unreadable_not_guessed():
+    """A HEIC header with nothing decodable behind it."""
     with pytest.raises(UploadRejected) as refused:
-        sanitise(payload)
-    assert refused.value.code is RejectionCode.UNSUPPORTED_IMAGE
+        sanitise(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 32)
+    assert refused.value.code in (RejectionCode.UNREADABLE, RejectionCode.UNSUPPORTED_IMAGE)
 
 
 def test_other_office_formats_are_refused_by_name():
@@ -128,3 +120,32 @@ def test_other_office_formats_are_refused_by_name():
         with pytest.raises(UploadRejected) as refused:
             sanitise(payload)
         assert refused.value.code is RejectionCode.UNSUPPORTED_OFFICE
+
+
+MEDIA = __import__("pathlib").Path(__file__).resolve().parent / "media"
+
+
+def test_an_iphone_heic_photo_is_filed_upright_and_readable():
+    """A real HEIC from a phone held sideways (EXIF orientation 6). It must be decoded,
+    turned the right way up, and become a one-page PDF whose page is portrait."""
+    data = (MEDIA / "complaint-rotated.heic").read_bytes()
+    intake = sanitise(data)
+    assert intake.original_sha256 == sha256_bytes(data)
+    with fitz.open(stream=intake.data, filetype="pdf") as doc:
+        assert doc.page_count == 1
+        page = doc[0]
+        assert page.rect.height > page.rect.width, "the photo was filed sideways"
+
+
+def test_a_webp_photo_is_filed():
+    intake = sanitise((MEDIA / "complaint.webp").read_bytes())
+    assert intake.pages == 1
+
+
+def test_a_heic_that_declares_too_many_pixels_is_refused_before_decoding(monkeypatch):
+    import infra.intake as intake_module
+
+    monkeypatch.setattr(intake_module, "MAX_PIXELS", 1000)
+    with pytest.raises(UploadRejected) as refused:
+        sanitise((MEDIA / "complaint-rotated.heic").read_bytes())
+    assert refused.value.code is RejectionCode.TOO_MANY_PIXELS

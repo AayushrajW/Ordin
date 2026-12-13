@@ -21,7 +21,7 @@ interface CaseUploaderWorkbenchProps {
  *  what is stored is taken over the rebuilt bytes, so it comes last). */
 const INTAKE_STEPS = [
   {
-    en: ["Type by content", "Decided by the bytes, never the file name. A photo becomes a one-page PDF; a text file or Word .docx is typeset into one. The original's digest is kept. Anything else is refused."],
+    en: ["Type by content", "Decided by the bytes, never the file name. A photo (JPEG, PNG, iPhone HEIC, WebP) becomes an upright one-page PDF; a text file or Word .docx is typeset into one. The original's digest is kept. Anything else is refused."],
     hi: ["सामग्री से प्रकार", "प्रकार फ़ाइल के नाम से नहीं, सामग्री से तय होता है। शेष सब अस्वीकृत।"],
   },
   {

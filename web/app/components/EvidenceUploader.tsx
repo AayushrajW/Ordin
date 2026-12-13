@@ -47,11 +47,12 @@ const COUNTS_TOWARD: Record<string, { en: string; hi: string } | null> = {
 // Text is typeset into a PDF exactly as it arrived, and a .docx is filed as its
 // paragraph text (infra/intake.py); the digest of the original is kept either way.
 const ACCEPTED_EXTENSIONS = [
-  ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp",
+  ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp", ".heic", ".heif", ".webp",
   ".txt", ".text", ".log", ".md", ".xml", ".csv", ".json", ".html", ".htm", ".docx",
 ];
 const ACCEPTED_TYPES = [
   "application/pdf", "image/png", "image/jpeg", "image/gif", "image/tiff", "image/bmp",
+  "image/heic", "image/heif", "image/webp",
   "text/plain", "text/xml", "application/xml", "text/csv", "application/json", "text/html", "text/markdown",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
@@ -59,8 +60,8 @@ const ACCEPTED_TYPES = [
 const ERROR_MESSAGES: Record<string, string> = {
   // "Statutory evidence requires" and "statutory ingestion limit" described this
   // application's own config as law. 25 MB is MAX_BYTES in `infra/intake.py`.
-  notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx.",
-  unsupportedimage: "iPhone HEIC and WebP photos cannot be read yet. On the phone, share or export the photo as JPEG (iPhone: Settings, Camera, Formats, Most Compatible), then upload that.",
+  notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx.",
+  unsupportedimage: "That photo could not be decoded. Export it from the phone as JPEG, then upload that.",
   unsupportedoffice: "Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF.",
   // Three server codes map here: the size, page and pixel caps.
   toolarge: "The file exceeds this repository's limits: 25 MB, 200 pages, or 80 megapixels per image.",
@@ -129,10 +130,6 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
     // uploader used to refuse anything not named .pdf - and it is the only uploader in
     // the interface, so no screen could file a photograph at all.
     const name = file.name.toLowerCase();
-    if ([".heic", ".heif", ".webp", ".avif"].some((ext) => name.endsWith(ext))) {
-      setUploadError(ERROR_MESSAGES.unsupportedimage);
-      return;
-    }
     if ([".doc", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".rtf"].some((ext) => name.endsWith(ext))) {
       setUploadError(ERROR_MESSAGES.unsupportedoffice);
       return;

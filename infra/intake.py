@@ -169,12 +169,12 @@ def sniff(data: bytes) -> str:
     for magic, kind in IMAGE_MAGIC:
         if data.startswith(magic):
             return kind
-    # Phone formats the PDF library cannot decode: iPhone HEIC/HEIF (and AVIF), and
-    # WebP from messaging apps. Refused by name so the screen can say what to do.
+    # Phone formats the PDF library cannot decode itself: iPhone HEIC/HEIF (and AVIF)
+    # and WebP from messaging apps. Decoded with Pillow + pi-heif (decode-only).
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        raise UploadRejected(RejectionCode.UNSUPPORTED_IMAGE)
+        return "webp"
     if data[4:8] == b"ftyp" and data[8:12] in HEIF_BRANDS:
-        raise UploadRejected(RejectionCode.UNSUPPORTED_IMAGE)
+        return "heif"
     if data.startswith(OLE_MAGIC):
         # Legacy .doc / .xls / .ppt. Reading them needs an office suite.
         raise UploadRejected(RejectionCode.UNSUPPORTED_OFFICE)
@@ -227,6 +227,38 @@ def _looks_like_text(data: bytes) -> bool:
         return False
     controls = sum(1 for ch in text if ord(ch) < 32 and ch not in "\t\n\r\f")
     return controls <= max(2, len(text) // 200)
+
+
+def png_from_photo(data: bytes) -> bytes:
+    """Decode a HEIC/HEIF/AVIF or WebP photo to PNG, upright, with nothing else kept.
+
+    The declared size is checked before a pixel is decoded - the same bomb rule as
+    every other image (MAX_PIXELS) - and EXIF orientation is applied so a photo taken
+    with the phone sideways is filed upright. Only pixels survive the re-encode: EXIF,
+    location and maker notes are left behind, as they are for every photograph.
+    """
+    try:
+        from PIL import Image, ImageOps
+        import pi_heif
+    except ImportError:
+        raise UploadRejected(RejectionCode.UNSUPPORTED_IMAGE) from None
+    pi_heif.register_heif_opener()
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+            if width * height > MAX_PIXELS:
+                raise UploadRejected(RejectionCode.TOO_MANY_PIXELS)
+            upright = ImageOps.exif_transpose(image).convert("RGB")
+            out = io.BytesIO()
+            upright.save(out, format="PNG")
+            return out.getvalue()
+    except UploadRejected:
+        raise
+    except Image.DecompressionBombError:
+        raise UploadRejected(RejectionCode.TOO_MANY_PIXELS) from None
+    except Exception:  # noqa: BLE001 - a decoder failure is a refusal, never a guess
+        raise UploadRejected(RejectionCode.UNREADABLE) from None
 
 
 def docx_text(data: bytes) -> str:
@@ -575,6 +607,8 @@ def sanitise(data: bytes) -> Intake:
         data = pdf_from_text(_decode_text(data) or "")
     elif kind == "docx":
         data = pdf_from_text(docx_text(data))
+    elif kind in ("heif", "webp"):
+        data = pdf_from_image(png_from_photo(data))
     elif kind != "pdf":
         # A photograph becomes a one-page document before anything else looks at it,
         # with its EXIF left behind. `original_sha256` stays the digest of what
