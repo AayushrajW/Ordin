@@ -42,6 +42,8 @@ export default async function SettingsPage({
   const { saved, passkey } = await searchParams;
   const subject = await currentSubject();
   const mine = subject ? await get<MyPasskeys>("/auth/passkeys") : null;
+  const signing = await get<{ algorithm: string; maturity: string; key_id: string | null; second_digest?: boolean }>("/signing/public-key");
+  const secondDigest = Boolean(signing?.second_digest);
   const jar = await cookies();
   const currentLang = (jar.get("ordin_lang")?.value as Language) || "en";
 
@@ -394,8 +396,19 @@ export default async function SettingsPage({
                         NIC Hardware Token paired" — naming two real government services
                         as the thing doing the signing. CLAUDE.md's first honesty rule
                         is about this exact class name. */}
-                    <p className="font-semibold text-ink-900">SimulatedESignProvider · maturity: mvp</p>
-                    <p className="text-ink-500 text-[0.72rem]">A soft HMAC-SHA256 binding each version&apos;s digest to its case, document, version, signer and time. An attribution, not a Digital Signature Certificate. Its declared replacement is a PKCS#11 hardware token issued to the signing officer.</p>
+                    {/* Read from the API, so this says what actually signs here - it used
+                        to describe the HMAC stand-in after Ed25519 had replaced it. */}
+                    {signing?.algorithm === "Ed25519" ? (
+                      <>
+                        <p className="font-semibold text-ink-900">LocalEd25519Signer · maturity: {signing.maturity}</p>
+                        <p className="text-ink-500 text-[0.72rem]">Ed25519 signatures binding each version&apos;s SHA-256{secondDigest ? " and SHA3-512" : ""} to its case, document, version, signer and time, and signed checkpoints of the audit chain. Anyone can verify them with the published public key (key id <span className="mono">{signing.key_id}</span>); only this deployment&apos;s key can make them. A server key, not an officer&apos;s Digital Signature Certificate.</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-ink-900">SimulatedESignProvider · maturity: mvp</p>
+                        <p className="text-ink-500 text-[0.72rem]">No signing key is configured, so the development stand-in signs: an HMAC-SHA256 that anyone able to verify could also forge. Set ORDIN_SIGNING_KEY (python tasks.py newkey) for Ed25519.</p>
+                      </>
+                    )}
                   </div>
                 </div>
 

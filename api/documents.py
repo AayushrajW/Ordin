@@ -435,6 +435,8 @@ async def signing_public_key(request: Request):
         "public_key_b64": public,
         "encoding": "raw 32-byte Ed25519 public key, base64" if public else None,
         "verifies": "canonical JSON of bound_to (sorted keys, no spaces), signature hex",
+        # Whether new versions record SHA3-512 beside SHA-256 (ORDIN_SECOND_DIGEST).
+        "second_digest": request.app.state.settings.ordin_second_digest,
     }
 
 
