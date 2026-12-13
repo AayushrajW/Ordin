@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if (!upstream) return seeOther(`${back}?error=unreachable`);
     if (upstream.ok) {
       await adopt(upstream);
-      return seeOther(back === "/account/password" ? "/?password=changed" : "/settings?password=changed");
+      return seeOther(back === "/account/password" ? "/" : "/settings?updated=credentials");
     }
     const code = upstream.status === 422 ? "weak" : await detail(upstream);
     return seeOther(`${back}?error=${["current_password_wrong", "password_unchanged", "weak"].includes(code) ? code : "refused"}`);

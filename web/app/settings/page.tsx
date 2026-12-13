@@ -39,9 +39,9 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; passkey?: string; password?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; passkey?: string; updated?: string; error?: string }>;
 }) {
-  const { saved, passkey, password, error } = await searchParams;
+  const { saved, passkey, updated, error } = await searchParams;
   const subject = await currentSubject();
   const mine = subject ? await get<MyPasskeys>("/auth/passkeys") : null;
   const signing = await get<{ algorithm: string; maturity: string; key_id: string | null; second_digest?: boolean }>("/signing/public-key");
@@ -78,7 +78,7 @@ export default async function SettingsPage({
                   </div>
                 </div>
                 <div className="max-w-md space-y-3 px-5 py-4">
-                  {password === "changed" && <p className="text-xs font-medium text-verified-700">Password changed. Every other device using this account was signed out.</p>}
+                  {updated === "credentials" && <p className="text-xs font-medium text-verified-700">Password changed. Every other device using this account was signed out.</p>}
                   {error && RECOVERY_ERRORS[error] && <p role="alert" className="text-xs text-danger-700">{RECOVERY_ERRORS[error]}</p>}
                   <ChangePasswordForm next="/settings" />
                 </div>
