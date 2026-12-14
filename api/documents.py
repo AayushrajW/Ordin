@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
+from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -36,9 +37,12 @@ from infra.decisions import record_decision
 from infra.crypto import DecryptionFailed
 from infra.disclosure import (
     Disclosure,
+    UNMASKED_SQL,
     disclosure_of,
+    effective_disclosure,
     readable_ocr_text,
     readable_version_ids,
+    unmask_params,
 )
 from infra.logging_context import current_correlation_id
 
@@ -67,6 +71,13 @@ def page_zoom(width_pt: float, height_pt: float) -> float:
     return min(PAGE_ZOOM, fitting)
 
 NOT_FOUND = HTTPException(status_code=404, detail="not_found")
+IDENTITY_MASKED = HTTPException(status_code=403, detail="identity_masked")
+
+
+def protected_title(doc_class: str, document_id) -> str:
+    """What a masked document is called. The stored title is the uploaded file's name,
+    and people name files after the person in them."""
+    return f"{doc_class.replace('_', ' ').capitalize()} {str(document_id)[:8]} (protected identity)"
 
 
 class DocumentOut(BaseModel):
@@ -78,6 +89,13 @@ class DocumentOut(BaseModel):
     doc_class: str | None = None
     # L0 open .. L3 protected identity (policies/classification).
     level: int | None = None
+    # A protected identity not opened by this reader: `title` is then the class, not the
+    # file's name, and `masked_fields` carries what may be read without opening it.
+    masked: bool = False
+    masked_fields: list[dict] | None = None
+    unmasked_until: datetime | None = None
+    # A locked case-diary entry: superseded by a correction, never disposed of.
+    diary_entry: bool = False
     disclosure: str
     case_id: str | None = None
     versions: list["VersionOut"] = []
@@ -225,10 +243,16 @@ async def _resolve_version(conn, policy: Policy, subject: Subject, version_id: s
 
     disclosure = await _case_disclosure(conn, policy, subject, row["case_id"], at)
     allowed = await readable_version_ids(
-        conn, document_id=str(row["document_id"]), disclosure=disclosure,
-        max_level=subject.max_level,
+        conn, document_id=str(row["document_id"]), disclosure=disclosure, subject=subject
+    )
+    disclosure = await effective_disclosure(
+        conn, document_id=str(row["document_id"]), disclosure=disclosure, subject=subject
     )
     if str(version_id) not in allowed:
+        if disclosure is Disclosure.MASKED:
+            # Not a 404: the document is listed for them as protected, and this is what
+            # an address kept from before its window closed should say.
+            raise IDENTITY_MASKED
         raise NOT_FOUND
     return str(row["document_id"]), str(row["case_id"]), disclosure
 
@@ -259,6 +283,8 @@ async def _resolve_field(conn, policy: Policy, subject: Subject, field_id: str, 
 
 def _require_original(disclosure: Disclosure) -> None:
     """ADR 0014. Attesting to a document you may not read is not a thing to allow."""
+    if disclosure is Disclosure.MASKED:
+        raise IDENTITY_MASKED
     if disclosure is not Disclosure.ORIGINAL:
         raise NOT_FOUND
 
@@ -285,9 +311,9 @@ async def list_documents(
 
         documents = (
             await conn.execute(
-                sa.text("SELECT id, title, doc_class, level FROM document "
-                        "WHERE case_id = :c AND level <= :lvl ORDER BY title"),
-                {"c": case_id, "lvl": subject.max_level},
+                sa.text(f"SELECT d.id, d.title, d.doc_class, d.level, {UNMASKED_SQL} AS open "
+                        "FROM document d WHERE d.case_id = :c AND d.level <= :lvl ORDER BY d.title"),
+                {"c": case_id, **unmask_params(subject), "lvl": subject.max_level},
             )
         ).mappings().all()
 
@@ -336,29 +362,32 @@ async def list_documents(
         out: list[DocumentOut] = []
         for d in documents:
             version_ids = await readable_version_ids(
-                conn, document_id=str(d["id"]), disclosure=disclosure,
-                max_level=subject.max_level,
+                conn, document_id=str(d["id"]), disclosure=disclosure, subject=subject
             )
-            if not version_ids:
+            masked = disclosure is Disclosure.ORIGINAL and not d["open"]
+            if not version_ids and not masked:
                 # A document with nothing this subject may receive is not listed at
                 # all. Listing it with an empty version set would confirm it exists.
                 continue
             out.append(
                 DocumentOut(
                     id=str(d["id"]),
-                    title=d["title"],
+                    title=protected_title(d["doc_class"], d["id"]) if masked else d["title"],
+                    masked=masked,
                     doc_class=d["doc_class"],
                     level=d["level"],
-                    disclosure=disclosure.value,
+                    disclosure=Disclosure.MASKED.value if masked else disclosure.value,
                     case_id=case_id,
-                    versions=await _versions(conn, version_ids),
+                    versions=await _versions(conn, version_ids) if version_ids else [],
                     drafts_awaiting=(
                         waiting.get(str(d["id"]), 0) if disclosure is Disclosure.ORIGINAL else None
                     ),
                     review_state=reviews.get(str(d["id"])) if disclosure is Disclosure.ORIGINAL else None,
                 )
             )
-    return out
+    # After masking, not before: the order of the stored titles would still say where in
+    # the alphabet a withheld one falls.
+    return sorted(out, key=lambda d: d.title)
 
 
 async def _versions(conn, version_ids: list[str]) -> list[VersionOut]:
@@ -410,18 +439,36 @@ async def get_document(
         await conn.commit()
 
         version_ids = await readable_version_ids(
-            conn, document_id=document_id, disclosure=disclosure, max_level=subject.max_level
+            conn, document_id=document_id, disclosure=disclosure, subject=subject
         )
-        if not version_ids:
+        disclosure = await effective_disclosure(
+            conn, document_id=document_id, disclosure=disclosure, subject=subject
+        )
+        masked = disclosure is Disclosure.MASKED
+        if not version_ids and not masked:
             raise NOT_FOUND
+        until = None
+        if disclosure is Disclosure.ORIGINAL and row["level"] >= PROTECTED_LEVEL:
+            until = (await conn.execute(sa.text(
+                "SELECT max(expires_at) FROM identity_unmask WHERE document_id = :d AND actor_id = :u "
+                "AND post_id = :p AND expires_at > now()"),
+                {"d": document_id, "u": subject.user_id, "p": subject.post_id})).scalar_one()
+        diary_entry = (await conn.execute(sa.text(
+            "SELECT EXISTS (SELECT 1 FROM diary_version v JOIN document_version dv "
+            "  ON dv.id = v.document_version_id WHERE dv.document_id = :d)"), {"d": document_id})).scalar_one()
+        from api.identity import masked_fields
         return DocumentOut(
             id=str(row["id"]),
-            title=row["title"],
+            title=protected_title(row["doc_class"], row["id"]) if masked else row["title"],
+            masked=masked,
+            masked_fields=await masked_fields(conn, document_id) if masked else None,
+            unmasked_until=until,
+            diary_entry=diary_entry,
             doc_class=row["doc_class"],
             level=row["level"],
             disclosure=disclosure.value,
             case_id=str(row["case_id"]),
-            versions=await _versions(conn, version_ids),
+            versions=await _versions(conn, version_ids) if version_ids else [],
         )
 
 
@@ -1193,6 +1240,10 @@ _SAFE_TITLE = re.compile(r"[^A-Za-z0-9 ._()\-]")
 def _clean_filename(raw: str | None) -> str:
     candidate = (raw or "").strip().replace("\\", "/").split("/")[-1]
     candidate = _SAFE_TITLE.sub("", candidate)[:120].strip()
+    # Reserved for entries the station house officer locked (api/diary.py). Filing by
+    # title appends a version to the document already holding it.
+    if re.match(r"case\s+diary\s+entry\b", candidate, re.IGNORECASE):
+        candidate = f"Uploaded {candidate}"[:120]
     return candidate or "untitled.pdf"
 
 
@@ -1273,6 +1324,7 @@ async def upload_document(
                 data=data,
                 doc_class=doc_class,
                 level=level,
+                uploader=subject,
             )
         except UploadRejected as rejected:
             await conn.rollback()
@@ -1463,6 +1515,10 @@ async def enter_field(
         _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
         _require_original(disclosure)
         await require_capability(conn, subject, "field.write", resource_id=case_id)
+        # A redacted copy goes to people who may not read the original, with its fields.
+        if (await conn.execute(sa.text("SELECT derived_from_version_id IS NOT NULL FROM document_version "
+                                       "WHERE id = :v"), {"v": version_id})).scalar_one():
+            raise HTTPException(status_code=409, detail="redacted_version")
 
         field_id = (
             await conn.execute(
@@ -1616,6 +1672,12 @@ async def dispose_version(
         # Only a records officer's post holds this (policies/capabilities): everyone else
         # replaces a document with a new version and never removes one.
         await require_capability(conn, subject, "document.dispose", resource_id=case_id)
+
+        # The text of a locked diary entry lives in the diary too, where nothing may
+        # change it. Destroying only this copy and recording a disposal would be untrue.
+        if (await conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM diary_version WHERE document_version_id = :v)"),
+                               {"v": version_id})).scalar_one():
+            raise HTTPException(status_code=409, detail="locked_diary_entry")
 
         row = (
             await conn.execute(

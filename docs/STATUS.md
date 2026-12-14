@@ -18,8 +18,27 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
-**Slice 14, `docs/slices/14-postings-roles-and-classification.md`. P1-P3 are built and
-wait for the builder to look at them; P4-P8 are not started.**
+**Slice 14, `docs/slices/14-postings-roles-and-classification.md`. P1-P5 are built;
+P6-P8 are not started.**
+
+P4-P5 and role assignment, 2026-12-14 (ADR 0038, migration 0023,
+`tests/test_identity_and_diary.py`):
+
+- **L3 is masked for everyone** (`infra/disclosure.effective_disclosure`): no version, no
+  file name, no search hit, no suggested name, redacted copies included, until
+  `POST /documents/{id}/unmask` with a written reason opens it for one person for a while.
+- **Notices** (`infra/notices.py`, `/alerts`): the nearest held supervising post is told of
+  an unmask or a broken seal at once; the administrator where nobody supervises.
+- **Case diary** (`api/diary.py`, `/cases/{id}/diary`): draft, submitted, locked by the SHO,
+  corrected only by a further version. A trigger refuses any change to a locked row. A locked
+  entry is filed as a document, so it is signed and anchored.
+- **Roles** are given on the Administration screen, 14 of them, each person on a post of
+  their own (`api/admin._post_for_role`). Text: `policies/capabilities.v2.yaml`.
+- Typed text: `infra/intake.pdf_from_text` now shapes Hindi and keeps every character.
+  Text files filed before this kept their old page; the original digest was always right.
+
+Two review passes found 37 defects, all fixed, each server one with a test. Remaining: a Hindi text
+file of 70+ pages holds the api for about 15 seconds while it is typeset.
 
 Landed 2026-12-14 (ADR 0037, migration 0022, `tests/test_postings.py`):
 
@@ -36,11 +55,11 @@ Landed 2026-12-14 (ADR 0037, migration 0022, `tests/test_postings.py`):
 - **`ORDIN_ADMIN_EXPLORE=true`** in this machine's `.env` gives the administrator every
   access. Temporary, off by default, refused by a production configuration.
 
-Limits: L3 is closed to supervisors until P4 adds masking; the IT Act rank rule is not
-enforced (the tag is recorded); break-glass alerts nobody yet; statutory sources are the
-builder's and unverified. A backup from before the migration is `var/backups/before-0022.dump`.
+Limits: the IT Act rank rule is not enforced (the tag and the rank are recorded);
+statutory sources are the builder's and unverified. A backup from before the migration is `var/backups/before-0022.dump`.
 
-**Next:** the builder's answer on P1-P3, then P4 (identity masking with a reasoned unmask).
+**Next:** P6 (Malkhana custody register), then P7 and P8. Open question for the builder:
+whether prosecutors may receive a redacted copy of an L2 document, as now, or nothing.
 
 ## Working system and interface pass, 2026-12-10
 

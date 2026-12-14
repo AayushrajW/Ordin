@@ -49,6 +49,7 @@ from infra.authz import (
 from infra.decisions import record_decision
 from infra.disclosure import Disclosure
 from infra.logging_context import current_correlation_id
+from infra.notices import notify, supervisors_of
 from infra.tables import case_record, party
 
 # Mirrors migration 0013's CHECK. One number, named once, so the edge and the
@@ -191,19 +192,18 @@ async def suggest_parties(
     sealed record is refused here exactly as it is on the case itself.
 
     In a case tagged with a protected identity (POCSO, a sexual offence, a juvenile, an
-    informant) the names themselves are L3, so a post that reads only to L2 is not
-    offered them.
+    informant) the names themselves are what is protected, so none is suggested to
+    anybody: typing three letters states no reason (P4).
     """
     engine = request.app.state.engine
     async with engine.connect() as conn:
-        openable = original_case_ids(policy, subject, datetime.now(timezone.utc))
-        if subject.max_level < MAX_LEVEL:
-            openable = openable.where(
-                sa.not_(case_record.c.offence_tags.overlap(
-                    sa.cast(sorted(classification_policy().protected_tags), ARRAY(sa.Text()))
-                ))
-            )
-        allowed = openable.subquery()
+        allowed = original_case_ids(policy, subject, datetime.now(timezone.utc)).where(
+            sa.not_(case_record.c.offence_tags.overlap(
+                sa.cast(sorted(classification_policy().protected_tags), ARRAY(sa.Text()))
+            )),
+            # A person can protect a document in a case nobody tagged.
+            sa.text("NOT EXISTS (SELECT 1 FROM document d WHERE d.case_id = case_record.id AND d.level >= 3)"),
+        ).subquery()
         rows = (
             await conn.execute(
                 sa.select(party.c.display_name, party.c.role)
@@ -304,6 +304,7 @@ async def case_summary(
                     "SELECT count(DISTINCT d.id) FROM document d "
                     "JOIN document_version v ON v.document_id = d.id "
                     "WHERE d.case_id = :c AND d.level <= :lvl "
+                    "  AND (NOT :derivative_only OR d.level < 3) "
                     "  AND (NOT :derivative_only OR v.derived_from_version_id IS NOT NULL)"
                 ),
                 {"c": case_id, "derivative_only": derivative_only, "lvl": subject.max_level},
@@ -807,6 +808,7 @@ async def case_activity(
     A purpose-limited grant learning who verified which original is metadata about a
     document they may not read. Empty would confirm the trail exists; 404 does not.
     """
+    from api.diary import diary_level
     from api.documents import _case_disclosure
 
     now = datetime.now(timezone.utc)
@@ -838,9 +840,10 @@ async def case_activity(
                     "      JOIN document d ON d.id = v.document_id WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl "
                     "    UNION SELECT r.id::text FROM document_review r JOIN document_version v ON v.id = r.version_id "
                     "      JOIN document d ON d.id = v.document_id WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl) "
+                    "  AND (a.object_type <> 'diary_version' OR :lvl >= :diary) "
                     "ORDER BY a.seq DESC LIMIT 40"
                 ),
-                {"c": case_id, "lvl": subject.max_level},
+                {"c": case_id, "lvl": subject.max_level, "diary": await diary_level(conn, case_id)},
             )
         ).mappings().all()
     return [
@@ -1005,6 +1008,10 @@ async def declare_break_glass(
             object_id=record_id,
             at=now,
         )
+        # The builder's rule: a broken seal is told to the supervisor at once, in the
+        # same transaction, so there is no declaration nobody was told about.
+        told = await notify(conn, kind="seal_broken", case_id=case_id, actor_id=subject.user_id,
+                            object_id=record_id, post_ids=await supervisors_of(conn, subject))
         # The declaration and its chain row commit together. The decision that
         # permitted it is already durable, which is the correct asymmetry: a decision
         # without a declaration is a refusal, a declaration without a decision would be
@@ -1021,6 +1028,7 @@ async def declare_break_glass(
         "minutes": body.minutes,
         "policy": f"{eligible.policy_id} v{eligible.policy_version}",
         "rule_id": eligible.rule_id,
+        "supervisors_told": told,
         "note": (
             "This access is recorded against your name, with your justification, until "
             "it expires. It is not revocable and it does not extend."

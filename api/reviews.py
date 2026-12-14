@@ -29,6 +29,7 @@ from infra.audit_log import append_audit
 from infra.authz import AUTHZ_TABLES, load_case_facts
 from infra.authz_sql import case_read_filter
 from infra.decisions import record_decision
+from infra.disclosure import UNMASKED_SQL, unmask_params
 from infra.logging_context import current_correlation_id
 from infra.tables import case_record
 
@@ -63,8 +64,8 @@ async def _access(conn, request: Request, subject: Subject, version_id: str, at:
         "FROM document_version dv JOIN document d ON d.id = dv.document_id "
         "JOIN case_record c ON c.id = d.case_id "
         "WHERE dv.id = :v AND dv.derived_from_version_id IS NULL AND dv.lifecycle_state <> 'disposed' "
-        "  AND d.level <= :lvl"),
-        {"v": version_id, "lvl": subject.max_level})).mappings().one_or_none()
+        f"  AND d.level <= :lvl AND {UNMASKED_SQL}"),
+        {"v": version_id, **unmask_params(subject), "lvl": subject.max_level})).mappings().one_or_none()
     if row is None:
         raise NOT_FOUND
     facts = await load_case_facts(conn, subject, str(row["case_id"]), at)
@@ -106,21 +107,21 @@ async def review_queue(request: Request, subject: Subject = Depends(require_subj
         "FROM document_version dv JOIN document d ON d.id = dv.document_id "
         "JOIN case_record c ON c.id = d.case_id "
         "WHERE dv.derived_from_version_id IS NULL AND dv.lifecycle_state = 'active' "
-        "  AND c.id = ANY(:cases) AND d.level <= :lvl "
+        "  AND c.id = ANY(:cases) AND d.level <= :lvl AND " + UNMASKED_SQL + " "
         "  AND NOT EXISTS (SELECT 1 FROM audit_event a WHERE a.action = 'document_uploaded' "
-        "                  AND a.object_id = dv.id::text AND a.actor_id = :me) "
+        "                  AND a.object_id = dv.id::text AND a.actor_id = :me_text) "
         "ORDER BY dv.created_at"
     )
     async with request.app.state.engine.connect() as conn:
         case_ids = [r[0] for r in await conn.execute(sa.select(case_record.c.id).where(where))]
-        rows = (await conn.execute(sql, {"cases": case_ids, "me": subject.user_id,
+        rows = (await conn.execute(sql, {"cases": case_ids, "me_text": subject.user_id, **unmask_params(subject),
                                          "lvl": subject.max_level})).mappings().all() if case_ids else []
         mine = (await conn.execute(sa.text(
             "SELECT r.id, r.version_id, r.decision, r.reviewed_at, d.title, c.reference "
             "FROM document_review r JOIN document_version dv ON dv.id = r.version_id "
             "JOIN document d ON d.id = dv.document_id JOIN case_record c ON c.id = r.case_id "
-            "WHERE r.reviewer_id = :me AND r.case_id = ANY(:cases) AND d.level <= :lvl "
-            "ORDER BY r.reviewed_at DESC LIMIT 20"), {"me": subject.user_id, "cases": case_ids,
+            "WHERE r.reviewer_id = :me AND r.case_id = ANY(:cases) AND d.level <= :lvl AND " + UNMASKED_SQL + " "
+            "ORDER BY r.reviewed_at DESC LIMIT 20"), {**unmask_params(subject), "cases": case_ids,
                                                       "lvl": subject.max_level})).mappings().all() \
             if case_ids else []
         await conn.commit()

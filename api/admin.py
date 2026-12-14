@@ -35,9 +35,10 @@ from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from api.deps import require_admin
+from domain.capabilities import RANKS
 from domain.enums import AuditAction
 from domain.subject import Subject
 from infra.audit_log import append_audit
@@ -62,6 +63,7 @@ class AccountOut(BaseModel):
     placed: bool
     post_title: str | None
     organization: str | None
+    jurisdiction: str | None = None
     clearance_level: int
     is_administrative: bool
     last_login_at: datetime | None
@@ -91,6 +93,7 @@ class JurisdictionOut(BaseModel):
     jurisdiction_id: str
     name: str
     code: str
+    level: str = "station"
 
 
 class CreateCaseRequest(BaseModel):
@@ -142,10 +145,28 @@ class CaseBriefOut(BaseModel):
     is_sealed: bool
 
 
+class RoleRequest(BaseModel):
+    """A role at a place. The post is found or made from it (`_post_for_role`)."""
+
+    kind: str = Field(max_length=40)
+    jurisdiction_id: uuid.UUID
+    # Only needed when two organizations of the role's kind exist.
+    organization_id: uuid.UUID | None = None
+    rank: str | None = Field(default=None, max_length=40)
+
+
 class PlaceRequest(BaseModel):
-    post_id: str
+    # An existing post, or a role. One of them.
+    post_id: str | None = None
+    role: RoleRequest | None = None
     clearance_level: int = Field(ge=1, le=3)
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> "PlaceRequest":
+        if (self.post_id is None) == (self.role is None):
+            raise ValueError("give a post or a role, not both")
+        return self
 
 
 class AssignmentRequest(BaseModel):
@@ -172,9 +193,11 @@ async def list_accounts(
                     "SELECT u.id, u.display_name, u.email, u.is_active, u.clearance_level, "
                     "       u.last_login_at, u.locked_until, u.post_id, u.require_second_factor, "
                     "       (SELECT count(*) FROM passkey_credential k WHERE k.user_id = u.id) AS passkeys, "
-                    "       p.title AS post_title, p.is_administrative, o.name AS organization "
+                    "       p.title AS post_title, p.is_administrative, o.name AS organization, "
+                    "       j.name AS jurisdiction "
                     "  FROM app_user u "
                     "  LEFT JOIN post p ON p.id = u.post_id "
+                    "  LEFT JOIN jurisdiction j ON j.id = p.jurisdiction_id "
                     "  LEFT JOIN organization o ON o.id = p.organization_id "
                     # The pipeline's own account is an attribution, not a person: it
                     # was listed as awaiting placement beside a Place button.
@@ -194,6 +217,7 @@ async def list_accounts(
             placed=r["post_id"] is not None,
             post_title=r["post_title"],
             organization=r["organization"],
+            jurisdiction=r["jurisdiction"],
             clearance_level=r["clearance_level"],
             is_administrative=bool(r["is_administrative"]),
             last_login_at=r["last_login_at"],
@@ -271,7 +295,7 @@ async def list_jurisdictions(
     async with engine.connect() as conn:
         rows = (
             await conn.execute(
-                sa.text("SELECT id, name, code FROM jurisdiction ORDER BY name")
+                sa.text("SELECT id, name, code, level FROM jurisdiction ORDER BY name")
             )
         ).mappings().all()
     return [
@@ -279,6 +303,7 @@ async def list_jurisdictions(
             jurisdiction_id=str(r["id"]),
             name=r["name"],
             code=r["code"],
+            level=r["level"],
         )
         for r in rows
     ]
@@ -415,12 +440,17 @@ async def create_case(
         # Verify jurisdiction exists
         jur = (
             await conn.execute(
-                sa.text("SELECT id FROM jurisdiction WHERE id = :j"),
+                sa.text("SELECT id, level FROM jurisdiction WHERE id = :j"),
                 {"j": body.jurisdiction_id},
             )
-        ).scalar_one_or_none()
+        ).one_or_none()
         if not jur:
             raise HTTPException(status_code=400, detail="no_such_jurisdiction")
+        # A case belongs to a station. One filed on a district would be in no SHO's
+        # station, and no officer of one could be designated on it.
+        if jur.level != "station":
+            raise HTTPException(status_code=400, detail="case_needs_a_station")
+        jur = jur.id
 
         # Determine organization
         org_id = body.organization_id
@@ -559,10 +589,11 @@ async def place_account(
         raise HTTPException(status_code=400, detail="cannot_place_yourself")
     engine = request.app.state.engine
     async with engine.begin() as conn:
+        post_id = body.post_id or await _post_for_role(conn, body.role, for_user=user_id)
         post = (
             await conn.execute(
                 # Locked, so two people placed at once cannot each be "the only holder".
-                sa.text("SELECT id FROM post WHERE id = :p FOR UPDATE"), {"p": body.post_id}
+                sa.text("SELECT id FROM post WHERE id = :p FOR NO KEY UPDATE"), {"p": post_id}
             )
         ).scalar_one_or_none()
         if post is None:
@@ -579,14 +610,14 @@ async def place_account(
                     # Refused as if it did not exist, in the query itself.
                     "WHERE id = :u AND id <> :system RETURNING id"
                 ),
-                {"p": body.post_id, "c": body.clearance_level, "a": body.is_active,
+                {"p": post_id, "c": body.clearance_level, "a": body.is_active,
                  "u": user_id, "system": SYSTEM_ACTOR_ID},
             )
         ).scalar_one_or_none()
         if updated is None:
             raise HTTPException(status_code=404, detail="no_such_account")
         inherited = (
-            await _hand_over(conn, post_id=body.post_id, to=user_id, by=subject.user_id)
+            await _hand_over(conn, post_id=post_id, to=user_id, by=subject.user_id)
             if body.is_active else 0
         )
 
@@ -597,10 +628,98 @@ async def place_account(
     # and named as a gap in docs/PLAN-PRODUCT.md.
     log.info(
         "account placed",
-        extra={"actor": subject.user_id, "user_id": user_id, "post_id": body.post_id,
+        extra={"actor": subject.user_id, "user_id": user_id, "post_id": str(post_id),
                "clearance": body.clearance_level, "active": body.is_active},
     )
     return {"placed": True, "cases_inherited": inherited}
+
+
+async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
+    """The post this role means, made if there is none free.
+
+    One post per person, not one per title: designations, grants and diary drafts belong
+    to the post, so two officers sharing one would inherit each other's work. A vacant
+    post of the same title is reused, because taking over an empty post - with the cases
+    waiting on it - is what a transfer is.
+
+    What a role needs (its title, organization and level) is policies/capabilities.
+    """
+    spec = capability_policy().kinds.get(role.kind)
+    if spec is None or not spec.title:
+        raise HTTPException(status_code=400, detail="no_such_role")
+    if role.rank is not None and role.rank not in RANKS:
+        raise HTTPException(status_code=400, detail="no_such_rank")
+    # Held for the transaction: two placements at one station must not both take the
+    # vacant post, or both make "Investigating Officer 2".
+    level = (await conn.execute(sa.text("SELECT level FROM jurisdiction WHERE id = :j FOR NO KEY UPDATE"),
+                                {"j": role.jurisdiction_id})).scalar_one_or_none()
+    if level is None:
+        raise HTTPException(status_code=400, detail="no_such_jurisdiction")
+    if level not in spec.sits_at:
+        raise HTTPException(status_code=400, detail="role_does_not_sit_there")
+    if role.organization_id is not None:
+        organizations = (await conn.execute(sa.text("SELECT id FROM organization WHERE id = :o AND kind = :k"),
+                                            {"o": role.organization_id, "k": spec.organization})).scalars().all()
+    else:
+        organizations = (await conn.execute(sa.text("SELECT id FROM organization WHERE kind = :k"),
+                                            {"k": spec.organization})).scalars().all()
+    if len(organizations) != 1:
+        raise HTTPException(status_code=400,
+                            detail="no_organization_for_role" if not organizations else "choose_the_organization")
+    rank = RANKS.get(role.rank) if role.rank else None
+    at = {"o": organizations[0], "j": role.jurisdiction_id, "k": role.kind}
+    # Giving somebody the role they already hold - to change a rank or a clearance - keeps
+    # the post they hold, and with it their cases, grants and drafts.
+    present = (await conn.execute(sa.text(
+        "SELECT p.id FROM app_user me JOIN post p ON p.id = me.post_id "
+        "WHERE me.id = CAST(:u AS uuid) AND p.organization_id = :o AND p.jurisdiction_id = :j AND p.kind = :k "
+        "  AND NOT EXISTS (SELECT 1 FROM app_user o WHERE o.post_id = p.id AND o.is_active AND o.id <> me.id)"),
+        {**at, "u": for_user})).scalar_one_or_none()
+    if present is not None:
+        if rank is not None:
+            await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": present})
+        return str(present)
+    rows = (await conn.execute(sa.text(
+        "SELECT p.id, p.title, p.rank, EXISTS (SELECT 1 FROM app_user u WHERE u.post_id = p.id "
+        "  AND u.is_active AND u.id <> CAST(:u AS uuid)) AS held "
+        "FROM post p WHERE p.organization_id = :o AND p.jurisdiction_id = :j AND p.kind = :k ORDER BY p.title"),
+        {**at, "u": for_user})).mappings().all()
+    for r in rows:
+        numbered = r["title"] == spec.title or r["title"].removeprefix(spec.title + " ").isdigit()
+        if numbered and not r["held"] and (rank is None or r["rank"] in (None, rank)):
+            if rank is not None and r["rank"] is None:
+                await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": r["id"]})
+            return str(r["id"])
+    taken = set((await conn.execute(sa.text(
+        "SELECT title FROM post WHERE organization_id = :o AND jurisdiction_id = :j"),
+        {"o": at["o"], "j": at["j"]})).scalars())
+    title, n = spec.title, 2
+    while title in taken:
+        title, n = f"{spec.title} {n}", n + 1
+    return str((await conn.execute(sa.text(
+        "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank, is_administrative, is_reviewer) "
+        "VALUES (gen_random_uuid(), :o, :j, :t, :k, :r, :adm, :rev) RETURNING id"),
+        {**at, "t": title, "r": rank, "adm": role.kind == "unit_admin", "rev": role.kind == "reviewer"})).scalar_one())
+
+
+@router.get("/roles")
+async def list_roles(request: Request, subject: Subject = Depends(require_admin)):
+    """Every role an account can be given, what it may do, and where it can be held."""
+    async with request.app.state.engine.connect() as conn:
+        places = (await conn.execute(sa.text(
+            "SELECT id, name, code, level FROM jurisdiction ORDER BY "
+            "array_position(ARRAY['station','subdivision','district','range','state'], level), name"))).mappings().all()
+        organizations = (await conn.execute(sa.text(
+            "SELECT id, name, kind FROM organization ORDER BY name"))).mappings().all()
+    return [{
+        "kind": kind, "title": spec.title, "about": spec.about,
+        "can_upload": "document.upload" in spec.can, "administers": kind == "unit_admin",
+        "ranked": spec.organization == "police" and kind in ("io", "sho", "writer"),
+        "places": [{"jurisdiction_id": str(p["id"]), "name": p["name"], "code": p["code"], "level": p["level"]}
+                   for p in places if p["level"] in spec.sits_at],
+        "organizations": [{"organization_id": str(o["id"]), "name": o["name"]}
+                          for o in organizations if o["kind"] == spec.organization],
+    } for kind, spec in capability_policy().kinds.items() if spec.title]
 
 
 async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
@@ -757,20 +876,29 @@ async def restore_account(
     """
     engine = request.app.state.engine
     async with engine.begin() as conn:
+        # A suspended person's post is vacant and may have been given to somebody else,
+        # with its cases. Two people on one post would share each other's work, so the one
+        # coming back is restored without it and waits for a role.
+        await conn.execute(sa.text(
+            "SELECT 1 FROM post p JOIN app_user u ON u.post_id = p.id WHERE u.id = :u FOR NO KEY UPDATE OF p"),
+            {"u": user_id})
         updated = (
             await conn.execute(
                 sa.text(
-                    "UPDATE app_user "
-                    "SET is_active = true, failed_attempts = 0, locked_until = NULL "
-                    "WHERE id = :u AND id <> :system RETURNING id"
+                    "UPDATE app_user u "
+                    "SET is_active = true, failed_attempts = 0, locked_until = NULL, "
+                    "    post_id = CASE WHEN NOT u.is_active AND EXISTS ("
+                    "      SELECT 1 FROM app_user o WHERE o.post_id = u.post_id AND o.is_active AND o.id <> u.id"
+                    "    ) THEN NULL ELSE u.post_id END "
+                    "WHERE u.id = :u AND u.id <> :system RETURNING u.id, u.post_id"
                 ),
                 {"u": user_id, "system": SYSTEM_ACTOR_ID},
             )
-        ).scalar_one_or_none()
+        ).one_or_none()
     if updated is None:
         raise HTTPException(status_code=404, detail="no_such_account")
     log.info("account restored", extra={"actor": subject.user_id, "user_id": user_id})
-    return {"restored": True}
+    return {"restored": True, "needs_role": updated.post_id is None}
 
 
 @router.post("/assignments")

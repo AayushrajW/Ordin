@@ -20,13 +20,14 @@ import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
 import { IconAlert, IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
+import RoleFields from "../components/RoleFields";
 import { Empty, Notice, Stat, relative, stateLabel, STATES } from "../components/ui";
 import {
   currentSubject,
   get,
   type AdminAccount,
   type AdminCase,
-  type AdminPost,
+  type AdminRole,
   type AdminJurisdiction,
   type AdminAuditFeed,
   type CurrentAccess,
@@ -43,6 +44,11 @@ const MESSAGES: Record<string, string> = {
   no_passkey_registered: "That account has no passkey yet, so a fingerprint cannot be required. Nothing changed.",
   designation_would_not_open:
     "That designation would not open the case: a designation holds only for a post in the case's own organization and jurisdiction, with current clearance. Across organizations, issue a grant instead. Nothing changed.",
+  case_needs_a_station: "A case is registered at a station, not at a subdivision or district. Nothing changed.",
+  cannot_place_yourself: "An administrator cannot give themselves a role. Another administrator has to. Nothing changed.",
+  role_does_not_sit_there: "That role is not held at that kind of place. Nothing changed.",
+  no_organization_for_role: "No organization on record holds that role. Add one to config/structure.yaml. Nothing changed.",
+  choose_the_organization: "More than one organization holds that role. Choose which. Nothing changed.",
   unknown: "Unrecognised action. Nothing changed.",
   cannot_designate_yourself:
     "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",
@@ -51,9 +57,9 @@ const MESSAGES: Record<string, string> = {
 };
 
 const DONE: Record<string, string> = {
-  place: "Account placed.",
+  place: "Role given. It applies from their next request, and any cases waiting on that post went with it.",
   suspend: "Account suspended. It stops working on its next request, not at session end.",
-  restore: "Account restored and lockout cleared.",
+  restore: "Account restored and lockout cleared. If their post was given to somebody else meanwhile, they are under Awaiting placement and need a role.",
   assign: "Designated. That case is now open to them.",
   unassign: "Designation ended. The row is kept, with its validity window closed.",
   grant: "Grant issued. It expires by itself.",
@@ -111,7 +117,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
     items.push(
       <AttentionRow key={`u-${c.case_id}`} tone="danger"
         title={<>Nobody is designated on <span className="font-mono">{c.reference}</span></>}
-        detail={`${stateLabel(c.state)} · no officer can work this case until someone is designated`}
+        detail={`${stateLabel(c.state)} · nobody is investigating it yet`}
         action={<a href="#designate" className="btn-quiet px-3 py-1 text-xs">Designate <IconArrowRight className="h-3 w-3" /></a>} />,
     );
   }
@@ -249,9 +255,9 @@ export default async function AdminPage({
   const subject = await currentSubject();
   if (!subject) redirect("/login");
 
-  const [accounts, posts, cases, access, jurisdictions, auditFeed, oversight] = await Promise.all([
+  const [accounts, roles, cases, access, jurisdictions, auditFeed, oversight] = await Promise.all([
     get<AdminAccount[]>("/admin/users"),
-    get<AdminPost[]>("/admin/posts"),
+    get<AdminRole[]>("/admin/roles"),
     get<AdminCase[]>("/admin/cases"),
     get<CurrentAccess>("/admin/access"),
     get<AdminJurisdiction[]>("/admin/jurisdictions"),
@@ -274,7 +280,6 @@ export default async function AdminPage({
 
   const waiting = accounts.filter((a) => !a.placed);
   const placed = accounts.filter((a) => a.placed);
-  const ordinaryPosts = (posts ?? []).filter((p) => !p.is_administrative);
 
   return (
     <Shell
@@ -375,7 +380,7 @@ export default async function AdminPage({
                 Jurisdiction / Station
               </span>
               <select name="jurisdiction_id" required className="field w-full text-xs">
-                {(jurisdictions ?? []).map((j) => (
+                {(jurisdictions ?? []).filter((j) => j.level === "station").map((j) => (
                   <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
                     {j.name} ({j.code})
                   </option>
@@ -425,8 +430,8 @@ export default async function AdminPage({
         </div>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">
           These accounts exist and hold no post, so they have no organization, no
-          jurisdiction and no clearance, and can open nothing at all. Placing one is what
-          makes it usable — it is still not access to any case.
+          jurisdiction and no clearance, and can open nothing at all. Give each one a role
+          and the place they hold it; what the role opens is shown as you choose.
         </p>
 
         {waiting.length === 0 ? (
@@ -452,34 +457,9 @@ export default async function AdminPage({
                   <p className="text-[0.9rem] font-semibold text-ink-900">{a.display_name}</p>
                   <p className="truncate text-xs text-ink-500">{a.email}</p>
                 </div>
-                <label className="block">
-                  <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                    Post
-                  </span>
-                  <select name="post_id" required className="field min-w-[15rem] text-xs">
-                    {/* **The jurisdiction is part of the post.** Each station has its own
-                        SHO and Sub-Inspector, and without it the list showed two
-                        identical "Station House Officer — Vranaspur City Police"
-                        options: placing someone in the wrong area was a coin toss. */}
-                    {ordinaryPosts.map((p) => (
-                      <option key={p.post_id} value={p.post_id}>
-                        {p.title} — {p.jurisdiction} · {p.organization}{p.can_upload ? "" : " (does not upload)"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                    Clearance
-                  </span>
-                  <select name="clearance_level" className="field text-xs">
-                    <option value="1">1 — ordinary</option>
-                    <option value="2">2 — elevated</option>
-                    <option value="3">3 — sealed records</option>
-                  </select>
-                </label>
+                <RoleFields roles={roles ?? []} />
                 <button type="submit" className="btn-primary">
-                  Place <IconArrowRight className="h-4 w-4" />
+                  Give role <IconArrowRight className="h-4 w-4" />
                 </button>
               </form>
             ))}
@@ -511,7 +491,7 @@ export default async function AdminPage({
                   </td>
                   <td className="px-4 py-3 text-xs text-ink-600">
                     {a.post_title}
-                    <span className="block text-ink-400">{a.organization}</span>
+                    <span className="block text-ink-400">{[a.jurisdiction, a.organization].filter(Boolean).join(" · ")}</span>
                     {a.is_administrative && (
                       <span className="chip-brass mt-1 inline-flex">
                         <IconLock className="h-3 w-3" /> administrative
@@ -555,6 +535,20 @@ export default async function AdminPage({
                       eight wrong guesses by anybody held a named officer out for
                       fifteen minutes, renewably, and the badge below just said so. */}
                   <td className="space-y-1 px-4 py-3 text-right">
+                    {a.email && a.user_id !== subject.user_id && (
+                      <details className="text-left">
+                        <summary className="btn-quiet inline-flex cursor-pointer list-none text-xs">Change role</summary>
+                        <form method="post" action="/actions/admin" className="mt-2 flex w-64 flex-col gap-2 rounded-lg border border-paper-300 bg-white p-3">
+                          <input type="hidden" name="action" value="place" />
+                          <input type="hidden" name="user_id" value={a.user_id} />
+                          <RoleFields roles={roles ?? []} clearance={a.clearance_level} />
+                          <p className="text-[0.6875rem] leading-snug text-ink-500">
+                            Ends what their present post opens, on their next request.{a.is_active ? "" : " Also restores this account."}
+                          </p>
+                          <button type="submit" className="btn-primary justify-center text-xs">Change role</button>
+                        </form>
+                      </details>
+                    )}
                     {/* ADR 0036. Only offered once the account has a passkey: requiring
                         one it cannot present would lock it out (the API refuses too). */}
                     {(a.passkeys ?? 0) > 0 && (

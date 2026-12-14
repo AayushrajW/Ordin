@@ -97,6 +97,19 @@ export async function POST(request: Request) {
     if (typeof reason !== "string" || reason.trim().length < 10) return back(target, "reason");
     path = `/documents/${documentId}/level`;
     body = JSON.stringify({ level: Number(level), reason: reason.trim() });
+  } else if (intent === "unmask") {
+    const documentId = form.get("document_id");
+    const caseId = form.get("case_id");
+    const reason = form.get("reason");
+    const minutes = Number(form.get("minutes") ?? "60");
+    if (typeof reason !== "string" || reason.trim().length < 20) return back(target, "reason");
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) return back(target, "input");
+    if (typeof documentId === "string" && UUID.test(documentId)) path = `/documents/${documentId}/unmask`;
+    else if (typeof caseId === "string" && UUID.test(caseId)) path = `/cases/${caseId}/diary/unmask`;
+    else return back(target, "input");
+    body = JSON.stringify({ reason: reason.trim(), minutes });
+  } else if (intent === "seen") {
+    path = "/notices/seen";
   } else if (intent === "tag") {
     const caseId = form.get("case_id");
     const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
@@ -158,11 +171,15 @@ export async function POST(request: Request) {
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
+    if (detail === "locked_diary_entry") return back(target, "lockeddiary");
     if (detail === "not_anchored") return back(target, "notanchored");
     if (detail === "nothing_to_reprocess") return back(target, "nothingtoreprocess");
     return back(target, "refused");
   }
-  if (upstream.status === 403) return back(target, "postmaynot");
+  if (upstream.status === 403) {
+    const detail = ((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail;
+    return back(target, detail === "identity_masked" ? "masked" : "postmaynot");
+  }
   if (upstream.status === 404) return back(target, "refused");
   if (upstream.status === 422) return back(target, "input");
   if (!upstream.ok) return back(target, "refused");

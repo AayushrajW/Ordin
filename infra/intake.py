@@ -35,6 +35,7 @@ are a phishing page passes here, correctly — it carries no executable content.
 import html
 import io
 import re
+import unicodedata
 import struct
 import zipfile
 from pathlib import Path
@@ -318,46 +319,100 @@ TEXT_PAGE = (595.0, 842.0)
 TEXT_MARGIN = 50.0
 TEXT_SIZE = 10.5
 TEXT_LEADING = 14.0
-DEVANAGARI = re.compile("[\u0900-\u097F]")
 DEVANAGARI_FONT = Path(__file__).resolve().parents[1] / "fixtures" / "fonts" / "NotoSansDevanagari.ttf"
 
 
+def _shaped_page(lines: list[tuple[str, bool]]):
+    """The lines of one page that go beyond Latin-1, drawn by MuPDF's layout engine.
+
+    It shapes scripts and falls back to a font that has the character, neither of which
+    `insert_text` does: Hindi lost its conjuncts, and a rupee sign, a dash, a fraction or
+    any other script came out as a dot or an empty box - on a typed record, a changed
+    meaning that nothing reported.
+    """
+    import html
+
+    import fitz
+
+    css = (f"p{{font-family:nd,sans-serif;font-size:{TEXT_SIZE}pt;line-height:{TEXT_LEADING}pt;"
+           "margin:0;white-space:pre}")
+    archive = None
+    if DEVANAGARI_FONT.exists():
+        archive = fitz.Archive(str(DEVANAGARI_FONT.parent))
+        css = f"@font-face{{font-family:nd;src:url({DEVANAGARI_FONT.name});}}" + css
+    # One layout pass per page, not per line: fifteen milliseconds each adds up to
+    # minutes on a long file. A line drawn elsewhere keeps its height here.
+    body = "".join(f"<p>{html.escape(piece) if drawn and piece else '&#160;'}</p>" for piece, drawn in lines)
+    scratch = fitz.open()
+    page = scratch.new_page(width=TEXT_PAGE[0], height=TEXT_PAGE[1])
+    # Wider than the text column: wrapping was decided on unshaped widths, and a second
+    # wrap here would shift every line after it.
+    page.insert_htmlbox(fitz.Rect(TEXT_MARGIN, TEXT_MARGIN - 2, TEXT_PAGE[0] - 10, TEXT_PAGE[1]),
+                        body, css=css, archive=archive)
+    # Grey is all black text needs, at half the bytes to render and compress.
+    return page.get_pixmap(dpi=170, alpha=True, colorspace=fitz.csGRAY)
+
+
 def pdf_from_text(text: str) -> bytes:
-    """Typeset text into A4 pages, wrapping long lines; refuses beyond MAX_PAGES."""
+    """Typeset text into A4 pages, wrapping long lines; refuses beyond MAX_PAGES.
+
+    A line our two fonts can set is set directly. Any other is drawn as a picture by the layout
+    engine with the same characters beneath it, invisible, as the text layer.
+    """
     import fitz
 
     latin = fitz.Font("helv")
     deva = fitz.Font(fontfile=str(DEVANAGARI_FONT)) if DEVANAGARI_FONT.exists() else None
     width = TEXT_PAGE[0] - 2 * TEXT_MARGIN
     per_page = int((TEXT_PAGE[1] - 2 * TEXT_MARGIN) // TEXT_LEADING)
+    widths: dict[tuple[bool, str], float] = {}
 
-    def wrap(line: str, font) -> list[str]:
+    def advance(c: str, drawn: bool) -> float:
+        """How much room a character takes: the widest it could be drawn. One no font
+        here has gets a full em, so a line wraps early rather than running off the page."""
+        key = (drawn, c)
+        if key not in widths:
+            sizes = [latin.glyph_advance(ord(c))] if ord(c) <= 0xFF else []
+            if drawn and deva and deva.has_glyph(ord(c)):
+                sizes.append(deva.glyph_advance(ord(c)))
+            widths[key] = (max(sizes) if sizes else 1.0) * TEXT_SIZE
+        return widths[key]
+
+    def wrap(line: str, drawn: bool) -> list[str]:
         line = line.expandtabs(4).rstrip()
         if not line:
             return [""]
-        out, current = [], ""
+        out, current, used = [], "", 0.0
         for word in re.split(r"(\s+)", line):
-            candidate = current + word
-            if font.text_length(candidate, fontsize=TEXT_SIZE) <= width:
-                current = candidate
+            size = sum(advance(c, drawn) for c in word)
+            if used + size <= width:
+                current, used = current + word, used + size
                 continue
             if current.strip():
                 out.append(current.rstrip())
-            current = word.lstrip()
-            while font.text_length(current, fontsize=TEXT_SIZE) > width:
-                cut = len(current)
-                while cut > 1 and font.text_length(current[:cut], fontsize=TEXT_SIZE) > width:
-                    cut -= 1
-                out.append(current[:cut])
-                current = current[cut:]
+            current, used = "", 0.0
+            for c in word.lstrip():
+                step = advance(c, drawn)
+                # Never inside a syllable: not before a vowel sign, nor after a virama
+                # (combining class 9), which joins the letter that follows it.
+                joined = unicodedata.category(c) in ("Mc", "Mn") or (
+                    current and unicodedata.combining(current[-1]) == 9)
+                if used + step > width and not joined:
+                    out.append(current)
+                    current, used = "", 0.0
+                current, used = current + c, used + step
         out.append(current.rstrip())
         return out
 
-    lines: list[tuple[str, bool]] = []
+    lines: list[tuple[str, bool, bool]] = []
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        hindi = bool(deva and DEVANAGARI.search(raw))
-        for piece in wrap(raw, deva if hindi else latin):
-            lines.append((piece, hindi))
+        # A line with a dash or a rupee sign needs another font, not a picture: only a
+        # script that must be shaped, or a character that font has not got, does.
+        special = any(ord(c) > 0xFF for c in raw)
+        drawn = special and not (deva and all(
+            c.isspace() or (deva.has_glyph(ord(c)) and not "\u0900" <= c <= "\u097f") for c in raw))
+        for piece in wrap(raw, special):
+            lines.append((piece, drawn, special))
             if len(lines) > per_page * MAX_PAGES:
                 raise UploadRejected(RejectionCode.TOO_MANY_PAGES)
 
@@ -366,11 +421,21 @@ def pdf_from_text(text: str) -> bytes:
         page = doc.new_page(width=TEXT_PAGE[0], height=TEXT_PAGE[1])
         if deva:
             page.insert_font(fontname="noto-deva", fontfile=str(DEVANAGARI_FONT))
+        chunk = lines[start:start + per_page]
+        if any(drawn and piece for piece, drawn, _ in chunk):
+            # MuPDF holds an inserted picture uncompressed until the file is written, about
+            # fifteen megabytes a page: enough long Hindi files to end the api process.
+            picture = page.insert_image(page.rect, pixmap=_shaped_page([(piece, drawn) for piece, drawn, _ in chunk]))
+            mask = doc.xref_get_key(picture, "SMask")
+            for ref in (picture, int(mask[1].split()[0]) if mask[0] == "xref" else 0):
+                if ref:
+                    doc.update_stream(ref, doc.xref_stream(ref), compress=True)
         y = TEXT_MARGIN + TEXT_SIZE
-        for piece, hindi in lines[start:start + per_page]:
+        for piece, drawn, special in chunk:
             if piece:
                 page.insert_text((TEXT_MARGIN, y), piece, fontsize=TEXT_SIZE,
-                                 fontname="noto-deva" if hindi else "helv")
+                                 fontname="noto-deva" if special and deva else "helv",
+                                 render_mode=3 if drawn else 0)
             y += TEXT_LEADING
     return doc.tobytes(garbage=3, deflate=True)
 

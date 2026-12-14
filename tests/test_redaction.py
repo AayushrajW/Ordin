@@ -155,6 +155,10 @@ def test_a_known_name_can_still_be_checked_against_the_manifest():
 # --- disclosure: the half PLAN's criterion misses ------------------------------
 
 POLICY = load_policy(latest_policy_path(Path(__file__).resolve().parents[1] / "policies", "case_read"))
+READER = Subject(
+    user_id=str(uuid.uuid4()), post_id=str(uuid.uuid4()), organization_id="o1", jurisdiction_id="j1",
+    clearance_level=1, clearance_valid_to=None, is_active=True, max_level=3,
+)
 IO_POST = Subject(
     user_id="u1", post_id="p1", organization_id="o1", jurisdiction_id="j1", clearance_level=1,
     clearance_valid_to=None, is_active=True, post_kind="io",
@@ -261,7 +265,7 @@ async def test_a_redacted_role_cannot_read_the_parent_version(ctx):
     """Threat INS-08: derived_from_version_id is handed to the client by design."""
     conn, ids = ctx
     allowed = await readable_version_ids(
-        conn, document_id=ids["document_id"], disclosure=Disclosure.REDACTED, max_level=3
+        conn, document_id=ids["document_id"], disclosure=Disclosure.REDACTED, subject=READER
     )
     assert ids["derivative_id"] in allowed
     assert str(ids["parent_id"]) not in allowed, (
@@ -307,5 +311,5 @@ async def test_the_designated_officer_still_gets_everything(ctx):
     text = await readable_ocr_text(conn, version_id=ids["parent_id"],
                                    disclosure=Disclosure.ORIGINAL)
     versions = await readable_version_ids(conn, document_id=ids["document_id"],
-                                          disclosure=Disclosure.ORIGINAL, max_level=3)
+                                          disclosure=Disclosure.ORIGINAL, subject=READER)
     assert text and len(versions) == 2

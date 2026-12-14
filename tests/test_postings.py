@@ -42,7 +42,7 @@ def test_every_post_that_works_a_case_may_upload_and_no_other():
 def test_a_misspelt_capability_stops_the_process(tmp_path):
     body = latest_policy_path(POLICIES, "capabilities").read_text(encoding="utf-8")
     bad = tmp_path / "c.yaml"
-    bad.write_text(body.replace("document.dispose]", "document.dispos]"), encoding="utf-8")
+    bad.write_text(body.replace("[case.read.station, document.dispose", "[case.read.station, document.dispos"), encoding="utf-8")
     with pytest.raises(PolicyError, match="unknown capabilities"):
         load_capabilities(bad)
 
@@ -366,10 +366,11 @@ async def test_tagging_a_case_protects_what_it_already_holds_and_its_names(world
         f"/cases/{world.ids['case']}/offence-tags", json={"offence_tags": ["pocso"]})
     assert tagged.json() == {"offence_tags": ["pocso"], "documents_raised": 1}
 
-    client = await world.as_("sdpo")
-    assert (await client.get(f"/documents/{filed['document_id']}")).status_code == 404
-    assert (await client.get("/parties/suggest?q=Anj")).json() == [], "a protected name was suggested"
-    assert (await (await world.as_("io")).get("/parties/suggest?q=Anj")).json()
+    # Masked for everyone, and the names suggested to nobody (P4 has the rest).
+    for who in ("sdpo", "io"):
+        client = await world.as_(who)
+        assert (await client.get(f"/documents/{filed['document_id']}")).json()["masked"] is True
+        assert (await client.get("/parties/suggest?q=Anj")).json() == [], "a protected name was suggested"
 
 
 # --- the administrator --------------------------------------------------------------------

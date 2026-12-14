@@ -151,6 +151,7 @@ async def removed_names_are_absent_from_the_derivative(ctx) -> str:
 async def the_parent_version_is_out_of_reach(ctx) -> str:
     import sqlalchemy as sa
 
+    from infra.authz import load_subject
     from infra.disclosure import Disclosure, readable_version_ids
 
     await _ensure_derivative(ctx)
@@ -166,7 +167,8 @@ async def the_parent_version_is_out_of_reach(ctx) -> str:
         if row is None:
             raise AssertionError("no redacted derivative exists to test against")
         allowed = await readable_version_ids(
-            conn, document_id=row["document_id"], disclosure=Disclosure.REDACTED, max_level=3
+            conn, document_id=row["document_id"], disclosure=Disclosure.REDACTED,
+            subject=await load_subject(conn, ctx.ids["grantee"])
         )
 
     assert str(row["derived_from_version_id"]) not in allowed, (

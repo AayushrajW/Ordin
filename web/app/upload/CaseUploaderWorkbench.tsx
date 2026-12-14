@@ -197,7 +197,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-medium text-ink-900">{doc.title}</span>
                           <span className="block text-[0.6875rem] text-ink-500">
-                            {docClassLabel(doc, lang, true)} · v{latest?.version_no ?? 1}
+                            {docClassLabel(doc, lang, true)} · {doc.masked ? t("protected identity", "संरक्षित पहचान") : latest ? `v${latest.version_no}` : "—"}
                             {latest?.lifecycle_state === "disposed" ? ` · ${t("disposed", "निस्तारित")}` : ""}
                           </span>
                         </span>

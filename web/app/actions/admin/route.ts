@@ -35,7 +35,12 @@ export async function POST(request: Request) {
   switch (action) {
     case "place":
       result = await apiPost(`/admin/users/${text(form, "user_id", 64)}/place`, {
-        post_id: text(form, "post_id", 64),
+        role: {
+          kind: text(form, "kind", 40),
+          jurisdiction_id: text(form, "jurisdiction_id", 64),
+          organization_id: text(form, "organization_id", 64) || undefined,
+          rank: text(form, "rank", 40) || undefined,
+        },
         clearance_level: Number(text(form, "clearance_level", 2)) || 1,
         is_active: true,
       });

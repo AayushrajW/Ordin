@@ -572,14 +572,17 @@ async def test_restoring_leaves_the_post_and_clearance_alone(api):
         "/auth/signup", json={"email": address, "password": GOOD, "display_name": "Placed"}
     )
     await _sign_in_admin(client)
-    posts = (await client.get("/admin/posts")).json()
-    ordinary = next(p for p in posts if not p["is_administrative"])
+    station = next(r for r in (await client.get("/admin/roles")).json() if r["kind"] == "io")["places"][0]
     users = (await client.get("/admin/users")).json()
     target = next(u for u in users if u["email"] == address)
     await client.post(
         f"/admin/users/{target['user_id']}/place",
-        json={"post_id": ordinary["post_id"], "clearance_level": 2, "is_active": True},
+        json={"role": {"kind": "io", "jurisdiction_id": station["jurisdiction_id"]}, "clearance_level": 2},
     )
+    async with engine.connect() as conn:
+        post = (await conn.execute(sa.text("SELECT post_id::text FROM app_user WHERE id = :i"),
+                                   {"i": target["user_id"]})).scalar_one()
+    assert post
 
     await client.post(f"/admin/users/{target['user_id']}/suspend")
     await client.post(f"/admin/users/{target['user_id']}/restore")
@@ -594,7 +597,7 @@ async def test_restoring_leaves_the_post_and_clearance_alone(api):
                 {"i": target["user_id"]},
             )
         ).mappings().one()
-    assert row["post_id"] == ordinary["post_id"]
+    assert row["post_id"] == post
     assert row["clearance_level"] == 2, "restore changed the clearance level"
     assert row["is_active"] is True
 

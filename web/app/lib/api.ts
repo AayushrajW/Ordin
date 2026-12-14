@@ -51,6 +51,7 @@ export type AdminAccount = {
   placed: boolean;
   post_title: string | null;
   organization: string | null;
+  jurisdiction?: string | null;
   clearance_level: number;
   is_administrative: boolean;
   last_login_at: string | null;
@@ -81,6 +82,7 @@ export type AdminJurisdiction = {
   jurisdiction_id: string;
   name: string;
   code: string;
+  level?: string;
 };
 
 export type AdminAuditEntry = {
@@ -166,6 +168,64 @@ export const DOC_CLASSES = [
 /** GET /supervision/overview - counts only, never a reference. */
 export type SupervisionRow = { name: string; level: string; cases: number; registered: number; in_progress: number; closed: number; unassigned: number };
 export type Supervision = { jurisdictions: SupervisionRow[]; totals: Omit<SupervisionRow, "name" | "level">; note: string };
+
+/** GET /admin/roles - every role an account can be given, from the policy that enforces it. */
+export type AdminRole = {
+  kind: string;
+  title: string;
+  about: string;
+  can_upload: boolean;
+  administers: boolean;
+  ranked: boolean;
+  places: { jurisdiction_id: string; name: string; code: string; level: string }[];
+  organizations: { organization_id: string; name: string }[];
+};
+
+/** GET /notices - sent to the post this person holds. Case and reason only where they may open it. */
+export type AlertNotice = {
+  id: string;
+  kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked";
+  at: string;
+  seen: boolean;
+  actor: string;
+  post: string | null;
+  station: string;
+  case_id: string | null;
+  case_reference: string | null;
+  reason: string | null;
+  document_class: string | null;
+  until: string | null;
+};
+
+/** GET /cases/{id}/diary - already cut to what this person may see. `body: null` is masked. */
+export type DiaryVersion = {
+  version_id: string;
+  version_no: number;
+  state: "draft" | "submitted" | "locked";
+  entry_date: string;
+  body: string | null;
+  reason: string | null;
+  return_remark: string | null;
+  author: string;
+  author_post: string;
+  submitted_at: string | null;
+  locked_at: string | null;
+  locked_by: string | null;
+  integrity: "VERIFIED" | "MISMATCH" | null;
+  document_id: string | null;
+  editable: boolean;
+};
+export type Diary = {
+  level: number;
+  reads: boolean;
+  masked: boolean;
+  may_unmask: boolean;
+  unmasked_until: string | null;
+  may_write: boolean;
+  may_lock: boolean;
+  may_correct: boolean;
+  entries: { entry_id: string; entry_no: number | null; versions: DiaryVersion[] }[];
+};
 
 /** GET /cases/{id}/officers - for a post that assigns. */
 export type CaseOfficers = {
@@ -269,8 +329,15 @@ export type DocumentRecord = {
   /** The stored class (`DOC_CLASSES`), the one the completeness engine counts. */
   doc_class?: string | null;
   level?: number | null;
+  /** A protected identity this reader has not opened: `title` is its class, not the
+   *  file's name, and `masked_fields` is what may be read without opening it. */
+  masked?: boolean;
+  masked_fields?: { field_key: string; value: string | null }[] | null;
+  unmasked_until?: string | null;
+  /** A locked case-diary entry: superseded by a correction, never disposed of. */
+  diary_entry?: boolean;
   case_id?: string | null;
-  disclosure: "original" | "redacted" | "none";
+  disclosure: "original" | "redacted" | "masked" | "none";
   versions: Version[];
   /** Fields awaiting a person; null for a reader of derivatives only. */
   drafts_awaiting?: number | null;
@@ -408,6 +475,11 @@ const NAMED_REFUSALS = [
   "reference_already_registered",
   "no_such_jurisdiction",
   "designation_would_not_open",
+  "cannot_place_yourself",
+  "case_needs_a_station",
+  "role_does_not_sit_there",
+  "no_organization_for_role",
+  "choose_the_organization",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 

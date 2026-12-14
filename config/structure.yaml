@@ -14,6 +14,10 @@
 # policies/capabilities.v1.yaml. `parent` puts a station beneath a subdivision or
 # district, which is what lets an SDPO or SP post read its cases.
 #
+# The posts here are a starting set. The Administration screen gives any account a role at
+# any of these places, making a post when none is free; what it needs from this file is the
+# place, and an organization of the right kind (police, prosecution, forensic, court).
+#
 # The names below are fictional (Vranaspur is not a real place), the same structure
 # the test suite uses. Replace them with your own.
 

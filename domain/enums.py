@@ -125,3 +125,10 @@ class AuditAction(StrEnum):
     DOCUMENT_REVIEWED = "document_reviewed"
     # Slice 14: a document's L0-L3 level changed; the reason is in document_level_change.
     DOCUMENT_LEVEL_CHANGED = "document_level_changed"
+    # P4: a protected identity was opened. The reason is in `identity_unmask`.
+    IDENTITY_UNMASKED = "identity_unmasked"
+    # P5: the case diary. The text is in `diary_version`; these rows carry its id.
+    DIARY_WRITTEN = "diary_written"
+    DIARY_SUBMITTED = "diary_submitted"
+    DIARY_RETURNED = "diary_returned"
+    DIARY_LOCKED = "diary_locked"

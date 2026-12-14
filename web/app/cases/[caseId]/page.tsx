@@ -64,6 +64,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
+  masked: "Open the protected identity first, with a reason. Nothing changed.",
   confirmclose: "Closing is permanent. Tick the confirmation to close the case. Nothing changed.",
 };
 
@@ -277,6 +278,11 @@ export default async function CasePage({
               {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
             </a>
             {original && (
+              <a href={`/cases/${caseId}/diary`} className="btn-quiet">
+                {lang === "hi" ? "केस डायरी" : "Case diary"}
+              </a>
+            )}
+            {original && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
                 {lang === "hi" ? "संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
               </a>
@@ -430,22 +436,27 @@ export default async function CasePage({
                                   )}
                                   <span className="text-ink-300">·</span>
                                   <code className="font-mono text-ink-400">
-                                    {latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
+                                    {d.masked && !latestVersion ? (lang === "hi" ? "संरक्षित" : "masked until opened") : latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
                                   </code>
                                 </span>
                               </span>
                             </a>
                           </td>
                           <td className="whitespace-nowrap">
-                            <span className="num block font-mono font-semibold text-ink-800">v{latestVersion?.version_no ?? 1}</span>
+                            <span className="num block font-mono font-semibold text-ink-800">{latestVersion ? `v${latestVersion.version_no}` : "—"}</span>
                             <span className="block text-[0.6875rem] text-ink-400">
-                              {originals} {lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}
+                              {d.masked
+                                ? (lang === "hi" ? "मूल छिपा है" : "original masked")
+                                : `${originals} ${lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}`}
                               {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
                             </span>
                           </td>
                           <td>
                             <span className="flex flex-wrap items-center gap-1.5">
-                              {latestVersion?.lifecycle_state === "disposed" ? (
+                              {d.masked && (
+                                <span className="chip-danger"><IconLock className="h-3 w-3" /> {lang === "hi" ? "संरक्षित पहचान" : "Protected identity"}</span>
+                              )}
+                              {d.masked && !latestVersion ? null : latestVersion?.lifecycle_state === "disposed" ? (
                                 <span className="chip-draft">{lang === "hi" ? "निस्तारित" : "Disposed"}</span>
                               ) : latestVersion?.lifecycle_state === "superseded" ? (
                                 <span className="chip-draft">{lang === "hi" ? "प्रतिस्थापित" : "Superseded"}</span>

@@ -1,0 +1,37 @@
+# The lowest level a document may be filed at (slice 14, P3). Levels sit on the document,
+# not on the person:
+#
+#   L0 open          FIR copies of non-sensitive cases
+#   L1 restricted    routine case documents
+#   L2 confidential  case diary, witness statements, call-detail records
+#   L3 protected identity  sexual offences, POCSO, juveniles, informants
+#
+# Basis, supplied by the builder and NOT yet checked by a legal reviewer:
+#   L0 - Youth Bar Association of India v. Union of India (2016) (unverified)
+#   L2 - case diary: BNSS 2023 s.192 / CrPC 1973 s.172 (unverified)
+#   L3 - BNS 2023 s.72, POCSO Act 2012 s.23, JJ Act 2015 s.74 (unverified);
+#        informants: no source supplied
+
+# v2 (P4): `open_fields`.
+
+policy_id: ordin.classification
+version: 2
+maturity: mvp
+production_adapter: OPA
+
+default_level: 1
+# A class below may be filed at its floor or above, never under it.
+class_floor:
+  case_diary: 2
+  statement: 2
+  cdr: 2
+# Any of these tags on the case puts every document in it at L3.
+protected_tags: [pocso, sexual_offence, juvenile, informant]
+# What a person may read of an L3 document before unmasking it. A list of what is shown,
+# not of what is hidden: a field nobody thought of stays masked. Being listed is not
+# enough either - the value must have the shape its name promises (api/identity.py), so an
+# extractor that swallowed the rest of a line does not print a name.
+open_fields: [case_reference, date_of_incident, date_of_report, date_of_filing]
+open_field_prefixes: [statutory_reference_]
+# L0 is chosen deliberately, and only for these classes.
+open_classes: [fir]

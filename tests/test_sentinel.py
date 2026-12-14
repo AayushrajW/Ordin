@@ -53,7 +53,8 @@ async def ctx(live_settings):
     async with engine.connect() as conn:
         ids = await load_ids(conn)
 
-    transport = httpx.ASGITransport(app=app)
+    # As `sentinel/run.py` has it: the scenarios sign in more often than one address may.
+    transport = httpx.ASGITransport(app=app, client=("sentinel.internal", 0))
     async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
         yield Ctx(client=client, engine=engine, ids=ids, blobs=app.state.blobs)
     await engine.dispose()

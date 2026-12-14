@@ -31,9 +31,10 @@ import {
   IconChecklist,
   IconLock,
   IconEye,
+  IconClock,
 } from "./icons";
 
-type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings";
+type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -84,7 +85,7 @@ function NavLink({
   );
 }
 
-function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, exploring = false, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; exploring?: boolean; lang?: Language }) {
+function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
   // While exploring, an administrator works cases like anybody else (ADR 0037).
   const isAdmin = administrative && !exploring;
   const isHi = lang === "hi";
@@ -140,6 +141,14 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
           lang={lang}
         />
       )}
+      <NavLink
+        href="/alerts"
+        label={`${isHi ? "सूचनाएँ" : "Alerts"}${unseen ? ` (${unseen})` : ""}`}
+        hindi={isHi ? "Alerts" : "सूचनाएँ"}
+        icon={<IconClock />}
+        active={active === "alerts"}
+        lang={lang}
+      />
       <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
         {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
       </p>
@@ -200,6 +209,7 @@ export default async function Shell({
 }) {
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const unseen = subject ? (await get<{ unseen: number }>("/notices/count"))?.unseen ?? 0 : 0;
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[16.25rem_minmax(0,1fr)]">
@@ -225,13 +235,13 @@ export default async function Shell({
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} lang={lang} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
             </nav>
           </details>
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} lang={lang} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
         </nav>
 
         <div className="relative mt-6 border-t border-ink-800 p-3 md:mt-auto">

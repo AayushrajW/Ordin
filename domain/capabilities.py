@@ -20,6 +20,7 @@ CAPABILITIES = frozenset({
     "document.upload", "document.redact", "document.dispose",
     "document.level.raise", "document.level.lower",
     "field.write", "supervision.counts",
+    "identity.unmask", "diary.write", "diary.lock",
 })
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",
@@ -28,6 +29,9 @@ POST_KINDS = frozenset({
 # Ordinal, so "below Inspector" is a comparison.
 RANKS = {"constable": 1, "head_constable": 2, "asi": 3, "sub_inspector": 4, "inspector": 5,
          "dsp": 6, "sp": 7, "dig": 8, "igp": 9, "dgp": 10}
+JURISDICTION_LEVELS = ("station", "subdivision", "district", "range", "state")
+# The level whose content is masked until a reason is written (slice 14, P4).
+PROTECTED_LEVEL = 3
 OFFENCE_TAGS = ("it_act", "pocso", "sexual_offence", "juvenile", "informant")
 MAX_LEVEL = 3
 
@@ -36,6 +40,12 @@ MAX_LEVEL = 3
 class KindCapabilities:
     can: frozenset[str]
     max_level: int
+    # What assigning this kind as a role needs (v2). Empty for a kind that says nothing.
+    title: str = ""
+    about: str = ""
+    organization: str = ""
+    sits_at: tuple[str, ...] = ()
+    supervised_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +80,13 @@ class ClassificationPolicy:
     class_floor: dict[str, int]
     protected_tags: frozenset[str]
     open_classes: frozenset[str]
+    open_fields: frozenset[str] = frozenset()
+    open_field_prefixes: tuple[str, ...] = ()
+
+    def shows_field(self, field_key: str) -> bool:
+        """May this field of a protected document be read before it is unmasked?"""
+        return field_key in self.open_fields or any(
+            p and field_key.startswith(p) for p in self.open_field_prefixes)
 
     def floor(self, doc_class: str, offence_tags) -> int:
         """The lowest level this class may hold in a case with these tags."""
@@ -112,7 +129,16 @@ def load_capabilities(path: Path | str) -> CapabilityPolicy:
         can = frozenset(spec.get("can") or ())
         if can - CAPABILITIES:
             raise PolicyError(f"{name}: {kind} names unknown capabilities {sorted(can - CAPABILITIES)}")
-        kinds[kind] = KindCapabilities(can, _level(spec.get("max_level"), f"{name}: {kind}"))
+        above = tuple(spec.get("supervised_by") or ())
+        levels = tuple(spec.get("sits_at") or ())
+        if set(above) - POST_KINDS or kind in above:
+            raise PolicyError(f"{name}: {kind} is supervised by {list(above)}")
+        if set(levels) - set(JURISDICTION_LEVELS):
+            raise PolicyError(f"{name}: {kind} sits at {list(levels)}")
+        kinds[kind] = KindCapabilities(
+            can, _level(spec.get("max_level"), f"{name}: {kind}"),
+            title=str(spec.get("title") or ""), about=str(spec.get("about") or ""),
+            organization=str(spec.get("organization") or ""), sits_at=levels, supervised_by=above)
     if set(kinds) != POST_KINDS:
         raise PolicyError(f"{name}: no entry for {sorted(POST_KINDS - set(kinds))}")
     return CapabilityPolicy(raw["policy_id"], int(raw["version"]), kinds)
@@ -127,4 +153,5 @@ def load_classification(path: Path | str) -> ClassificationPolicy:
         raw["policy_id"], int(raw["version"]), _level(raw.get("default_level"), name),
         {k: _level(v, f"{name}: {k}") for k, v in (raw.get("class_floor") or {}).items()},
         tags, frozenset(raw.get("open_classes") or ()),
+        frozenset(raw.get("open_fields") or ()), tuple(raw.get("open_field_prefixes") or ()),
     )

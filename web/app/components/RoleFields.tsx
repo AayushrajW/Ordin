@@ -1,0 +1,88 @@
+"use client";
+
+/**
+ * Choosing a role for an account: the role, then only the places it can be held.
+ *
+ * The roles, what each may do and where each sits come from the API, which reads them
+ * from the policy file that decides access - so this cannot describe a role the system
+ * does not enforce.
+ */
+import { useState } from "react";
+
+import type { AdminRole } from "../lib/api";
+
+const RANKS = [
+  ["constable", "Constable"], ["head_constable", "Head Constable"], ["asi", "Assistant Sub-Inspector"],
+  ["sub_inspector", "Sub-Inspector"], ["inspector", "Inspector"],
+] as const;
+
+const caption = "mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400";
+
+export default function RoleFields({ roles, clearance = 1 }: { roles: AdminRole[]; clearance?: number }) {
+  const [kind, setKind] = useState("");
+  const role = roles.find((r) => r.kind === kind);
+  // Before a role is chosen - or with scripting off, where this is all there will be -
+  // every place is offered, and the API refuses one the role does not sit at.
+  const places = role?.places ?? [...new Map(roles.flatMap((r) => r.places).map((p) => [p.jurisdiction_id, p])).values()];
+  const usable = !role || (role.places.length > 0 && role.organizations.length > 0);
+
+  return (
+    <>
+      <label className="block">
+        <span className={caption}>Role</span>
+        <select name="kind" required value={kind} onChange={(e) => setKind(e.target.value)} className="field min-w-[14rem] text-xs">
+          <option value="" disabled>Choose a role</option>
+          {roles.map((r) => <option key={r.kind} value={r.kind}>{r.title}</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className={caption}>Where</span>
+        {/* Keyed by role, so a place left over from another role is never submitted. */}
+        <select key={kind} name="jurisdiction_id" required disabled={!usable} className="field min-w-[12rem] text-xs">
+          {places.map((p) => <option key={p.jurisdiction_id} value={p.jurisdiction_id}>{p.name} ({p.level})</option>)}
+        </select>
+      </label>
+      {role && role.organizations.length > 1 && (
+        <label className="block">
+          <span className={caption}>Organization</span>
+          <select name="organization_id" required className="field text-xs">
+            {role.organizations.map((o) => <option key={o.organization_id} value={o.organization_id}>{o.name}</option>)}
+          </select>
+        </label>
+      )}
+      {role?.ranked && (
+        <label className="block">
+          <span className={caption}>Rank</span>
+          <select name="rank" defaultValue="" className="field text-xs">
+            <option value="">Not recorded</option>
+            {RANKS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="block">
+        <span className={caption}>Clearance</span>
+        <select name="clearance_level" defaultValue={String(clearance)} className="field text-xs">
+          <option value="1">1 - ordinary</option>
+          <option value="2">2 - elevated</option>
+          <option value="3">3 - sealed records</option>
+        </select>
+      </label>
+      {role && (
+        <p className="w-full basis-full text-xs leading-relaxed text-ink-600" aria-live="polite">
+          {role.about} {role.can_upload ? "Uploads documents." : "Does not upload."}
+          {!usable && (
+            <strong className="block text-danger-700">
+              This role cannot be given yet: config/structure.yaml names no {role.organizations.length === 0 ? "organization" : "place"} for it.
+            </strong>
+          )}
+          {role.administers && (
+            <label className="mt-2 flex items-start gap-2 text-caution-800">
+              <input type="checkbox" required className="mt-0.5" />
+              This person will be able to place every other account and register cases.
+            </label>
+          )}
+        </p>
+      )}
+    </>
+  );
+}

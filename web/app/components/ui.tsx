@@ -162,7 +162,7 @@ export function TrustStrip({
   disposed,
 }: {
   integrity?: "VERIFIED" | "MISMATCH" | "DISPOSED_ANCHOR_ONLY" | "PENDING" | "UNAVAILABLE" | null;
-  disclosure?: "original" | "redacted" | "none" | null;
+  disclosure?: "original" | "redacted" | "masked" | "none" | null;
   sealed?: boolean;
   disposed?: boolean;
 }) {
@@ -177,6 +177,7 @@ export function TrustStrip({
       ) : null}
 
       {disclosure === "original" && <span className="chip-draft">Originals</span>}
+      {disclosure === "masked" && <span className="chip-danger"><IconLock className="h-3 w-3" /> Protected identity</span>}
       {disclosure === "redacted" && <span className="chip-signal"><IconLock className="h-3 w-3" /> Derivatives only</span>}
       {sealed && <span className="chip-danger"><IconLock className="h-3 w-3" /> Restricted</span>}
     </div>

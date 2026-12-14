@@ -32,10 +32,12 @@ from datetime import datetime, timezone
 import sqlalchemy as sa
 
 from domain.enums import JobStage, JobStatus
+from domain.subject import Subject
 from domain.extraction import extract_fields, extract_statutory_references
 from infra.authz import classification_policy
 from infra.anchor import LocalAnchorStore
 from infra.blobstore import BlobStore, sha256_bytes
+from infra.disclosure import UNMASKED_SQL, unmask_params
 from infra.esign import SimulatedESignProvider
 from infra.intake import RejectionCode, UploadRejected, sanitise
 from infra.malware import MalwareScanner, NoOpMalwareScanner
@@ -221,7 +223,7 @@ class Pipeline:
         case_id: str,
         filename: str,
         data: bytes,
-        doc_class: str = "other", level: int | None = None,
+        doc_class: str = "other", level: int | None = None, uploader: Subject | None = None,
     ) -> tuple[str, str, str, str, bool]:
         """Validate and version, without running a single stage.
 
@@ -230,6 +232,10 @@ class Pipeline:
         deliberately has no Tesseract, because an api that could run OCR invites
         somebody to call it synchronously on a request. Honouring that means the
         upload route ends here and the worker picks the version up.
+
+        `uploader` limits which document of the same name this becomes a version of to
+        those they can open. Without it, filing a guess at a name and getting an existing
+        document's id back would say that a protected document is called that.
 
         Returns (document_id, version_id, content_sha256, source_sha256, created) -
         `created` is False when identical bytes already had a version in this case.
@@ -265,7 +271,7 @@ class Pipeline:
         document_id, version_id, created = await self._upsert_version(
             conn, case_id=case_id, filename=filename, data=intake.data,
             content_sha256=intake.sha256, source_sha256=intake.original_sha256,
-            doc_class=doc_class, level=level,
+            doc_class=doc_class, level=level, uploader=uploader,
         )
         return (
             str(document_id), str(version_id), intake.sha256, intake.original_sha256,
@@ -393,7 +399,7 @@ class Pipeline:
 
     async def _upsert_version(
         self, conn, *, case_id, filename, data, content_sha256, source_sha256=None,
-        doc_class="other", level=None,
+        doc_class="other", level=None, uploader=None,
     ):
         """Store the bytes and find-or-create the version.
 
@@ -421,7 +427,9 @@ class Pipeline:
         """
         tags = (
             await conn.execute(
-                sa.text("SELECT offence_tags FROM case_record WHERE id = :c"), {"c": case_id}
+                # Shared lock, held to commit: tagging a case raises the documents it can
+                # see, so a filing must either see the tag or be seen by the tagging.
+                sa.text("SELECT offence_tags FROM case_record WHERE id = :c FOR SHARE"), {"c": case_id}
             )
         ).scalar_one_or_none()
         filed_level = classification_policy().resolve(doc_class, tags, level)
@@ -457,8 +465,10 @@ class Pipeline:
 
         document_id = (
             await conn.execute(
-                sa.text("SELECT id FROM document WHERE case_id = :c AND title = :t"),
-                {"c": case_id, "t": filename},
+                sa.text("SELECT d.id FROM document d WHERE d.case_id = :c AND d.title = :t "
+                        + ("" if uploader is None else f"AND d.level <= :lvl AND {UNMASKED_SQL} ")
+                        + "ORDER BY d.id LIMIT 1"),
+                {"c": case_id, "t": filename, **(unmask_params(uploader) if uploader else {})},
             )
         ).scalar_one_or_none()
         if document_id is None:

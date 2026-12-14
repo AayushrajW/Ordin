@@ -23,6 +23,7 @@ the derived text as well as the bytes:
     station /
     supervisory  -> original      the post reads the case (slice 14), up to its level
     grant        -> redacted      purpose-limited external access never gets originals
+    L3, unopened -> masked        a protected identity, until a reason is written
 
 The rule that opened the case says which (`disclosure:` in policies/case_read), and the
 post's `max_level` then hides documents classified above it - as if they did not exist.
@@ -35,11 +36,15 @@ from enum import StrEnum
 import sqlalchemy as sa
 
 from domain.policy import Decision
+from domain.subject import Subject
 
 
 class Disclosure(StrEnum):
     ORIGINAL = "original"
     REDACTED = "redacted"
+    # A protected identity (L3) this subject may reach and has not opened: they are told
+    # it is there and receive no version of it, until they write a reason (P4).
+    MASKED = "masked"
     NONE = "none"
 
 
@@ -55,8 +60,45 @@ def disclosure_of(decision: Decision) -> Disclosure:
     return Disclosure(decision.disclosure)
 
 
+# The whole of "is this L3 document open to them right now", in SQL, over a `document d`.
+# One spelling: the resolver, the lists, search and the review queue all use it.
+UNMASKED_SQL = (
+    "(d.level < 3 OR (:may_unmask AND EXISTS (SELECT 1 FROM identity_unmask x "
+    "  WHERE x.document_id = d.id AND x.actor_id = CAST(:me AS uuid) "
+    "    AND x.post_id = CAST(:my_post AS uuid) AND x.expires_at > now())))"
+)
+
+
+def unmask_params(subject: Subject) -> dict:
+    """Bound to the person, the post they hold now, and that post still being allowed to."""
+    return {"me": subject.user_id, "my_post": subject.post_id,
+            "may_unmask": subject.can("identity.unmask"), "lvl": subject.max_level}
+
+
+async def effective_disclosure(
+    conn, *, document_id: str, disclosure: Disclosure, subject: Subject
+) -> Disclosure:
+    """What the case disclosure comes to for one document. Only ever narrows it."""
+    row = (
+        await conn.execute(
+            sa.text(f"SELECT d.level <= :lvl AS within, d.level >= 3 AS protected, {UNMASKED_SQL} AS open "
+                    "FROM document d WHERE d.id = :d"),
+            {"d": document_id, **unmask_params(subject)},
+        )
+    ).mappings().one_or_none()
+    if row is None or not row["within"]:
+        return Disclosure.NONE
+    if disclosure is Disclosure.ORIGINAL and not row["open"]:
+        return Disclosure.MASKED
+    # A grant reaches no protected document at all, whatever post its holder has. There is
+    # no unmasking a redacted copy, so there would be no reason on record either.
+    if disclosure is Disclosure.REDACTED and row["protected"]:
+        return Disclosure.NONE
+    return disclosure
+
+
 async def readable_version_ids(
-    conn, *, document_id: str, disclosure: Disclosure, max_level: int
+    conn, *, document_id: str, disclosure: Disclosure, subject: Subject
 ) -> list[str]:
     """The version ids this disclosure class may receive, for one document.
 
@@ -64,28 +106,32 @@ async def readable_version_ids(
     returns nothing rather than 403, so the parent's existence is not confirmed
     (threat INS-08 asks for exactly this negative test).
 
-    A document classified above `max_level` gives nothing at all, for the same reason.
+    A document classified above the subject's level gives nothing at all, for the same
+    reason. Neither does a protected one not yet opened, **its redacted copies included**:
+    detection misses names nobody labelled (AR-6), and a page where one was missed is
+    exactly what masking exists to withhold. Both are applied here, so no caller can ask
+    the question and forget either.
     """
-    if disclosure is Disclosure.NONE:
+    disclosure = await effective_disclosure(
+        conn, document_id=document_id, disclosure=disclosure, subject=subject)
+    if disclosure in (Disclosure.NONE, Disclosure.MASKED):
         return []
 
     if disclosure is Disclosure.ORIGINAL:
         rows = (
             await conn.execute(
-                sa.text("SELECT v.id FROM document_version v JOIN document d ON d.id = v.document_id "
-                        "WHERE v.document_id = :d AND d.level <= :lvl"),
-                {"d": document_id, "lvl": max_level},
+                sa.text("SELECT id FROM document_version WHERE document_id = :d"),
+                {"d": document_id},
             )
         ).scalars().all()
     else:
         rows = (
             await conn.execute(
                 sa.text(
-                    "SELECT v.id FROM document_version v JOIN document d ON d.id = v.document_id "
-                    "WHERE v.document_id = :d AND v.derived_from_version_id IS NOT NULL "
-                    "  AND d.level <= :lvl"
+                    "SELECT id FROM document_version "
+                    "WHERE document_id = :d AND derived_from_version_id IS NOT NULL"
                 ),
-                {"d": document_id, "lvl": max_level},
+                {"d": document_id},
             )
         ).scalars().all()
     return [str(r) for r in rows]

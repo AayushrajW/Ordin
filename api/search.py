@@ -38,6 +38,7 @@ from api.deps import policy as get_policy, require_subject
 from domain.policy import Policy
 from domain.subject import Subject
 from infra.authz import authorized_case_ids, authorized_cases, original_case_ids
+from infra.disclosure import UNMASKED_SQL, unmask_params
 
 log = logging.getLogger("ordin.api.search")
 router = APIRouter(tags=["search"])
@@ -136,7 +137,7 @@ async def search_everything(
                         "  JOIN document_version v ON v.document_id = d.id AND v.derived_from_version_id IS NULL "
                         "  LEFT JOIN ocr_text o ON o.version_id = v.id "
                         "  JOIN case_record c ON c.id = d.case_id "
-                        " WHERE c.id = ANY(:ids) AND d.level <= :lvl "
+                        f" WHERE c.id = ANY(:ids) AND d.level <= :lvl AND {UNMASKED_SQL} "
                         "   AND ( "
                         "     (o.text IS NOT NULL AND to_tsvector('simple', o.text) @@ plainto_tsquery('simple', :q)) "
                         "     OR d.title ILIKE :title_q "
@@ -147,7 +148,7 @@ async def search_everything(
                         " LIMIT :lim"
                     ),
                     {"q": term, "title_q": f"%{term}%", "ids": designated_ids, "lim": MAX_RESULTS,
-                     "lvl": subject.max_level},
+                     **unmask_params(subject), "lvl": subject.max_level},
                 )
             ).mappings().all()
 

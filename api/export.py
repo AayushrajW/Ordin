@@ -52,7 +52,7 @@ from domain.integrity import AnchorFacts, VersionFacts, VerificationState, verif
 from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
-from infra.disclosure import Disclosure, readable_version_ids
+from infra.disclosure import Disclosure, effective_disclosure, readable_version_ids
 
 router = APIRouter(tags=["export"])
 
@@ -236,13 +236,18 @@ async def export_case(
                 {"c": case_id},
             )
         ).scalars().all()
+        # Protected identities not opened by the person exporting stay out whole, and the
+        # manifest says how many: a short bundle must not look like a complete one.
+        withheld = 0
+        for d in documents:
+            withheld += await effective_disclosure(
+                conn, document_id=str(d), disclosure=disclosure, subject=subject) is Disclosure.MASKED
 
         version_ids: list[str] = []
         for document_id in documents:
             version_ids.extend(
                 await readable_version_ids(
-                    conn, document_id=str(document_id), disclosure=disclosure,
-                    max_level=subject.max_level,
+                    conn, document_id=str(document_id), disclosure=disclosure, subject=subject
                 )
             )
 
@@ -337,12 +342,15 @@ async def export_case(
         "disclosure": disclosure.value,
         "included": included_count,
         "excluded": excluded,
+        "withheld_protected_identity": withheld,
         "entries": entries,
         "note": (
             "Digests are of the exported bytes. Each file in this archive should hash "
             "to the sha256 recorded against it. Entries marked included=false were "
             "listed but not enclosed: their stored bytes did not match the anchored "
-            "digest, or were not retained."
+            "digest, or were not retained. `withheld_protected_identity` counts documents "
+            "left out because the identity in them was not opened by "
+            "the person exporting."
         ),
         "verification": (
             "The anchor store is hash-chained in the same database as the records it "

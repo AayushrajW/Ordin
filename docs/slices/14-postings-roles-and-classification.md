@@ -3,8 +3,10 @@
 Requested by the builder on 2026-12-14 (role and clearance specification). **Decided 2026-12-14:** adopt the supervisory rules (amend CLAUDE.md); cite the
 statutory sources marked *unverified*; build P1-P3 first, then show the builder.
 **P1-P3 built** (ADR 0037; `tests/test_postings.py` is the acceptance test), plus the
-administrator's explore mode for development. P4-P8 wait for the builder to look at these.
-Limits to carry forward: L3 is shut to supervisors until P4; a grantee can receive a
+administrator's explore mode for development. 
+**P4-P5 built** too (ADR 0038; `tests/test_identity_and_diary.py`), with roles assignable
+on screen and the supervisor alert for break-glass brought forward from P8.
+Limits to carry forward: a grantee can receive a
 *redacted copy* of an L2 document, never its original; the IT Act rank rule (P8) is not
 enforced yet although the tag is recorded. Touches
 authorization everywhere, so it is planned first and built in phases, each with its tests

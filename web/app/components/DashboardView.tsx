@@ -292,7 +292,7 @@ export default function DashboardView({
                                 {(d.drafts_awaiting ?? 0) > 0 && (
                                   <span className="chip-caution py-0 text-[0.625rem]">{d.drafts_awaiting} {t("to review", "शेष")}</span>
                                 )}
-                                <span className="num font-mono text-[0.6875rem] text-ink-400">v{d.versions.at(-1)?.version_no ?? 1}</span>
+                                <span className="num font-mono text-[0.6875rem] text-ink-400">{d.versions.length ? `v${d.versions.at(-1)!.version_no}` : "L3"}</span>
                               </span>
                             </a>
                           </li>
@@ -482,8 +482,10 @@ export default function DashboardView({
                       </td>
                       <td>
                         <span className="flex items-center gap-2">
-                          <span className="num font-mono text-xs text-ink-700">v{latest?.version_no ?? 1}</span>
-                          {doc.disclosure === "original" ? (
+                          <span className="num font-mono text-xs text-ink-700">{latest ? `v${latest.version_no}` : "—"}</span>
+                          {doc.masked ? (
+                            <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Protected identity", "संरक्षित पहचान")}</span>
+                          ) : doc.disclosure === "original" ? (
                             <span className="chip-draft">{t("Original", "मूल")}</span>
                           ) : (
                             <span className="chip-signal">

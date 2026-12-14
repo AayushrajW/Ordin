@@ -49,6 +49,7 @@ import {
   type SpanBoxes,
 } from "../../lib/api";
 import { LEVELS } from "../../lib/levels";
+import UnmaskForm from "../../components/UnmaskForm";
 
 export const dynamic = "force-dynamic";
 
@@ -63,9 +64,11 @@ const ERRORS: Record<string, string> = {
     "Nothing identifying could be located on the page, so no derivative was made. A copy that removed nothing must never be handed on as redacted.",
   alreadyopen: "You can already open this case, so there is nothing to declare.",
   // A disposal refused for these two reasons used to report "alreadyopen".
+  lockeddiary: "This is a locked case-diary entry. It is superseded by a correction, never disposed of. Nothing was changed.",
   alreadydisposed: "This version was already disposed. Nothing was changed.",
   postmaynot: "Your post does not do that here. Nothing was changed.",
-  reason: "Write the reason for the new level, at least 10 characters. Nothing was changed.",
+  reason: "Write the reason: at least 10 characters for a level, 20 to open an identity. Nothing was changed.",
+  masked: "Open the protected identity first, with a reason. Nothing was changed.",
   belowfloor: "This kind of document, in this case, cannot be held at that level. Nothing was changed.",
   levelsame: "The document is already at that level.",
   confirm: "The confirmation did not match the version. Nothing was destroyed.",
@@ -442,6 +445,58 @@ export default async function DocumentPage({
   // The newest *original* by default: an officer works the real document, and the
   // derivative is something produced from it. A grantee only has derivatives.
   const versions = document.versions;
+  if (document.masked) {
+    const mayOpen = subject?.capabilities?.includes("identity.unmask") ?? false;
+    const shown = (document.masked_fields ?? []).filter((f) => f.value !== null);
+    const hidden = (document.masked_fields ?? []).length - shown.length;
+    return (
+      <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases"
+             voice={{ briefing: `${docClassLabel(document, lang)}. This document protects an identity and has not been opened.` }}>
+        <PageHeader
+          title={docClassLabel(document, lang)}
+          crumbs={[{ label: "Case files", href: "/" }, { label: "Case", href: `/cases/${document.case_id}` }, { label: "Protected document" }]}
+          meta={<TrustStrip disclosure="masked" />}
+        />
+        <div className="mx-auto grid max-w-5xl gap-6 px-6 py-8 md:grid-cols-[minmax(0,1fr)_20rem] lg:px-10">
+          <div className="space-y-4">
+            {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
+            {duplicate && <Notice tone="caution" title="Already in this case">Those exact bytes are already held here, so nothing new was stored.</Notice>}
+            {uploaded && !duplicate && <Notice tone="verified" title="Filed, and protected">Stored and queued. Its content is masked for everyone, including you, until opened with a reason.</Notice>}
+            <section className="panel px-6 py-6" aria-labelledby="open-heading">
+              <h2 id="open-heading" className="flex items-center gap-2 font-serif text-xl tracking-tight text-ink-900">
+                <IconLock className="h-5 w-5 text-brass-500" />
+                {lang === "hi" ? "यह दस्तावेज़ किसी की पहचान की रक्षा करता है" : "This document protects someone's identity"}
+              </h2>
+              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
+                The page, its text, its file name and anything naming a person are withheld.
+              </p>
+              {mayOpen ? (
+                <UnmaskForm documentId={documentId} next={`/documents/${documentId}`} what="this document" lang={lang} />
+              ) : (
+                <p className="text-sm text-ink-600">Your post does not open protected identities.</p>
+              )}
+            </section>
+          </div>
+          <aside className="surface h-fit px-5 py-4">
+            <h2 className="section-title">What may be read without opening it</h2>
+            {shown.length === 0 ? (
+              <p className="mt-3 text-xs text-ink-500">Nothing yet. Safe details appear here once the document has been read.</p>
+            ) : (
+              <dl className="mt-2 divide-y divide-paper-200">
+                {shown.map((f) => (
+                  <div key={f.field_key} className="py-2">
+                    <dt className="text-[0.6875rem] text-ink-400">{humanKey(f.field_key)}</dt>
+                    <dd className="text-sm text-ink-800">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {hidden > 0 && <p className="mt-3 text-xs text-ink-500">{hidden} more {hidden === 1 ? "value is" : "values are"} withheld.</p>}
+          </aside>
+        </div>
+      </Shell>
+    );
+  }
   if (versions.length === 0) {
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
@@ -666,6 +721,11 @@ export default async function DocumentPage({
           {reprocessing && !processing?.exhausted && (
             <Notice tone="signal" title="Queued for another attempt">
               The worker picks it up within a few seconds. Reload to see the fields.
+            </Notice>
+          )}
+          {document.unmasked_until && (
+            <Notice tone="caution" title={`Protected identity, open to you until ${when(document.unmasked_until)}`}>
+              The reason you gave is kept, and your supervising officer was told (the administrator, where nobody holds that post).
             </Notice>
           )}
           {redacted && (
@@ -1107,7 +1167,7 @@ export default async function DocumentPage({
                 </form>
               </details>
             )}
-            {may.has("document.dispose") && !version.is_derivative && version.lifecycle_state !== "disposed" && (
+            {may.has("document.dispose") && !document.diary_entry && !version.is_derivative && version.lifecycle_state !== "disposed" && (
               <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
                 <summary className="cursor-pointer text-xs font-semibold text-danger-700">
                   Disposal

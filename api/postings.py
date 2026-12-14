@@ -23,6 +23,7 @@ from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
 from infra.authz import capability_policy, classification_policy
+from infra.disclosure import UNMASKED_SQL, unmask_params
 
 log = logging.getLogger("ordin.api.postings")
 router = APIRouter(tags=["postings"])
@@ -164,10 +165,15 @@ async def change_level(
     statement cannot be lowered to routine by anybody.
     """
     async with request.app.state.engine.begin() as conn:
+        # The case first, in the order tagging takes them. Waiting on the document alone
+        # would go on with the tags as they were before the wait, and the old floor.
+        await conn.execute(sa.text(
+            "SELECT 1 FROM case_record c JOIN document d ON d.case_id = c.id WHERE d.id = :d FOR SHARE OF c"),
+            {"d": str(document_id)})
         row = (await conn.execute(sa.text(
-            "SELECT d.case_id, d.level, d.doc_class, c.offence_tags FROM document d "
+            f"SELECT d.case_id, d.level, d.doc_class, c.offence_tags, {UNMASKED_SQL} AS open FROM document d "
             "JOIN case_record c ON c.id = d.case_id WHERE d.id = :d AND d.level <= :lvl "
-            "FOR UPDATE OF d"), {"d": str(document_id), "lvl": subject.max_level})).mappings().one_or_none()
+            "FOR UPDATE OF d"), {"d": str(document_id), **unmask_params(subject), "lvl": subject.max_level})).mappings().one_or_none()
         if row is None:
             raise NOT_FOUND
         case_id, old = str(row["case_id"]), row["level"]
@@ -179,6 +185,10 @@ async def change_level(
             "document.level.raise" if body.level > old else "document.level.lower",
             resource_id=case_id,
         )
+        # Taking a document out of L3 shows its identity to everyone who reads L2, so it
+        # is asked of somebody who has opened it, with a reason, and been reported.
+        if body.level < old and not row["open"]:
+            raise HTTPException(status_code=403, detail="identity_masked")
         floor = classification_policy().floor(row["doc_class"], row["offence_tags"])
         if body.level < floor:
             raise HTTPException(status_code=409, detail=f"below_floor:{floor}")
