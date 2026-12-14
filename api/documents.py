@@ -22,21 +22,21 @@ import uuid
 from datetime import datetime, timezone
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from api.deps import policy as get_policy
-from api.deps import require_subject
+from api.deps import require_capability, require_subject
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
-from infra.authz import decide, load_case_facts
+from infra.authz import decide
 from infra.decisions import record_decision
 from infra.crypto import DecryptionFailed
 from infra.disclosure import (
     Disclosure,
-    disclosure_for,
+    disclosure_of,
     readable_ocr_text,
     readable_version_ids,
 )
@@ -46,6 +46,7 @@ from infra.logging_context import current_correlation_id
 # the control, this is the good error message.
 DOC_CLASSES = (
     "fir", "statement", "forensic_report", "charge_sheet", "court_order", "other",
+    "case_diary", "cdr",
 )
 
 log = logging.getLogger("ordin.api.documents")
@@ -75,6 +76,8 @@ class DocumentOut(BaseModel):
     # the web guessed a class from the filename, and its guess disagreed with the
     # checklist on the same screen.
     doc_class: str | None = None
+    # L0 open .. L3 protected identity (policies/classification).
+    level: int | None = None
     disclosure: str
     case_id: str | None = None
     versions: list["VersionOut"] = []
@@ -191,10 +194,7 @@ async def _case_disclosure(conn, policy: Policy, subject: Subject, case_id, at: 
     if not decision.allowed:
         raise NOT_FOUND
 
-    facts = await load_case_facts(conn, subject, str(case_id), at)
-    if facts is None:
-        raise NOT_FOUND
-    disclosure = disclosure_for(subject, facts).disclosure
+    disclosure = disclosure_of(decision)
     if disclosure is Disclosure.NONE:
         raise NOT_FOUND
     return disclosure
@@ -225,7 +225,8 @@ async def _resolve_version(conn, policy: Policy, subject: Subject, version_id: s
 
     disclosure = await _case_disclosure(conn, policy, subject, row["case_id"], at)
     allowed = await readable_version_ids(
-        conn, document_id=str(row["document_id"]), disclosure=disclosure
+        conn, document_id=str(row["document_id"]), disclosure=disclosure,
+        max_level=subject.max_level,
     )
     if str(version_id) not in allowed:
         raise NOT_FOUND
@@ -284,8 +285,9 @@ async def list_documents(
 
         documents = (
             await conn.execute(
-                sa.text("SELECT id, title, doc_class FROM document WHERE case_id = :c ORDER BY title"),
-                {"c": case_id},
+                sa.text("SELECT id, title, doc_class, level FROM document "
+                        "WHERE case_id = :c AND level <= :lvl ORDER BY title"),
+                {"c": case_id, "lvl": subject.max_level},
             )
         ).mappings().all()
 
@@ -334,7 +336,8 @@ async def list_documents(
         out: list[DocumentOut] = []
         for d in documents:
             version_ids = await readable_version_ids(
-                conn, document_id=str(d["id"]), disclosure=disclosure
+                conn, document_id=str(d["id"]), disclosure=disclosure,
+                max_level=subject.max_level,
             )
             if not version_ids:
                 # A document with nothing this subject may receive is not listed at
@@ -345,6 +348,7 @@ async def list_documents(
                     id=str(d["id"]),
                     title=d["title"],
                     doc_class=d["doc_class"],
+                    level=d["level"],
                     disclosure=disclosure.value,
                     case_id=case_id,
                     versions=await _versions(conn, version_ids),
@@ -396,7 +400,7 @@ async def get_document(
     async with request.app.state.engine.connect() as conn:
         row = (
             await conn.execute(
-                sa.text("SELECT id, case_id, title, doc_class FROM document WHERE id = :d"),
+                sa.text("SELECT id, case_id, title, doc_class, level FROM document WHERE id = :d"),
                 {"d": document_id},
             )
         ).mappings().one_or_none()
@@ -406,7 +410,7 @@ async def get_document(
         await conn.commit()
 
         version_ids = await readable_version_ids(
-            conn, document_id=document_id, disclosure=disclosure
+            conn, document_id=document_id, disclosure=disclosure, max_level=subject.max_level
         )
         if not version_ids:
             raise NOT_FOUND
@@ -414,6 +418,7 @@ async def get_document(
             id=str(row["id"]),
             title=row["title"],
             doc_class=row["doc_class"],
+            level=row["level"],
             disclosure=disclosure.value,
             case_id=str(row["case_id"]),
             versions=await _versions(conn, version_ids),
@@ -582,8 +587,9 @@ async def reprocess_version(
 
     now = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
-        _, _, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
+        _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
         _require_original(disclosure)
+        await require_capability(conn, subject, "document.upload", resource_id=case_id)
         rearmed = (
             await conn.execute(
                 sa.text(
@@ -1003,7 +1009,8 @@ async def document_activity(
     async with request.app.state.engine.connect() as conn:
         case_id = (
             await conn.execute(
-                sa.text("SELECT case_id FROM document WHERE id = :d"), {"d": document_id}
+                sa.text("SELECT case_id FROM document WHERE id = :d AND level <= :lvl"),
+                {"d": document_id, "lvl": subject.max_level},
             )
         ).scalar_one_or_none()
         if case_id is None:
@@ -1057,8 +1064,9 @@ async def redaction_plan(
     now = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
         _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
-        await conn.commit()
         _require_original(disclosure)
+        await require_capability(conn, subject, "document.redact", resource_id=case_id)
+        await conn.commit()
         plan, _ = await plan_redaction(conn, version_id=version_id, case_id=case_id)
         # Which findings sit on a labelled field's own span. Everything else is what a
         # field-only redaction would have left readable — the number worth showing.
@@ -1197,6 +1205,9 @@ async def upload_document(
     # same list as the database check constraint: an unrecognised class would be
     # rejected by the constraint anyway, and a 422 here is a better answer than a 500.
     doc_class: str = "other",
+    # L0-L3. Omitted: what policies/classification gives the class and the case. Asking
+    # for less than that floor files it at the floor; it is never filed below.
+    level: int | None = Query(default=None, ge=0, le=3),
     subject: Subject = Depends(require_subject),
     policy: Policy = Depends(get_policy),
 ):
@@ -1238,8 +1249,9 @@ async def upload_document(
 
     async with request.app.state.engine.connect() as conn:
         disclosure = await _case_disclosure(conn, policy, subject, case_id, now)
+        _require_original(disclosure)
+        await require_capability(conn, subject, "document.upload", resource_id=case_id)
         await conn.commit()
-    _require_original(disclosure)
 
     data = await request.body()
     if len(data) > MAX_BYTES:
@@ -1260,6 +1272,7 @@ async def upload_document(
                 filename=_clean_filename(filename),
                 data=data,
                 doc_class=doc_class,
+                level=level,
             )
         except UploadRejected as rejected:
             await conn.rollback()
@@ -1277,11 +1290,11 @@ async def upload_document(
         )
         # The class the document holds after this upload, which a repeat may not
         # have changed (classify, never re-classify).
-        held_class = (
+        held_class, held_level = (
             await conn.execute(
-                sa.text("SELECT doc_class FROM document WHERE id = :d"), {"d": document_id}
+                sa.text("SELECT doc_class, level FROM document WHERE id = :d"), {"d": document_id}
             )
-        ).scalar_one()
+        ).one()
         await conn.commit()
 
     return {
@@ -1289,6 +1302,10 @@ async def upload_document(
         "version_id": version_id,
         "sha256": sha256,
         "doc_class": held_class,
+        "level": held_level,
+        # A writer may file a statement and, at L2, not open it again. Said here, so the
+        # next screen is the case and not a "not found".
+        "readable_by_you": held_level <= subject.max_level,
         # **Say when nothing new was stored.** Identical bytes return the version that
         # already exists; the person was told "uploaded" either way.
         "duplicate": not created,
@@ -1328,6 +1345,7 @@ async def redact_version(
     async with request.app.state.engine.connect() as conn:
         _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
         _require_original(disclosure)
+        await require_capability(conn, subject, "document.redact", resource_id=case_id)
 
         try:
             result = await create_redacted_version(
@@ -1369,6 +1387,7 @@ async def verify_field(
     async with request.app.state.engine.connect() as conn:
         row, disclosure = await _resolve_field(conn, policy, subject, field_id, now)
         _require_original(disclosure)
+        await require_capability(conn, subject, "field.write", resource_id=str(row["case_id"]))
 
         updated = (
             await conn.execute(
@@ -1443,6 +1462,7 @@ async def enter_field(
     async with request.app.state.engine.connect() as conn:
         _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
         _require_original(disclosure)
+        await require_capability(conn, subject, "field.write", resource_id=case_id)
 
         field_id = (
             await conn.execute(
@@ -1593,6 +1613,9 @@ async def dispose_version(
         # Destroying a document you are only permitted to see redacted is not a thing
         # to allow, for the same reason attesting to one is not (ADR 0014).
         _require_original(disclosure)
+        # Only a records officer's post holds this (policies/capabilities): everyone else
+        # replaces a document with a new version and never removes one.
+        await require_capability(conn, subject, "document.dispose", resource_id=case_id)
 
         row = (
             await conn.execute(

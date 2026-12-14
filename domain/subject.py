@@ -40,6 +40,20 @@ class Subject:
     # jurisdiction (slice 12). Read only by policies/review.v1.yaml - never case_read.
     post_is_reviewer: bool = False
 
+    # Slice 14. What kind of post this is, and what policies/capabilities gives that
+    # kind. Empty defaults: a subject built without them can do nothing.
+    post_kind: str = ""
+    capabilities: frozenset[str] = frozenset()
+    # The highest document level (L0-L3) the post may read.
+    max_level: int = 0
+    # The post's jurisdiction and everything beneath it (a district's stations).
+    jurisdiction_scope: frozenset[str] = frozenset()
+    # ORDIN_ADMIN_EXPLORE on a development machine, for an administrative post only.
+    exploring: bool = False
+
+    def can(self, capability: str) -> bool:
+        return capability in self.capabilities
+
     def clearance_is_current(self, at: datetime) -> bool:
         """Clearance carries its own clock, independent of assignment and grant.
 

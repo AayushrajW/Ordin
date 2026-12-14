@@ -64,8 +64,9 @@ async def seed() -> int:
 
     org_police, org_pros = uid(), uid()
     jur_north, jur_south = uid(), uid()
-    post_si, post_sho, post_pp = uid(), uid(), uid()
+    post_si, post_sho, post_pp, post_ro = uid(), uid(), uid(), uid()
     user_kavya, user_rahul, user_meera, user_arjun = uid(), uid(), uid(), uid()
+    user_nisha = uid()
     case_a, case_b, case_c = uid(), uid(), uid()
 
     try:
@@ -111,11 +112,13 @@ async def seed() -> int:
                 {"a": jur_north, "b": jur_south},
             )
             await conn.execute(
-                sa.text("INSERT INTO post (id, organization_id, jurisdiction_id, title) VALUES "
-                        "(:p1, :police, :north, 'Sub-Inspector'), "
-                        "(:p2, :police, :north, 'Station House Officer'), "
-                        "(:p3, :pros,   :south, 'Public Prosecutor')"),
-                {"p1": post_si, "p2": post_sho, "p3": post_pp,
+                sa.text("INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank) VALUES "
+                        "(:p1, :police, :north, 'Sub-Inspector', 'io', 4), "
+                        "(:p2, :police, :north, 'Station House Officer', 'sho', 5), "
+                        "(:p3, :pros,   :south, 'Public Prosecutor', 'prosecutor', NULL), "
+                        # The only post that may dispose of a document (policies/capabilities).
+                        "(:p4, :police, :north, 'Station Records Officer', 'records_officer', NULL)"),
+                {"p1": post_si, "p2": post_sho, "p3": post_pp, "p4": post_ro,
                  "police": org_police, "pros": org_pros, "north": jur_north, "south": jur_south},
             )
             await conn.execute(
@@ -124,8 +127,9 @@ async def seed() -> int:
                         "(:u1, :si,  'SI Kavya Raut',   1, NULL), "
                         "(:u2, :sho, 'SHO Rahul Desai', 3, :future), "
                         "(:u3, :pp,  'PP Meera Nadkarni', 2, :past), "
-                        "(:u4, :pp,  'PP Arjun Nair',     2, :future)"),
-                {"u1": user_kavya, "u2": user_rahul, "u3": user_meera, "u4": user_arjun,
+                        "(:u4, :pp,  'PP Arjun Nair',     2, :future), "
+                        "(:u5, :ro,  'RO Nisha Pawar',    1, NULL)"),
+                {"u1": user_kavya, "u2": user_rahul, "u3": user_meera, "u4": user_arjun, "u5": user_nisha, "ro": post_ro,
                  "si": post_si, "sho": post_sho, "pp": post_pp,
                  "future": NOW + timedelta(days=365), "past": NOW - timedelta(days=1)},
             )

@@ -33,6 +33,7 @@ import sqlalchemy as sa
 
 from domain.enums import JobStage, JobStatus
 from domain.extraction import extract_fields, extract_statutory_references
+from infra.authz import classification_policy
 from infra.anchor import LocalAnchorStore
 from infra.blobstore import BlobStore, sha256_bytes
 from infra.esign import SimulatedESignProvider
@@ -220,7 +221,7 @@ class Pipeline:
         case_id: str,
         filename: str,
         data: bytes,
-        doc_class: str = "other",
+        doc_class: str = "other", level: int | None = None,
     ) -> tuple[str, str, str, str, bool]:
         """Validate and version, without running a single stage.
 
@@ -264,7 +265,7 @@ class Pipeline:
         document_id, version_id, created = await self._upsert_version(
             conn, case_id=case_id, filename=filename, data=intake.data,
             content_sha256=intake.sha256, source_sha256=intake.original_sha256,
-            doc_class=doc_class,
+            doc_class=doc_class, level=level,
         )
         return (
             str(document_id), str(version_id), intake.sha256, intake.original_sha256,
@@ -381,9 +382,18 @@ class Pipeline:
             {"k": doc_class, "i": document_id},
         )
 
+    @staticmethod
+    async def _raise_level(conn, document_id, level: int) -> None:
+        """Filing again may protect a document more, never less. Lowering a level is a
+        person's act with a written reason (`POST /documents/{id}/level`)."""
+        await conn.execute(
+            sa.text("UPDATE document SET level = :l WHERE id = :i AND level < :l"),
+            {"l": level, "i": document_id},
+        )
+
     async def _upsert_version(
         self, conn, *, case_id, filename, data, content_sha256, source_sha256=None,
-        doc_class="other",
+        doc_class="other", level=None,
     ):
         """Store the bytes and find-or-create the version.
 
@@ -409,6 +419,13 @@ class Pipeline:
         **new** version rather than resurrecting the old record. A second re-upload then
         matches that new active version, so idempotency survives.
         """
+        tags = (
+            await conn.execute(
+                sa.text("SELECT offence_tags FROM case_record WHERE id = :c"), {"c": case_id}
+            )
+        ).scalar_one_or_none()
+        filed_level = classification_policy().resolve(doc_class, tags, level)
+
         existing = (
             await conn.execute(
                 sa.text(
@@ -433,6 +450,7 @@ class Pipeline:
             # branch returned before it, so an FIR filed as `other` and filed again as
             # an FIR stayed `other` while the person was told "uploaded".
             await self._classify_if_unclassified(conn, existing["document_id"], doc_class)
+            await self._raise_level(conn, existing["document_id"], filed_level)
             return existing["document_id"], existing["id"], False
 
         self.blobs.put(data)
@@ -447,13 +465,15 @@ class Pipeline:
             document_id = uuid.uuid4()
             await conn.execute(
                 sa.text(
-                    "INSERT INTO document (id, case_id, title, doc_class) "
-                    "VALUES (:i,:c,:t,:k)"
+                    "INSERT INTO document (id, case_id, title, doc_class, level) "
+                    "VALUES (:i,:c,:t,:k,:l)"
                 ),
-                {"i": document_id, "c": case_id, "t": filename, "k": doc_class},
+                {"i": document_id, "c": case_id, "t": filename, "k": doc_class,
+                 "l": filed_level},
             )
         else:
             await self._classify_if_unclassified(conn, document_id, doc_class)
+            await self._raise_level(conn, document_id, filed_level)
 
         # **Lock the document row before allocating.** `MAX(version_no) + 1` read
         # without a lock lets two writers in separate processes - an upload and a

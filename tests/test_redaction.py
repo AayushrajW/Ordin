@@ -22,10 +22,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from domain.subject import CaseFacts
+from domain.policy import latest_policy_path, load_policy
+from domain.subject import CaseFacts, Subject
 from infra.disclosure import (
     Disclosure,
-    disclosure_for,
+    disclosure_of,
     readable_fields,
     readable_ocr_text,
     readable_version_ids,
@@ -153,39 +154,42 @@ def test_a_known_name_can_still_be_checked_against_the_manifest():
 
 # --- disclosure: the half PLAN's criterion misses ------------------------------
 
-def facts(**overrides) -> CaseFacts:
+POLICY = load_policy(latest_policy_path(Path(__file__).resolve().parents[1] / "policies", "case_read"))
+IO_POST = Subject(
+    user_id="u1", post_id="p1", organization_id="o1", jurisdiction_id="j1", clearance_level=1,
+    clearance_valid_to=None, is_active=True, post_kind="io",
+    capabilities=frozenset({"case.designated", "case.granted"}), max_level=3,
+)
+
+
+def disclosed(**overrides) -> Disclosure:
+    """What the real read policy discloses for these facts."""
     base = dict(case_id="c1", organization_id="o1", jurisdiction_id="j1", is_sealed=False)
-    return CaseFacts(**{**base, **overrides})
+    now = datetime.now(timezone.utc)
+    return disclosure_of(POLICY.evaluate(IO_POST, CaseFacts(**{**base, **overrides}), now))
 
 
 def test_a_designated_officer_gets_the_original():
-    decision = disclosure_for(subject=None, case=facts(assignment_active=True))
-    assert decision.disclosure is Disclosure.ORIGINAL
+    assert disclosed(assignment_active=True) is Disclosure.ORIGINAL
 
 
 def test_a_grantee_gets_the_redacted_copy_only():
-    decision = disclosure_for(subject=None, case=facts(grant_active=True))
-    assert decision.disclosure is Disclosure.REDACTED
-    assert not decision.may_read_original
+    assert disclosed(grant_active=True) is Disclosure.REDACTED
 
 
 def test_a_self_issued_grant_discloses_nothing():
-    decision = disclosure_for(
-        subject=None, case=facts(grant_active=True, grant_is_self_issued=True)
-    )
-    assert decision.disclosure is Disclosure.NONE
+    assert disclosed(grant_active=True, grant_is_self_issued=True) is Disclosure.NONE
 
 
 def test_no_route_discloses_nothing():
-    assert disclosure_for(subject=None, case=facts()).disclosure is Disclosure.NONE
+    assert disclosed() is Disclosure.NONE
 
 
-def test_rank_is_not_an_input():
-    """Seniority does not widen disclosure; only designation and grant do."""
-    assert (
-        disclosure_for(subject=None, case=facts(assignment_active=True)).disclosure
-        is disclosure_for(subject=None, case=facts(assignment_active=True)).disclosure
-    )
+def test_a_designation_the_case_has_moved_away_from_does_not_upgrade_a_grant():
+    """The rule that opened the case decides the copies. The old function looked only for
+    an assignment row, so this combination received the originals."""
+    moved = dict(jurisdiction_id="j2", assignment_active=True, grant_active=True)
+    assert disclosed(**moved) is Disclosure.REDACTED
 
 
 # --- VIC-01, against the database ---------------------------------------------
@@ -257,7 +261,7 @@ async def test_a_redacted_role_cannot_read_the_parent_version(ctx):
     """Threat INS-08: derived_from_version_id is handed to the client by design."""
     conn, ids = ctx
     allowed = await readable_version_ids(
-        conn, document_id=ids["document_id"], disclosure=Disclosure.REDACTED
+        conn, document_id=ids["document_id"], disclosure=Disclosure.REDACTED, max_level=3
     )
     assert ids["derivative_id"] in allowed
     assert str(ids["parent_id"]) not in allowed, (
@@ -303,5 +307,5 @@ async def test_the_designated_officer_still_gets_everything(ctx):
     text = await readable_ocr_text(conn, version_id=ids["parent_id"],
                                    disclosure=Disclosure.ORIGINAL)
     versions = await readable_version_ids(conn, document_id=ids["document_id"],
-                                          disclosure=Disclosure.ORIGINAL)
+                                          disclosure=Disclosure.ORIGINAL, max_level=3)
     assert text and len(versions) == 2

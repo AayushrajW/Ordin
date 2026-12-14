@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import EvidenceUploader from "../components/EvidenceUploader";
 import { IconArrowRight, IconCases, IconCheck, IconDoc } from "../components/icons";
 import { stateLabel } from "../components/ui";
+import NewCase from "../components/NewCase";
 import { docClassLabel } from "../lib/docClass";
 import type { Language } from "../lib/i18n";
 import type { CaseRecord, DocumentRecord } from "../lib/api";
@@ -13,6 +14,8 @@ interface CaseUploaderWorkbenchProps {
   documentsMap: Record<string, DocumentRecord[]>;
   defaultCaseId: string;
   lang?: Language;
+  canUpload?: boolean;
+  canCreate?: boolean;
 }
 
 /** What the intake stage does, in the order `infra/intake.py` does it. **This panel
@@ -42,7 +45,7 @@ const INTAKE_STEPS = [
   },
 ];
 
-export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCaseId, lang = "en" }: CaseUploaderWorkbenchProps) {
+export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCaseId, lang = "en", canUpload = true, canCreate = false }: CaseUploaderWorkbenchProps) {
   const [selectedCaseId, setSelectedCaseId] = useState<string>(defaultCaseId);
   const isHi = lang === "hi";
   const t = (en: string, hi: string) => (isHi ? hi : en);
@@ -57,13 +60,23 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
           <IconCases className="h-5 w-5" />
         </span>
-        <p className="text-sm font-semibold text-ink-800">{t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं")}</p>
-        <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
-          {t(
-            "Documents are filed into cases you are designated on. A grant gives you redacted copies to read, not a case to file into.",
-            "प्रशासक मुक़दमा पंजीबद्ध कर आपको नामित करते हैं।",
-          )}
+        <p className="text-sm font-semibold text-ink-800">
+          {canUpload ? t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं") : t("Your post does not file documents", "आपका पद दस्तावेज़ दाखिल नहीं करता")}
         </p>
+        <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
+          {canUpload
+            ? t(
+                "A document is always filed into a case. Register one in your station, or ask your station house officer to put you on an existing case.",
+                "दस्तावेज़ सदैव किसी मुक़दमे में दाखिल होता है। अपने थाने में मुक़दमा पंजीबद्ध करें, या थाना प्रभारी से नामांकन लें।",
+              )
+            : t(
+                "Writers, investigating officers and station house officers file documents. Supervisory, review, records, laboratory, prosecution and court posts do not.",
+                "लेखक, विवेचक और थाना प्रभारी दस्तावेज़ दाखिल करते हैं।",
+              )}
+        </p>
+        {canUpload && canCreate && (
+          <div className="mx-auto mt-6 max-w-sm"><NewCase lang={lang} next="/upload" /></div>
+        )}
       </div>
     );
   }

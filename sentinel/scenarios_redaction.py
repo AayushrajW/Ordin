@@ -166,7 +166,7 @@ async def the_parent_version_is_out_of_reach(ctx) -> str:
         if row is None:
             raise AssertionError("no redacted derivative exists to test against")
         allowed = await readable_version_ids(
-            conn, document_id=row["document_id"], disclosure=Disclosure.REDACTED
+            conn, document_id=row["document_id"], disclosure=Disclosure.REDACTED, max_level=3
         )
 
     assert str(row["derived_from_version_id"]) not in allowed, (

@@ -123,6 +123,11 @@ and posts, including any reviewer posts - on every start, additively. **Edit tha
 before building the images**: it is baked into the api image, and it ships with a
 fictional "Vranaspur" example.
 
+Every post needs a `kind`, which decides what its holder may reach and do
+(`policies/capabilities.v1.yaml`), and a station needs a `parent` before an SDPO or SP
+post above it can read its cases. Leave `ORDIN_ADMIN_EXPLORE` unset: the api refuses to
+start with it on.
+
 (This used to say `python tasks.py admin` on the host. That cannot work: the production
 overlay publishes no database port, so nothing on the host can reach the database. Found
 by deploying, and moved inside the api container.)

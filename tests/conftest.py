@@ -20,6 +20,9 @@ if str(ROOT) not in sys.path:
 # An environment variable outranks `.env` in pydantic-settings, so this wins for this
 # process and everything it spawns. `python tasks.py test` creates and migrates it.
 os.environ["POSTGRES_DB"] = os.environ.get("ORDIN_TEST_DB") or "ordin_test"
+# A developer's `.env` may let the administrator explore (ADR 0037). The suite asserts
+# what the product does without that; tests that want it turn it on themselves.
+os.environ["ORDIN_ADMIN_EXPLORE"] = "false"
 
 from api.config import Settings  # noqa: E402
 from infra import suite_guard  # noqa: E402

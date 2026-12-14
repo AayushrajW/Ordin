@@ -463,7 +463,7 @@ export default async function AdminPage({
                         options: placing someone in the wrong area was a coin toss. */}
                     {ordinaryPosts.map((p) => (
                       <option key={p.post_id} value={p.post_id}>
-                        {p.title} — {p.jurisdiction} · {p.organization}
+                        {p.title} — {p.jurisdiction} · {p.organization}{p.can_upload ? "" : " (does not upload)"}
                       </option>
                     ))}
                   </select>

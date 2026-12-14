@@ -241,7 +241,8 @@ async def export_case(
         for document_id in documents:
             version_ids.extend(
                 await readable_version_ids(
-                    conn, document_id=str(document_id), disclosure=disclosure
+                    conn, document_id=str(document_id), disclosure=disclosure,
+                    max_level=subject.max_level,
                 )
             )
 

@@ -37,8 +37,7 @@ from pydantic import BaseModel
 from api.deps import policy as get_policy, require_subject
 from domain.policy import Policy
 from domain.subject import Subject
-from infra.authz import authorized_case_ids, authorized_cases
-from infra.tables import case_assignment
+from infra.authz import authorized_case_ids, authorized_cases, original_case_ids
 
 log = logging.getLogger("ordin.api.search")
 router = APIRouter(tags=["search"])
@@ -104,29 +103,12 @@ async def search_everything(
         ).mappings().all()
 
         # --- which of my cases give me originals? ------------------------------
-        # Disclosure is per case: a designation yields ORIGINAL, a grant yields
-        # REDACTED (ADR 0013). Only the first may have its content searched.
+        # Disclosure is per case, stated by the rule that opened it (ADR 0013). Only
+        # cases that give originals may have their content searched: the same compiled
+        # policy, keeping only those grounds.
         ids = authorized_case_ids(policy, subject, at).subquery()
-        # Composed, not interpolated. An earlier draft wrote this EXISTS as a text
-        # fragment naming `anon_1`, the alias SQLAlchemy happens to generate — which
-        # would break silently the day the surrounding query changed shape, and a
-        # broken EXISTS here widens the set whose content gets searched.
         designated = (
-            await conn.execute(
-                sa.select(ids.c.id).where(
-                    sa.exists(
-                        sa.select(sa.literal(1)).where(
-                            case_assignment.c.case_id == ids.c.id,
-                            case_assignment.c.user_id == subject.user_id,
-                            case_assignment.c.valid_from <= sa.func.now(),
-                            sa.or_(
-                                case_assignment.c.valid_to.is_(None),
-                                case_assignment.c.valid_to > sa.func.now(),
-                            ),
-                        )
-                    )
-                )
-            )
+            await conn.execute(original_case_ids(policy, subject, at))
         ).scalars().all()
         reachable = (await conn.execute(sa.select(ids.c.id))).scalars().all()
         designated_ids = [str(x) for x in designated]
@@ -154,7 +136,7 @@ async def search_everything(
                         "  JOIN document_version v ON v.document_id = d.id AND v.derived_from_version_id IS NULL "
                         "  LEFT JOIN ocr_text o ON o.version_id = v.id "
                         "  JOIN case_record c ON c.id = d.case_id "
-                        " WHERE c.id = ANY(:ids) "
+                        " WHERE c.id = ANY(:ids) AND d.level <= :lvl "
                         "   AND ( "
                         "     (o.text IS NOT NULL AND to_tsvector('simple', o.text) @@ plainto_tsquery('simple', :q)) "
                         "     OR d.title ILIKE :title_q "
@@ -164,7 +146,8 @@ async def search_everything(
                         "   ts_rank(to_tsvector('simple', coalesce(o.text, '')), plainto_tsquery('simple', :q)) DESC "
                         " LIMIT :lim"
                     ),
-                    {"q": term, "title_q": f"%{term}%", "ids": designated_ids, "lim": MAX_RESULTS},
+                    {"q": term, "title_q": f"%{term}%", "ids": designated_ids, "lim": MAX_RESULTS,
+                     "lvl": subject.max_level},
                 )
             ).mappings().all()
 

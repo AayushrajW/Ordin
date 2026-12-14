@@ -48,6 +48,7 @@ import {
   type RedactionPlan,
   type SpanBoxes,
 } from "../../lib/api";
+import { LEVELS } from "../../lib/levels";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,10 @@ const ERRORS: Record<string, string> = {
   alreadyopen: "You can already open this case, so there is nothing to declare.",
   // A disposal refused for these two reasons used to report "alreadyopen".
   alreadydisposed: "This version was already disposed. Nothing was changed.",
+  postmaynot: "Your post does not do that here. Nothing was changed.",
+  reason: "Write the reason for the new level, at least 10 characters. Nothing was changed.",
+  belowfloor: "This kind of document, in this case, cannot be held at that level. Nothing was changed.",
+  levelsame: "The document is already at that level.",
   confirm: "The confirmation did not match the version. Nothing was destroyed.",
   notanchored:
     "This version has no anchor yet, so it cannot be disposed. Destroying bytes "
@@ -149,8 +154,8 @@ function Box({ b, w, h, className, style }: {
 }
 
 function FieldCard({
-  f, selected, href, here, versionId, lang = "en",
-}: { f: ExtractedField; selected: boolean; href: string; here: string; versionId: string; lang?: Language }) {
+  f, selected, href, here, versionId, lang = "en", canWrite = true,
+}: { f: ExtractedField; selected: boolean; href: string; here: string; versionId: string; lang?: Language; canWrite?: boolean }) {
   const warnings = f.anomalies.filter((a) => a.severity === "warning");
   const infos = f.anomalies.filter((a) => a.severity === "info");
   const verified = f.status === "verified";
@@ -268,7 +273,9 @@ function FieldCard({
       ))}
 
       <div className="border-t border-paper-200 bg-paper-100/50 px-4 py-3">
-        {!verified ? (
+        {!canWrite && !verified ? (
+          <p className="text-[0.6875rem] text-ink-500">Awaiting an investigating officer. Your post reads this value and does not confirm it.</p>
+        ) : !verified ? (
           <div className="space-y-2">
             <div className="flex gap-2">
               <form method="post" action="/actions/field" className="flex-1">
@@ -452,7 +459,9 @@ export default async function DocumentPage({
     [...versions].reverse().find((v) => !v.is_derivative) ??
     versions.at(-1)!;
   const original = document.disclosure === "original";
-  const mode = rawMode === "redact" && original && !version.is_derivative ? "redact" : "review";
+  // What this post may do; a reader of derivatives may do nothing to a document.
+  const may = new Set(original ? subject?.capabilities ?? [] : []);
+  const mode = rawMode === "redact" && may.has("document.redact") && !version.is_derivative ? "redact" : "review";
 
   const [fields, ocr, integrity, activity, processing] = await Promise.all([
     get<ExtractedField[]>(`/versions/${version.id}/fields`).then((f) => f ?? []),
@@ -617,7 +626,7 @@ export default async function DocumentPage({
             <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
               {lang === "hi" ? "यह संस्करण निर्यात करें" : lang === "bilingual" ? "Export Version · संचिका निर्यात" : "Export this version"}
             </a>
-            {original && !version.is_derivative ? (
+            {may.has("document.redact") && !version.is_derivative ? (
               <nav className="flex rounded-lg bg-paper-200 p-1" aria-label="Mode">
                 <a href={`${base}`} className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
                   {lang === "hi" ? "क्षेत्र सत्यापन" : lang === "bilingual" ? "Review Fields · क्षेत्र सत्यापन" : "Review fields"}{drafts ? ` · ${drafts}` : ""}
@@ -627,7 +636,7 @@ export default async function DocumentPage({
                 </a>
               </nav>
             ) : (
-              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original ? (lang === "hi" ? "संपादित प्रति" : "Derivative") : (lang === "hi" ? "केवल संपादित प्रति उपलब्ध" : "You receive the redacted derivative only")}</span>
+              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original && !version.is_derivative ? (lang === "hi" ? "केवल पठन" : "Read only") : original ? (lang === "hi" ? "संपादित प्रति" : "Derivative") : (lang === "hi" ? "केवल संपादित प्रति उपलब्ध" : "You receive the redacted derivative only")}</span>
             )}
           </div>
         }
@@ -800,10 +809,10 @@ export default async function DocumentPage({
                 <ul className="space-y-2.5">
                   {fields.map((f) => (
                     <FieldCard key={f.id} f={f} selected={selected?.id === f.id}
-                               href={`${base}&field=${f.id}`} here={here} versionId={version.id} lang={lang} />
+                               href={`${base}&field=${f.id}`} here={here} versionId={version.id} lang={lang} canWrite={may.has("field.write")} />
                   ))}
                 </ul>
-                <form method="post" action="/actions/field" className="surface-quiet space-y-2 border-dashed px-4 py-4">
+                {may.has("field.write") && <form method="post" action="/actions/field" className="surface-quiet space-y-2 border-dashed px-4 py-4">
                   <p className="text-xs font-semibold text-ink-700">Record a value by hand</p>
                   <p className="text-[0.6875rem] leading-relaxed text-ink-500">
                     Saved as a new field with <span className="mono">source=human</span>. The
@@ -816,7 +825,7 @@ export default async function DocumentPage({
                   <input name="field_key" required placeholder="Field, e.g. complainant name" className="field" />
                   <input name="value" required placeholder="Value as it appears on the page" className="field" />
                   <button type="submit" className="btn-quiet w-full"><IconPen className="h-4 w-4" /> Record and commit</button>
-                </form>
+                </form>}
               </>
             )}
           </section>
@@ -989,6 +998,12 @@ export default async function DocumentPage({
                   <dt className="text-ink-400">You receive</dt>
                   <dd className="text-ink-800">{document.disclosure}</dd>
                 </div>
+                {document.level != null && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ink-400">Level</dt>
+                    <dd className="font-semibold text-ink-800">{LEVELS[document.level].en}</dd>
+                  </div>
+                )}
               </dl>
               {versions.length > 1 && (
                 <div className="mt-3 border-t border-paper-200 pt-3">
@@ -1066,7 +1081,33 @@ export default async function DocumentPage({
                 checks it); it is the pause, and it is the part of the design that is
                 honest about being a pause. Works with scripting off: `required` and
                 `pattern` are the browser's own. */}
-            {original && !version.is_derivative && version.lifecycle_state !== "disposed" && (
+            {document.level != null && (may.has("document.level.raise") || may.has("document.level.lower")) && (
+              <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
+                <summary className="cursor-pointer text-xs font-semibold text-ink-700">Change level</summary>
+                <form method="post" action="/actions/govern" className="mt-3 space-y-2">
+                  <input type="hidden" name="intent" value="level" />
+                  <input type="hidden" name="document_id" value={documentId} />
+                  <input type="hidden" name="next" value={here} />
+                  <label className="block text-xs font-semibold text-ink-600">
+                    New level
+                    <select name="level" required defaultValue="" className="field mt-1 text-xs">
+                      <option value="" disabled>Choose</option>
+                      {LEVELS.map((l, i) =>
+                        i !== document.level && may.has(i > (document.level ?? 0) ? "document.level.raise" : "document.level.lower") ? (
+                          <option key={l.en} value={i}>{l.en} - {l.hint}</option>
+                        ) : null,
+                      )}
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-ink-600">
+                    Reason, kept with the document
+                    <textarea name="reason" required minLength={10} maxLength={1000} rows={2} className="field mt-1 text-xs" />
+                  </label>
+                  <button type="submit" className="btn-quiet w-full text-xs">Change level</button>
+                </form>
+              </details>
+            )}
+            {may.has("document.dispose") && !version.is_derivative && version.lifecycle_state !== "disposed" && (
               <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
                 <summary className="cursor-pointer text-xs font-semibold text-danger-700">
                   Disposal

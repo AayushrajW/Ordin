@@ -93,7 +93,7 @@ async def api(live_settings, tmp_path):
         "sha256": result.content_sha256,
     }
     async with engine.connect() as conn:
-        for fragment, key in (("SI Kavya", "officer"), ("PP Arjun", "grantee")):
+        for fragment, key in (("SI Kavya", "officer"), ("PP Arjun", "grantee"), ("RO Nisha", "records")):
             ids[key] = str(
                 (
                     await conn.execute(
@@ -112,6 +112,14 @@ async def api(live_settings, tmp_path):
 
 async def sign_in(client, user_id: str) -> None:
     assert (await client.post("/session", json={"user_id": user_id})).status_code == 200
+
+
+async def dispose(client, ids, path: str, body: dict):
+    """Dispose as the records officer - nobody else may - then hand back to the officer."""
+    await sign_in(client, ids["records"])
+    response = await client.post(path, json=body)
+    await sign_in(client, ids["officer"])
+    return response
 
 
 def blob_path(store: LocalBlobStore, address: str) -> Path:
@@ -330,9 +338,7 @@ async def test_disposal_reaches_the_bytes_the_text_and_the_index(api):
     assert before == 1, "no OCR text to dispose of, so this test proves nothing"
     assert blob_path(store, ids["sha256"]).exists()
 
-    disposed = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-    )
+    disposed = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     assert disposed.status_code == 200, disposed.text
     # **Not `True`.** With no sharer in this case the answer is deliberately the same
     # whether the bytes went or were kept for a version in a case the caller cannot
@@ -361,9 +367,7 @@ async def test_a_disposed_version_verifies_as_disposed_not_as_tampered(api):
     client, ids, _, _ = api
     await sign_in(client, ids["officer"])
     assert (
-        await client.post(
-            f"/versions/{ids['version']}/dispose", json={"basis": "court_order"}
-        )
+        await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "court_order"})
     ).status_code == 200
 
     verdict = await client.get(f"/versions/{ids['version']}/integrity")
@@ -374,9 +378,7 @@ async def test_a_disposed_version_verifies_as_disposed_not_as_tampered(api):
 async def test_disposal_is_recorded_with_its_basis_and_on_the_chain(api):
     client, ids, engine, _ = api
     await sign_in(client, ids["officer"])
-    await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "erroneous_upload"}
-    )
+    await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "erroneous_upload"})
 
     async with engine.connect() as conn:
         record = (
@@ -395,7 +397,7 @@ async def test_disposal_is_recorded_with_its_basis_and_on_the_chain(api):
         ).mappings().one()
 
     assert record["basis"] == "erroneous_upload"
-    assert str(record["disposed_by"]) == ids["officer"]
+    assert str(record["disposed_by"]) == ids["records"]
     assert audit["action"] == "disposal_recorded"
     assert audit["object_id"] == ids["version"]
 
@@ -404,9 +406,7 @@ async def test_an_unknown_basis_is_refused(api):
     """The CHECK constraint is in the database; this is the 422 at the edge."""
     client, ids, _, _ = api
     await sign_in(client, ids["officer"])
-    refused = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "because-i-said-so"}
-    )
+    refused = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "because-i-said-so"})
     assert refused.status_code == 422
 
 
@@ -417,13 +417,9 @@ async def test_a_second_disposal_is_refused(api):
     client, ids, _, _ = api
     await sign_in(client, ids["officer"])
     assert (
-        await client.post(
-            f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-        )
+        await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     ).status_code == 200
-    again = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-    )
+    again = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     assert again.status_code == 409
     assert again.json()["detail"] == "already_disposed"
 
@@ -446,9 +442,7 @@ async def test_an_unanchored_version_cannot_be_disposed(api, live_settings):
         )
     await owner.dispose()
     await sign_in(client, ids["officer"])
-    refused = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-    )
+    refused = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     assert refused.status_code == 409
     assert refused.json()["detail"] == "not_anchored"
 
@@ -483,9 +477,7 @@ async def test_disposal_does_not_destroy_a_shared_address(api):
         )
 
     await sign_in(client, ids["officer"])
-    disposed = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "superseded_original"}
-    )
+    disposed = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "superseded_original"})
     assert disposed.status_code == 200, disposed.text
     body = disposed.json()
     # The sharer is in this case, so saying so discloses nothing the caller cannot
@@ -536,9 +528,7 @@ async def test_disposal_does_not_disclose_a_sharer_in_another_case(api):
         )
 
     await sign_in(client, ids["officer"])
-    disposed = await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "superseded_original"}
-    )
+    disposed = await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "superseded_original"})
     assert disposed.status_code == 200, disposed.text
     body = disposed.json()
 
@@ -549,6 +539,18 @@ async def test_disposal_does_not_disclose_a_sharer_in_another_case(api):
     assert body["note"] == DISPOSAL_NOTE_UNDISCLOSED, body["note"]
     assert "shared_address_retained" not in body
     assert "another" not in body["note"].lower() or "unless" in body["note"].lower()
+
+
+async def test_an_investigating_officer_cannot_dispose(api):
+    """Nobody deletes: a document is replaced by a new version. The exception is a post
+    made for it, which the administrator places someone in."""
+    client, ids, _, _ = api
+    await sign_in(client, ids["officer"])
+    refused = await client.post(
+        f"/versions/{ids['version']}/dispose", json={"basis": "erroneous_upload"}
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"] == "post_may_not:document.dispose"
 
 
 async def test_a_grantee_cannot_dispose(api):
@@ -564,9 +566,7 @@ async def test_a_grantee_cannot_dispose(api):
 async def test_a_disposed_version_cannot_be_exported(api):
     client, ids, _, _ = api
     await sign_in(client, ids["officer"])
-    await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-    )
+    await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     refused = await client.get(f"/versions/{ids['version']}/export")
     assert refused.status_code == 409
     assert refused.json()["detail"] == "not_exportable:DISPOSED_ANCHOR_ONLY"
@@ -598,9 +598,7 @@ async def test_re_uploading_a_disposed_document_files_a_new_version(api, live_se
     client, ids, engine, store = api
     await sign_in(client, ids["officer"])
     assert (
-        await client.post(
-            f"/versions/{ids['version']}/dispose", json={"basis": "court_order"}
-        )
+        await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "court_order"})
     ).status_code == 200
     assert not blob_path(store, ids["sha256"]).exists()
 
@@ -730,9 +728,7 @@ async def test_a_disposed_version_reports_no_pages_rather_than_failing(api):
     them is not an error condition and must not surface as one."""
     client, ids, _, _ = api
     await sign_in(client, ids["officer"])
-    await client.post(
-        f"/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"}
-    )
+    await dispose(client, ids, f"/versions/{ids['version']}/dispose", {"basis": "retention_expiry"})
     response = await client.get(f"/versions/{ids['version']}/pages")
     assert response.status_code == 200, response.text
     assert response.json() == {"page_count": 0, "reason": "disposed"}

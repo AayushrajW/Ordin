@@ -1,0 +1,130 @@
+"""Post capabilities and document classification, as validated data (slice 14).
+
+Pure: no framework, no database. Both files are read once and every name in them is
+checked against the enumerations here, so a misspelt capability stops the process
+instead of silently never matching.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from domain.policy import Decision, Effect, PolicyError
+from domain.subject import Subject
+
+CAPABILITIES = frozenset({
+    "case.designated", "case.read.station", "case.read.jurisdiction", "case.granted",
+    "case.create", "case.assign", "case.move",
+    "document.upload", "document.redact", "document.dispose",
+    "document.level.raise", "document.level.lower",
+    "field.write", "supervision.counts",
+})
+POST_KINDS = frozenset({
+    "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",
+    "unit_admin", "auditor", "reviewer", "records_officer",
+})
+# Ordinal, so "below Inspector" is a comparison.
+RANKS = {"constable": 1, "head_constable": 2, "asi": 3, "sub_inspector": 4, "inspector": 5,
+         "dsp": 6, "sp": 7, "dig": 8, "igp": 9, "dgp": 10}
+OFFENCE_TAGS = ("it_act", "pocso", "sexual_offence", "juvenile", "informant")
+MAX_LEVEL = 3
+
+
+@dataclass(frozen=True)
+class KindCapabilities:
+    can: frozenset[str]
+    max_level: int
+
+
+@dataclass(frozen=True)
+class CapabilityPolicy:
+    policy_id: str
+    version: int
+    kinds: dict[str, KindCapabilities]
+
+    def for_kind(self, kind: str) -> KindCapabilities:
+        """Nothing for a kind this file does not know: fail closed."""
+        return self.kinds.get(kind, KindCapabilities(frozenset(), 0))
+
+    def kinds_with(self, *capabilities: str) -> list[str]:
+        return sorted(k for k, held in self.kinds.items() if set(capabilities) <= held.can)
+
+    def decide(self, subject: Subject, capability: str) -> Decision:
+        """May this subject's post do this? A decision like any other, with its policy id."""
+        allowed = capability in CAPABILITIES and subject.can(capability)
+        kind = "exploring-administrator" if subject.exploring else subject.post_kind or "no-post"
+        return Decision(
+            effect=Effect.ALLOW if allowed else Effect.DENY,
+            policy_id=self.policy_id, policy_version=self.version,
+            rule_id=f"{kind}:{capability}", reason=capability,
+        )
+
+
+@dataclass(frozen=True)
+class ClassificationPolicy:
+    policy_id: str
+    version: int
+    default_level: int
+    class_floor: dict[str, int]
+    protected_tags: frozenset[str]
+    open_classes: frozenset[str]
+
+    def floor(self, doc_class: str, offence_tags) -> int:
+        """The lowest level this class may hold in a case with these tags."""
+        if self.protected_tags & set(offence_tags or ()):
+            return MAX_LEVEL
+        if doc_class in self.class_floor:
+            return self.class_floor[doc_class]
+        return 0 if doc_class in self.open_classes else self.default_level
+
+    def resolve(self, doc_class: str, offence_tags, requested: int | None) -> int:
+        """The level a document is filed at: what was asked for, never below the floor."""
+        floor = self.floor(doc_class, offence_tags)
+        return max(floor, self.default_level if requested is None else requested)
+
+
+def _read(path: Path) -> dict:
+    name = Path(path).name
+    try:
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise PolicyError(f"{name}: unreadable ({type(exc).__name__})") from exc
+    required = {"policy_id", "version", "maturity", "production_adapter"}
+    if not isinstance(raw, dict) or not required <= set(raw):
+        raise PolicyError(f"{name}: missing required keys")
+    return raw
+
+
+def _level(value, where: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_LEVEL:
+        raise PolicyError(f"{where}: level must be 0-{MAX_LEVEL}")
+    return value
+
+
+def load_capabilities(path: Path | str) -> CapabilityPolicy:
+    raw, name = _read(Path(path)), Path(path).name
+    kinds: dict[str, KindCapabilities] = {}
+    for kind, spec in (raw.get("kinds") or {}).items():
+        if kind not in POST_KINDS:
+            raise PolicyError(f"{name}: unknown post kind {kind!r}")
+        can = frozenset(spec.get("can") or ())
+        if can - CAPABILITIES:
+            raise PolicyError(f"{name}: {kind} names unknown capabilities {sorted(can - CAPABILITIES)}")
+        kinds[kind] = KindCapabilities(can, _level(spec.get("max_level"), f"{name}: {kind}"))
+    if set(kinds) != POST_KINDS:
+        raise PolicyError(f"{name}: no entry for {sorted(POST_KINDS - set(kinds))}")
+    return CapabilityPolicy(raw["policy_id"], int(raw["version"]), kinds)
+
+
+def load_classification(path: Path | str) -> ClassificationPolicy:
+    raw, name = _read(Path(path)), Path(path).name
+    tags = frozenset(raw.get("protected_tags") or ())
+    if tags - set(OFFENCE_TAGS):
+        raise PolicyError(f"{name}: unknown offence tags {sorted(tags - set(OFFENCE_TAGS))}")
+    return ClassificationPolicy(
+        raw["policy_id"], int(raw["version"]), _level(raw.get("default_level"), name),
+        {k: _level(v, f"{name}: {k}") for k, v in (raw.get("class_floor") or {}).items()},
+        tags, frozenset(raw.get("open_classes") or ()),
+    )

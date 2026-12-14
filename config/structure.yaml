@@ -10,6 +10,10 @@
 # administrative post, so the power to administer is granted from a shell and never
 # from a file anybody can edit.
 #
+# `kind` says what a post does and so what its holder may reach and do; the list is
+# policies/capabilities.v1.yaml. `parent` puts a station beneath a subdivision or
+# district, which is what lets an SDPO or SP post read its cases.
+#
 # The names below are fictional (Vranaspur is not a real place), the same structure
 # the test suite uses. Replace them with your own.
 
@@ -18,36 +22,115 @@ organizations:
     kind: police
   - name: Vranaspur District Prosecution
     kind: prosecution
+  - name: Vranaspur Forensic Laboratory
+    kind: forensic
+  - name: Vranaspur District Court
+    kind: court
 
 jurisdictions:
-  - code: VRN-N
-    name: Vranaspur North
-  - code: VRN-S
-    name: Vranaspur South
+  - {code: VRN-R, name: Vranaspur Range, level: range}
+  - {code: VRN, name: Vranaspur District, level: district, parent: VRN-R}
+  - {code: VRN-SD, name: Vranaspur City Subdivision, level: subdivision, parent: VRN}
+  - {code: VRN-N, name: Vranaspur North, parent: VRN-SD}
+  - {code: VRN-S, name: Vranaspur South, parent: VRN-SD}
 
 posts:
+  # --- Vranaspur North
+  - title: Station Writer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    kind: writer
+    rank: constable
   - title: Sub-Inspector
     organization: Vranaspur City Police
     jurisdiction: VRN-N
+    kind: io
+    rank: sub_inspector
+  - title: Inspector
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    kind: io
+    rank: inspector
   - title: Station House Officer
     organization: Vranaspur City Police
     jurisdiction: VRN-N
+    kind: sho
+    rank: inspector
+  - title: Malkhana In-charge
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    kind: malkhana
+    rank: head_constable
+  - title: Station Records Officer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    kind: records_officer
+  # Reviews documents for authenticity across its own station, only through Review.
+  - title: Evidence Examiner
+    organization: Vranaspur City Police
+    jurisdiction: VRN-N
+    kind: reviewer
+  # --- Vranaspur South
+  - title: Station Writer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    kind: writer
+    rank: constable
   - title: Sub-Inspector
     organization: Vranaspur City Police
     jurisdiction: VRN-S
+    kind: io
+    rank: sub_inspector
+  - title: Inspector
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    kind: io
+    rank: inspector
   - title: Station House Officer
     organization: Vranaspur City Police
     jurisdiction: VRN-S
+    kind: sho
+    rank: inspector
+  - title: Malkhana In-charge
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    kind: malkhana
+    rank: head_constable
+  - title: Station Records Officer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    kind: records_officer
+  # Reviews documents for authenticity across its own station, only through Review.
+  - title: Evidence Examiner
+    organization: Vranaspur City Police
+    jurisdiction: VRN-S
+    kind: reviewer
+  # --- supervisory
+  - title: Sub-Divisional Police Officer
+    organization: Vranaspur City Police
+    jurisdiction: VRN-SD
+    kind: sdpo
+    rank: dsp
+  - title: Superintendent of Police
+    organization: Vranaspur City Police
+    jurisdiction: VRN
+    kind: sp
+    rank: sp
+  - title: Deputy Inspector General
+    organization: Vranaspur City Police
+    jurisdiction: VRN-R
+    kind: dig
+    rank: dig
+  # --- other organizations: they reach a case only through a grant
   - title: Public Prosecutor
     organization: Vranaspur District Prosecution
     jurisdiction: VRN-S
-  # Reviews documents for authenticity across its own station (slice 12). Sees
-  # documents only through the Review screen; opens no case and moves nothing.
-  - title: Evidence Examiner
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    reviewer: true
-  - title: Evidence Examiner
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    reviewer: true
+    kind: prosecutor
+  - title: Forensic Examiner
+    organization: Vranaspur Forensic Laboratory
+    jurisdiction: VRN
+    kind: fsl
+  - title: Court Officer
+    organization: Vranaspur District Court
+    jurisdiction: VRN
+    kind: court

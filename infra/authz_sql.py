@@ -23,6 +23,7 @@ starts from an empty list: `sa.false()` is the identity it builds up from, so a 
 set that somehow produced no conditions denies rather than admitting everything
 (threat AZM-08).
 """
+import uuid
 from datetime import datetime
 
 import sqlalchemy as sa
@@ -45,6 +46,8 @@ def _assignment_active(s: Subject, case: sa.Table, tables: dict, at: datetime) -
         sa.select(sa.literal(1)).where(
             a.c.case_id == case.c.id,
             a.c.user_id == s.user_id,
+            # Made to the post they hold now: a transfer ends it (slice 14).
+            a.c.post_id == s.post_id,
             a.c.valid_from <= sa.func.now(),
             # valid_to IS NULL means "no end date", which is in force. Writing
             # `valid_to > now()` instead would deny every permanent assignment.
@@ -67,6 +70,7 @@ def _grant_active(s: Subject, case: sa.Table, tables: dict, at: datetime) -> Col
         sa.select(sa.literal(1)).where(
             g.c.case_id == case.c.id,
             g.c.grantee_id == s.user_id,
+            g.c.post_id == s.post_id,
             g.c.expires_at > sa.func.now(),
             g.c.revoked_at.is_(None),
         )
@@ -85,6 +89,7 @@ def _grant_not_self_issued(s: Subject, case: sa.Table, tables: dict, at: datetim
         sa.select(sa.literal(1)).where(
             g.c.case_id == case.c.id,
             g.c.grantee_id == s.user_id,
+            g.c.post_id == s.post_id,
             g.c.expires_at > sa.func.now(),
             g.c.revoked_at.is_(None),
             g.c.granted_by != g.c.grantee_id,
@@ -165,6 +170,23 @@ def _post_is_reviewer(s: Subject, case: sa.Table, tables: dict, at: datetime) ->
     return sa.true() if s.post_is_reviewer else sa.false()
 
 
+def _constant(check):
+    """A property of the subject alone, lifted to a constant like the clearance ones."""
+
+    def build(s: Subject, case: sa.Table, tables: dict, at: datetime) -> ColumnElement:
+        return sa.true() if check(s) else sa.false()
+
+    return build
+
+
+def _case_beneath_jurisdiction(
+    s: Subject, case: sa.Table, tables: dict, at: datetime
+) -> ColumnElement:
+    if not s.jurisdiction_scope:
+        return sa.false()
+    return case.c.jurisdiction_id.in_([uuid.UUID(j) for j in sorted(s.jurisdiction_scope)])
+
+
 SQL_REGISTRY = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -178,11 +200,18 @@ SQL_REGISTRY = {
     "subject_is_active": _subject_is_active,
     "post_is_administrative": _post_is_administrative,
     "post_is_reviewer": _post_is_reviewer,
+    "post_may_be_designated": _constant(lambda s: s.can("case.designated")),
+    "post_reads_station": _constant(lambda s: s.can("case.read.station")),
+    "post_reads_jurisdiction": _constant(lambda s: s.can("case.read.jurisdiction")),
+    "post_may_hold_grant": _constant(lambda s: s.can("case.granted")),
+    "case_beneath_jurisdiction": _case_beneath_jurisdiction,
+    "administrator_exploring": _constant(lambda s: s.exploring and s.post_is_administrative),
 }
 
 
 def case_read_filter(
-    policy: Policy, subject: Subject, case: sa.Table, tables: dict, at: datetime
+    policy: Policy, subject: Subject, case: sa.Table, tables: dict, at: datetime,
+    *, originals_only: bool = False,
 ) -> ColumnElement:
     """Compile a policy into a WHERE clause over `case`.
 
@@ -190,6 +219,10 @@ def case_read_filter(
     candidate row:
 
         allowed(row) = OR over allow rules of (rule holds AND no earlier deny holds)
+
+    `originals_only` keeps only the grounds that give original copies - the set whose
+    content may be searched. First match wins, so an earlier ground that gives redacted
+    copies shadows a later one that gives originals, exactly as the evaluator has it.
 
     Built from `sa.false()` so an empty rule set denies rather than admitting
     everything.
@@ -224,6 +257,9 @@ def case_read_filter(
 
         # An allow only fires when no earlier deny matched this row.
         guard = sa.and_(*[sa.not_(d) for d in denials_so_far]) if denials_so_far else sa.true()
+        if originals_only and rule.disclosure != "original":
+            denials_so_far.append(conjunction)
+            continue
         allowed = sa.or_(allowed, sa.and_(guard, conjunction))
 
     return allowed

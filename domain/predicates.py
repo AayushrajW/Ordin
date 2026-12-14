@@ -102,6 +102,32 @@ def _post_is_reviewer(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.post_is_reviewer
 
 
+def _post_may_be_designated(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("case.designated")
+
+
+def _post_reads_station(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("case.read.station")
+
+
+def _post_reads_jurisdiction(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("case.read.jurisdiction")
+
+
+def _post_may_hold_grant(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("case.granted")
+
+
+def _case_beneath_jurisdiction(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is the case's station the subject's jurisdiction, or somewhere beneath it?"""
+    return c.jurisdiction_id in s.jurisdiction_scope
+
+
+def _administrator_exploring(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Development only: set by `ORDIN_ADMIN_EXPLORE`, refused in production (ADR 0037)."""
+    return s.exploring and s.post_is_administrative
+
+
 REGISTRY: dict[str, Predicate] = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -115,6 +141,12 @@ REGISTRY: dict[str, Predicate] = {
     "subject_is_active": _subject_is_active,
     "post_is_administrative": _post_is_administrative,
     "post_is_reviewer": _post_is_reviewer,
+    "post_may_be_designated": _post_may_be_designated,
+    "post_reads_station": _post_reads_station,
+    "post_reads_jurisdiction": _post_reads_jurisdiction,
+    "post_may_hold_grant": _post_may_hold_grant,
+    "case_beneath_jurisdiction": _case_beneath_jurisdiction,
+    "administrator_exploring": _administrator_exploring,
 }
 
 

@@ -30,6 +30,8 @@ def subject(**overrides) -> Subject:
     base = dict(
         user_id="u1", post_id="p1", organization_id="org1", jurisdiction_id="jur1",
         clearance_level=CLEARANCE_ORDINARY, clearance_valid_to=None, is_active=True,
+        # An investigating officer's post (policies/capabilities).
+        post_kind="io", capabilities=frozenset({"case.designated", "case.granted"}), max_level=3,
     )
     return Subject(**{**base, **overrides})
 

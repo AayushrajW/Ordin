@@ -47,7 +47,7 @@ python tasks.py doctor    # says what is still missing, and what to do about it
 ```
 
 `start` deletes nothing and is safe to run again. It migrates, applies
-`config/structure.yaml` (your organizations, jurisdictions and posts; edit it first),
+`config/structure.yaml` (your organizations, jurisdictions and posts, each with its `kind`; edit it first),
 creates or restores the administrator named in `.env`, and starts the api, worker and
 web containers, which keep running until `python tasks.py down`. Officers request an
 account at `/signup`; the administrator places them on a post, registers cases and

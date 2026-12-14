@@ -27,6 +27,8 @@ import {
 import { Empty, Notice, SealedTag, StateRail, Stat, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
+import { LEVELS } from "../../lib/levels";
+import { OFFENCE_TAGS } from "../../components/NewCase";
 import {
   currentSubject,
   get,
@@ -35,6 +37,7 @@ import {
   type CaseSummary,
   DOC_CLASSES,
   type CaseMoves,
+  type CaseOfficers,
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
@@ -60,6 +63,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   notanchored: "That version has no anchor yet, so it cannot be disposed.",
   incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
+  postmaynot: "Your post does not do that in this case. Nothing changed.",
   confirmclose: "Closing is permanent. Tick the confirmation to close the case. Nothing changed.",
 };
 
@@ -87,10 +91,10 @@ export default async function CasePage({
   searchParams,
 }: {
   params: Promise<{ caseId: string }>;
-  searchParams: Promise<{ error?: string; moved?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; moved?: string; created?: string; filed?: string }>;
 }) {
   const { caseId } = await params;
-  const { error, moved, created } = await searchParams;
+  const { error, moved, created, filed } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -180,6 +184,9 @@ export default async function CasePage({
   }
 
   const original = summary?.disclosure === "original";
+  const may = new Set(summary?.may ?? []);
+  const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
+  const untagged = OFFENCE_TAGS.filter((tag) => !summary?.offence_tags?.includes(tag.value));
 
   const briefing =
     `Case ${record.reference.replace(/[/-]/g, " ")}. Stage: ${stateLabel(record.state)}. ` +
@@ -189,6 +196,8 @@ export default async function CasePage({
       // free-text string a person typed. It is not logged: invariant 12 restricts logs
       // to ids and decisions, and a purpose can name a person." It is rendered on the
       // access panel, where the person entitled to read it can read it.
+      : original
+      ? "Your post opens this case and you receive original documents. "
       : "You hold a purpose-limited grant on this case and receive redacted "
         + "derivatives only. ") +
     `${documents.length} ${documents.length === 1 ? "document" : "documents"}` +
@@ -330,8 +339,14 @@ export default async function CasePage({
         <section className="min-w-0 space-y-4">
           {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
           {created && (
-            <Notice tone="verified" title="Case registered, with you designated on it">
+            <Notice tone="verified" title="Case registered">
               Add its first document below. Its registration is on the case's audit chain.
+            </Notice>
+          )}
+          {filed && (
+            <Notice tone="verified" title={`Filed, at ${LEVELS[Number(filed)]?.en ?? "a higher level"}`}>
+              Stored and queued. Your post reads up to {LEVELS[summary?.max_level ?? 1].en}, so this
+              document is not listed for you; the investigating officer and the station house officer see it.
             </Notice>
           )}
           {moved && (
@@ -410,6 +425,9 @@ export default async function CasePage({
                                 <span className="block truncate font-semibold text-ink-900 group-hover:text-brass-600">{d.title}</span>
                                 <span className="flex items-center gap-2 whitespace-nowrap text-[0.6875rem] text-ink-500">
                                   {typeLabel}
+                                  {d.level != null && (
+                                    <span className={d.level >= 3 ? "chip-danger" : d.level === 2 ? "chip-caution" : "chip-draft"} title={LEVELS[d.level].en}>L{d.level}</span>
+                                  )}
                                   <span className="text-ink-300">·</span>
                                   <code className="font-mono text-ink-400">
                                     {latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
@@ -477,7 +495,7 @@ export default async function CasePage({
             </div>
           )}
 
-          {original && (
+          {may.has("document.upload") && (
             <EvidenceUploader caseId={caseId} lang={lang} />
           )}
 
@@ -527,6 +545,60 @@ export default async function CasePage({
         </section>
 
         <aside className="space-y-4">
+          {officers && (
+            <section id="officers" className="panel scroll-mt-6" aria-labelledby="officers-heading">
+              <div className="panel-head">
+                <h2 id="officers-heading" className="panel-title">{lang === "hi" ? "विवेचक" : "Officers on this case"}</h2>
+              </div>
+              <div className="space-y-3 px-5 py-4">
+                {officers.assigned.length === 0 ? (
+                  <p className="text-xs text-caution-700">{lang === "hi" ? "अभी कोई अधिकारी नामित नहीं।" : "Nobody is assigned yet."}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {officers.assigned.map((o) => (
+                      <li key={o.user_id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-ink-800">{o.display_name}</span>
+                          <span className="text-[0.6875rem] text-ink-500">{o.title}</span>
+                        </span>
+                        <form method="post" action="/actions/govern">
+                          <input type="hidden" name="intent" value="unassign" />
+                          <input type="hidden" name="case_id" value={caseId} />
+                          <input type="hidden" name="user_id" value={o.user_id} />
+                          <input type="hidden" name="next" value={`/cases/${caseId}`} />
+                          <button type="submit" className="btn-quiet px-2 py-1 text-[0.6875rem]" aria-label={`Take ${o.display_name} off this case`}>
+                            {lang === "hi" ? "हटाएँ" : "Take off"}
+                          </button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {officers.available.length > 0 ? (
+                  <form method="post" action="/actions/govern" className="space-y-2 border-t border-paper-200 pt-3">
+                    <input type="hidden" name="intent" value="assign" />
+                    <input type="hidden" name="case_id" value={caseId} />
+                    <input type="hidden" name="next" value={`/cases/${caseId}`} />
+                    <label className="block text-xs font-semibold text-ink-700">
+                      {lang === "hi" ? "अधिकारी नामित करें" : "Assign an officer"}
+                      <select name="user_id" required defaultValue="" className="field mt-1 text-xs">
+                        <option value="" disabled>{lang === "hi" ? "चुनें" : "Choose"}</option>
+                        {officers.available.map((o) => (
+                          <option key={o.user_id} value={o.user_id}>{o.display_name} - {o.title}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="submit" className="btn-primary w-full text-xs">{lang === "hi" ? "नामित करें" : "Assign"}</button>
+                  </form>
+                ) : (
+                  <p className="border-t border-paper-200 pt-3 text-[0.6875rem] text-ink-500">
+                    {lang === "hi" ? "इस थाने में कोई अन्य विवेचक नहीं।" : "No other investigating officer is posted at this station."}
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
           {stageMoves && (
             <section id="stage" className="panel scroll-mt-6" aria-labelledby="stage-heading">
               <div className="panel-head">
@@ -771,6 +843,12 @@ export default async function CasePage({
               <Row label={lang === "hi" ? "प्राधिकार मार्ग" : "Route"}>
                 {summary?.route === "designation" ? (
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "नामित विवेचक" : "Designated"}</span>
+                ) : summary?.route === "station" ? (
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "थाने का पद" : "Your station post"}</span>
+                ) : summary?.route === "supervision" ? (
+                  <span className="chip-brass">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
+                ) : summary?.route === "exploring" ? (
+                  <span className="chip-caution">Administrator exploring</span>
                 ) : (
                   <span className="chip-signal"><span className="dot bg-signal-500" /> {lang === "hi" ? "प्रयोजन-सीमित स्वीकृति" : "Purpose-limited grant"}</span>
                 )}
@@ -782,6 +860,14 @@ export default async function CasePage({
               <Row label={lang === "hi" ? "दस्तावेज़ प्रकटीकरण" : "You receive"}>
                 {original ? (lang === "hi" ? "मूल दस्तावेज़" : "Originals") : (lang === "hi" ? "संपादित प्रति" : "Redacted derivatives")}
               </Row>
+              {original && (
+                <Row label={lang === "hi" ? "अधिकतम स्तर" : "Up to level"}>{LEVELS[summary?.max_level ?? 0][lang === "hi" ? "hi" : "en"]}</Row>
+              )}
+              {(summary?.offence_tags?.length ?? 0) > 0 && (
+                <Row label={lang === "hi" ? "मुक़दमे में" : "Involves"}>
+                  {OFFENCE_TAGS.filter((tag) => summary?.offence_tags?.includes(tag.value)).map((tag) => (lang === "hi" ? tag.hi : tag.en)).join(", ")}
+                </Row>
+              )}
               <Row label={lang === "hi" ? "प्रमाणीकरण वैधता" : "Clearance valid"}>
                 {summary?.clearance_valid_to ? relative(summary.clearance_valid_to) : (lang === "hi" ? "स्थायी" : "No expiry")}
               </Row>
@@ -793,7 +879,7 @@ export default async function CasePage({
             <p className="border-t border-paper-200 bg-paper-50 px-5 py-3 text-[0.6875rem] leading-relaxed text-ink-500">
               {lang === "hi"
                 ? "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।"
-                : "Re-evaluated on every request. A lapsed grant, clearance or designation takes effect immediately — not at the end of a session."}
+                : "Re-evaluated on every request. A transfer, or a lapsed grant, clearance or designation, takes effect immediately — not at the end of a session."}
             </p>
           </div>
 
@@ -815,6 +901,26 @@ export default async function CasePage({
                 their name. It is never a second key, and a grant can never declare it.
               </p>
             </div>
+          )}
+
+          {may.has("document.level.raise") && untagged.length > 0 && (
+            <details className="surface px-5 py-3.5">
+              <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमे में क्या संलिप्त है" : "Mark what this case involves"}</summary>
+              <form method="post" action="/actions/govern" className="mt-3 space-y-2 text-[0.6875rem] text-ink-600">
+                <input type="hidden" name="intent" value="tag" />
+                <input type="hidden" name="case_id" value={caseId} />
+                <input type="hidden" name="next" value={`/cases/${caseId}`} />
+                {untagged.map((tag) => (
+                  <label key={tag.value} className="flex items-center gap-2">
+                    <input type="checkbox" name="offence_tags" value={tag.value} /> {lang === "hi" ? tag.hi : tag.en}
+                  </label>
+                ))}
+                <p className="leading-snug text-ink-500">
+                  Any but IT Act raises every document in the case to L3, protected identity. It cannot be taken back here.
+                </p>
+                <button type="submit" className="btn-quiet w-full text-xs">{lang === "hi" ? "दर्ज करें" : "Record"}</button>
+              </form>
+            </details>
           )}
 
           <TechnicalDetails summary="How access is decided">

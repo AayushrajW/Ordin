@@ -41,7 +41,7 @@ from api.deps import require_admin
 from domain.enums import AuditAction
 from domain.subject import Subject
 from infra.audit_log import append_audit
-from infra.authz import load_case_facts, load_subject
+from infra.authz import capability_policy, load_case_facts, load_subject
 from infra.system_actor import SYSTEM_ACTOR_ID
 
 # The `ordin.case_read` rule a designation is meant to satisfy. Named once: if the
@@ -82,6 +82,9 @@ class PostOut(BaseModel):
     organization: str
     jurisdiction: str
     is_administrative: bool
+    # What the post does, and what that lets its holder do (policies/capabilities).
+    kind: str = ""
+    can_upload: bool = False
 
 
 class JurisdictionOut(BaseModel):
@@ -211,7 +214,7 @@ async def list_posts(
         rows = (
             await conn.execute(
                 sa.text(
-                    "SELECT p.id, p.title, p.is_administrative, o.name AS organization, "
+                    "SELECT p.id, p.title, p.kind, p.is_administrative, o.name AS organization, "
                     "       j.name AS jurisdiction "
                     "  FROM post p "
                     "  JOIN organization o ON o.id = p.organization_id "
@@ -227,6 +230,8 @@ async def list_posts(
             organization=r["organization"],
             jurisdiction=r["jurisdiction"],
             is_administrative=bool(r["is_administrative"]),
+            kind=r["kind"],
+            can_upload="document.upload" in capability_policy().for_kind(r["kind"]).can,
         )
         for r in rows
     ]
@@ -322,9 +327,11 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bo
         await conn.execute(
             sa.text(
                 "SELECT id FROM case_assignment WHERE case_id = :c AND user_id = :u "
-                "AND (valid_to IS NULL OR valid_to > now())"
+                # Made to the post they hold now. One made to a post they have left opens
+                # nothing, so it must not answer "already designated".
+                "AND post_id = :p AND (valid_to IS NULL OR valid_to > now()) LIMIT 1"
             ),
-            {"c": case_id, "u": user_id},
+            {"c": case_id, "u": user_id, "p": target["post_id"]},
         )
     ).scalar_one_or_none()
     if live is not None:
@@ -541,15 +548,21 @@ async def place_account(
 ):
     """Give an account a post, a clearance and a live status.
 
-    This is the moment a signed-up account stops being able to do nothing. It is not
-    case access: a placed account still sees no case until it is designated on one or
-    granted access to one.
+    This is the moment a signed-up account stops being able to do nothing, and what it
+    can then do is the post's (policies/capabilities): an investigating officer opens no
+    case until assigned one, a station house officer opens the station's.
+
+    Which is why nobody places themselves. It would be the self-designation that
+    `_refuse_self_designation` refuses, through another door.
     """
+    if user_id == subject.user_id:
+        raise HTTPException(status_code=400, detail="cannot_place_yourself")
     engine = request.app.state.engine
     async with engine.begin() as conn:
         post = (
             await conn.execute(
-                sa.text("SELECT id FROM post WHERE id = :p"), {"p": body.post_id}
+                # Locked, so two people placed at once cannot each be "the only holder".
+                sa.text("SELECT id FROM post WHERE id = :p FOR UPDATE"), {"p": body.post_id}
             )
         ).scalar_one_or_none()
         if post is None:
@@ -572,6 +585,10 @@ async def place_account(
         ).scalar_one_or_none()
         if updated is None:
             raise HTTPException(status_code=404, detail="no_such_account")
+        inherited = (
+            await _hand_over(conn, post_id=body.post_id, to=user_id, by=subject.user_id)
+            if body.is_active else 0
+        )
 
     # Not appended to the audit chain: invariant 4 fixes a row's shape as
     # (case_id, doc_id, version, sha256, actor_id, action, utc_ts), and placing an
@@ -583,7 +600,59 @@ async def place_account(
         extra={"actor": subject.user_id, "user_id": user_id, "post_id": body.post_id,
                "clearance": body.clearance_level, "active": body.is_active},
     )
-    return {"placed": True}
+    return {"placed": True, "cases_inherited": inherited}
+
+
+async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
+    """Pass the post's live designations to the person now holding it. Returns how many.
+
+    Access goes with the post (slice 14): a designation made to it stopped opening its
+    case the moment the last holder left, and continues here under the new holder's name.
+    Only when the post has exactly one holder. Several people can share a title at a
+    station, and choosing which of them inherits a case is the station house officer's
+    decision, not this function's - such a case stays on the "nobody assigned" list.
+
+    Grants are not passed on: each was made to a person for a stated purpose.
+    """
+    holders = (
+        await conn.execute(
+            sa.text("SELECT count(*) FROM app_user WHERE post_id = :p AND is_active"),
+            {"p": post_id},
+        )
+    ).scalar_one()
+    if holders != 1:
+        return 0
+    orphaned = (
+        await conn.execute(
+            sa.text(
+                "UPDATE case_assignment a SET valid_to = now() FROM app_user u "
+                "WHERE u.id = a.user_id AND a.post_id = :p AND a.user_id <> :to "
+                "  AND (u.post_id IS DISTINCT FROM a.post_id OR NOT u.is_active) "
+                "  AND (a.valid_to IS NULL OR a.valid_to > now()) RETURNING a.case_id"
+            ),
+            {"p": post_id, "to": to},
+        )
+    ).scalars().all()
+    passed = 0
+    for case_id in sorted({str(c) for c in orphaned}):
+        created = (
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO case_assignment (id, case_id, user_id, post_id, valid_from, assigned_by) "
+                    "SELECT gen_random_uuid(), :c, :u, :p, now(), :by WHERE NOT EXISTS ("
+                    "  SELECT 1 FROM case_assignment WHERE case_id = :c AND user_id = :u AND post_id = :p "
+                    "  AND (valid_to IS NULL OR valid_to > now())) RETURNING id"
+                ),
+                {"c": case_id, "u": to, "p": post_id, "by": by},
+            )
+        ).scalar_one_or_none()
+        if created is None:
+            continue
+        await append_audit(conn, case_id=case_id, actor_id=by,
+                           action=AuditAction.ASSIGNMENT_CHANGED, object_type="app_user",
+                           object_id=to)
+        passed += 1
+    return passed
 
 
 @router.post("/users/{user_id}/second-factor")
@@ -896,7 +965,8 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
         # reads redacted copies, and an administrator reads nothing.
         unassigned = await rows(
             "SELECT c.id, c.reference, c.state FROM case_record c "
-            "WHERE NOT EXISTS (SELECT 1 FROM case_assignment a WHERE a.case_id = c.id "
+            "WHERE NOT EXISTS (SELECT 1 FROM case_assignment a JOIN app_user u "
+            "                  ON u.id = a.user_id AND u.post_id = a.post_id WHERE a.case_id = c.id "
             "                  AND (a.valid_to IS NULL OR a.valid_to > now())) "
             "  AND c.state <> 'closed' ORDER BY c.created_at"
         )
@@ -904,9 +974,9 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
         # worth asking about, because nobody would notice it being used.
         dormant = await rows(
             "SELECT u.id, u.display_name, u.last_login_at, "
-            "  (SELECT count(*) FROM case_assignment a WHERE a.user_id = u.id "
+            "  (SELECT count(*) FROM case_assignment a WHERE a.user_id = u.id AND a.post_id = u.post_id "
             "     AND (a.valid_to IS NULL OR a.valid_to > now())) AS designations, "
-            "  (SELECT count(*) FROM access_grant g WHERE g.grantee_id = u.id "
+            "  (SELECT count(*) FROM access_grant g WHERE g.grantee_id = u.id AND g.post_id = u.post_id "
             "     AND g.revoked_at IS NULL AND g.expires_at > now()) AS grants "
             "FROM app_user u WHERE u.id <> :system AND u.is_active "
             "  AND (u.last_login_at IS NULL OR u.last_login_at < now() - make_interval(days => :days)) "
@@ -924,7 +994,7 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
         )
         suspended = await rows(
             "SELECT u.id, u.display_name, count(a.id) AS cases FROM app_user u "
-            "JOIN case_assignment a ON a.user_id = u.id AND (a.valid_to IS NULL OR a.valid_to > now()) "
+            "JOIN case_assignment a ON a.user_id = u.id AND a.post_id = u.post_id AND (a.valid_to IS NULL OR a.valid_to > now()) "
             "WHERE u.id <> :system AND NOT u.is_active GROUP BY u.id, u.display_name "
             "ORDER BY u.display_name"
         )
@@ -1005,7 +1075,8 @@ async def current_access(
                     "       a.valid_from, a.valid_to "
                     "  FROM case_assignment a "
                     "  JOIN case_record c ON c.id = a.case_id "
-                    "  JOIN app_user u ON u.id = a.user_id "
+                    # A row made to a post its holder has left opens nothing (slice 14).
+                    "  JOIN app_user u ON u.id = a.user_id AND u.post_id = a.post_id "
                     " WHERE a.valid_to IS NULL OR a.valid_to > now() "
                     " ORDER BY c.reference, u.display_name"
                 )
@@ -1017,7 +1088,7 @@ async def current_access(
                     "SELECT g.id, c.reference, u.id AS user_id, u.display_name, g.purpose, g.expires_at "
                     "  FROM access_grant g "
                     "  JOIN case_record c ON c.id = g.case_id "
-                    "  JOIN app_user u ON u.id = g.grantee_id "
+                    "  JOIN app_user u ON u.id = g.grantee_id AND u.post_id = g.post_id "
                     " WHERE g.revoked_at IS NULL AND g.expires_at > now() "
                     " ORDER BY g.expires_at"
                 )

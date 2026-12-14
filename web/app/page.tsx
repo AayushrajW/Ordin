@@ -16,6 +16,7 @@ import { redirect } from "next/navigation";
 
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
+import NewCase from "./components/NewCase";
 import { IconArrowRight, IconChain, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
 import { Empty, Notice, Stat, TechnicalDetails, Bi } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
@@ -28,6 +29,7 @@ import {
   type Completeness,
   type DocumentRecord,
   type Activity,
+  type Supervision,
 } from "./lib/api";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +73,7 @@ const HOME_ERRORS: Record<string, string> = {
   referenceused: "That reference is already in use. Nothing was registered.",
   unreadablecase: "You could not open a case registered like that - a sealed case needs sealed-records clearance. Nothing was registered.",
   refused: "That was refused. Nothing was registered.",
+  postmaynot: "Your post does not register cases. A writer, investigating officer or station house officer does.",
   input: "That request looked wrong. Nothing was registered.",
   session: "Your session has ended. Sign in again.",
   unreachable: "The API did not respond.",
@@ -114,6 +117,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
     ),
   );
   const activities = perCase.flat().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+
+  const may = new Set(subject.capabilities ?? []);
+  const supervision = may.has("supervision.counts") ? await get<Supervision>("/supervision/overview") : null;
+  // An administrator reads nothing - unless this development machine lets them explore.
+  const adminOnly = subject.is_administrative && !subject.exploring;
 
   const documents = summaries.reduce((n, s) => n + (s?.documents ?? 0), 0);
   // The banner sums drafts across every case; its button opens a case that has some,
@@ -168,15 +176,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             )}
             {/* An administrator reads no case, so search and upload can do nothing
                 for them; the buttons were offered anyway. */}
-            {!subject.is_administrative && (
+            {!adminOnly && (
               <>
                 <a href="/search" className="btn-quiet px-3 py-1.5 text-xs">
                   <IconSearch className="h-3.5 w-3.5 text-ink-400" />
                   {isHi ? "खोज" : "Search"}
                 </a>
-                {/* Only someone who receives originals on some case can file into it;
-                    a grantee's upload is refused by the API (test_a_grantee_cannot_upload). */}
-                {originalReader && (
+                {/* For every post that files documents, with or without a case yet: the
+                    upload screen offers to register one. Hiding it left an officer with
+                    no case no way to find out how to start. */}
+                {may.has("document.upload") && (
                   <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
                     <IconUpload className="h-3.5 w-3.5 text-brass-300" />
                     {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
@@ -188,7 +197,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         }
       />
 
-      {subject.is_administrative ? (
+      {subject.exploring && (
+        <div className="mx-auto max-w-[88rem] px-6 pt-8 lg:px-10">
+          <Notice tone="caution" title="Exploring: this administrator has every post's access">
+            Set by ORDIN_ADMIN_EXPLORE on this development machine so the whole product can be seen
+            from one account. What you open and change is recorded against your name. A deployment
+            refuses to start with it on, and there an administrator opens no case.
+          </Notice>
+        </div>
+      )}
+      {adminOnly ? (
         // **An administrator decides who may look, and does not look** (ADR 0025).
         // This screen showed them an officer's dashboard of zeros, called them a
         // "grantee", and said "redacted derivatives only" - all wrong for the role.
@@ -283,15 +301,63 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </section>
         )}
 
+        {supervision && (
+          <section className="panel" aria-labelledby="supervision-heading">
+            <div className="panel-head">
+              <h2 id="supervision-heading" className="panel-title">{isHi ? "अधीनस्थ थाने" : "Stations beneath your office"}</h2>
+              <span className="chip-draft">{isHi ? "केवल गणना" : "Counts only"}</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="table-register">
+                <thead>
+                  <tr>
+                    <th>{isHi ? "थाना" : "Station"}</th>
+                    <th className="text-right">{isHi ? "मुक़दमे" : "Cases"}</th>
+                    <th className="text-right">{isHi ? "पंजीबद्ध" : "Registered"}</th>
+                    <th className="text-right">{isHi ? "प्रगति में" : "In progress"}</th>
+                    <th className="text-right">{isHi ? "बंद" : "Closed"}</th>
+                    <th className="text-right">{isHi ? "अधिकारी नहीं" : "No officer"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {supervision.jurisdictions.map((j) => (
+                    <tr key={j.name}>
+                      <td className="font-semibold text-ink-900">{j.name}</td>
+                      <td className="num text-right">{j.cases}</td>
+                      <td className="num text-right">{j.registered}</td>
+                      <td className="num text-right">{j.in_progress}</td>
+                      <td className="num text-right">{j.closed}</td>
+                      <td className="num text-right">{j.unassigned ? <span className="chip-caution">{j.unassigned}</span> : 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {fetchedCases === null ? (
           <Empty title="The case list could not be loaded">
             The API did not answer. This says nothing about what you may open.
           </Empty>
         ) : cases.length === 0 ? (
-          <Empty title="No case is within your reach">
-            This identity holds no designation or unexpired grant that the current policy
-            admits.
-          </Empty>
+          may.has("case.create") ? (
+            <section className="panel mx-auto max-w-lg px-6 py-8">
+              <h2 className="font-serif text-xl tracking-tight text-ink-900">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
+              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
+                {isHi
+                  ? "अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।"
+                  : "No case is open to you yet. Documents are filed into a case, so start with one, or ask your station house officer to put you on an existing case."}
+              </p>
+              <NewCase lang={lang} />
+            </section>
+          ) : (
+            <Empty title={isHi ? "कोई मुक़दमा आपकी पहुँच में नहीं" : "No case is open to you"}>
+              {supervision
+                ? "Your post sees the counts above. A single case opens only through a grant made to you for it."
+                : "Your post opens no case by itself. One opens here when a purpose-limited grant is made to you."}
+            </Empty>
+          )
         ) : (
           <DashboardView
             cases={cases}

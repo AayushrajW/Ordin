@@ -38,7 +38,8 @@ export default async function UploadPage({
   const summaries = await Promise.all(
     reachable.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`)),
   );
-  const cases = reachable.filter((_, i) => summaries[i]?.disclosure === "original");
+  const cases = reachable.filter((_, i) => summaries[i]?.may?.includes("document.upload"));
+  const may = new Set(subject.capabilities ?? []);
   const nonSentinelCases = cases.filter((c) => !c.reference.startsWith("SNT-"));
   const primaryCase = nonSentinelCases[0] ?? cases[0] ?? null;
   const targetCase =
@@ -87,6 +88,8 @@ export default async function UploadPage({
           documentsMap={documentsMap}
           defaultCaseId={targetCase?.id ?? ""}
           lang={lang}
+          canUpload={may.has("document.upload")}
+          canCreate={may.has("case.create")}
         />
       </div>
     </Shell>

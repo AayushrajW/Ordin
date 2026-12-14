@@ -18,7 +18,29 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
-**None. `docs/PLAN.md` and `docs/PLAN-PRODUCT.md` are both complete.**
+**Slice 14, `docs/slices/14-postings-roles-and-classification.md`. P1-P3 are built and
+wait for the builder to look at them; P4-P8 are not started.**
+
+Landed 2026-12-14 (ADR 0037, migration 0022, `tests/test_postings.py`):
+
+- **What a post may do is `policies/capabilities.v1.yaml`.** Writer, investigating officer
+  and SHO upload; no other post does. `api/deps.require_capability` asks it and logs it.
+- **Who reaches a case** is `policies/case_read.v4.yaml`: designation, station post,
+  supervisory post, grant. Each rule states originals or redacted copies.
+- **Access follows the posting.** Designations and grants carry `post_id`; a transfer ends
+  them, and placing the post's only new holder passes its designations on
+  (`api/admin._hand_over`). An administrator cannot place themselves.
+- **Document levels L0-L3**, filtered in every query; changes keep a written reason.
+- SHO assigns officers from the case page; SDPO/SP/DIG see counts on the home page.
+- Disposal needs the Station Records Officer post.
+- **`ORDIN_ADMIN_EXPLORE=true`** in this machine's `.env` gives the administrator every
+  access. Temporary, off by default, refused by a production configuration.
+
+Limits: L3 is closed to supervisors until P4 adds masking; the IT Act rank rule is not
+enforced (the tag is recorded); break-glass alerts nobody yet; statutory sources are the
+builder's and unverified. A backup from before the migration is `var/backups/before-0022.dump`.
+
+**Next:** the builder's answer on P1-P3, then P4 (identity masking with a reasoned unmask).
 
 ## Working system and interface pass, 2026-12-10
 

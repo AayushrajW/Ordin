@@ -20,6 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BYTES = 25 * 1024 * 1024;
 const DOC_CLASSES = [
   "fir", "statement", "forensic_report", "charge_sheet", "court_order", "other",
+  "case_diary", "cdr",
 ];
 
 const CODES: Record<string, string> = {
@@ -62,11 +63,14 @@ export async function POST(request: Request) {
   const docClass =
     typeof rawClass === "string" && DOC_CLASSES.includes(rawClass) ? rawClass : "other";
 
+  const rawLevel = form.get("level");
+  const level = typeof rawLevel === "string" && /^[0-3]$/.test(rawLevel) ? `&level=${rawLevel}` : "";
+
   const token = (await cookies()).get("ordin_session")?.value;
   let upstream: Response;
   try {
     upstream = await fetch(
-      `${API_ORIGIN}/cases/${caseId}/documents?filename=${encodeURIComponent(file.name)}&doc_class=${encodeURIComponent(docClass)}`,
+      `${API_ORIGIN}/cases/${caseId}/documents?filename=${encodeURIComponent(file.name)}&doc_class=${encodeURIComponent(docClass)}${level}`,
       {
         method: "POST",
         headers: {
@@ -83,6 +87,7 @@ export async function POST(request: Request) {
 
   if (upstream.status === 401) return back(target, "error", "session");
   if (upstream.status === 404) return back(target, "error", "refused");
+  if (upstream.status === 403) return back(target, "error", "postmaynot");
   if (upstream.status === 429) return back(target, "error", "rate");
   if (upstream.status === 422) {
     const detail = (await upstream.json().catch(() => ({}))) as { detail?: string };
@@ -90,7 +95,11 @@ export async function POST(request: Request) {
   }
   if (!upstream.ok) return back(target, "error", "refused");
 
-  const result = (await upstream.json()) as { document_id: string; duplicate?: boolean };
+  const result = (await upstream.json()) as { document_id: string; duplicate?: boolean; readable_by_you?: boolean; level?: number };
+  // Filed above the level this post reads: opening it would answer "not found".
+  if (result.readable_by_you === false) {
+    return back(`/cases/${caseId}?filed=${Number(result.level ?? 2)}`, "uploaded", "1");
+  }
   // A repeat of bytes already in the case says so on arrival rather than "uploaded".
   const landing = `/documents/${result.document_id}${result.duplicate ? "?duplicate=1" : ""}`;
   return back(landing, "uploaded", "1");

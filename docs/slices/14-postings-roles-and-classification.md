@@ -2,11 +2,11 @@
 
 Requested by the builder on 2026-12-14 (role and clearance specification). **Decided 2026-12-14:** adopt the supervisory rules (amend CLAUDE.md); cite the
 statutory sources marked *unverified*; build P1-P3 first, then show the builder.
-**In progress:** `alembic/versions/0022_postings_and_levels.py` is drafted (uncommitted,
-not applied anywhere) - post kind/rank, jurisdiction parent/level, assignment post_id,
-case offence_tags, document level + level-change log. Next: Subject.post_kind and
-jurisdiction scope, policies/capabilities.v1.yaml, case_read v4, level filter in
-readable_version_ids/search/counts, SHO designation route, supervision overview. Touches
+**P1-P3 built** (ADR 0037; `tests/test_postings.py` is the acceptance test), plus the
+administrator's explore mode for development. P4-P8 wait for the builder to look at these.
+Limits to carry forward: L3 is shut to supervisors until P4; a grantee can receive a
+*redacted copy* of an L2 document, never its original; the IT Act rank rule (P8) is not
+enforced yet although the tag is recorded. Touches
 authorization everywhere, so it is planned first and built in phases, each with its tests
 and Sentinel scenarios, each leaving the system working.
 

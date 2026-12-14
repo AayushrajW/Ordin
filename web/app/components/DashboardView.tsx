@@ -11,6 +11,7 @@ import {
   IconUpload,
   IconX,
 } from "./icons";
+import NewCase from "./NewCase";
 import { SealedTag, StateRail, relative, stateLabel } from "./ui";
 import type { Language } from "../lib/i18n";
 import { DOC_CLASS_LABEL as CLASS_LABEL, docClassOf as classOf, type DocClass as ExhibitClass } from "../lib/docClass";
@@ -36,6 +37,8 @@ const SEGMENTS: { key: ExhibitClass; bar: string }[] = [
   { key: "forensic_report", bar: "bg-verified-500" },
   { key: "charge_sheet", bar: "bg-brass-300" },
   { key: "court_order", bar: "bg-signal-300" },
+  { key: "case_diary", bar: "bg-verified-300" },
+  { key: "cdr", bar: "bg-caution-300" },
   { key: "other", bar: "bg-ink-300" },
 ];
 
@@ -140,35 +143,23 @@ export default function DashboardView({
             </h2>
             <p className="mt-0.5 text-xs text-ink-500">
               {t(
-                "Only cases you are designated on, or hold an unexpired grant for, are listed.",
-                "केवल वे मुक़दमे जिन पर आप नामित हैं या जिनकी वैध स्वीकृति आपके पास है।",
+                "The cases your post, a designation or an unexpired grant opens to you.",
+                "वे मुक़दमे जो आपके पद, नामांकन या वैध स्वीकृति से खुलते हैं।",
               )}
             </p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-            {/* An officer opens a case in their own station and is designated on it.
-                The station is never chosen here: the API takes it from their post. */}
-            <details className="relative">
-              <summary className="btn-primary cursor-pointer list-none px-3 py-1.5 text-xs">
-                + {t("New case", "नया मुक़दमा")}
-              </summary>
-              <form method="post" action="/actions/govern" className="panel absolute left-0 z-20 mt-2 w-80 space-y-3 p-4 shadow-lift">
-                <input type="hidden" name="intent" value="create-case" />
-                <input type="hidden" name="next" value="/" />
-                <label className="block text-xs font-semibold text-ink-700">
-                  {t("Case reference", "मुक़दमा संदर्भ")}
-                  <input name="reference" required minLength={3} maxLength={64} placeholder="VRN-N/2026/0005" className="field mt-1 font-mono text-sm" />
-                </label>
-                <label className="flex items-start gap-2 text-[0.6875rem] leading-snug text-ink-600">
-                  <input type="checkbox" name="sealed" className="mt-0.5" />
-                  {t("Sealed - only open to those with sealed-records clearance", "मुहरबंद")}
-                </label>
-                <p className="text-[0.6875rem] leading-snug text-ink-500">
-                  {t("Registered in your own station, with you designated on it.", "आपके थाने में, आप नामित।")}
-                </p>
-                <button type="submit" className="btn-primary w-full text-xs">{t("Register case", "पंजीबद्ध करें")}</button>
-              </form>
-            </details>
+            {/* Offered to a post that may register one; the station is the API's to say. */}
+            {subject.capabilities?.includes("case.create") && (
+              <details className="relative">
+                <summary className="btn-primary cursor-pointer list-none px-3 py-1.5 text-xs">
+                  + {t("New case", "नया मुक़दमा")}
+                </summary>
+                <div className="panel absolute left-0 z-20 mt-2 w-80 p-4 shadow-lift">
+                  <NewCase lang={lang} />
+                </div>
+              </details>
+            )}
             <div className="segmented" role="group" aria-label={t("Filter cases by stage", "चरण अनुसार")}>
               {tabs.map((tab) => (
                 <button
@@ -237,6 +228,10 @@ export default function DashboardView({
                   ? t(`Designated · ${subject.display_name}`, `नामित · ${subject.display_name}`)
                   : s?.route === "grant"
                   ? `${t("Grant", "स्वीकृति")} · ${s.purpose ?? "—"}`
+                  : s?.route === "station"
+                  ? t("Your station", "आपका थाना")
+                  : s?.route === "supervision"
+                  ? t("Under your supervision · read only", "आपके पर्यवेक्षण में · केवल पठन")
                   : null;
 
               return (
@@ -331,7 +326,7 @@ export default function DashboardView({
                         )}
                       </span>
                       <span className="flex items-center gap-1">
-                        {s?.disclosure === "original" && (
+                        {s?.may?.includes("document.upload") && (
                         <a
                           href={`/upload?case_id=${c.id}`}
                           className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
@@ -425,9 +420,11 @@ export default function DashboardView({
                     "प्राथमिकी या बयान अपलोड करें।",
                   )}
                 </p>
-                <a href="/upload" className="btn-primary mt-4 px-3 py-1.5 text-xs">
-                  <IconUpload className="h-3.5 w-3.5" /> {t("Upload evidence", "साक्ष्य अपलोड")}
-                </a>
+                {subject.capabilities?.includes("document.upload") && (
+                  <a href="/upload" className="btn-primary mt-4 px-3 py-1.5 text-xs">
+                    <IconUpload className="h-3.5 w-3.5" /> {t("Upload evidence", "साक्ष्य अपलोड")}
+                  </a>
+                )}
               </>
             ) : (
               t("No exhibit matches this filter.", "कोई साक्ष्य मेल नहीं खाता।")

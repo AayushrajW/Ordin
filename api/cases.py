@@ -20,26 +20,36 @@ Two response choices that look like ordinary REST and are actually invariants:
 """
 import logging
 import uuid
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import ARRAY
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
 from api.deps import break_glass_policy as get_break_glass_policy
 from api.deps import policy as get_policy
-from api.deps import require_subject
+from api.deps import require_capability, require_subject
 from domain.case import InvalidTransition, transition
 from domain.completeness import assess
+from domain.capabilities import MAX_LEVEL, OFFENCE_TAGS
 from domain.enums import AuditAction, CaseState
 from domain.policy import Policy
 from domain.subject import CaseFacts, Subject
 from infra.audit_log import append_audit
-from infra.authz import authorized_case_ids, authorized_cases, decide, load_case_facts
+from infra.authz import (
+    authorized_case_ids,
+    authorized_cases,
+    classification_policy,
+    decide,
+    load_case_facts,
+    original_case_ids,
+)
 from infra.decisions import record_decision
 from infra.disclosure import Disclosure
 from infra.logging_context import current_correlation_id
-from infra.tables import case_assignment, case_record, party
+from infra.tables import case_record, party
 
 # Mirrors migration 0013's CHECK. One number, named once, so the edge and the
 # database cannot drift apart again.
@@ -176,34 +186,29 @@ async def suggest_parties(
     are that content: `Ms Anjali Bhosle` is the string redaction burns out of the copy
     they are handed. Typing two letters into a suggestion box returned it whole.
 
-    So the set is narrowed to cases this subject is *designated* on, which is what
-    `infra/disclosure.py` turns into ORIGINAL. Intersected with the policy filter rather
-    than replacing it, because designation alone is not access: a lapsed clearance or a
-    sealed record still denies, and dropping the policy join to "simplify" this would
-    hand the whole thing back.
+    So the set is `original_case_ids`: the same compiled read policy, keeping only the
+    grounds that give originals. Every deny in it still applies - a lapsed clearance or a
+    sealed record is refused here exactly as it is on the case itself.
 
-    The definition of in-force matches `infra/authz_sql._assignment_active` exactly -
-    `valid_to IS NULL` counts as in force - because two spellings of the same rule drift.
+    In a case tagged with a protected identity (POCSO, a sexual offence, a juvenile, an
+    informant) the names themselves are L3, so a post that reads only to L2 is not
+    offered them.
     """
     engine = request.app.state.engine
     async with engine.connect() as conn:
-        allowed = authorized_case_ids(policy, subject, datetime.now(timezone.utc)).subquery()
-        designated = sa.exists(
-            sa.select(sa.literal(1)).where(
-                case_assignment.c.case_id == party.c.case_id,
-                case_assignment.c.user_id == subject.user_id,
-                case_assignment.c.valid_from <= sa.func.now(),
-                sa.or_(
-                    case_assignment.c.valid_to.is_(None),
-                    case_assignment.c.valid_to > sa.func.now(),
-                ),
+        openable = original_case_ids(policy, subject, datetime.now(timezone.utc))
+        if subject.max_level < MAX_LEVEL:
+            openable = openable.where(
+                sa.not_(case_record.c.offence_tags.overlap(
+                    sa.cast(sorted(classification_policy().protected_tags), ARRAY(sa.Text()))
+                ))
             )
-        )
+        allowed = openable.subquery()
         rows = (
             await conn.execute(
                 sa.select(party.c.display_name, party.c.role)
                 .join(allowed, allowed.c.id == party.c.case_id)
-                .where(party.c.display_name.ilike(f"%{q}%"), designated)
+                .where(party.c.display_name.ilike(f"%{q}%"))
                 .order_by(party.c.display_name)
                 .limit(limit)
             )
@@ -237,6 +242,16 @@ async def search_cases(
     ]
 
 
+# How a screen words the ground that opened a case. The rule ids are the policy's.
+ROUTE_OF_RULE = {
+    "designated-officer": "designation",
+    "station-post": "station",
+    "supervisory-post": "supervision",
+    "purpose-limited-grant": "grant",
+    "exploring-administrator": "exploring",
+}
+
+
 @router.get("/cases/{case_id}/summary")
 async def case_summary(
     case_id: str,
@@ -254,8 +269,7 @@ async def case_summary(
 
     Denied and nonexistent are the same 404 as everywhere else (threat INS-04).
     """
-    from infra.authz import load_case_facts
-    from infra.disclosure import Disclosure, disclosure_for
+    from infra.disclosure import disclosure_of
 
     now = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
@@ -271,16 +285,16 @@ async def case_summary(
         facts = await load_case_facts(conn, subject, case_id, now)
         if facts is None:
             raise HTTPException(status_code=404, detail="not_found")
-        disclosure = disclosure_for(subject, facts).disclosure
+        disclosure = disclosure_of(decision)
         grant = (
             await conn.execute(
                 sa.text(
                     "SELECT purpose, expires_at FROM access_grant "
                     "WHERE case_id = :c AND grantee_id = :u AND revoked_at IS NULL "
                     "  AND expires_at > :now AND granted_by <> grantee_id "
-                    "ORDER BY expires_at DESC LIMIT 1"
+                    "  AND post_id = :p ORDER BY expires_at DESC LIMIT 1"
                 ),
-                {"c": case_id, "u": subject.user_id, "now": now},
+                {"c": case_id, "u": subject.user_id, "now": now, "p": subject.post_id},
             )
         ).mappings().one_or_none()
         derivative_only = disclosure is not Disclosure.ORIGINAL
@@ -289,10 +303,10 @@ async def case_summary(
                 sa.text(
                     "SELECT count(DISTINCT d.id) FROM document d "
                     "JOIN document_version v ON v.document_id = d.id "
-                    "WHERE d.case_id = :c "
+                    "WHERE d.case_id = :c AND d.level <= :lvl "
                     "  AND (NOT :derivative_only OR v.derived_from_version_id IS NOT NULL)"
                 ),
-                {"c": case_id, "derivative_only": derivative_only},
+                {"c": case_id, "derivative_only": derivative_only, "lvl": subject.max_level},
             )
         ).scalar_one()
         drafts = None
@@ -303,6 +317,8 @@ async def case_summary(
                 await conn.execute(
                     sa.text(
                         "SELECT count(*) FROM extracted_field f "
+                        "JOIN document_version dv ON dv.id = f.version_id "
+                        "JOIN document d ON d.id = dv.document_id AND d.level <= :lvl "
                         "WHERE f.case_id = :c AND f.status = 'draft' "
                         # A draft a person has already answered with their own value
                         # is not awaiting anyone.
@@ -310,17 +326,27 @@ async def case_summary(
                         "    WHERE h.version_id = f.version_id "
                         "      AND h.field_key = f.field_key AND h.source = 'human')"
                     ),
-                    {"c": case_id},
+                    {"c": case_id, "lvl": subject.max_level},
                 )
             ).scalar_one()
+        tags = (
+            await conn.execute(
+                sa.text("SELECT offence_tags FROM case_record WHERE id = :c"), {"c": case_id}
+            )
+        ).scalar_one()
 
     return {
-        "route": "designation" if facts.assignment_active else "grant",
+        "route": ROUTE_OF_RULE.get(decision.rule_id, "grant"),
         "disclosure": disclosure.value,
         "purpose": grant["purpose"] if grant else None,
         "grant_expires_at": grant["expires_at"] if grant else None,
         "clearance_valid_to": subject.clearance_valid_to,
         "sealed": facts.is_sealed,
+        "offence_tags": list(tags),
+        # What this post may do here, so a screen offers only what will be accepted.
+        # Reading a derivative gives no power over the case, whatever the post holds.
+        "may": [] if derivative_only else sorted(subject.capabilities),
+        "max_level": subject.max_level,
         "documents": documents,
         "drafts_awaiting": drafts,
         "policy": f"{decision.policy_id} v{decision.policy_version}",
@@ -340,6 +366,15 @@ async def case_summary(
 class CreateCaseRequest(BaseModel):
     reference: str = Field(min_length=3, max_length=64)
     sealed: bool = False
+    # What the case involves. A protected tag files every document in it at L3.
+    offence_tags: list[str] = Field(default_factory=list, max_length=len(OFFENCE_TAGS))
+
+    @field_validator("offence_tags")
+    @classmethod
+    def _known_tags(cls, value: list[str]) -> list[str]:
+        if set(value) - set(OFFENCE_TAGS):
+            raise ValueError(f"offence_tags must be among {OFFENCE_TAGS}")
+        return sorted(set(value))
 
 
 class TransitionRequest(BaseModel):
@@ -360,11 +395,12 @@ async def create_case(
     them from the body would let anybody who may create a case create one anywhere,
     which is the organization dimension defeated at the point of creation.
 
-    The creator is designated on it in the same transaction. A case nobody can open is
-    not a safer case, it is a lost one - and the alternative, making creation grant
-    access implicitly, would be a second route to a case that the policy never sees.
-    An assignment row is the *existing* route, so `ordin.case_read` decides this access
-    exactly as it decides every other.
+    The creator is designated on it in the same transaction, **unless their post already
+    reaches it**. An investigating officer needs the row: a case nobody can open is not a
+    safer case, it is a lost one. A station house officer or writer reads the station
+    anyway, and a row for them would make the case look assigned when nobody is yet
+    investigating it. Which of the two applies is asked of `ordin.case_read`, so there is
+    no second route to a case that the policy never sees.
     """
     engine = request.app.state.engine
     reference = body.reference.strip()
@@ -386,10 +422,14 @@ async def create_case(
         assignment_active=True,
     )
     readable = policy.evaluate(subject, prospective, now)
-    if not readable.allowed:
-        raise HTTPException(status_code=409, detail="would_not_be_readable")
 
     async with engine.begin() as conn:
+        await require_capability(conn, subject, "case.create", resource_id="new")
+        if not readable.allowed:
+            raise HTTPException(status_code=409, detail="would_not_be_readable")
+        designate = not policy.evaluate(
+            subject, replace(prospective, assignment_active=False), now
+        ).allowed
         clash = (
             await conn.execute(
                 sa.text("SELECT 1 FROM case_record WHERE reference = :r"), {"r": reference}
@@ -405,8 +445,9 @@ async def create_case(
                 await conn.execute(
                     sa.text(
                         "INSERT INTO case_record "
-                        "  (id, reference, organization_id, jurisdiction_id, state, access_class) "
-                        "VALUES (gen_random_uuid(), :r, :o, :j, :s, :a) RETURNING id"
+                        "  (id, reference, organization_id, jurisdiction_id, state, access_class, "
+                        "   offence_tags) "
+                        "VALUES (gen_random_uuid(), :r, :o, :j, :s, :a, :tags) RETURNING id"
                     ),
                     {
                         "r": reference,
@@ -414,18 +455,20 @@ async def create_case(
                         "j": subject.jurisdiction_id,
                         "s": CaseState.REGISTERED.value,
                         "a": "sealed" if body.sealed else "normal",
+                        "tags": body.offence_tags,
                     },
                 )
             ).scalar_one()
         )
 
-        await conn.execute(
-            sa.text(
-                "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
-                "VALUES (gen_random_uuid(), :c, :u, now(), :u)"
-            ),
-            {"c": case_id, "u": subject.user_id},
-        )
+        if designate:
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
+                    "VALUES (gen_random_uuid(), :c, :u, now(), :u)"
+                ),
+                {"c": case_id, "u": subject.user_id},
+            )
 
         await append_audit(
             conn,
@@ -445,7 +488,7 @@ async def create_case(
         "case_id": case_id,
         "reference": reference,
         "state": CaseState.REGISTERED.value,
-        "designated": True,
+        "designated": designate,
     }
 
 
@@ -483,6 +526,7 @@ async def change_case_state(
         disclosure = await _case_disclosure(conn, policy, subject, case_id, at)
         if disclosure is not Disclosure.ORIGINAL:
             raise HTTPException(status_code=404, detail="not_found")
+        await require_capability(conn, subject, "case.move", resource_id=case_id)
 
         current = (
             await conn.execute(
@@ -585,6 +629,8 @@ async def list_case_moves(
         disclosure = await _case_disclosure(conn, policy, subject, case_id, at)
         if disclosure is not Disclosure.ORIGINAL:
             raise HTTPException(status_code=404, detail="not_found")
+        await require_capability(conn, subject, "case.move", resource_id=case_id)
+        await conn.commit()
         current = (
             await conn.execute(
                 sa.text("SELECT state FROM case_record WHERE id = :c"), {"c": case_id}
@@ -685,6 +731,11 @@ async def case_completeness(
         disclosure = await _case_disclosure(conn, policy, subject, case_id, at)
         if disclosure is not Disclosure.ORIGINAL:
             raise HTTPException(status_code=404, detail="not_found")
+        # These counts cover every level. Leaving out what a post may not read would
+        # report a document as missing when it is held; including it would disclose that
+        # it exists. So a post that cannot read every level is not answered at all.
+        if subject.max_level < MAX_LEVEL:
+            raise HTTPException(status_code=404, detail="not_found")
 
         state = (
             await conn.execute(
@@ -778,9 +829,18 @@ async def case_activity(
                     "LEFT JOIN app_user u ON u.id::text = a.actor_id "
                     "LEFT JOIN post p ON p.id = u.post_id "
                     "WHERE a.case_id = :c "
+                    # An entry about a document above this post's level would say it exists.
+                    "  AND coalesce(a.object_id, '') NOT IN ("
+                    "    SELECT d.id::text FROM document d WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl "
+                    "    UNION SELECT v.id::text FROM document_version v JOIN document d ON d.id = v.document_id "
+                    "      WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl "
+                    "    UNION SELECT f.id::text FROM extracted_field f JOIN document_version v ON v.id = f.version_id "
+                    "      JOIN document d ON d.id = v.document_id WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl "
+                    "    UNION SELECT r.id::text FROM document_review r JOIN document_version v ON v.id = r.version_id "
+                    "      JOIN document d ON d.id = v.document_id WHERE d.case_id = CAST(:c AS uuid) AND d.level > :lvl) "
                     "ORDER BY a.seq DESC LIMIT 40"
                 ),
-                {"c": case_id},
+                {"c": case_id, "lvl": subject.max_level},
             )
         ).mappings().all()
     return [

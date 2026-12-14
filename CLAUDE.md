@@ -106,8 +106,13 @@ identity/post x organization x jurisdiction x case designation
 - **Organization** (police department, prosecution, court) and **jurisdiction**
   (geographic) are separate. Cross-organization access always requires an
   explicit, purpose-limited, expiring grant — never a role.
-- **Case designation** is decisive. Seniority does not imply access to a case you
-  are not assigned to.
+- **Access follows the posting** (amended, `docs/adr/0037`). A case opens through a
+  designation made to the post you hold, a station post (SHO, writer, records officer)
+  for its own station, or a supervisory post (SDPO, SP) for the stations beneath it, read
+  only. Seniority by itself still opens nothing: a DIG sees counts. A transfer ends all of
+  it. What each kind of post may do is `policies/capabilities`, never a conditional.
+- **Levels sit on the document**, L0 open to L3 protected identity
+  (`policies/classification`), filtered inside every query like the case itself.
 - **Sealed records** require authorization beyond ordinary clearance.
 - Purpose and expiry are re-checked server-side on every request.
 

@@ -49,8 +49,8 @@ async def api(live_settings, tmp_path):
         for key, jurisdiction in (("reviewer", case.jurisdiction_id), ("far_reviewer", other_jurisdiction)):
             post_id, user_id = uuid.uuid4(), uuid.uuid4()
             await conn.execute(sa.text(
-                "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer) "
-                "VALUES (:p, :o, :j, 'Evidence Examiner', true)"),
+                "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer, kind) "
+                "VALUES (:p, :o, :j, 'Evidence Examiner', true, 'reviewer')"),
                 {"p": post_id, "o": case.organization_id, "j": jurisdiction})
             await conn.execute(sa.text(
                 "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active) "

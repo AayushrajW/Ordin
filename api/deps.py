@@ -21,7 +21,9 @@ from fastapi import HTTPException, Request
 
 from domain.policy import Policy
 from domain.subject import CaseFacts, Subject
-from infra.authz import load_subject
+from infra.authz import capability_policy, exploring, load_subject
+from infra.decisions import record_decision
+from infra.logging_context import current_correlation_id
 from infra.subject_provider import COOKIE_NAME, SimulatedSubjectProvider
 
 log = logging.getLogger("ordin.api.deps")
@@ -86,7 +88,29 @@ async def require_subject(request: Request) -> Subject:
     if subject is None or not subject.is_active:
         # A deleted or suspended account presents a valid signature and no subject.
         raise HTTPException(status_code=401, detail="session_required")
+    # Development only; `refuse_unsafe_production` stops a deployment that sets it.
+    if request.app.state.settings.ordin_admin_explore:
+        subject = exploring(subject)
     return subject
+
+
+async def require_capability(
+    conn, subject: Subject, capability: str, *, resource_type: str = "case", resource_id: str = "-"
+) -> None:
+    """Refuse unless the post holds this capability (policies/capabilities), and log it.
+
+    Asked only after the read policy has already opened the case to the caller, so a 403
+    naming the capability tells them nothing they cannot see. Call it before the first
+    write: a refusal commits its decision row, then raises.
+    """
+    decision = capability_policy().decide(subject, capability)
+    await record_decision(
+        conn, decision, subject=subject, resource_type=resource_type,
+        resource_id=resource_id, action=capability, correlation_id=current_correlation_id(),
+    )
+    if not decision.allowed:
+        await conn.commit()
+        raise HTTPException(status_code=403, detail=f"post_may_not:{capability}")
 
 
 # A case the administrative policy never reads. The evaluator is case-scoped by

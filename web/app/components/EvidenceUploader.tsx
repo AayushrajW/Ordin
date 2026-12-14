@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { IconUpload, IconDoc, IconCheck, IconLock, IconClock, IconAlert } from "./icons";
+import { LEVELS } from "../lib/levels";
 import type { Language } from "../lib/i18n";
 
 interface EvidenceUploaderProps {
@@ -27,8 +28,11 @@ const LEGAL_DOC_CLASSES = [
   { value: "forensic_report", label: "Forensic Science Lab (FSL) Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या" },
   { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस रिपोर्ट / आरोप पत्र" },
   { value: "court_order", label: "Court Order", hindi: "न्यायालय आदेश" },
+  { value: "case_diary", label: "Case Diary", hindi: "केस डायरी" },
+  { value: "cdr", label: "Call Detail Records (CDR)", hindi: "कॉल विवरण अभिलेख" },
   { value: "other", label: "Seizure & Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा" },
   { value: "other", label: "Malkhana Property Register Extract", hindi: "मालखाना संपत्ति रजिस्टर इंद्राज" },
+  { value: "other", label: "Other document", hindi: "अन्य दस्तावेज़" },
 ];
 
 // Which checklist item each class counts toward - the labels in
@@ -69,7 +73,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   unreadable: "The PDF could not be parsed. The file may be corrupt.",
   unsafe: "Active content (JavaScript/launch macros) detected and could not be sanitized.",
   input: "Invalid submission data. Please verify case docket and file.",
-  refused: "You do not hold custody clearance to upload documents to this case.",
+  refused: "This case is not open to you for filing. Clearance does not open a case: your post, or a designation on it, does.",
+  postmaynot: "Your post reads this case and does not file into it. A writer, investigating officer or station house officer does.",
   session: "Your session has expired. Please sign in again.",
   unreachable: "The evidence repository is temporarily unreachable. Please check backend connection.",
   rate: "Too many upload requests. Please wait a moment.",
@@ -81,6 +86,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
   // The option's index, not its value: several options share a class, and a select
   // keyed on value snaps back to the first of them after every change.
   const [classIndex, setClassIndex] = useState(0);
+  const [level, setLevel] = useState("");
   const docClass = LEGAL_DOC_CLASSES[classIndex]?.value ?? "other";
   const countsToward = COUNTS_TOWARD[docClass] ?? null;
   const [uploading, setUploading] = useState(false);
@@ -192,6 +198,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
       const formData = new FormData();
       formData.append("case_id", caseId);
       formData.append("doc_class", docClass);
+      if (level !== "") formData.append("level", level);
       formData.append("file", selectedFile);
       formData.append("next", `/cases/${caseId}`);
 
@@ -311,32 +318,24 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
             </p>
           </div>
 
-          {/* Evidence Security Classification */}
+          {/* The level sits on the document (policies/classification). The server never
+              files below the floor its class and case give it, whatever is chosen here. */}
           <div>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-ink-700">
-                {isHi ? "इसे कौन देख सकता है" : "Who can see it"}
+                {isHi ? "गोपनीयता स्तर" : isBi ? "Level · गोपनीयता स्तर" : "Level"}
               </span>
-              {/* Was "Restricted to Authorized Station Officers & IO" beside a shield.
-                  Station and rank open nothing: access is a designation on this case
-                  or a grant for it. And AR-12 keeps shields off intake entirely,
-                  because intake makes an authenticity claim, never a safety one. */}
-              <div className="flex items-center gap-2 rounded-lg border border-paper-300 bg-paper-50 px-3.5 py-2 text-xs text-ink-700">
-                <IconLock className="h-4 w-4 text-ink-500 shrink-0" />
-                <span className="font-medium">
-                  {isHi
-                    ? "इस मुक़दमे पर नामित व्यक्ति, या इसकी स्वीकृति धारक"
-                    : "Those designated on this case, or holding a grant for it"}
-                </span>
-              </div>
+              <select value={level} onChange={(e) => setLevel(e.target.value)} disabled={uploading} className="field w-full text-xs font-medium">
+                <option value="">{isHi ? "प्रकार के अनुसार स्वतः" : "Automatic, from the class and the case"}</option>
+                {LEVELS.map((l, i) => (
+                  <option key={l.en} value={i}>{isHi ? l.hi : `${l.en} - ${l.hint}`}</option>
+                ))}
+              </select>
             </label>
-            {/* Was "auto-redacted in compliance with privacy laws": a compliance
-                claim, and nothing redacts automatically - a derivative exists only
-                when a person holding the original asks for one. */}
             <p className="mt-1.5 text-[0.6875rem] text-ink-400">
               {isHi
-                ? "मूल दस्तावेज़ तक पहुँच वाला व्यक्ति विलोपित प्रति बना सकता है; प्रयोजन-सीमित स्वीकृति धारकों को केवल विलोपित प्रतियाँ मिलती हैं।"
-                : "A person with access to the original can produce a redacted copy; purpose-limited grantees receive only redacted copies."}
+                ? "बयान, केस डायरी व कॉल विवरण कम से कम L2; संरक्षित पहचान वाले मुक़दमे में सब L3।"
+                : "Statements, the case diary and call records are L2 at least; in a protected-identity case everything is L3. Changing it later needs a written reason."}
             </p>
           </div>
         </div>

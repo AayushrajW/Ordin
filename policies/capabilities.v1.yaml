@@ -1,0 +1,87 @@
+# What each kind of post may do (slice 14). Versioned data, not code (invariant 3).
+#
+# Two questions, two files. `case_read` decides WHICH cases a subject reaches and whether
+# they receive originals; this file decides what a post may DO in a case it reaches, and
+# the highest document level (L0-L3) it may read. Neither widens the other: a capability
+# is only ever used on a case the read policy already opened with originals.
+#
+# From the builder's role specification of 2026-12-14. The loader refuses an unknown
+# capability or a kind missing from this file, so a typo stops the process.
+#
+#   case.designated         may be designated on a case, and then reaches it
+#   case.read.station       reaches every case of its own station
+#   case.read.jurisdiction  reaches every case beneath its jurisdiction, read only
+#   case.granted            may hold a purpose-limited, expiring grant
+#   case.create / .assign / .move
+#   document.upload / .redact / .dispose / .level.raise / .level.lower
+#   field.write             confirm, correct or enter an extracted value
+#   supervision.counts      aggregate counts for its jurisdiction, no case or document
+
+policy_id: ordin.capabilities
+version: 1
+maturity: mvp
+production_adapter: OPA
+
+kinds:
+  # --- station ---------------------------------------------------------------
+  writer:
+    # Opens entries and files documents for the station. Cannot confirm or change values.
+    max_level: 1
+    can: [case.designated, case.read.station, case.granted, case.create, document.upload]
+  io:
+    # Full rights on the cases assigned to them, and nothing else.
+    max_level: 3
+    can: [case.designated, case.granted, case.create, case.move, document.upload,
+          document.redact, document.level.raise, field.write]
+  sho:
+    # Every case in the station; assigns investigating officers.
+    max_level: 3
+    can: [case.designated, case.read.station, case.granted, case.create, case.assign,
+          case.move, document.upload, document.redact, document.level.raise,
+          document.level.lower, field.write]
+  malkhana:
+    # Custody register only (phase P6). Reads no case content.
+    max_level: 0
+    can: []
+
+  # --- supervisory -----------------------------------------------------------
+  # L3 stays closed to them until phase P4 adds masking and the written-reason unmask:
+  # opening it now would show protected identities with no reason asked.
+  sdpo:
+    max_level: 2
+    can: [case.read.jurisdiction, case.granted, supervision.counts]
+  sp:
+    max_level: 2
+    can: [case.read.jurisdiction, case.granted, supervision.counts]
+  dig:
+    # DIG and above: counts only, unless a grant opens one named case.
+    max_level: 2
+    can: [case.granted, supervision.counts]
+
+  # --- external: reached only by a grant -------------------------------------
+  fsl:
+    max_level: 2
+    can: [case.granted]
+  prosecutor:
+    max_level: 2
+    can: [case.granted]
+  court:
+    max_level: 2
+    can: [case.granted]
+
+  # --- system ----------------------------------------------------------------
+  unit_admin:
+    max_level: 0
+    can: []
+  auditor:
+    # Access logs, never documents (phase P8).
+    max_level: 0
+    can: []
+  reviewer:
+    # Authenticity review only, through policies/review (slice 12).
+    max_level: 2
+    can: []
+  records_officer:
+    # The only post that may destroy a document's bytes. Nothing else writes.
+    max_level: 3
+    can: [case.read.station, document.dispose]

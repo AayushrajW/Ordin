@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # Several origins may be given, comma-separated.
     ordin_webauthn_rp_id: str = "localhost"
     ordin_webauthn_origin: str = "http://localhost:3001"
+    # **Development only.** The administrator gets every post's access, to see the whole
+    # product (ADR 0037). `refuse_unsafe_production` refuses to start with it on.
+    ordin_admin_explore: bool = False
     # Optional e-mail (slice 13). Empty host = no e-mail: "forgot password" then tells
     # the person to ask their administrator for a temporary password.
     ordin_smtp_host: str = ""
@@ -177,6 +180,12 @@ class Settings(BaseSettings):
             # loopback, a known value anywhere else.
             if not text or text.startswith(("change_me", "dev_")):
                 problems.append(f"{name} is unset, the template value, or the development default.")
+
+        if self.ordin_admin_explore:
+            problems.append(
+                "ORDIN_ADMIN_EXPLORE is on. It lets the administrator read every case; it "
+                "exists for exploring a development machine. Remove it."
+            )
 
         if problems:
             raise RuntimeError(

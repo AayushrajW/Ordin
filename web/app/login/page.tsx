@@ -111,7 +111,7 @@ export default async function LoginPage({
               Integrated" — a government masthead over a student prototype, which is
               impersonation whatever the intent, and an integration claim besides. */}
           <p className="mt-10 inline-flex w-fit items-center gap-2 rounded-full border border-brass-500/30 bg-brass-500/10 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-eyebrow text-brass-300">
-            SIH 2026 prototype · Specimen data · Not a government system
+            Prototype · Specimen data · Not a government system
           </p>
 
           <h1 className="mt-6 font-serif text-[2.55rem] leading-[1.08] tracking-tight text-white">

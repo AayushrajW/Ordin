@@ -15,6 +15,7 @@ and column named here actually exists in the migrated database, so a migration t
 renames a column fails a test rather than producing a silently wider query.
 """
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import ARRAY
 
 metadata = sa.MetaData()
 
@@ -26,6 +27,7 @@ case_record = sa.Table(
     sa.Column("organization_id", sa.Uuid()),
     sa.Column("jurisdiction_id", sa.Uuid()),
     sa.Column("state", sa.Text()),
+    sa.Column("offence_tags", ARRAY(sa.Text())),
     sa.Column("access_class", sa.Text()),
 )
 
@@ -35,6 +37,7 @@ case_assignment = sa.Table(
     sa.Column("id", sa.Uuid(), primary_key=True),
     sa.Column("case_id", sa.Uuid()),
     sa.Column("user_id", sa.Uuid()),
+    sa.Column("post_id", sa.Uuid()),
     sa.Column("valid_from", sa.DateTime(timezone=True)),
     sa.Column("valid_to", sa.DateTime(timezone=True)),
 )
@@ -44,6 +47,7 @@ access_grant = sa.Table(
     metadata,
     sa.Column("id", sa.Uuid(), primary_key=True),
     sa.Column("grantee_id", sa.Uuid()),
+    sa.Column("post_id", sa.Uuid()),
     sa.Column("case_id", sa.Uuid()),
     sa.Column("purpose", sa.Text()),
     sa.Column("expires_at", sa.DateTime(timezone=True)),
@@ -72,6 +76,8 @@ post = sa.Table(
     # Administration is an office, not a personal attribute (migration 0009).
     sa.Column("is_administrative", sa.Boolean()),
     sa.Column("is_reviewer", sa.Boolean()),
+    sa.Column("kind", sa.Text()),
+    sa.Column("rank", sa.SmallInteger()),
 )
 
 party = sa.Table(

@@ -93,8 +93,8 @@ async def _sign_in_as_admin(client, engine) -> bool:
             await conn.execute(
                 sa.text(
                     "INSERT INTO post (id, organization_id, jurisdiction_id, title, "
-                    "                  is_administrative) "
-                    "VALUES (gen_random_uuid(), :o, :j, :t, true) RETURNING id"
+                    "                  is_administrative, kind) "
+                    "VALUES (gen_random_uuid(), :o, :j, :t, true, 'unit_admin') RETURNING id"
                 ),
                 {
                     "o": existing["organization_id"],

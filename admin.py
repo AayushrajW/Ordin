@@ -101,7 +101,7 @@ async def ensure_admin(
                 await conn.execute(
                     sa.text(
                         "INSERT INTO post (id, organization_id, jurisdiction_id, title, "
-                        "is_administrative) VALUES (:i, :o, :j, :t, true)"
+                        "is_administrative, kind) VALUES (:i, :o, :j, :t, true, 'unit_admin')"
                     ),
                     {"i": post_id, "o": org, "j": jur, "t": ADMIN_POST_TITLE},
                 )

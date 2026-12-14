@@ -123,3 +123,5 @@ class AuditAction(StrEnum):
     # Slice 12: a named person's authenticity decision on a document version. The
     # decision and reason live in `document_review`; this row carries its id.
     DOCUMENT_REVIEWED = "document_reviewed"
+    # Slice 14: a document's L0-L3 level changed; the reason is in document_level_change.
+    DOCUMENT_LEVEL_CHANGED = "document_level_changed"

@@ -32,6 +32,13 @@ export type Subject = {
   is_administrative: boolean;
   /** A reviewer post: the Review screen is home. Shows links; decides nothing. */
   is_reviewer?: boolean;
+  /** Slice 14: the kind of post and what it may do (policies/capabilities). Decides
+   *  which buttons are drawn; the API asks the same policy again on every request. */
+  post_kind?: string;
+  capabilities?: string[];
+  max_level?: number;
+  /** ORDIN_ADMIN_EXPLORE is on: this administrator has every access (ADR 0037). */
+  exploring?: boolean;
   provider: string;
   maturity: string;
 }
@@ -59,6 +66,8 @@ export type AdminPost = {
   organization: string;
   jurisdiction: string;
   is_administrative: boolean;
+  kind?: string;
+  can_upload?: boolean;
 }
 
 export type AdminCase = {
@@ -149,8 +158,20 @@ export const DOC_CLASSES = [
   { value: "forensic_report", label: "Forensic report" },
   { value: "charge_sheet", label: "Charge sheet" },
   { value: "court_order", label: "Court order" },
+  { value: "case_diary", label: "Case diary" },
+  { value: "cdr", label: "Call detail records" },
   { value: "other", label: "Other" },
 ] as const;
+
+/** GET /supervision/overview - counts only, never a reference. */
+export type SupervisionRow = { name: string; level: string; cases: number; registered: number; in_progress: number; closed: number; unassigned: number };
+export type Supervision = { jurisdictions: SupervisionRow[]; totals: Omit<SupervisionRow, "name" | "level">; note: string };
+
+/** GET /cases/{id}/officers - for a post that assigns. */
+export type CaseOfficers = {
+  assigned: { user_id: string; display_name: string; title: string; since: string }[];
+  available: { user_id: string; display_name: string; title: string }[];
+};
 
 export type DemoSubject = { user_id: string; display_name: string; title: string };
 
@@ -247,6 +268,7 @@ export type DocumentRecord = {
   title: string;
   /** The stored class (`DOC_CLASSES`), the one the completeness engine counts. */
   doc_class?: string | null;
+  level?: number | null;
   case_id?: string | null;
   disclosure: "original" | "redacted" | "none";
   versions: Version[];
@@ -321,7 +343,11 @@ export type RedactionPlan = {
 };
 
 export type CaseSummary = {
-  route: "designation" | "grant";
+  route: "designation" | "station" | "supervision" | "grant" | "exploring";
+  offence_tags?: string[];
+  /** What this post may do in this case; empty for a reader of derivatives. */
+  may?: string[];
+  max_level?: number;
   disclosure: "original" | "redacted" | "none";
   purpose: string | null;
   grant_expires_at: string | null;

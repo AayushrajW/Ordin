@@ -14,13 +14,24 @@ post-filtering leaks through counts, page behaviour and suggestion lists. Invari
 requires the first to log a policy id. Having both means they can disagree, which is
 why `tests/test_policy_sql_agreement.py` asserts they never do over the seeded data.
 """
+from dataclasses import replace
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 
 import sqlalchemy as sa
 from sqlalchemy.sql import Select
 
-from domain.policy import Decision, Policy
-from domain.subject import CaseFacts, Subject
+from domain.capabilities import (
+    CAPABILITIES,
+    MAX_LEVEL,
+    CapabilityPolicy,
+    ClassificationPolicy,
+    load_capabilities,
+    load_classification,
+)
+from domain.policy import Decision, Policy, latest_policy_path
+from domain.subject import CLEARANCE_SEALED, CaseFacts, Subject
 from infra.authz_sql import case_read_filter
 from infra.tables import (
     AUTHZ_TABLES,
@@ -31,6 +42,19 @@ from infra.tables import (
     case_record,
     post,
 )
+
+
+POLICIES = Path(__file__).resolve().parents[1] / "policies"
+
+
+@lru_cache(maxsize=1)
+def capability_policy() -> CapabilityPolicy:
+    return load_capabilities(latest_policy_path(POLICIES, "capabilities"))
+
+
+@lru_cache(maxsize=1)
+def classification_policy() -> ClassificationPolicy:
+    return load_classification(latest_policy_path(POLICIES, "classification"))
 
 
 async def load_subject(conn, user_id: str) -> Subject | None:
@@ -52,6 +76,7 @@ async def load_subject(conn, user_id: str) -> Subject | None:
                 post.c.jurisdiction_id,
                 post.c.is_administrative,
                 post.c.is_reviewer,
+                post.c.kind,
             )
             .select_from(app_user.join(post, post.c.id == app_user.c.post_id))
             .where(app_user.c.id == user_id)
@@ -59,6 +84,11 @@ async def load_subject(conn, user_id: str) -> Subject | None:
     ).one_or_none()
     if row is None:
         return None
+    # An administrative or reviewing office is that, whatever kind the row carries: the
+    # two flags predate `kind` and must not be widened by it.
+    kind = "unit_admin" if row.is_administrative else "reviewer" if row.is_reviewer else row.kind
+    held = capability_policy().for_kind(kind)
+    reaches_beneath = held.can & {"case.read.jurisdiction", "supervision.counts"}
     return Subject(
         user_id=str(row.id),
         post_id=str(row.post_id),
@@ -69,7 +99,42 @@ async def load_subject(conn, user_id: str) -> Subject | None:
         is_active=row.is_active,
         post_is_administrative=bool(row.is_administrative),
         post_is_reviewer=bool(row.is_reviewer),
+        post_kind=kind,
+        capabilities=held.can,
+        max_level=held.max_level,
+        jurisdiction_scope=(
+            await jurisdiction_scope(conn, row.jurisdiction_id)
+            if reaches_beneath
+            else frozenset({str(row.jurisdiction_id)})
+        ),
     )
+
+
+async def jurisdiction_scope(conn, jurisdiction_id) -> frozenset[str]:
+    """A jurisdiction and everything beneath it. UNION, not UNION ALL: a cycle in the
+    parent links ends the walk instead of running for ever."""
+    rows = await conn.execute(
+        sa.text(
+            "WITH RECURSIVE beneath AS ("
+            "  SELECT id FROM jurisdiction WHERE id = :j"
+            "  UNION SELECT c.id FROM jurisdiction c JOIN beneath b ON c.parent_id = b.id"
+            ") SELECT id FROM beneath"
+        ),
+        {"j": jurisdiction_id},
+    )
+    return frozenset(str(r[0]) for r in rows)
+
+
+def exploring(subject: Subject) -> Subject:
+    """The administrator with every capability - development only (ADR 0037).
+
+    Applied by `require_subject` when ORDIN_ADMIN_EXPLORE is set; the production guard
+    refuses to start with it. Nothing else calls this, and it is inert for any other post.
+    """
+    if not subject.post_is_administrative:
+        return subject
+    return replace(subject, exploring=True, capabilities=CAPABILITIES, max_level=MAX_LEVEL,
+                   clearance_level=max(subject.clearance_level, CLEARANCE_SEALED))
 
 
 async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) -> CaseFacts | None:
@@ -98,6 +163,7 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
                 sa.select(sa.literal(1)).where(
                     case_assignment.c.case_id == case_id,
                     case_assignment.c.user_id == subject.user_id,
+                    case_assignment.c.post_id == subject.post_id,
                     case_assignment.c.valid_from <= at,
                     sa.or_(
                         case_assignment.c.valid_to.is_(None),
@@ -130,6 +196,7 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
             .where(
                 access_grant.c.case_id == case_id,
                 access_grant.c.grantee_id == subject.user_id,
+                access_grant.c.post_id == subject.post_id,
                 access_grant.c.expires_at > at,
                 access_grant.c.revoked_at.is_(None),
             )
@@ -188,4 +255,12 @@ def authorized_cases(policy: Policy, subject: Subject, at: datetime) -> Select:
 def authorized_case_ids(policy: Policy, subject: Subject, at: datetime) -> Select:
     return sa.select(case_record.c.id).where(
         case_read_filter(policy, subject, case_record, AUTHZ_TABLES, at)
+    )
+
+
+def original_case_ids(policy: Policy, subject: Subject, at: datetime) -> Select:
+    """The cases whose ORIGINALS this subject receives - the only ones whose content may
+    be searched or suggested from. The same policy, keeping only its original grounds."""
+    return sa.select(case_record.c.id).where(
+        case_read_filter(policy, subject, case_record, AUTHZ_TABLES, at, originals_only=True)
     )

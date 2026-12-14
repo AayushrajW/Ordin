@@ -26,6 +26,8 @@ import sqlalchemy as sa
 import yaml
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from domain.capabilities import POST_KINDS, RANKS
+
 
 class StructureError(ValueError):
     """The file cannot be applied as written. Nothing has been written."""
@@ -39,6 +41,10 @@ class OrganizationSpec(BaseModel):
 class JurisdictionSpec(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=200)
+    # Which jurisdiction this one sits beneath, and what it is (slice 14). An SDPO or SP
+    # post on a subdivision or district reads the stations beneath it.
+    parent: str | None = None
+    level: str = Field(default="station", pattern="^(station|subdivision|district|range|state)$")
 
 
 class PostSpec(BaseModel):
@@ -46,8 +52,28 @@ class PostSpec(BaseModel):
     organization: str
     jurisdiction: str
     # Reviews documents for authenticity across its own organization and jurisdiction
-    # (policies/review.v1.yaml). Reads no case through it - review endpoints only.
+    # (policies/review.v2.yaml). Reads no case through it - review endpoints only.
     reviewer: bool = False
+    # What the post does (policies/capabilities). Required, unless `reviewer` says it:
+    # guessing would hand out an investigating officer's powers by default.
+    kind: str | None = None
+    rank: str | None = None
+
+    @model_validator(mode="after")
+    def _kind_and_rank(self) -> "PostSpec":
+        if self.reviewer:
+            if self.kind not in (None, "reviewer"):
+                raise ValueError(f"post {self.title!r} is a reviewer and also {self.kind!r}")
+            self.kind = "reviewer"
+        elif self.kind == "reviewer":
+            self.reviewer = True
+        if self.kind is None:
+            raise ValueError(f"post {self.title!r} does not say its kind, one of {sorted(POST_KINDS)}")
+        if self.kind == "unit_admin" or self.kind not in POST_KINDS:
+            raise ValueError(f"post {self.title!r} has kind {self.kind!r}, which this file may not create")
+        if self.rank is not None and self.rank not in RANKS:
+            raise ValueError(f"post {self.title!r} has rank {self.rank!r}, not one of {list(RANKS)}")
+        return self
 
 
 class StructureSpec(BaseModel):
@@ -63,6 +89,16 @@ class StructureSpec(BaseModel):
             raise ValueError("an organization is declared twice")
         if len(codes) != len(self.jurisdictions):
             raise ValueError("a jurisdiction code is declared twice")
+        parents = {j.code: j.parent for j in self.jurisdictions}
+        for code, parent in parents.items():
+            if parent is not None and parent not in codes:
+                raise ValueError(f"jurisdiction {code!r} names parent {parent!r}, which this file does not declare")
+            seen, at = {code}, parent
+            while at is not None:
+                if at in seen:
+                    raise ValueError(f"jurisdiction {code!r} is beneath itself")
+                seen.add(at)
+                at = parents.get(at)
         for post in self.posts:
             if post.organization not in orgs:
                 raise ValueError(
@@ -120,14 +156,22 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             found = (
                 await conn.execute(
                     sa.text(
-                        "INSERT INTO jurisdiction (id, name, code) "
-                        "VALUES (gen_random_uuid(), :n, :c) RETURNING id"
+                        "INSERT INTO jurisdiction (id, name, code, level) "
+                        "VALUES (gen_random_uuid(), :n, :c, :l) RETURNING id"
                     ),
-                    {"n": jur.name, "c": jur.code},
+                    {"n": jur.name, "c": jur.code, "l": jur.level},
                 )
             ).scalar_one()
             created["jurisdictions"] += 1
         jur_ids[jur.code] = found
+    # After all exist, so a station may be declared before its district. Only a missing
+    # parent is filled: moving a station under another office changes who reads its cases.
+    for jur in spec.jurisdictions:
+        if jur.parent is not None:
+            await conn.execute(
+                sa.text("UPDATE jurisdiction SET parent_id = :p WHERE id = :i AND parent_id IS NULL"),
+                {"p": jur_ids[jur.parent], "i": jur_ids[jur.code]},
+            )
 
     for post in spec.posts:
         params = {
@@ -135,6 +179,8 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             "j": jur_ids[post.jurisdiction],
             "t": post.title,
             "r": post.reviewer,
+            "k": post.kind,
+            "rank": RANKS.get(post.rank) if post.rank else None,
         }
         found = (
             await conn.execute(
@@ -142,7 +188,7 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
                     "SELECT id FROM post WHERE organization_id = :o "
                     "AND jurisdiction_id = :j AND title = :t"
                 ),
-                params,
+                {k: params[k] for k in ("o", "j", "t")},
             )
         ).scalar_one_or_none()
         if found is None:
@@ -150,8 +196,8 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             # `admin.py`, by somebody with shell access, and nowhere else.
             await conn.execute(
                 sa.text(
-                    "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer) "
-                    "VALUES (gen_random_uuid(), :o, :j, :t, :r)"
+                    "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer, kind, rank) "
+                    "VALUES (gen_random_uuid(), :o, :j, :t, :r, :k, :rank)"
                 ),
                 params,
             )

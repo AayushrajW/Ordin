@@ -11,6 +11,7 @@ import { isCrossSite, refuse } from "../../lib/guard";
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAGES = new Set(["under_investigation", "filed", "in_trial", "closed"]);
+const TAGS = new Set(["it_act", "pocso", "sexual_offence", "juvenile", "informant"]);
 const BASES = new Set([
   "retention_expiry",
   "court_order",
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   const intent = form.get("intent");
   let path: string;
   let body: string | undefined;
+  let method = "POST";
 
   if (intent === "break-glass") {
     const caseId = form.get("case_id");
@@ -76,7 +78,31 @@ export async function POST(request: Request) {
       return back(target, "badreference");
     }
     path = "/cases";
-    body = JSON.stringify({ reference: reference.trim(), sealed: form.get("sealed") === "on" });
+    const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
+    body = JSON.stringify({ reference: reference.trim(), sealed: form.get("sealed") === "on", offence_tags: tags });
+  } else if (intent === "assign" || intent === "unassign") {
+    const caseId = form.get("case_id");
+    const userId = form.get("user_id");
+    if (typeof caseId !== "string" || !UUID.test(caseId)) return back(target, "input");
+    if (typeof userId !== "string" || !UUID.test(userId)) return back(target, "input");
+    path = intent === "assign" ? `/cases/${caseId}/officers` : `/cases/${caseId}/officers/${userId}`;
+    body = intent === "assign" ? JSON.stringify({ user_id: userId }) : undefined;
+    method = intent === "assign" ? "POST" : "DELETE";
+  } else if (intent === "level") {
+    const documentId = form.get("document_id");
+    const level = form.get("level");
+    const reason = form.get("reason");
+    if (typeof documentId !== "string" || !UUID.test(documentId)) return back(target, "input");
+    if (typeof level !== "string" || !/^[0-3]$/.test(level)) return back(target, "input");
+    if (typeof reason !== "string" || reason.trim().length < 10) return back(target, "reason");
+    path = `/documents/${documentId}/level`;
+    body = JSON.stringify({ level: Number(level), reason: reason.trim() });
+  } else if (intent === "tag") {
+    const caseId = form.get("case_id");
+    const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
+    if (typeof caseId !== "string" || !UUID.test(caseId) || tags.length === 0) return back(target, "input");
+    path = `/cases/${caseId}/offence-tags`;
+    body = JSON.stringify({ offence_tags: tags });
   } else if (intent === "reprocess") {
     const versionId = form.get("version_id");
     if (typeof versionId !== "string" || !UUID.test(versionId)) return back(target, "input");
@@ -99,7 +125,7 @@ export async function POST(request: Request) {
   let upstream: Response;
   try {
     upstream = await fetch(`${API_ORIGIN}${path}`, {
-      method: "POST",
+      method,
       headers,
       body,
       cache: "no-store",
@@ -127,6 +153,8 @@ export async function POST(request: Request) {
     if (intent === "create-case") {
       return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : "refused");
     }
+    if (detail.startsWith("below_floor")) return back(target, "belowfloor");
+    if (detail === "level_unchanged") return back(target, "levelsame");
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
@@ -134,6 +162,7 @@ export async function POST(request: Request) {
     if (detail === "nothing_to_reprocess") return back(target, "nothingtoreprocess");
     return back(target, "refused");
   }
+  if (upstream.status === 403) return back(target, "postmaynot");
   if (upstream.status === 404) return back(target, "refused");
   if (upstream.status === 422) return back(target, "input");
   if (!upstream.ok) return back(target, "refused");
@@ -154,6 +183,11 @@ export async function POST(request: Request) {
   if (intent === "create-case") {
     const created = (await upstream.json().catch(() => ({}))) as { case_id?: string };
     return created.case_id && UUID.test(created.case_id) ? back(`/cases/${created.case_id}?created=1`) : back(target);
+  }
+  if (intent === "level") {
+    const result = (await upstream.json().catch(() => ({}))) as { readable_by_you?: boolean };
+    // Raised above what this post reads: the document is gone from this person's view.
+    return result.readable_by_you === false ? back("/") : back(target);
   }
   if (intent === "reprocess") {
     const base = target.split("?")[0];

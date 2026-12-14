@@ -37,9 +37,11 @@ posts:
   - title: Sub-Inspector
     organization: {post_org or org}
     jurisdiction: T-{tag}
+    kind: io
   - title: Station House Officer
     organization: {org}
     jurisdiction: T-{tag}
+    kind: sho
 """
     path = tmp_path / f"structure-{tag}.yaml"
     path.write_text(body, encoding="utf-8")

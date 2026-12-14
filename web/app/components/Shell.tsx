@@ -84,7 +84,9 @@ function NavLink({
   );
 }
 
-function WorkspaceNav({ active, isAdmin, isReviewer = false, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; lang?: Language }) {
+function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, exploring = false, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; exploring?: boolean; lang?: Language }) {
+  // While exploring, an administrator works cases like anybody else (ADR 0037).
+  const isAdmin = administrative && !exploring;
   const isHi = lang === "hi";
   const isBi = lang === "bilingual";
 
@@ -108,14 +110,14 @@ function WorkspaceNav({ active, isAdmin, isReviewer = false, lang = "en" }: { ac
           return nothing. */}
       {!isAdmin && !isReviewer && (
         <>
-      <NavLink
+      {canUpload && <NavLink
         href="/upload"
         label={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
         hindi={isHi ? "Upload Evidence" : "साक्ष्य अंतर्ग्रहण"}
         icon={<IconUpload />}
         active={active === "upload"}
         lang={lang}
-      />
+      />}
       <NavLink
         href="/search"
         label={isHi ? "साक्ष्य अन्वेषण व खोज" : "Search"}
@@ -157,7 +159,7 @@ function WorkspaceNav({ active, isAdmin, isReviewer = false, lang = "en" }: { ac
         active={active === "health"}
         lang={lang}
       />
-      {isAdmin && (
+      {administrative && (
         <NavLink
           href="/admin"
           label={isHi ? "प्रशासन व नियंत्रण" : "Administration"}
@@ -223,13 +225,13 @@ export default async function Shell({
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} lang={lang} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} lang={lang} />
             </nav>
           </details>
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} lang={lang} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} lang={lang} />
         </nav>
 
         <div className="relative mt-6 border-t border-ink-800 p-3 md:mt-auto">
@@ -330,7 +332,7 @@ export default async function Shell({
           </div>
           <div className="hidden sm:flex items-center gap-3 text-ink-400">
             <span>
-              {lang === "hi" ? "प्रोटोटाइप · एसआईएच 2026" : "PROTOTYPE · SIH 2026"}
+              {lang === "hi" ? "प्रोटोटाइप" : "PROTOTYPE"}
             </span>
             <a href="/settings" className="flex items-center gap-1.5 rounded border border-ink-800 bg-ink-900 px-2 py-0.5 text-[0.65rem] transition hover:text-brass-300">
               <IconSettings className="h-3 w-3" />

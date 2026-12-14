@@ -288,9 +288,11 @@ async def disposal_is_not_tampering(ctx) -> str:
     path = ctx.blobs.root / digest[:2] / digest[2:4] / digest
     assert path.exists(), "the pipeline stored nothing, so this would prove nothing"
 
-    disposed = await ctx.client.post(
-        f"/versions/{version_id}/dispose", json={"basis": "retention_expiry"}
-    )
+    path_to = f"/versions/{version_id}/dispose"
+    refused = await ctx.client.post(path_to, json={"basis": "retention_expiry"})
+    assert refused.status_code == 403, f"an investigating officer may dispose: {refused.status_code}"
+    await _sign_in(ctx, "records")
+    disposed = await ctx.client.post(path_to, json={"basis": "retention_expiry"})
     assert disposed.status_code == 200, f"disposal refused: {disposed.text}"
 
     verdict = (await ctx.client.get(f"/versions/{version_id}/integrity")).json()

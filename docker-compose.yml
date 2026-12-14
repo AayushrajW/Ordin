@@ -90,6 +90,8 @@ services:
       # in development; the production overlay requires it.
       ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:-}
       ORDIN_SECOND_DIGEST: ${ORDIN_SECOND_DIGEST:-true}
+      # Development only: the administrator sees everything (ADR 0037). Production refuses it.
+      ORDIN_ADMIN_EXPLORE: ${ORDIN_ADMIN_EXPLORE:-false}
       ORDIN_WEBAUTHN_RP_ID: ${ORDIN_WEBAUTHN_RP_ID:-localhost}
       ORDIN_WEBAUTHN_ORIGIN: ${ORDIN_WEBAUTHN_ORIGIN:-http://localhost:3001}
       # Read once, at start, to create the first administrator if none exists. Shared

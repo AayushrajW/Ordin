@@ -51,6 +51,9 @@ def officer(*, clearance: int = CLEARANCE_ORDINARY, active: bool = True) -> Subj
         clearance_level=clearance,
         clearance_valid_to=NOW + timedelta(days=365),
         is_active=active,
+        post_kind="io",
+        capabilities=frozenset({"case.designated", "case.granted"}),
+        max_level=3,
     )
 
 

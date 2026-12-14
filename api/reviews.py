@@ -1,7 +1,7 @@
 """Human authenticity review of documents (slice 12, B3).
 
 A named person examines a document and records whether it is what it claims to be.
-Who may is `policies/review.v1.yaml` - an officer designated on the case, or a reviewer
+Who may is `policies/review.v2.yaml` - an officer designated on the case, or a reviewer
 post in the case's organization and jurisdiction - compiled into the queue's SQL so the
 queue never lists what the caller may not review (invariant 1). Nobody reviews what
 they uploaded (`domain/review.may_review_version`).
@@ -62,8 +62,9 @@ async def _access(conn, request: Request, subject: Subject, version_id: str, at:
         "       dv.lifecycle_state, d.title, d.doc_class, d.case_id, c.reference "
         "FROM document_version dv JOIN document d ON d.id = dv.document_id "
         "JOIN case_record c ON c.id = d.case_id "
-        "WHERE dv.id = :v AND dv.derived_from_version_id IS NULL AND dv.lifecycle_state <> 'disposed'"),
-        {"v": version_id})).mappings().one_or_none()
+        "WHERE dv.id = :v AND dv.derived_from_version_id IS NULL AND dv.lifecycle_state <> 'disposed' "
+        "  AND d.level <= :lvl"),
+        {"v": version_id, "lvl": subject.max_level})).mappings().one_or_none()
     if row is None:
         raise NOT_FOUND
     facts = await load_case_facts(conn, subject, str(row["case_id"]), at)
@@ -105,20 +106,22 @@ async def review_queue(request: Request, subject: Subject = Depends(require_subj
         "FROM document_version dv JOIN document d ON d.id = dv.document_id "
         "JOIN case_record c ON c.id = d.case_id "
         "WHERE dv.derived_from_version_id IS NULL AND dv.lifecycle_state = 'active' "
-        "  AND c.id = ANY(:cases) "
+        "  AND c.id = ANY(:cases) AND d.level <= :lvl "
         "  AND NOT EXISTS (SELECT 1 FROM audit_event a WHERE a.action = 'document_uploaded' "
         "                  AND a.object_id = dv.id::text AND a.actor_id = :me) "
         "ORDER BY dv.created_at"
     )
     async with request.app.state.engine.connect() as conn:
         case_ids = [r[0] for r in await conn.execute(sa.select(case_record.c.id).where(where))]
-        rows = (await conn.execute(sql, {"cases": case_ids, "me": subject.user_id})).mappings().all() if case_ids else []
+        rows = (await conn.execute(sql, {"cases": case_ids, "me": subject.user_id,
+                                         "lvl": subject.max_level})).mappings().all() if case_ids else []
         mine = (await conn.execute(sa.text(
             "SELECT r.id, r.version_id, r.decision, r.reviewed_at, d.title, c.reference "
             "FROM document_review r JOIN document_version dv ON dv.id = r.version_id "
             "JOIN document d ON d.id = dv.document_id JOIN case_record c ON c.id = r.case_id "
-            "WHERE r.reviewer_id = :me AND r.case_id = ANY(:cases) "
-            "ORDER BY r.reviewed_at DESC LIMIT 20"), {"me": subject.user_id, "cases": case_ids})).mappings().all() \
+            "WHERE r.reviewer_id = :me AND r.case_id = ANY(:cases) AND d.level <= :lvl "
+            "ORDER BY r.reviewed_at DESC LIMIT 20"), {"me": subject.user_id, "cases": case_ids,
+                                                      "lvl": subject.max_level})).mappings().all() \
             if case_ids else []
         await conn.commit()
 

@@ -52,6 +52,8 @@ class Rule:
     id: str
     effect: Effect
     conditions: tuple[Condition, ...] = ()
+    # For a read policy: which copies this ground gives, "original" or "redacted".
+    disclosure: str | None = None
 
     def matches(self, s: Subject, c: CaseFacts, at: datetime) -> bool:
         """All conditions must hold. An empty condition set always matches.
@@ -69,6 +71,7 @@ class Decision:
     policy_version: int
     rule_id: str
     reason: str
+    disclosure: str | None = None
 
     @property
     def allowed(self) -> bool:
@@ -103,6 +106,7 @@ class Policy:
                     policy_version=self.version,
                     rule_id=rule.id,
                     reason=rule.id,
+                    disclosure=rule.disclosure,
                 )
         # Unreachable while the loader requires a terminal deny. Kept because the
         # cost of being wrong here is degrading open.
@@ -191,7 +195,18 @@ def load_policy(path: Path | str) -> Policy:
             except UnknownPredicate as exc:
                 raise PolicyError(f"{path.name}: {exc}") from exc
 
-        rules.append(Rule(id=raw_rule["id"], effect=effect, conditions=conditions))
+        disclosure = raw_rule.get("disclosure")
+        if disclosure is not None and (
+            effect is Effect.DENY or disclosure not in ("original", "redacted")
+        ):
+            raise PolicyError(
+                f"{path.name}: rule {raw_rule['id']!r} has disclosure {disclosure!r}; only an "
+                "allow rule may state one, and only original or redacted"
+            )
+
+        rules.append(
+            Rule(id=raw_rule["id"], effect=effect, conditions=conditions, disclosure=disclosure)
+        )
 
     if not rules:
         raise PolicyError(f"{path.name}: no rules")

@@ -183,7 +183,7 @@ async def test_placing_an_account_makes_it_usable_but_still_opens_no_case(api):
     await _sign_in_admin(client)
 
     posts = (await client.get("/admin/posts")).json()
-    ordinary = next(p for p in posts if not p["is_administrative"])
+    ordinary = next(p for p in posts if p["kind"] == "io")
 
     users = (await client.get("/admin/users")).json()
     newcomer = next(u for u in users if u["email"] == address)
@@ -201,6 +201,21 @@ async def test_placing_an_account_makes_it_usable_but_still_opens_no_case(api):
     assert (await client.get("/cases")).json() == [], (
         "placing an account handed it cases; a post is not a designation"
     )
+
+
+async def test_an_administrator_cannot_place_themselves(api):
+    """A station house officer's post opens a whole station. Taking one for yourself is
+    the self-designation that is already refused, by another door."""
+    client, engine, _ = api
+    await _sign_in_admin(client)
+    me = (await client.get("/session")).json()["user_id"]
+    sho = next(p for p in (await client.get("/admin/posts")).json() if p["kind"] == "sho")
+    response = await client.post(
+        f"/admin/users/{me}/place",
+        json={"post_id": sho["post_id"], "clearance_level": 3, "is_active": True},
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "cannot_place_yourself"
 
 
 async def test_assigning_to_a_case_is_what_opens_it(api):
@@ -423,7 +438,7 @@ async def test_a_grant_opens_a_case_and_revoking_closes_it_immediately(api):
     posts = (await client.get("/admin/posts")).json()
     users = (await client.get("/admin/users")).json()
     grantee = next(u for u in users if u["email"] == address)
-    post = next(p for p in posts if not p["is_administrative"])
+    post = next(p for p in posts if p["kind"] == "io")
     await client.post(
         f"/admin/users/{grantee['user_id']}/place",
         json={"post_id": post["post_id"], "clearance_level": 1, "is_active": True},

@@ -44,6 +44,8 @@ SUBJECTS = {
     # Clearance 3, so sealed records are open to them. The negative subject for every
     # sealed-record claim needs a positive one to be worth anything.
     "cleared": "SHO Rahul",
+    # The only post that may dispose of a document (policies/capabilities).
+    "records": "RO Nisha",
 }
 
 

@@ -51,6 +51,13 @@ class SubjectOut(BaseModel):
     is_administrative: bool = False
     # Shows the Review screen as home; decides nothing (policies/review.v1.yaml does).
     is_reviewer: bool = False
+    # Slice 14: the kind of post and what it may do, so a screen offers only what will
+    # be accepted. The API asks the same policy again on every request.
+    post_kind: str = ""
+    capabilities: list[str] = []
+    max_level: int = 0
+    # True while ORDIN_ADMIN_EXPLORE gives the administrator every access (ADR 0037).
+    exploring: bool = False
     provider: str = "SimulatedSubjectProvider"
     maturity: str = "mvp"
 
@@ -149,4 +156,8 @@ async def current_session(
         # tier uses it to show a link; the API decides the access by policy.
         is_administrative=subject.post_is_administrative,
         is_reviewer=subject.post_is_reviewer,
+        post_kind=subject.post_kind,
+        capabilities=sorted(subject.capabilities),
+        max_level=subject.max_level,
+        exploring=subject.exploring,
     )

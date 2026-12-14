@@ -76,7 +76,7 @@
 
   /* Tables inside a panel share one rhythm. */
   .table-register {
-    @apply w-full text-left text-[0.8125rem];
+    @apply relative w-full text-left text-[0.8125rem];
   }
   .table-register thead {
     @apply border-b border-paper-200 bg-paper-100/80;

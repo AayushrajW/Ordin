@@ -20,17 +20,21 @@ So disclosure is a property of the subject's *relationship to the case*, and it 
 the derived text as well as the bytes:
 
     designation  -> original      the investigating officer works the real document
+    station /
+    supervisory  -> original      the post reads the case (slice 14), up to its level
     grant        -> redacted      purpose-limited external access never gets originals
+
+The rule that opened the case says which (`disclosure:` in policies/case_read), and the
+post's `max_level` then hides documents classified above it - as if they did not exist.
 
 CLAUDE.md: "Unauthorised roles never receive original bytes on any code path." The
 OCR text of the original is original content in a different shape.
 """
-from dataclasses import dataclass
 from enum import StrEnum
 
 import sqlalchemy as sa
 
-from domain.subject import CaseFacts, Subject
+from domain.policy import Decision
 
 
 class Disclosure(StrEnum):
@@ -39,36 +43,28 @@ class Disclosure(StrEnum):
     NONE = "none"
 
 
-@dataclass(frozen=True)
-class DisclosureDecision:
-    disclosure: Disclosure
-    reason: str
+def disclosure_of(decision: Decision) -> Disclosure:
+    """Which copies the deciding rule gives. Fails closed.
 
-    @property
-    def may_read_original(self) -> bool:
-        return self.disclosure is Disclosure.ORIGINAL
-
-
-def disclosure_for(subject: Subject, case: CaseFacts) -> DisclosureDecision:
-    """Decide the disclosure class. Fails closed.
-
-    Deliberately does not consider rank. CLAUDE.md is explicit that roles grant
-    capabilities and are not the model, and "the senior officer gets the unredacted
-    copy" is precisely the rule that makes seniority decisive.
+    Read off the rule, not inferred beside it. The old version looked only for an
+    assignment row, so someone designated in a station they had left, and separately
+    holding a grant, was admitted by the grant and then handed the originals.
     """
-    if case.assignment_active:
-        return DisclosureDecision(Disclosure.ORIGINAL, "designated-on-case")
-    if case.grant_active and not case.grant_is_self_issued:
-        return DisclosureDecision(Disclosure.REDACTED, "purpose-limited-grant")
-    return DisclosureDecision(Disclosure.NONE, "no-route")
+    if not decision.allowed or decision.disclosure is None:
+        return Disclosure.NONE
+    return Disclosure(decision.disclosure)
 
 
-async def readable_version_ids(conn, *, document_id: str, disclosure: Disclosure) -> list[str]:
+async def readable_version_ids(
+    conn, *, document_id: str, disclosure: Disclosure, max_level: int
+) -> list[str]:
     """The version ids this disclosure class may receive, for one document.
 
     A redacted subject gets derivatives only. Asking for the parent id directly
     returns nothing rather than 403, so the parent's existence is not confirmed
     (threat INS-08 asks for exactly this negative test).
+
+    A document classified above `max_level` gives nothing at all, for the same reason.
     """
     if disclosure is Disclosure.NONE:
         return []
@@ -76,18 +72,20 @@ async def readable_version_ids(conn, *, document_id: str, disclosure: Disclosure
     if disclosure is Disclosure.ORIGINAL:
         rows = (
             await conn.execute(
-                sa.text("SELECT id FROM document_version WHERE document_id = :d"),
-                {"d": document_id},
+                sa.text("SELECT v.id FROM document_version v JOIN document d ON d.id = v.document_id "
+                        "WHERE v.document_id = :d AND d.level <= :lvl"),
+                {"d": document_id, "lvl": max_level},
             )
         ).scalars().all()
     else:
         rows = (
             await conn.execute(
                 sa.text(
-                    "SELECT id FROM document_version "
-                    "WHERE document_id = :d AND derived_from_version_id IS NOT NULL"
+                    "SELECT v.id FROM document_version v JOIN document d ON d.id = v.document_id "
+                    "WHERE v.document_id = :d AND v.derived_from_version_id IS NOT NULL "
+                    "  AND d.level <= :lvl"
                 ),
-                {"d": document_id},
+                {"d": document_id, "lvl": max_level},
             )
         ).scalars().all()
     return [str(r) for r in rows]
