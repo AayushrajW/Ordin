@@ -17,6 +17,10 @@ Matched by natural key - organization by name, jurisdiction by code, post by
 (organization, jurisdiction, title) - so renaming one in the file adds a new row
 rather than renaming the old one. That is the safe direction: a rename that silently
 moved everybody on a post is the kind of change this file must not be able to make.
+
+**Except when the file says so.** `previously: <old code or name>` renames the row
+that had it, in place, so its cases and posts stay with it - the only way to rename a
+station without orphaning its records. Only when the new name is not already taken.
 """
 import asyncio
 import sys
@@ -36,6 +40,8 @@ class StructureError(ValueError):
 class OrganizationSpec(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: str = Field(min_length=1, max_length=40)
+    # The name it had: the row is renamed in place, keeping its posts and cases.
+    previously: str | None = None
 
 
 class JurisdictionSpec(BaseModel):
@@ -45,6 +51,8 @@ class JurisdictionSpec(BaseModel):
     # post on a subdivision or district reads the stations beneath it.
     parent: str | None = None
     level: str = Field(default="station", pattern="^(station|subdivision|district|range|state)$")
+    # The code it had: the row is renamed in place, keeping its posts and cases.
+    previously: str | None = None
 
 
 class PostSpec(BaseModel):
@@ -89,6 +97,11 @@ class StructureSpec(BaseModel):
             raise ValueError("an organization is declared twice")
         if len(codes) != len(self.jurisdictions):
             raise ValueError("a jurisdiction code is declared twice")
+        for kind, items, key in (("organization", self.organizations, "name"),
+                                 ("jurisdiction", self.jurisdictions, "code")):
+            old = [i.previously for i in items if i.previously]
+            if len(old) != len(set(old)) or set(old) & {getattr(i, key) for i in items}:
+                raise ValueError(f"a {kind} is renamed from a name twice, or from one still declared")
         parents = {j.code: j.parent for j in self.jurisdictions}
         for code, parent in parents.items():
             if parent is not None and parent not in codes:
@@ -123,7 +136,7 @@ def read_structure(path: Path) -> StructureSpec:
 
 async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
     """Create what is missing. Returns how many rows of each kind were created."""
-    created = {"organizations": 0, "jurisdictions": 0, "posts": 0}
+    created = {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0}
 
     org_ids: dict[str, object] = {}
     for org in spec.organizations:
@@ -132,6 +145,11 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
                 sa.text("SELECT id FROM organization WHERE name = :n"), {"n": org.name}
             )
         ).scalar_one_or_none()
+        if found is None and org.previously:
+            found = (await conn.execute(
+                sa.text("UPDATE organization SET name = :n, kind = :k WHERE name = :old RETURNING id"),
+                {"n": org.name, "k": org.kind, "old": org.previously})).scalar_one_or_none()
+            created["renamed"] += found is not None
         if found is None:
             found = (
                 await conn.execute(
@@ -152,6 +170,13 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
                 sa.text("SELECT id FROM jurisdiction WHERE code = :c"), {"c": jur.code}
             )
         ).scalar_one_or_none()
+        if found is None and jur.previously:
+            # Its place in the tree is re-read from the file below, like a new one's.
+            found = (await conn.execute(
+                sa.text("UPDATE jurisdiction SET code = :c, name = :n, level = :l, parent_id = NULL "
+                        "WHERE code = :old RETURNING id"),
+                {"c": jur.code, "n": jur.name, "l": jur.level, "old": jur.previously})).scalar_one_or_none()
+            created["renamed"] += found is not None
         if found is None:
             found = (
                 await conn.execute(
@@ -225,7 +250,8 @@ async def _main(path: Path) -> int:
         await engine.dispose()
     print(
         f"  structure: {created['organizations']} organization(s), "
-        f"{created['jurisdictions']} jurisdiction(s), {created['posts']} post(s) created; "
+        f"{created['jurisdictions']} jurisdiction(s), {created['posts']} post(s) created, "
+        f"{created['renamed']} renamed in place; "
         f"everything else already existed and was left alone"
     )
     return 0

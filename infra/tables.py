@@ -38,6 +38,7 @@ case_assignment = sa.Table(
     sa.Column("case_id", sa.Uuid()),
     sa.Column("user_id", sa.Uuid()),
     sa.Column("post_id", sa.Uuid()),
+    sa.Column("scope", sa.Text()),
     sa.Column("valid_from", sa.DateTime(timezone=True)),
     sa.Column("valid_to", sa.DateTime(timezone=True)),
 )

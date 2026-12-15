@@ -7,8 +7,8 @@ import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
 import { IconAlert, IconArrowRight, IconLock, IconPen } from "../components/icons";
-import { Empty, when } from "../components/ui";
-import { currentSubject, get, type AlertNotice } from "../lib/api";
+import { Empty, Notice, when } from "../components/ui";
+import { currentSubject, get, type AlertNotice, type IncomingTransfer } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
 import type { Language } from "../lib/i18n";
 
@@ -20,14 +20,29 @@ const WHAT: Record<AlertNotice["kind"], { en: string; hi: string; serious: boole
   diary_submitted: { en: "submitted a diary entry for lock", hi: "ने डायरी प्रविष्टि प्रस्तुत की", serious: false },
   diary_returned: { en: "returned your diary entry", hi: "ने आपकी प्रविष्टि लौटाई", serious: false },
   diary_locked: { en: "locked your diary entry", hi: "ने आपकी प्रविष्टि लॉक की", serious: false },
+  transfer_requested: { en: "asked your station to take a case", hi: "ने आपके थाने से मुक़दमा लेने का अनुरोध किया", serious: false },
+  transfer_accepted: { en: "accepted a case your station sent", hi: "ने आपके थाने का मुक़दमा स्वीकार किया", serious: false },
+  transfer_declined: { en: "declined a case your station sent", hi: "ने आपके थाने का मुक़दमा अस्वीकार किया", serious: false },
+  transfer_cancelled: { en: "withdrew a case they had asked your station to take", hi: "ने अनुरोध वापस लिया", serious: false },
+  access_given: { en: "gave you access to a case", hi: "ने आपको मुक़दमे की पहुँच दी", serious: false },
 };
 
-export default async function AlertsPage() {
+const RESULT: Record<string, { tone: "verified" | "danger"; text: string }> = {
+  "transfer-decline": { tone: "verified", text: "Declined. The case stays where it was, and they have been told." },
+  transferdone: { tone: "danger", text: "That request was already answered or withdrawn." },
+  refused: { tone: "danger", text: "That was refused. Nothing changed." },
+  postmaynot: { tone: "danger", text: "Your post does not take cases for this station. Nothing changed." },
+};
+
+export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+  const { done, error } = await searchParams;
+  const result = RESULT[error ?? ""] ?? RESULT[done ?? ""] ?? (error ? RESULT.refused : null);
   const subject = await currentSubject();
   if (!subject) redirect("/login");
   const lang = ((await cookies()).get("ordin_lang")?.value as Language) || "en";
   const t = (en: string, hi: string) => (lang === "hi" ? hi : en);
   const notices = await get<AlertNotice[]>("/notices");
+  const incoming = subject.capabilities?.includes("case.transfer") ? await get<IncomingTransfer[]>("/transfers/incoming") : null;
   const unseen = (notices ?? []).filter((n) => !n.seen).length;
 
   return (
@@ -44,7 +59,45 @@ export default async function AlertsPage() {
           </form>
         ) : undefined}
       />
-      <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-4xl space-y-8 px-6 py-8 lg:px-10">
+        {result && <Notice tone={result.tone} title={result.text} />}
+        {incoming && incoming.length > 0 && (
+          <section aria-labelledby="incoming-heading">
+            <h2 id="incoming-heading" className="mb-3 font-serif text-xl tracking-tight text-ink-900">
+              {t("Cases offered to your station", "आपके थाने को भेजे गए मुक़दमे")}
+            </h2>
+            <ul className="space-y-3">
+              {incoming.map((x) => (
+                <li key={x.transfer_id} className="panel px-5 py-4">
+                  <p className="text-sm text-ink-800">
+                    <span className="font-mono font-semibold">{x.reference}</span> from <strong>{x.from_station}</strong>
+                    {x.sealed && <span className="chip-caution ml-2">sealed</span>}
+                  </p>
+                  <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+                    {x.requested_by}{x.requester_post ? `, ${x.requester_post}` : ""} · {when(x.requested_at)} · {x.documents} {x.documents === 1 ? "document" : "documents"} · {x.case_state.replace(/_/g, " ")}
+                  </p>
+                  <p className="mt-2 rounded-lg bg-paper-100 px-3 py-2 text-xs text-ink-700">{x.reason}</p>
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <form method="post" action="/actions/govern">
+                      <input type="hidden" name="intent" value="transfer-accept" />
+                      <input type="hidden" name="transfer_id" value={x.transfer_id} />
+                      <input type="hidden" name="next" value="/alerts" />
+                      <button type="submit" className="btn-primary text-xs">{t("Accept the case", "मुक़दमा स्वीकार करें")}</button>
+                    </form>
+                    <form method="post" action="/actions/govern" className="flex flex-1 flex-wrap items-end gap-2">
+                      <input type="hidden" name="intent" value="transfer-decline" />
+                      <input type="hidden" name="transfer_id" value={x.transfer_id} />
+                      <input type="hidden" name="next" value="/alerts" />
+                      <input name="remark" maxLength={500} placeholder={t("Why not (optional)", "कारण (वैकल्पिक)")} className="field min-w-[12rem] flex-1 text-xs" aria-label="Why the case is declined" />
+                      <button type="submit" className="btn-quiet text-xs">{t("Decline", "अस्वीकार")}</button>
+                    </form>
+                  </div>
+                  <p className="mt-2 text-[0.6875rem] text-ink-500">{t("Accepting makes it your station's case. You can open it then, not before.", "स्वीकार करने पर ही मुक़दमा खुलेगा।")}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {notices === null ? (
           <Empty title="Alerts could not be loaded">The server did not answer. This does not mean there are none.</Empty>
         ) : notices.length === 0 ? (
@@ -71,12 +124,15 @@ export default async function AlertsPage() {
                       {n.until ? ` · ${t("open until", "समाप्ति")} ${when(n.until)}` : ""}
                     </p>
                     {n.reason && <p className="mt-2 rounded-lg bg-paper-100 px-3 py-2 text-xs text-ink-700">{n.reason}</p>}
-                    {!n.case_id && (
+                    {!n.case_id && n.kind === "transfer_requested" && (
+                      <p className="mt-2 text-xs text-ink-500">{t("Shown under Cases offered to your station, while it waits.", "ऊपर देखें।")}</p>
+                    )}
+                    {!n.case_id && n.kind !== "transfer_requested" && (
                       <p className="mt-2 text-xs text-ink-500">{t("Your post does not open this case, so its reference and the reason are not shown.", "आपका पद यह मुक़दमा नहीं खोलता।")}</p>
                     )}
                   </div>
                   {n.case_id && (
-                    <a href={what.serious ? `/cases/${n.case_id}` : `/cases/${n.case_id}/diary`} className="btn-quiet self-start px-3 py-1 text-xs">
+                    <a href={n.kind.startsWith("diary") ? `/cases/${n.case_id}/diary` : `/cases/${n.case_id}`} className="btn-quiet self-start px-3 py-1 text-xs">
                       {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                     </a>
                   )}

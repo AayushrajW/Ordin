@@ -23,6 +23,7 @@ from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
 from infra.authz import capability_policy, classification_policy
+from infra.notices import notify
 from infra.disclosure import UNMASKED_SQL, unmask_params
 
 log = logging.getLogger("ordin.api.postings")
@@ -64,7 +65,7 @@ async def case_officers(
             "SELECT u.id, u.display_name, p.title, a.valid_from FROM case_assignment a "
             "JOIN app_user u ON u.id = a.user_id AND u.post_id = a.post_id AND u.is_active "
             "JOIN post p ON p.id = a.post_id "
-            "WHERE a.case_id = :c AND (a.valid_to IS NULL OR a.valid_to > now()) "
+            "WHERE a.case_id = :c AND a.scope = 'station' AND (a.valid_to IS NULL OR a.valid_to > now()) "
             "ORDER BY u.display_name"), {"c": case_id})).mappings().all()
         available = (await conn.execute(sa.text(
             "SELECT u.id, u.display_name, p.title FROM app_user u JOIN post p ON p.id = u.post_id "
@@ -99,6 +100,13 @@ async def assign_officer(
         await require_capability(conn, subject, "case.assign", resource_id=case_id)
         created = await _designate(conn, case_id=case_id, user_id=str(body.user_id),
                                    by=subject.user_id, policy=policy)
+        if created:
+            row = (await conn.execute(sa.text(
+                "SELECT a.id, a.post_id FROM case_assignment a WHERE a.case_id = :c AND a.user_id = :u "
+                "AND a.scope = 'station' ORDER BY a.valid_from DESC LIMIT 1"),
+                {"c": case_id, "u": str(body.user_id)})).one()
+            await notify(conn, kind="access_given", case_id=case_id, actor_id=subject.user_id,
+                         object_id=str(row.id), post_ids=[str(row.post_id)], user_id=str(body.user_id))
     log.info("officer assigned", extra={"actor": subject.user_id, "case_id": case_id,
                                         "user_id": str(body.user_id)})
     return {"assigned": True, "already": not created}
@@ -265,7 +273,7 @@ async def supervision_overview(request: Request, subject: Subject = Depends(requ
             "  count(c.id) FILTER (WHERE c.state NOT IN ('registered', 'closed')) AS in_progress, "
             "  count(c.id) FILTER (WHERE c.state = 'closed') AS closed, "
             "  count(c.id) FILTER (WHERE c.state <> 'closed' AND NOT EXISTS ("
-            "    SELECT 1 FROM case_assignment a JOIN app_user u ON u.id = a.user_id "
+            "    SELECT 1 FROM case_assignment a JOIN app_user u ON u.id = a.user_id AND a.scope = 'station' "
             "      AND u.post_id = a.post_id AND u.is_active "
             "    WHERE a.case_id = c.id AND (a.valid_to IS NULL OR a.valid_to > now()))) AS unassigned "
             "FROM jurisdiction j LEFT JOIN case_record c "

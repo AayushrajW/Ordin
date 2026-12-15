@@ -201,13 +201,16 @@ async def list_notices(
             "       j.name AS station, c.id AS case_id, c.reference, "
             "       c.id = ANY(CAST(:cases AS uuid[])) AS openable, "
             "       CASE n.kind WHEN 'identity_unmasked' THEN x.reason "
-            "                   WHEN 'seal_broken' THEN b.justification END AS reason, "
-            "       coalesce(x.expires_at, b.expires_at) AS until, d.doc_class "
+            "                   WHEN 'seal_broken' THEN b.justification "
+            "                   WHEN 'access_given' THEN coalesce(ca.purpose, ag.purpose) END AS reason, "
+            "       coalesce(x.expires_at, b.expires_at, ca.valid_to, ag.expires_at) AS until, d.doc_class "
             "FROM notice n JOIN app_user u ON u.id = n.actor_id LEFT JOIN post p ON p.id = u.post_id "
             "JOIN case_record c ON c.id = n.case_id JOIN jurisdiction j ON j.id = c.jurisdiction_id "
             "LEFT JOIN identity_unmask x ON n.kind = 'identity_unmasked' AND x.id = n.object_id "
             "LEFT JOIN document d ON d.id = x.document_id "
             "LEFT JOIN break_glass_access b ON n.kind = 'seal_broken' AND b.id = n.object_id "
+            "LEFT JOIN case_assignment ca ON n.kind = 'access_given' AND ca.id = n.object_id "
+            "LEFT JOIN access_grant ag ON n.kind = 'access_given' AND ag.id = n.object_id "
             f"WHERE {MINE} ORDER BY n.created_at DESC LIMIT 100"),
             {**_mine(subject), "cases": cases})).mappings().all()
     return [{

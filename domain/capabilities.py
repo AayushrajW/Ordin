@@ -21,6 +21,7 @@ CAPABILITIES = frozenset({
     "document.level.raise", "document.level.lower",
     "field.write", "supervision.counts",
     "identity.unmask", "diary.write", "diary.lock",
+    "case.transfer", "case.assist", "case.share",
 })
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",

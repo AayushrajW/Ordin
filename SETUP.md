@@ -70,8 +70,9 @@ If ports **3001**, **8001** or **5434** are already in use on this machine, chan
 ## 5. Describe your organizations (optional)
 
 `config/structure.yaml` lists the organizations (police, prosecution), the jurisdictions
-(stations) and the posts people can be placed in. It ships with a fictional
-"Vranaspur" setup. Edit it to match yours, or keep it to try the system. Re-running
+(stations) and the posts people can be placed in. It ships with Mumbai
+police stations, grouped into divisions, zones and regions for illustration (not the
+official map). Edit it to match yours, or keep it to try the system. Re-running
 `start` adds anything new and never removes anything.
 
 ## 6. Start

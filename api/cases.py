@@ -248,6 +248,7 @@ ROUTE_OF_RULE = {
     "station-post": "station",
     "supervisory-post": "supervision",
     "purpose-limited-grant": "grant",
+    "assisting-officer": "assist",
     "exploring-administrator": "exploring",
 }
 
@@ -297,6 +298,16 @@ async def case_summary(
                 {"c": case_id, "u": subject.user_id, "now": now, "p": subject.post_id},
             )
         ).mappings().one_or_none()
+        if decision.rule_id == "assisting-officer":
+            # Help from another station has a purpose and an end, like a grant; it is
+            # shown the same way, from its own row.
+            grant = (await conn.execute(sa.text(
+                "SELECT purpose, valid_to AS expires_at FROM case_assignment WHERE case_id = :c AND user_id = :u "
+                "AND post_id = :p AND scope = 'assist' AND valid_to > :now ORDER BY valid_to DESC LIMIT 1"),
+                {"c": case_id, "u": subject.user_id, "p": subject.post_id, "now": now})).mappings().one_or_none()
+        place = (await conn.execute(sa.text(
+            "SELECT j.name AS station, d.name AS division FROM case_record c JOIN jurisdiction j ON j.id = c.jurisdiction_id "
+            "LEFT JOIN jurisdiction d ON d.id = j.parent_id WHERE c.id = :c"), {"c": case_id})).mappings().one()
         derivative_only = disclosure is not Disclosure.ORIGINAL
         documents = (
             await conn.execute(
@@ -343,6 +354,8 @@ async def case_summary(
         "grant_expires_at": grant["expires_at"] if grant else None,
         "clearance_valid_to": subject.clearance_valid_to,
         "sealed": facts.is_sealed,
+        "station": place["station"],
+        "division": place["division"],
         "offence_tags": list(tags),
         # What this post may do here, so a screen offers only what will be accepted.
         # Reading a derivative gives no power over the case, whatever the post holds.

@@ -23,7 +23,7 @@ export default function NewCase({ lang = "en", next = "/" }: { lang?: Language; 
       <input type="hidden" name="next" value={next} />
       <label className="block text-xs font-semibold text-ink-700">
         {t("Case reference", "मुक़दमा संदर्भ")}
-        <input name="reference" required minLength={3} maxLength={64} placeholder="VRN-N/2026/0005" className="field mt-1 font-mono text-sm" />
+        <input name="reference" required minLength={3} maxLength={64} placeholder="C.R. 145/2026" className="field mt-1 font-mono text-sm" />
       </label>
       <fieldset className="text-[0.6875rem] text-ink-600">
         <legend className="mb-1 text-xs font-semibold text-ink-700">{t("This case involves", "इस मुक़दमे में")}</legend>

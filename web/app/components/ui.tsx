@@ -79,11 +79,12 @@ export function relative(iso: string | null, now = Date.now()): string {
   return future ? `in ${text}` : `${text} ago`;
 }
 
+/** India Standard Time: what the clock on a station wall says. The API stores UTC. */
 export function when(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", {
     day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
-    timeZone: "UTC",
-  }) + " UTC";
+    timeZone: "Asia/Kolkata",
+  }) + " IST";
 }
 
 export function Stat({

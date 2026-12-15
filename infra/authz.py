@@ -164,11 +164,26 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
                     case_assignment.c.case_id == case_id,
                     case_assignment.c.user_id == subject.user_id,
                     case_assignment.c.post_id == subject.post_id,
+                    case_assignment.c.scope == "station",
                     case_assignment.c.valid_from <= at,
                     sa.or_(
                         case_assignment.c.valid_to.is_(None),
                         case_assignment.c.valid_to > at,
                     ),
+                )
+            )
+        ).first()
+    )
+    assist_active = bool(
+        (
+            await conn.execute(
+                sa.select(sa.literal(1)).where(
+                    case_assignment.c.case_id == case_id,
+                    case_assignment.c.user_id == subject.user_id,
+                    case_assignment.c.post_id == subject.post_id,
+                    case_assignment.c.scope == "assist",
+                    case_assignment.c.valid_from <= at,
+                    case_assignment.c.valid_to > at,
                 )
             )
         ).first()
@@ -214,6 +229,7 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
         jurisdiction_id=str(case_row.jurisdiction_id),
         is_sealed=case_row.access_class == "sealed",
         assignment_active=assignment_active,
+        assist_active=assist_active,
         grant_active=bool(grants),
         grant_is_self_issued=bool(grants) and not usable,
         grant_purpose=usable[0].purpose if usable else None,

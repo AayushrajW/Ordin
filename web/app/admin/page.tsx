@@ -44,6 +44,7 @@ const MESSAGES: Record<string, string> = {
   no_passkey_registered: "That account has no passkey yet, so a fingerprint cannot be required. Nothing changed.",
   designation_would_not_open:
     "That designation would not open the case: a designation holds only for a post in the case's own organization and jurisdiction, with current clearance. Across organizations, issue a grant instead. Nothing changed.",
+  grant_would_not_open: "That grant would open nothing: their post cannot hold a grant, or they reach the case already. Nothing changed.",
   case_needs_a_station: "A case is registered at a station, not at a subdivision or district. Nothing changed.",
   cannot_place_yourself: "An administrator cannot give themselves a role. Another administrator has to. Nothing changed.",
   role_does_not_sit_there: "That role is not held at that kind of place. Nothing changed.",
@@ -371,7 +372,7 @@ export default async function AdminPage({
                 type="text"
                 name="reference"
                 required
-                placeholder="VRN-N/2026/0004"
+                placeholder="C.R. 145/2026"
                 className="field w-full text-xs font-mono"
               />
             </label>
@@ -403,9 +404,9 @@ export default async function AdminPage({
               <select name="assigned_user_id" className="field w-full text-xs">
                 <option value="">— Assign Later —</option>
                 {/* The API refuses self-designation (cannot_designate_yourself), so it is not offered. */}
-                {placed.filter((a) => a.is_active && a.user_id !== subject.user_id).map((a) => (
+                {placed.filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_be_designated).map((a) => (
                   <option key={a.user_id} value={a.user_id}>
-                    {a.display_name} ({a.post_title})
+                    {a.display_name} ({a.post_title}{a.jurisdiction ? `, ${a.jurisdiction}` : ""})
                   </option>
                 ))}
               </select>
@@ -620,10 +621,10 @@ export default async function AdminPage({
               </span>
               <select name="user_id" required className="field w-full text-xs">
                 {placed
-                  .filter((a) => a.is_active && a.user_id !== subject.user_id)
+                  .filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_be_designated)
                   .map((a) => (
                     <option key={a.user_id} value={a.user_id}>
-                      {a.display_name} — {a.post_title}
+                      {a.display_name} — {a.post_title}{a.jurisdiction ? `, ${a.jurisdiction}` : ""}
                     </option>
                   ))}
               </select>
@@ -661,10 +662,10 @@ export default async function AdminPage({
               </span>
               <select name="user_id" required className="field w-full text-xs">
                 {placed
-                  .filter((a) => a.is_active && a.user_id !== subject.user_id)
+                  .filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_hold_grant)
                   .map((a) => (
                     <option key={a.user_id} value={a.user_id}>
-                      {a.display_name} — {a.organization}
+                      {a.display_name} — {a.post_title}, {a.organization}
                     </option>
                   ))}
               </select>
@@ -726,7 +727,7 @@ export default async function AdminPage({
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="surface px-5 py-4">
             <div className="flex items-center justify-between">
-              <p className="eyebrow text-ink-400">Designations (Intra-station • Original)</p>
+              <p className="eyebrow text-ink-400">Designations (station officers, and help from other stations)</p>
               <span className="chip-verified text-[0.65rem]">Full Document Access</span>
             </div>
             {(access?.designations.length ?? 0) === 0 ? (
@@ -755,7 +756,7 @@ export default async function AdminPage({
           </div>
           <div className="surface px-5 py-4">
             <div className="flex items-center justify-between">
-              <p className="eyebrow text-ink-400">Grants (Cross-organization • Redacted)</p>
+              <p className="eyebrow text-ink-400">Grants (read-only, redacted)</p>
               <span className="chip-brass text-[0.65rem]">Derivative Access Only</span>
             </div>
             {(access?.grants.length ?? 0) === 0 ? (

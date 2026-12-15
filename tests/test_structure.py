@@ -89,8 +89,8 @@ async def test_applying_twice_creates_each_row_once(engine, tmp_path):
         second = await apply_structure(conn, spec)
         assert await _counts(conn, tag) == (1, 1, 2)
 
-    assert first == {"organizations": 1, "jurisdictions": 1, "posts": 2}
-    assert second == {"organizations": 0, "jurisdictions": 0, "posts": 0}
+    assert first == {"organizations": 1, "jurisdictions": 1, "posts": 2, "renamed": 0}
+    assert second == {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0}
 
 
 async def test_applying_never_removes_what_the_file_does_not_name(engine, tmp_path):
@@ -125,3 +125,49 @@ def test_a_post_in_an_undeclared_organization_is_refused_before_anything_is_writ
 def test_the_shipped_structure_file_is_valid():
     spec = read_structure(ROOT / "config" / "structure.yaml")
     assert spec.organizations and spec.jurisdictions and spec.posts
+
+
+async def test_previously_renames_in_place_and_keeps_what_hangs_off_it(engine, tmp_path):
+    """Renaming a station must carry its cases and posts with it, or they are orphaned."""
+    tag = uuid.uuid4().hex[:8]
+    async with engine.begin() as conn:
+        await apply_structure(conn, read_structure(_spec(tmp_path, tag)))
+        before = (await conn.execute(sa.text("SELECT id FROM jurisdiction WHERE code = :c"),
+                                     {"c": f"T-{tag}"})).scalar_one()
+    renamed = tmp_path / "renamed.yaml"
+    renamed.write_text(f"""
+organizations:
+  - {{name: Renamed Police {tag}, kind: police, previously: Test Police {tag}}}
+jurisdictions:
+  - {{code: R-{tag}, name: Renamed Station, previously: T-{tag}}}
+posts:
+  - {{title: Sub-Inspector, organization: Renamed Police {tag}, jurisdiction: R-{tag}, kind: io}}
+""", encoding="utf-8")
+    spec = read_structure(renamed)
+    for _ in range(2):  # and applying it again changes nothing
+        async with engine.begin() as conn:
+            result = await apply_structure(conn, spec)
+            after = (await conn.execute(sa.text("SELECT id FROM jurisdiction WHERE code = :c"),
+                                        {"c": f"R-{tag}"})).scalar_one()
+            posts = (await conn.execute(sa.text("SELECT count(*) FROM post WHERE jurisdiction_id = :j"),
+                                        {"j": after})).scalar_one()
+            assert (after, posts) == (before, 2), "the posts did not come with the station"
+            assert result["posts"] == 0
+    assert (await _counts_of(engine, tag)) == 0
+
+
+async def _counts_of(engine, tag):
+    async with engine.connect() as conn:
+        return (await conn.execute(sa.text("SELECT count(*) FROM jurisdiction WHERE code = :c"),
+                                   {"c": f"T-{tag}"})).scalar_one()
+
+
+def test_a_rename_from_a_name_still_declared_is_refused(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("""
+organizations:
+  - {name: A, kind: police}
+  - {name: B, kind: police, previously: A}
+""", encoding="utf-8")
+    with pytest.raises(StructureError, match="renamed from"):
+        read_structure(bad)

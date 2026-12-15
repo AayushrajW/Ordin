@@ -30,6 +30,7 @@ import {
   type DocumentRecord,
   type Activity,
   type Supervision,
+  type IncomingTransfer,
 } from "./lib/api";
 
 export const dynamic = "force-dynamic";
@@ -97,14 +98,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   // **null is a failure, [] is an answer.** `get` returns null on any error, and
   // this used to coalesce it to [] - so an unreachable API told the user they held
   // no designation and no grant.
-  const fetchedCases = await get<CaseRecord[]>("/cases?limit=50");
+  const may = new Set(subject.capabilities ?? []);
+  const [fetchedCases, counted, supervision, incoming] = await Promise.all([
+    get<CaseRecord[]>("/cases?limit=50"),
+    get<{ count: number }>("/cases/count"),
+    may.has("supervision.counts") ? get<Supervision>("/supervision/overview") : Promise.resolve(null),
+    may.has("case.transfer") ? get<IncomingTransfer[]>("/transfers/incoming") : Promise.resolve(null),
+  ]);
   const cases = fetchedCases ?? [];
-  const counted = await get<{ count: number }>("/cases/count");
-  const summaries = await Promise.all(cases.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`)));
-  const completenessList = await Promise.all(cases.map((c) => get<Completeness>(`/cases/${c.id}/completeness`)));
-  const documentsList = await Promise.all(
-    cases.map((c) => get<DocumentRecord[]>(`/cases/${c.id}/documents`).then((d) => d ?? []))
-  );
+  // Everything per case at once, not one kind of request after another: each is a
+  // fraction of a second, and waiting on them in series made the home page the slowest.
+  const [summaries, completenessList, documentsList] = await Promise.all([
+    Promise.all(cases.map((c) => get<CaseSummary>(`/cases/${c.id}/summary`))),
+    Promise.all(cases.map((c) => get<Completeness>(`/cases/${c.id}/completeness`))),
+    Promise.all(cases.map((c) => get<DocumentRecord[]>(`/cases/${c.id}/documents`).then((d) => d ?? []))),
+  ]);
 
   // **Activity across every case, not one.** The panel read a single case - the
   // specimen reference if present, else whichever came first - so an officer with
@@ -118,8 +126,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   );
   const activities = perCase.flat().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
 
-  const may = new Set(subject.capabilities ?? []);
-  const supervision = may.has("supervision.counts") ? await get<Supervision>("/supervision/overview") : null;
   // An administrator reads nothing - unless this development machine lets them explore.
   const adminOnly = subject.is_administrative && !subject.exploring;
 
@@ -243,16 +249,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <Stat
             label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
             value={documents}
-            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Originals and their derivatives") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
+            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Originals and their derivatives") : cases.length === 0 ? (isHi ? "अभी कोई मुक़दमा नहीं" : "No case yet") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
           />
           <Stat
             label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
-            value={originalReader ? drafts : "—"}
+            value={originalReader ? drafts : cases.length ? "—" : 0}
             tone={drafts ? "caution" : "ink"}
             hint={
               originalReader
                 ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, मानव पुष्टि की प्रतीक्षा में" : "Machine-read fields awaiting a person")
-                : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed to grantee")
+                : cases.length === 0
+                ? (isHi ? "अभी कोई मुक़दमा नहीं" : "No case yet")
+                : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed with a grant")
             }
           />
           <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
@@ -270,6 +278,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         </div>
 
         {error && <Notice tone="danger" title={HOME_ERRORS[error] ?? HOME_ERRORS.refused} />}
+
+        {incoming && incoming.length > 0 && (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-signal-200 bg-signal-50 px-5 py-3.5">
+            <p className="text-sm text-signal-800">
+              <span className="font-semibold">
+                {incoming.length === 1
+                  ? `${incoming[0].from_station} has asked your station to take ${incoming[0].reference}.`
+                  : `${incoming.length} cases are waiting for your station to accept or decline.`}
+              </span>{" "}
+              {isHi ? "स्वीकार करने तक मुक़दमा नहीं खुलेगा।" : "It stays with them until you accept."}
+            </p>
+            <a href="/alerts" className="btn-quiet px-3 py-1.5 text-xs">{isHi ? "देखें" : "Review"} <IconArrowRight className="h-3 w-3" /></a>
+          </section>
+        )}
 
         {drafts > 0 && originalReader && draftCase && (
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-3.5">
@@ -301,12 +323,49 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </section>
         )}
 
+
+        {fetchedCases === null ? (
+          <Empty title="The case list could not be loaded">
+            The API did not answer. This says nothing about what you may open.
+          </Empty>
+        ) : cases.length === 0 ? (
+          may.has("case.create") ? (
+            <section className="panel mx-auto max-w-lg px-6 py-8">
+              <h2 className="font-serif text-xl tracking-tight text-ink-900">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
+              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
+                {isHi
+                  ? "अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।"
+                  : may.has("case.assign")
+                  ? "No case is open to you yet. Documents are filed into a case, so start with one, or accept one another station offers yours."
+                  : "No case is open to you yet. Documents are filed into a case, so start with one, or ask your station house officer to put you on an existing case."}
+              </p>
+              <NewCase lang={lang} />
+            </section>
+          ) : (
+            <Empty title={isHi ? "कोई मुक़दमा आपकी पहुँच में नहीं" : "No case is open to you"}>
+              {supervision
+                ? "Your post sees the counts above. A single case opens only through a grant made to you for it."
+                : "Your post opens no case by itself. One opens here when a purpose-limited grant is made to you."}
+            </Empty>
+          )
+        ) : (
+          <DashboardView
+            cases={cases}
+            summaries={summaries}
+            completenessList={completenessList}
+            documentsList={documentsList}
+            activities={activities}
+            subject={subject}
+            lang={lang}
+          />
+        )}
+
         {supervision && (
-          <section className="panel" aria-labelledby="supervision-heading">
-            <div className="panel-head">
+          <details className="panel" open={cases.length === 0}>
+            <summary className="panel-head cursor-pointer list-none">
               <h2 id="supervision-heading" className="panel-title">{isHi ? "अधीनस्थ थाने" : "Stations beneath your office"}</h2>
-              <span className="chip-draft">{isHi ? "केवल गणना" : "Counts only"}</span>
-            </div>
+              <span className="chip-draft">{isHi ? "केवल गणना" : `Counts only · ${supervision.totals.cases} cases`}</span>
+            </summary>
             <div className="overflow-x-auto">
               <table className="table-register">
                 <thead>
@@ -333,41 +392,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 </tbody>
               </table>
             </div>
-          </section>
-        )}
-
-        {fetchedCases === null ? (
-          <Empty title="The case list could not be loaded">
-            The API did not answer. This says nothing about what you may open.
-          </Empty>
-        ) : cases.length === 0 ? (
-          may.has("case.create") ? (
-            <section className="panel mx-auto max-w-lg px-6 py-8">
-              <h2 className="font-serif text-xl tracking-tight text-ink-900">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
-              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
-                {isHi
-                  ? "अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।"
-                  : "No case is open to you yet. Documents are filed into a case, so start with one, or ask your station house officer to put you on an existing case."}
-              </p>
-              <NewCase lang={lang} />
-            </section>
-          ) : (
-            <Empty title={isHi ? "कोई मुक़दमा आपकी पहुँच में नहीं" : "No case is open to you"}>
-              {supervision
-                ? "Your post sees the counts above. A single case opens only through a grant made to you for it."
-                : "Your post opens no case by itself. One opens here when a purpose-limited grant is made to you."}
-            </Empty>
-          )
-        ) : (
-          <DashboardView
-            cases={cases}
-            summaries={summaries}
-            completenessList={completenessList}
-            documentsList={documentsList}
-            activities={activities}
-            subject={subject}
-            lang={lang}
-          />
+          </details>
         )}
 
         <TechnicalDetails summary="How this list is authorised, and how its records are kept">

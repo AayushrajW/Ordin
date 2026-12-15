@@ -110,7 +110,9 @@ identity/post x organization x jurisdiction x case designation
   designation made to the post you hold, a station post (SHO, writer, records officer)
   for its own station, or a supervisory post (SDPO, SP) for the stations beneath it, read
   only. Seniority by itself still opens nothing: a DIG sees counts. A transfer ends all of
-  it. What each kind of post may do is `policies/capabilities`, never a conditional.
+  it. Across stations (`docs/adr/0039`): a case moves only when the receiving SHO accepts;
+  an officer of another station is brought in to *assist* (originals, purpose, end date)
+  or given a *read* view (redacted). Neither crosses an organization. What each kind of post may do is `policies/capabilities`, never a conditional.
 - **Levels sit on the document**, L0 open to L3 protected identity
   (`policies/classification`), filtered inside every query like the case itself. L3 is
   masked for everyone until a written reason opens it, for one person, for a while.

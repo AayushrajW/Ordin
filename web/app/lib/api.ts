@@ -52,6 +52,8 @@ export type AdminAccount = {
   post_title: string | null;
   organization: string | null;
   jurisdiction?: string | null;
+  may_be_designated?: boolean;
+  may_hold_grant?: boolean;
   clearance_level: number;
   is_administrative: boolean;
   last_login_at: string | null;
@@ -106,7 +108,7 @@ export type AdminAuditFeed = {
 };
 
 export type CurrentAccess = {
-  designations: { case_id: string; reference: string; user_id: string; display_name: string; since: string | null }[];
+  designations: { case_id: string; reference: string; user_id: string; display_name: string; since: string | null; assisting?: boolean; until?: string | null }[];
   grants: {
     user_id: string;
     grant_id: string;
@@ -184,7 +186,8 @@ export type AdminRole = {
 /** GET /notices - sent to the post this person holds. Case and reason only where they may open it. */
 export type AlertNotice = {
   id: string;
-  kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked";
+  kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked"
+    | "transfer_requested" | "transfer_accepted" | "transfer_declined" | "transfer_cancelled" | "access_given";
   at: string;
   seen: boolean;
   actor: string;
@@ -228,6 +231,28 @@ export type Diary = {
 };
 
 /** GET /cases/{id}/officers - for a post that assigns. */
+/** GET /cases/{id}/transfer - for an SHO of the case's station. */
+export type CaseTransfer = {
+  pending: { transfer_id: string; to_station: string; reason: string; requested_by: string; requested_at: string } | null;
+  stations: { jurisdiction_id: string; name: string; code: string; division: string | null }[];
+  history: { state: string; from: string; to: string; at: string; remark: string | null }[];
+};
+/** GET /transfers/incoming - asked of this station; the case cannot be opened yet. */
+export type IncomingTransfer = {
+  transfer_id: string; reference: string; case_state: string; sealed: boolean; from_station: string;
+  to_station: string; requested_by: string; requester_post: string | null; reason: string;
+  requested_at: string; documents: number;
+};
+type Outsider = { id: string; display_name: string; title: string | null; station: string | null; purpose: string; until: string };
+/** GET /cases/{id}/access - people from outside the station holding this case. */
+export type CaseAccess = {
+  may: ("assist" | "read")[];
+  limits: { assist: number; read: number };
+  assisting: Outsider[];
+  reading: (Outsider & { given_by: string })[];
+};
+export type Candidate = { user_id: string; display_name: string; title: string; station: string };
+
 export type CaseOfficers = {
   assigned: { user_id: string; display_name: string; title: string; since: string }[];
   available: { user_id: string; display_name: string; title: string }[];
@@ -410,7 +435,9 @@ export type RedactionPlan = {
 };
 
 export type CaseSummary = {
-  route: "designation" | "station" | "supervision" | "grant" | "exploring";
+  route: "designation" | "station" | "supervision" | "grant" | "assist" | "exploring";
+  station?: string;
+  division?: string | null;
   offence_tags?: string[];
   /** What this post may do in this case; empty for a reader of derivatives. */
   may?: string[];
@@ -477,6 +504,7 @@ const NAMED_REFUSALS = [
   "designation_would_not_open",
   "cannot_place_yourself",
   "case_needs_a_station",
+  "grant_would_not_open",
   "role_does_not_sit_there",
   "no_organization_for_role",
   "choose_the_organization",

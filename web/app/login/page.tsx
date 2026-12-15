@@ -194,7 +194,7 @@ export default async function LoginPage({
                 name="email"
                 required
                 autoComplete="username"
-                placeholder="officer@vranaspur.police.invalid"
+                placeholder="officer@mumbaipolice.invalid"
                 className="field w-full"
               />
             </label>

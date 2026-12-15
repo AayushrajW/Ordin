@@ -48,10 +48,27 @@ def _assignment_active(s: Subject, case: sa.Table, tables: dict, at: datetime) -
             a.c.user_id == s.user_id,
             # Made to the post they hold now: a transfer ends it (slice 14).
             a.c.post_id == s.post_id,
+            a.c.scope == "station",
             a.c.valid_from <= sa.func.now(),
             # valid_to IS NULL means "no end date", which is in force. Writing
             # `valid_to > now()` instead would deny every permanent assignment.
             sa.or_(a.c.valid_to.is_(None), a.c.valid_to > sa.func.now()),
+        )
+    )
+
+
+def _assist_active(s: Subject, case: sa.Table, tables: dict, at: datetime) -> ColumnElement:
+    """Brought in from another station: a purpose and an end date are required by the
+    schema, so the end is checked here and never assumed."""
+    a = tables["case_assignment"]
+    return sa.exists(
+        sa.select(sa.literal(1)).where(
+            a.c.case_id == case.c.id,
+            a.c.user_id == s.user_id,
+            a.c.post_id == s.post_id,
+            a.c.scope == "assist",
+            a.c.valid_from <= sa.func.now(),
+            a.c.valid_to > sa.func.now(),
         )
     )
 
@@ -205,6 +222,7 @@ SQL_REGISTRY = {
     "post_reads_jurisdiction": _constant(lambda s: s.can("case.read.jurisdiction")),
     "post_may_hold_grant": _constant(lambda s: s.can("case.granted")),
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,
+    "assist_active": _assist_active,
     "administrator_exploring": _constant(lambda s: s.exploring and s.post_is_administrative),
 }
 

@@ -228,6 +228,8 @@ export default function DashboardView({
                   ? t(`Designated · ${subject.display_name}`, `नामित · ${subject.display_name}`)
                   : s?.route === "grant"
                   ? `${t("Grant", "स्वीकृति")} · ${s.purpose ?? "—"}`
+                  : s?.route === "assist"
+                  ? t("Assisting from another station", "अन्य थाने से सहायता")
                   : s?.route === "station"
                   ? t("Your station", "आपका थाना")
                   : s?.route === "supervision"

@@ -18,6 +18,22 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Slice 15, work across stations (ADR 0039, migration 0024, `tests/test_cross_station.py`)
+is built, and the structure is Mumbai.** 2026-12-16:
+
+- `config/structure.yaml`: 12 real Mumbai police stations in 5 ACP divisions, 3 DCP zones and
+  3 regions. The grouping is illustrative, not the official map. `previously:` renamed the
+  Vranaspur rows in place, so the existing case now sits at Colaba.
+- Transfers between stations by acceptance (`api/transfers.py`, case page and `/alerts`);
+  assistance from another station; read-only sharing by officers and supervisors.
+- Exploring the copy as every kind of user found and fixed: assistance labelled as a grant;
+  no station shown on a case; grants and designations offered that could never work;
+  unread alerts after a transfer; times in UTC (now IST); a cut-off documents table; a
+  vacant SHO post duplicated by role assignment; the home page loading in series.
+
+Next: P6 (Malkhana custody register). Before relying on supervision, replace the
+illustrative Mumbai grouping with the real one.
+
 **Slice 14, `docs/slices/14-postings-roles-and-classification.md`. P1-P5 are built;
 P6-P8 are not started.**
 

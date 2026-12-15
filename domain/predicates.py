@@ -128,6 +128,10 @@ def _administrator_exploring(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.exploring and s.post_is_administrative
 
 
+def _assist_active(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return c.assist_active
+
+
 REGISTRY: dict[str, Predicate] = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -147,6 +151,7 @@ REGISTRY: dict[str, Predicate] = {
     "post_may_hold_grant": _post_may_hold_grant,
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,
     "administrator_exploring": _administrator_exploring,
+    "assist_active": _assist_active,
 }
 
 

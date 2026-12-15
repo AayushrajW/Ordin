@@ -110,6 +110,38 @@ export async function POST(request: Request) {
     body = JSON.stringify({ reason: reason.trim(), minutes });
   } else if (intent === "seen") {
     path = "/notices/seen";
+  } else if (intent === "transfer") {
+    const caseId = form.get("case_id");
+    const to = form.get("to_jurisdiction_id");
+    const reason = form.get("reason");
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof to !== "string" || !UUID.test(to)) return back(target, "input");
+    if (typeof reason !== "string" || reason.trim().length < 20) return back(target, "reason");
+    path = `/cases/${caseId}/transfer`;
+    body = JSON.stringify({ to_jurisdiction_id: to, reason: reason.trim() });
+  } else if (intent === "transfer-cancel" || intent === "transfer-accept" || intent === "transfer-decline") {
+    const transferId = form.get("transfer_id");
+    if (typeof transferId !== "string" || !UUID.test(transferId)) return back(target, "input");
+    path = `/transfers/${transferId}/${intent.slice("transfer-".length)}`;
+    if (intent === "transfer-decline") body = JSON.stringify({ remark: String(form.get("remark") ?? "").slice(0, 500) });
+  } else if (intent === "access-give") {
+    const caseId = form.get("case_id");
+    const userId = form.get("user_id");
+    const mode = form.get("mode");
+    const purpose = form.get("purpose");
+    const days = Number(form.get("days") ?? "0");
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof userId !== "string" || !UUID.test(userId)) return back(target, "input");
+    if ((mode !== "assist" && mode !== "read") || typeof purpose !== "string" || purpose.trim().length < 10) return back(target, "input");
+    if (!Number.isInteger(days) || days < 1 || days > 90) return back(target, "input");
+    path = `/cases/${caseId}/access`;
+    body = JSON.stringify({ user_id: userId, mode, purpose: purpose.trim(), days });
+  } else if (intent === "access-end") {
+    const caseId = form.get("case_id");
+    const mode = form.get("mode");
+    const recordId = form.get("record_id");
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof recordId !== "string" || !UUID.test(recordId)) return back(target, "input");
+    if (mode !== "assist" && mode !== "read") return back(target, "input");
+    path = `/cases/${caseId}/access/${mode}/${recordId}`;
+    method = "DELETE";
   } else if (intent === "tag") {
     const caseId = form.get("case_id");
     const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
@@ -171,6 +203,9 @@ export async function POST(request: Request) {
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
+    if (detail === "transfer_pending") return back(target, "transferpending");
+    if (detail.startsWith("transfer_") || detail === "case_moved_meanwhile") return back(target, "transferdone");
+    if (detail === "already_assisting") return back(target, "alreadyassisting");
     if (detail === "locked_diary_entry") return back(target, "lockeddiary");
     if (detail === "not_anchored") return back(target, "notanchored");
     if (detail === "nothing_to_reprocess") return back(target, "nothingtoreprocess");
@@ -179,6 +214,12 @@ export async function POST(request: Request) {
   if (upstream.status === 403) {
     const detail = ((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail;
     return back(target, detail === "identity_masked" ? "masked" : "postmaynot");
+  }
+  if (upstream.status === 400) {
+    // Enumerated refusals that say what to do differently; nothing else is read.
+    const detail = String(((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail ?? "");
+    const known = ["not_yourself", "same_station", "other_organization", "would_not_open", "not_a_station", "already_there"];
+    return back(target, known.includes(detail) ? detail.replace(/_/g, "") : "refused");
   }
   if (upstream.status === 404) return back(target, "refused");
   if (upstream.status === 422) return back(target, "input");
@@ -209,6 +250,14 @@ export async function POST(request: Request) {
   if (intent === "reprocess") {
     const base = target.split("?")[0];
     return back(`${base}?version=${String(form.get("version_id"))}&reprocessing=1`);
+  }
+  if (intent === "transfer-accept") {
+    const result = (await upstream.json().catch(() => ({}))) as { case_id?: string };
+    return result.case_id && UUID.test(result.case_id) ? back(`/cases/${result.case_id}?transferred=1`) : back(target);
+  }
+  if (intent.startsWith("transfer") || intent.startsWith("access")) {
+    const base = target.split("?")[0].split("#")[0];
+    return back(`${base}?done=${intent}`);
   }
   if (intent === "move") {
     const base = target.split("?")[0];

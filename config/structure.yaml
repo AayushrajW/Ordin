@@ -1,140 +1,80 @@
 # Who exists in this deployment: organizations, jurisdictions, and the posts people
-# are placed on. Applied by `python tasks.py start` (or `python -m infra.structure`).
+# are placed on. Applied on every start by `python tasks.py start`, additively: a row named
+# here is created if missing, and nothing this file does not name is ever removed.
 #
-# Edit this for your own stations and offices. Applying it is additive: a row named
-# here is created if missing, and nothing this file does not name is ever removed or
-# renamed, because people hold posts and cases sit in jurisdictions. Renaming an entry
-# here adds a new row beside the old one.
+# **Mumbai, for now.** The station names are real Mumbai police stations; the grouping into
+# divisions (ACP), zones (DCP) and regions (Additional CP) is ILLUSTRATIVE and is not the
+# official jurisdiction map. Replace it with the real one before relying on who supervises
+# whom. Levels: station, subdivision (ACP division), district (DCP zone), range (region).
 #
-# Administrative posts are not declared here. `python tasks.py admin` creates the one
-# administrative post, so the power to administer is granted from a shell and never
-# from a file anybody can edit.
+# `previously:` renames a row in place, keeping its cases and posts. The Vranaspur specimen
+# structure became the Colaba and Cuffe Parade stations this way.
 #
-# `kind` says what a post does and so what its holder may reach and do; the list is
-# policies/capabilities.v1.yaml. `parent` puts a station beneath a subdivision or
-# district, which is what lets an SDPO or SP post read its cases.
-#
-# The posts here are a starting set. The Administration screen gives any account a role at
-# any of these places, making a post when none is free; what it needs from this file is the
-# place, and an organization of the right kind (police, prosecution, forensic, court).
-#
-# The names below are fictional (Vranaspur is not a real place), the same structure
-# the test suite uses. Replace them with your own.
+# A station needs only its Senior Police Inspector (the SHO) here. The Administration
+# screen gives any account any role at any of these places and makes the post itself.
+# Administrative posts are never declared here: `python tasks.py admin` makes the one.
 
 organizations:
-  - name: Vranaspur City Police
-    kind: police
-  - name: Vranaspur District Prosecution
-    kind: prosecution
-  - name: Vranaspur Forensic Laboratory
-    kind: forensic
-  - name: Vranaspur District Court
-    kind: court
+  - {name: "Mumbai Police", kind: police, previously: Vranaspur City Police}
+  - {name: "Public Prosecutor's Office, Mumbai", kind: prosecution, previously: Vranaspur District Prosecution}
+  - {name: "Regional Forensic Science Laboratory, Mumbai", kind: forensic, previously: Vranaspur Forensic Laboratory}
+  - {name: "Metropolitan Magistrate Courts, Mumbai", kind: court, previously: Vranaspur District Court}
 
 jurisdictions:
-  - {code: VRN-R, name: Vranaspur Range, level: range}
-  - {code: VRN, name: Vranaspur District, level: district, parent: VRN-R}
-  - {code: VRN-SD, name: Vranaspur City Subdivision, level: subdivision, parent: VRN}
-  - {code: VRN-N, name: Vranaspur North, parent: VRN-SD}
-  - {code: VRN-S, name: Vranaspur South, parent: VRN-SD}
+  - {code: MUM-RS, name: South Region, level: range, previously: VRN-R}
+  - {code: MUM-Z1, name: Zone 1, level: district, parent: MUM-RS, previously: VRN}
+  - {code: MUM-Z1-COL, name: Colaba Division, level: subdivision, parent: MUM-Z1, previously: VRN-SD}
+  - {code: MUM-COL, name: Colaba, level: station, parent: MUM-Z1-COL, previously: VRN-N}
+  - {code: MUM-CFP, name: Cuffe Parade, level: station, parent: MUM-Z1-COL, previously: VRN-S}
+  - {code: MUM-Z1-AZM, name: Azad Maidan Division, level: subdivision, parent: MUM-Z1}
+  - {code: MUM-AZM, name: Azad Maidan, level: station, parent: MUM-Z1-AZM}
+  - {code: MUM-MDR, name: Marine Drive, level: station, parent: MUM-Z1-AZM}
+  - {code: MUM-RC, name: Central Region, level: range}
+  - {code: MUM-Z5, name: Zone 5, level: district, parent: MUM-RC}
+  - {code: MUM-Z5-DDR, name: Dadar Division, level: subdivision, parent: MUM-Z5}
+  - {code: MUM-DDR, name: Dadar, level: station, parent: MUM-Z5-DDR}
+  - {code: MUM-SHP, name: Shivaji Park, level: station, parent: MUM-Z5-DDR}
+  - {code: MUM-MHM, name: Mahim, level: station, parent: MUM-Z5-DDR}
+  - {code: MUM-RW, name: West Region, level: range}
+  - {code: MUM-Z9, name: Zone 9, level: district, parent: MUM-RW}
+  - {code: MUM-Z9-BDR, name: Bandra Division, level: subdivision, parent: MUM-Z9}
+  - {code: MUM-BDR, name: Bandra, level: station, parent: MUM-Z9-BDR}
+  - {code: MUM-KHR, name: Khar, level: station, parent: MUM-Z9-BDR}
+  - {code: MUM-Z9-JUH, name: Juhu Division, level: subdivision, parent: MUM-Z9}
+  - {code: MUM-JUH, name: Juhu, level: station, parent: MUM-Z9-JUH}
+  - {code: MUM-STC, name: Santacruz, level: station, parent: MUM-Z9-JUH}
+  - {code: MUM-VLP, name: Vile Parle, level: station, parent: MUM-Z9-JUH}
 
 posts:
-  # --- Vranaspur North
-  - title: Station Writer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: writer
-    rank: constable
-  - title: Sub-Inspector
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: io
-    rank: sub_inspector
-  - title: Inspector
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: io
-    rank: inspector
-  - title: Station House Officer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: sho
-    rank: inspector
-  - title: Malkhana In-charge
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: malkhana
-    rank: head_constable
-  - title: Station Records Officer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: records_officer
-  # Reviews documents for authenticity across its own station, only through Review.
-  - title: Evidence Examiner
-    organization: Vranaspur City Police
-    jurisdiction: VRN-N
-    kind: reviewer
-  # --- Vranaspur South
-  - title: Station Writer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: writer
-    rank: constable
-  - title: Sub-Inspector
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: io
-    rank: sub_inspector
-  - title: Inspector
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: io
-    rank: inspector
-  - title: Station House Officer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: sho
-    rank: inspector
-  - title: Malkhana In-charge
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: malkhana
-    rank: head_constable
-  - title: Station Records Officer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: records_officer
-  # Reviews documents for authenticity across its own station, only through Review.
-  - title: Evidence Examiner
-    organization: Vranaspur City Police
-    jurisdiction: VRN-S
-    kind: reviewer
-  # --- supervisory
-  - title: Sub-Divisional Police Officer
-    organization: Vranaspur City Police
-    jurisdiction: VRN-SD
-    kind: sdpo
-    rank: dsp
-  - title: Superintendent of Police
-    organization: Vranaspur City Police
-    jurisdiction: VRN
-    kind: sp
-    rank: sp
-  - title: Deputy Inspector General
-    organization: Vranaspur City Police
-    jurisdiction: VRN-R
-    kind: dig
-    rank: dig
-  # --- other organizations: they reach a case only through a grant
-  - title: Public Prosecutor
-    organization: Vranaspur District Prosecution
-    jurisdiction: VRN-S
-    kind: prosecutor
-  - title: Forensic Examiner
-    organization: Vranaspur Forensic Laboratory
-    jurisdiction: VRN
-    kind: fsl
-  - title: Court Officer
-    organization: Vranaspur District Court
-    jurisdiction: VRN
-    kind: court
+  - {title: "Additional Commissioner, South Region", organization: "Mumbai Police", jurisdiction: MUM-RS, kind: dig, rank: dig}
+  - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RS, kind: fsl}
+  - {title: "Deputy Commissioner, Zone 1", organization: "Mumbai Police", jurisdiction: MUM-Z1, kind: sp, rank: sp}
+  - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z1, kind: prosecutor}
+  - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z1, kind: court}
+  - {title: "Assistant Commissioner, Colaba Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-COL, kind: sdpo, rank: dsp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-COL, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-CFP, kind: sho, rank: inspector}
+  - {title: "Assistant Commissioner, Azad Maidan Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-AZM, kind: sdpo, rank: dsp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-AZM, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MDR, kind: sho, rank: inspector}
+  - {title: "Additional Commissioner, Central Region", organization: "Mumbai Police", jurisdiction: MUM-RC, kind: dig, rank: dig}
+  - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RC, kind: fsl}
+  - {title: "Deputy Commissioner, Zone 5", organization: "Mumbai Police", jurisdiction: MUM-Z5, kind: sp, rank: sp}
+  - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z5, kind: prosecutor}
+  - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z5, kind: court}
+  - {title: "Assistant Commissioner, Dadar Division", organization: "Mumbai Police", jurisdiction: MUM-Z5-DDR, kind: sdpo, rank: dsp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-DDR, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-SHP, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MHM, kind: sho, rank: inspector}
+  - {title: "Additional Commissioner, West Region", organization: "Mumbai Police", jurisdiction: MUM-RW, kind: dig, rank: dig}
+  - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RW, kind: fsl}
+  - {title: "Deputy Commissioner, Zone 9", organization: "Mumbai Police", jurisdiction: MUM-Z9, kind: sp, rank: sp}
+  - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z9, kind: prosecutor}
+  - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z9, kind: court}
+  - {title: "Assistant Commissioner, Bandra Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-BDR, kind: sdpo, rank: dsp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-BDR, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-KHR, kind: sho, rank: inspector}
+  - {title: "Assistant Commissioner, Juhu Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-JUH, kind: sdpo, rank: dsp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-JUH, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-STC, kind: sho, rank: inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-VLP, kind: sho, rank: inspector}

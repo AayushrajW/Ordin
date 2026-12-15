@@ -75,6 +75,7 @@ PEOPLE = {
     "malkhana": ("Malkhana In-charge", "malkhana", "north"),
     "spare": ("Sub-Inspector", "io", "north"),
     "south_sho": ("Station House Officer", "sho", "south"),
+    "south_io": ("Sub-Inspector", "io", "south"),
     "admin": ("Administrator", "unit_admin", "north"),
 }
 

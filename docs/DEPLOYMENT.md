@@ -120,8 +120,9 @@ password from the environment once you have signed in.
 
 It also applies `config/structure.yaml` - your organizations, stations (jurisdictions)
 and posts, including any reviewer posts - on every start, additively. **Edit that file
-before building the images**: it is baked into the api image, and it ships with a
-fictional "Vranaspur" example.
+before building the images**: it is baked into the api image, and it ships with Mumbai
+police stations grouped into divisions, zones and regions for illustration only - not the
+official map.
 
 Every post needs a `kind`, which decides what its holder may reach and do
 (`policies/capabilities.v1.yaml`), and a station needs a `parent` before an SDPO or SP

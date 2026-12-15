@@ -29,6 +29,7 @@ import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
 import { LEVELS } from "../../lib/levels";
 import { OFFENCE_TAGS } from "../../components/NewCase";
+import { AccessPanel, TransferPanel } from "../../components/CrossStation";
 import {
   currentSubject,
   get,
@@ -38,6 +39,9 @@ import {
   DOC_CLASSES,
   type CaseMoves,
   type CaseOfficers,
+  type CaseAccess,
+  type CaseTransfer,
+  type Candidate,
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
@@ -65,7 +69,24 @@ const UPLOAD_ERRORS: Record<string, string> = {
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
   masked: "Open the protected identity first, with a reason. Nothing changed.",
+  reason: "Write the reason, at least 20 characters. Nothing changed.",
+  transferpending: "A request to move this case is already waiting. Withdraw it first. Nothing changed.",
+  transferdone: "That request was already answered or withdrawn. This is how it stands now.",
+  alreadyassisting: "That officer is already assisting on this case. Nothing changed.",
+  notyourself: "You cannot give access to yourself. Nothing changed.",
+  samestation: "That officer is at this case's own station: put them on the case under Officers instead. Nothing changed.",
+  otherorganization: "That person is not in the police. Prosecutors, courts and laboratories need an administrator's grant. Nothing changed.",
+  wouldnotopen: "That would not open the case for them: their post cannot hold this kind of access, or they reach it already. Nothing changed.",
+  notastation: "A case moves to a police station, not to a division or zone. Nothing changed.",
+  alreadythere: "The case is already at that station. Nothing changed.",
   confirmclose: "Closing is permanent. Tick the confirmation to close the case. Nothing changed.",
+};
+
+const DONE_CROSS: Record<string, string> = {
+  transfer: "Asked. The other station's SHO has been told; the case stays here until they accept.",
+  "transfer-cancel": "Request withdrawn. The case stays here.",
+  "access-give": "Access given. They have been told, and it ends by itself.",
+  "access-end": "Access ended. It stops on their next request.",
 };
 
 function grouped(rows: Activity[]) {
@@ -92,10 +113,10 @@ export default async function CasePage({
   searchParams,
 }: {
   params: Promise<{ caseId: string }>;
-  searchParams: Promise<{ error?: string; moved?: string; created?: string; filed?: string }>;
+  searchParams: Promise<{ error?: string; moved?: string; created?: string; filed?: string; done?: string; transferred?: string; give?: string; who?: string }>;
 }) {
   const { caseId } = await params;
-  const { error, moved, created, filed } = await searchParams;
+  const { error, moved, created, filed, done, transferred, give, who } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -187,6 +208,12 @@ export default async function CasePage({
   const original = summary?.disclosure === "original";
   const may = new Set(summary?.may ?? []);
   const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
+  const transfer = may.has("case.transfer") ? await get<CaseTransfer>(`/cases/${caseId}/transfer`) : null;
+  const access = may.has("case.assist") || may.has("case.share") ? await get<CaseAccess>(`/cases/${caseId}/access`) : null;
+  const giveMode: "assist" | "read" = access && access.may.includes(give === "read" ? "read" : "assist") ? (give === "read" ? "read" : "assist") : access?.may[0] ?? "read";
+  const candidates = access
+    ? (await get<Candidate[]>(`/cases/${caseId}/access/candidates?mode=${giveMode}&q=${encodeURIComponent((who ?? "").slice(0, 60))}`)) ?? []
+    : [];
   const untagged = OFFENCE_TAGS.filter((tag) => !summary?.offence_tags?.includes(tag.value));
 
   const briefing =
@@ -197,6 +224,8 @@ export default async function CasePage({
       // free-text string a person typed. It is not logged: invariant 12 restricts logs
       // to ids and decisions, and a purpose can name a person." It is rendered on the
       // access panel, where the person entitled to read it can read it.
+      : summary?.route === "assist"
+      ? "You are assisting on this case from another station and receive original documents. "
       : original
       ? "Your post opens this case and you receive original documents. "
       : "You hold a purpose-limited grant on this case and receive redacted "
@@ -260,6 +289,11 @@ export default async function CasePage({
         hindi={lang === "hi" ? "मामला अभिलेख" : lang === "bilingual" ? "मामला अभिलेख" : undefined}
         meta={
           <div className="space-y-2">
+            {summary?.station && (
+              <p className="text-xs text-ink-500">
+                {summary.station} station{summary.division ? ` · ${summary.division}` : ""}
+              </p>
+            )}
             <StateRail state={record.state} />
             <TrustStrip
               disclosure={summary?.disclosure}
@@ -355,6 +389,12 @@ export default async function CasePage({
               document is not listed for you; the investigating officer and the station house officer see it.
             </Notice>
           )}
+          {transferred && (
+            <Notice tone="verified" title="Case accepted. It belongs to your station now">
+              The sending station's designations have ended. Put an officer on it under Officers.
+            </Notice>
+          )}
+          {done && DONE_CROSS[done] && <Notice tone="verified" title={DONE_CROSS[done]} />}
           {moved && (
             <Notice tone="verified" title={`Moved to ${stateLabel(moved)}`}>
               The change is on the case's audit chain, attributed to you.
@@ -403,7 +443,6 @@ export default async function CasePage({
                     <tr>
                       <th>{lang === "hi" ? "दस्तावेज़" : "Document"}</th>
                       <th>{lang === "hi" ? "संस्करण" : "Version"}</th>
-                      <th>{lang === "hi" ? "स्थिति" : "State"}</th>
                       <th className="text-right">
                         <span className="sr-only">{lang === "hi" ? "कार्यवाही" : "Actions"}</span>
                       </th>
@@ -428,7 +467,7 @@ export default async function CasePage({
                                 <IconDoc className="h-4 w-4" />
                               </span>
                               <span className="min-w-0">
-                                <span className="block truncate font-semibold text-ink-900 group-hover:text-brass-600">{d.title}</span>
+                                <span className="block max-w-[14rem] truncate font-semibold text-ink-900 group-hover:text-brass-600 2xl:max-w-[24rem]" title={d.title}>{d.title}</span>
                                 <span className="flex items-center gap-2 whitespace-nowrap text-[0.6875rem] text-ink-500">
                                   {typeLabel}
                                   {d.level != null && (
@@ -441,18 +480,7 @@ export default async function CasePage({
                                 </span>
                               </span>
                             </a>
-                          </td>
-                          <td className="whitespace-nowrap">
-                            <span className="num block font-mono font-semibold text-ink-800">{latestVersion ? `v${latestVersion.version_no}` : "—"}</span>
-                            <span className="block text-[0.6875rem] text-ink-400">
-                              {d.masked
-                                ? (lang === "hi" ? "मूल छिपा है" : "original masked")
-                                : `${originals} ${lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}`}
-                              {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
-                            </span>
-                          </td>
-                          <td>
-                            <span className="flex flex-wrap items-center gap-1.5">
+                                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {d.masked && (
                                 <span className="chip-danger"><IconLock className="h-3 w-3" /> {lang === "hi" ? "संरक्षित पहचान" : "Protected identity"}</span>
                               )}
@@ -477,6 +505,15 @@ export default async function CasePage({
                                   <IconLock className="h-3 w-3" /> {lang === "hi" ? "विलोपित" : "Redacted"}
                                 </span>
                               )}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="num block font-mono font-semibold text-ink-800">{latestVersion ? `v${latestVersion.version_no}` : "—"}</span>
+                            <span className="block text-[0.6875rem] text-ink-400">
+                              {d.masked
+                                ? (lang === "hi" ? "मूल छिपा है" : "original masked")
+                                : `${originals} ${lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}`}
+                              {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
                             </span>
                           </td>
                           <td className="whitespace-nowrap text-right">
@@ -833,6 +870,9 @@ export default async function CasePage({
             </div>
           )}
 
+          {transfer && <TransferPanel caseId={caseId} transfer={transfer} />}
+          {access && <AccessPanel caseId={caseId} access={access} candidates={candidates} mode={giveMode} query={who ?? ""} />}
+
           <div id="access" className="surface overflow-hidden scroll-mt-6">
             <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
               <IconLock className="h-4 w-4 text-brass-500" />
@@ -858,6 +898,8 @@ export default async function CasePage({
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "थाने का पद" : "Your station post"}</span>
                 ) : summary?.route === "supervision" ? (
                   <span className="chip-brass">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
+                ) : summary?.route === "assist" ? (
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "अन्य थाने से सहायता" : "Assisting from another station"}</span>
                 ) : summary?.route === "exploring" ? (
                   <span className="chip-caution">Administrator exploring</span>
                 ) : (

@@ -83,6 +83,8 @@ class CaseFacts:
 
     # Assignment: is there an in-force designation for this subject on this case?
     assignment_active: bool = False
+    # Assistance (slice 15): brought in from another station, with a purpose and an end.
+    assist_active: bool = False
 
     # Grant: case-scoped, unexpired, unrevoked, and not self-issued.
     grant_active: bool = False

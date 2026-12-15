@@ -132,3 +132,8 @@ class AuditAction(StrEnum):
     DIARY_SUBMITTED = "diary_submitted"
     DIARY_RETURNED = "diary_returned"
     DIARY_LOCKED = "diary_locked"
+    # Slice 15: a case asked to move, moved, or not; the reason is in `case_transfer`.
+    TRANSFER_REQUESTED = "transfer_requested"
+    CASE_TRANSFERRED = "case_transferred"
+    TRANSFER_DECLINED = "transfer_declined"
+    TRANSFER_CANCELLED = "transfer_cancelled"

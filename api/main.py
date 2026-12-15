@@ -30,6 +30,7 @@ from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
 from api.identity import router as identity_router
 from api.postings import router as postings_router
+from api.transfers import router as transfers_router
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
 from api.account import router as account_router
@@ -174,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(postings_router)
     app.include_router(identity_router)
     app.include_router(diary_router)
+    app.include_router(transfers_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
 

@@ -64,6 +64,10 @@ class AccountOut(BaseModel):
     post_title: str | None
     organization: str | None
     jurisdiction: str | None = None
+    # What their post lets an administrator give them (policies/capabilities), so the
+    # screen does not offer a designation or grant the read policy would never honour.
+    may_be_designated: bool = False
+    may_hold_grant: bool = False
     clearance_level: int
     is_administrative: bool
     last_login_at: datetime | None
@@ -193,7 +197,7 @@ async def list_accounts(
                     "SELECT u.id, u.display_name, u.email, u.is_active, u.clearance_level, "
                     "       u.last_login_at, u.locked_until, u.post_id, u.require_second_factor, "
                     "       (SELECT count(*) FROM passkey_credential k WHERE k.user_id = u.id) AS passkeys, "
-                    "       p.title AS post_title, p.is_administrative, o.name AS organization, "
+                    "       p.title AS post_title, p.is_administrative, p.kind, o.name AS organization, "
                     "       j.name AS jurisdiction "
                     "  FROM app_user u "
                     "  LEFT JOIN post p ON p.id = u.post_id "
@@ -218,6 +222,10 @@ async def list_accounts(
             post_title=r["post_title"],
             organization=r["organization"],
             jurisdiction=r["jurisdiction"],
+            may_be_designated=bool(r["kind"]) and not r["is_administrative"]
+            and "case.designated" in capability_policy().for_kind(r["kind"]).can,
+            may_hold_grant=bool(r["kind"]) and not r["is_administrative"]
+            and "case.granted" in capability_policy().for_kind(r["kind"]).can,
             clearance_level=r["clearance_level"],
             is_administrative=bool(r["is_administrative"]),
             last_login_at=r["last_login_at"],
@@ -351,7 +359,7 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bo
     live = (
         await conn.execute(
             sa.text(
-                "SELECT id FROM case_assignment WHERE case_id = :c AND user_id = :u "
+                "SELECT id FROM case_assignment WHERE case_id = :c AND user_id = :u AND scope = 'station' "
                 # Made to the post they hold now. One made to a post they have left opens
                 # nothing, so it must not answer "already designated".
                 "AND post_id = :p AND (valid_to IS NULL OR valid_to > now()) LIMIT 1"
@@ -684,9 +692,11 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
         "  AND u.is_active AND u.id <> CAST(:u AS uuid)) AS held "
         "FROM post p WHERE p.organization_id = :o AND p.jurisdiction_id = :j AND p.kind = :k ORDER BY p.title"),
         {**at, "u": for_user})).mappings().all()
+    # Any empty post of this kind here, whatever it is called: config/structure.yaml names
+    # posts in the local way ("Senior Police Inspector" for an SHO), and matching the
+    # policy's title alone made a second SHO post beside the empty one.
     for r in rows:
-        numbered = r["title"] == spec.title or r["title"].removeprefix(spec.title + " ").isdigit()
-        if numbered and not r["held"] and (rank is None or r["rank"] in (None, rank)):
+        if not r["held"] and (rank is None or r["rank"] in (None, rank)):
             if rank is not None and r["rank"] is None:
                 await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": r["id"]})
             return str(r["id"])
@@ -745,7 +755,8 @@ async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
         await conn.execute(
             sa.text(
                 "UPDATE case_assignment a SET valid_to = now() FROM app_user u "
-                "WHERE u.id = a.user_id AND a.post_id = :p AND a.user_id <> :to "
+                # Assistance was asked of a person, for a purpose: it does not pass on.
+                "WHERE u.id = a.user_id AND a.post_id = :p AND a.user_id <> :to AND a.scope = 'station' "
                 "  AND (u.post_id IS DISTINCT FROM a.post_id OR NOT u.is_active) "
                 "  AND (a.valid_to IS NULL OR a.valid_to > now()) RETURNING a.case_id"
             ),
@@ -1015,6 +1026,16 @@ async def issue_grant(
                  "e": expires, "by": subject.user_id},
             )
         ).scalar_one()
+        # Ask the read policy, as a designation does, whether this grant opens the case by
+        # the rule meant for grants - and undo it if not. A grant to an administrator, or
+        # to someone who reads the case anyway, was accepted and listed as access while
+        # opening nothing.
+        holder = await load_subject(conn, body.grantee_id)
+        facts = await load_case_facts(conn, holder, body.case_id, datetime.now(timezone.utc)) if holder else None
+        opens = request.app.state.policy.evaluate(
+            holder, dataclasses.replace(facts, is_sealed=False), datetime.now(timezone.utc)) if facts else None
+        if opens is None or opens.rule_id != "purpose-limited-grant":
+            raise HTTPException(status_code=400, detail="grant_would_not_open")
         await append_audit(
             conn,
             case_id=body.case_id,
@@ -1094,7 +1115,7 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
         unassigned = await rows(
             "SELECT c.id, c.reference, c.state FROM case_record c "
             "WHERE NOT EXISTS (SELECT 1 FROM case_assignment a JOIN app_user u "
-            "                  ON u.id = a.user_id AND u.post_id = a.post_id WHERE a.case_id = c.id "
+            "                  ON a.scope = 'station' AND u.id = a.user_id AND u.post_id = a.post_id WHERE a.case_id = c.id "
             "                  AND (a.valid_to IS NULL OR a.valid_to > now())) "
             "  AND c.state <> 'closed' ORDER BY c.created_at"
         )
@@ -1200,7 +1221,7 @@ async def current_access(
             await conn.execute(
                 sa.text(
                     "SELECT c.id AS case_id, c.reference, u.id AS user_id, u.display_name, "
-                    "       a.valid_from, a.valid_to "
+                    "       a.valid_from, a.valid_to, a.scope "
                     "  FROM case_assignment a "
                     "  JOIN case_record c ON c.id = a.case_id "
                     # A row made to a post its holder has left opens nothing (slice 14).
@@ -1233,6 +1254,8 @@ async def current_access(
             {"case_id": str(r["case_id"]), "reference": r["reference"],
              "user_id": str(r["user_id"]),
              "display_name": r["display_name"],
+             "assisting": r["scope"] == "assist",
+             "until": r["valid_to"].isoformat() if r["valid_to"] else None,
              "since": r["valid_from"].isoformat() if r["valid_from"] else None}
             for r in assignments
         ],
