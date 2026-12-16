@@ -1,0 +1,174 @@
+# Case read authorization.
+#
+# Versioned data, not code (security invariant 3). Every rule id that fires is
+# persisted with the decision, so "which rule let that through?" has an answer.
+#
+# Rule order matters: first match wins, and denies are written first so a seal
+# cannot be out-voted by a later allow.
+#
+# Every predicate named here must exist in domain/predicates.py. The loader resolves
+# them at read time, so a typo is a startup failure rather than a silent condition
+# that never fires. The SQL side in infra/authz_sql.py implements the same names, and
+# tests/test_policy_sql_agreement.py asserts the two agree over the seeded data -
+# without that, this file would be decorative while the query did something else.
+#
+# --- what changed in v6 -------------------------------------------------------
+# `prosecution-grant` (slice 14 P7, ADR 0041): when an officer moves a case to
+# Chargesheet filed, the system issues the zone's prosecutor post a grant of kind
+# `prosecution`. Like every grant it is case-scoped, purpose-limited, expiring and not
+# self-issued; unlike a read grant it gives originals, because preparing a trial needs
+# the statements as made. The post's level ceiling and L3 masking still apply per
+# document. Closing the case revokes it. The lab and the court have no rule here at all:
+# they reach items and bundles, never a case.
+#
+# --- what changed in v5 -------------------------------------------------------
+# `assisting-officer` (slice 15): an officer of another station brought in to work the
+# case. It holds across stations but not across organizations, and only while the
+# assistance has a purpose and has not ended (migration 0024 refuses one without either).
+# `designated-officer` now reads station designations only, so assistance is never
+# mistaken for one.
+#
+# --- what changed in v4 -------------------------------------------------------
+# Access follows the posting (slice 14, the builder's role specification). Two grounds
+# are new, and CLAUDE.md was amended to allow them: `station-post` (an SHO, writer or
+# records officer reaches every case of its own station) and `supervisory-post` (an SDPO
+# or SP post reads the cases beneath its jurisdiction). What each kind of post holds is
+# policies/capabilities, so neither rule names a rank.
+#
+# Each allow rule now states its `disclosure`: which rule opened the case decides whether
+# originals or redacted copies follow. It used to be inferred separately, from the mere
+# existence of an assignment row.
+#
+# `exploring-administrator` exists for a development machine only: ORDIN_ADMIN_EXPLORE
+# lets the administrator see the whole product, and the production configuration guard
+# refuses to start with it on (ADR 0037).
+#
+# --- what changed in v3 -------------------------------------------------------
+# A first deny rule, `administrative-post`. v2 named no administrative rule and
+# relied on an administrator never being designated - but `POST /cases` designates
+# whoever creates the case, so an administrator could register a case, be designated
+# on it in the same statement, and read every document filed into it. "Administrators
+# place people and read no evidence" (ADR 0025) is now a rule in this file rather
+# than an assumption about every route that writes a designation.
+# tests/test_admin_api.py::test_an_administrator_cannot_open_a_case_by_creating_one.
+#
+# --- what changed in v2 -------------------------------------------------------
+# `sealed-without-clearance` gained a third condition: `not break_glass_active`.
+# v1 is kept on disk unchanged, because decisions already written to
+# policy_decision recorded "ordin.case_read v1" and a version that no longer
+# exists cannot be explained. That is the entire argument for versioning policy
+# as data rather than editing it in place.
+
+policy_id: ordin.case_read
+version: 6
+maturity: mvp
+production_adapter: OPA
+
+description: >
+  A case is readable through a designation made to the post the subject holds, through a
+  station or supervisory post whose capabilities reach it, or through a case-scoped,
+  unexpired, non-self-issued grant. Sealed cases additionally require clearance beyond
+  the ordinary level, or a declared and unexpired break-glass by the same subject on the
+  same case. An administrative post reads nothing, except while exploring on a
+  development machine.
+
+rules:
+  # --- denials first ------------------------------------------------------
+  # An administrative office confers the ability to place people, and no case
+  # access whatsoever, by any route - including a designation it wrote itself.
+  - id: administrative-post
+    effect: deny
+    when:
+      - post_is_administrative
+      - not administrator_exploring
+
+  - id: inactive-subject
+    effect: deny
+    when:
+      - not subject_is_active
+
+  - id: lapsed-clearance
+    effect: deny
+    when:
+      - not clearance_current
+
+  # Break-glass appears here and nowhere else, and that placement is the whole
+  # design. It sits in a *deny* rule, so it can only subtract an obstacle from a
+  # path the subject already had. Moved into an allow rule it would become a
+  # master key: a written excuse that opens any sealed case in the system.
+  #
+  # Declaring one is governed by policies/break_glass.v1.yaml, which requires an
+  # in-force designation and refuses a grantee. Two policies rather than one,
+  # because "may I declare an exception" and "does the exception count" are
+  # different questions and only the second belongs in the read filter.
+  - id: sealed-without-clearance
+    effect: deny
+    when:
+      - case_is_sealed
+      - not clearance_permits_sealed
+      - not break_glass_active
+
+  # --- grounds for access -------------------------------------------------
+  - id: exploring-administrator
+    effect: allow
+    disclosure: original
+    when:
+      - post_is_administrative
+      - administrator_exploring
+
+  # Bounded by organization and jurisdiction, and by the post it was made to: a case
+  # that moves away, or an officer who is transferred, ends it even while the row stays.
+  - id: designated-officer
+    effect: allow
+    disclosure: original
+    when:
+      - assignment_active
+      - post_may_be_designated
+      - same_organization
+      - same_jurisdiction
+
+  # Help from another station: originals, for as long as the assistance lasts.
+  - id: assisting-officer
+    effect: allow
+    disclosure: original
+    when:
+      - assist_active
+      - post_may_be_designated
+      - same_organization
+
+  - id: station-post
+    effect: allow
+    disclosure: original
+    when:
+      - post_reads_station
+      - same_organization
+      - same_jurisdiction
+
+  - id: supervisory-post
+    effect: allow
+    disclosure: original
+    when:
+      - post_reads_jurisdiction
+      - same_organization
+      - case_beneath_jurisdiction
+
+  # Across an organization boundary, by a grant the system issues at filing. Never a post.
+  - id: prosecution-grant
+    effect: allow
+    disclosure: original
+    when:
+      - prosecution_grant_active
+      - post_may_prosecute
+  # The other route across an organization boundary. Never a post.
+  - id: purpose-limited-grant
+    effect: allow
+    disclosure: redacted
+    when:
+      - grant_active
+      - grant_not_self_issued
+      - post_may_hold_grant
+
+  # --- terminal -----------------------------------------------------------
+  # Required by the loader. Deny by default, fail closed.
+  - id: default-deny
+    effect: deny

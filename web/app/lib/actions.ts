@@ -19,8 +19,11 @@ const LABELS: Record<string, { en: string; hi: string }> = {
   document_level_changed: { en: "changed a document's level", hi: "ने दस्तावेज़ का स्तर बदला" },
   identity_unmasked: { en: "opened a protected identity", hi: "ने संरक्षित पहचान खोली" },
   disposal_recorded: { en: "recorded a disposal", hi: "ने निपटान दर्ज किया" },
-  grant_issued: { en: "gave read-only access", hi: "ने पठन पहुँच दी" },
-  grant_revoked: { en: "ended read-only access", hi: "ने पठन पहुँच समाप्त की" },
+  // Read views and the prosecution grant alike: the audit row does not say which.
+  grant_issued: { en: "gave access to the case", hi: "ने मुक़दमे की पहुँच दी" },
+  grant_revoked: { en: "ended someone's access", hi: "ने पहुँच समाप्त की" },
+  bundle_sent: { en: "sent a bundle to the court", hi: "ने न्यायालय को बंडल भेजा" },
+  bundle_withdrawn: { en: "withdrew a court bundle", hi: "ने न्यायालय बंडल वापस लिया" },
   assignment_changed: { en: "changed who works the case", hi: "ने विवेचक बदले" },
   seal_break_glass: { en: "broke the seal", hi: "ने मुहर तोड़ी" },
   diary_written: { en: "wrote in the case diary", hi: "ने केस डायरी में लिखा" },

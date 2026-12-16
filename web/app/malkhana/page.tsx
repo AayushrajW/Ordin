@@ -8,13 +8,13 @@ import { redirect } from "next/navigation";
 import Shell, { PageHeader } from "../components/Shell";
 import { Movements, NextMovement, STATE_LABEL } from "../components/Custody";
 import { Empty, Notice } from "../components/ui";
-import { currentSubject, get, type CustodyItem } from "../lib/api";
+import { currentSubject, get, type CustodyItem, type Destination } from "../lib/api";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   input: "Something needed was missing: a register number on receipt, whether the seal was intact, to whom it went, or the order it rests on.",
-  badmove: "That movement is not possible from where the item now stands.",
+  badmove: "That movement is not possible from where the item now stands, or the destination is not a laboratory or court.",
   registertaken: "That register number is already given to another item at this station.",
   refused: "Not recorded.",
   unreachable: "The server did not answer. Nothing was recorded.",
@@ -27,6 +27,7 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
   if (!subject) redirect("/login?next=/malkhana");
   const { error, show } = await searchParams;
   const register = await get<{ station: string | null; items: CustodyItem[] }>("/malkhana");
+  const destinations = register ? (await get<Destination[]>("/custody/destinations")) ?? [] : [];
 
   if (!register) {
     return (
@@ -87,7 +88,7 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
                   <span className={`${STATE_LABEL[item.state].tone} text-[0.6875rem]`}>{STATE_LABEL[item.state].en}</span>
                 </div>
                 <Movements item={item} />
-                <NextMovement item={item} />
+                <NextMovement item={item} destinations={destinations} />
               </li>
             ))}
           </ul>

@@ -224,6 +224,7 @@ class Pipeline:
         filename: str,
         data: bytes,
         doc_class: str = "other", level: int | None = None, uploader: Subject | None = None,
+        adopt_existing: bool = True,
     ) -> tuple[str, str, str, str, bool]:
         """Validate and version, without running a single stage.
 
@@ -271,7 +272,7 @@ class Pipeline:
         document_id, version_id, created = await self._upsert_version(
             conn, case_id=case_id, filename=filename, data=intake.data,
             content_sha256=intake.sha256, source_sha256=intake.original_sha256,
-            doc_class=doc_class, level=level, uploader=uploader,
+            doc_class=doc_class, level=level, uploader=uploader, adopt_existing=adopt_existing,
         )
         return (
             str(document_id), str(version_id), intake.sha256, intake.original_sha256,
@@ -399,7 +400,7 @@ class Pipeline:
 
     async def _upsert_version(
         self, conn, *, case_id, filename, data, content_sha256, source_sha256=None,
-        doc_class="other", level=None, uploader=None,
+        doc_class="other", level=None, uploader=None, adopt_existing=True,
     ):
         """Store the bytes and find-or-create the version.
 
@@ -457,8 +458,11 @@ class Pipeline:
             # The classify-never-reclassify rule below applies to a repeat too. This
             # branch returned before it, so an FIR filed as `other` and filed again as
             # an FIR stayed `other` while the person was told "uploaded".
-            await self._classify_if_unclassified(conn, existing["document_id"], doc_class)
-            await self._raise_level(conn, existing["document_id"], filed_level)
+            # A filer who may not read the case (a laboratory, P7) does not change what the
+            # case already holds: no class, no level, and nothing said about it.
+            if adopt_existing:
+                await self._classify_if_unclassified(conn, existing["document_id"], doc_class)
+                await self._raise_level(conn, existing["document_id"], filed_level)
             return existing["document_id"], existing["id"], False
 
         self.blobs.put(data)

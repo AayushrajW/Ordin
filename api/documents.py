@@ -910,55 +910,71 @@ async def version_page(
     **Watermarked with the viewer**, and **every view is an audit row**
     (`document_viewed`). Access to originals in an evidence system is itself evidence.
     """
+    now = datetime.now(timezone.utc)
+    async with request.app.state.engine.connect() as conn:
+        _, case_id, _ = await _resolve_version(conn, policy, subject, version_id, now)
+        png = await render_page(conn, request.app.state.blobs, subject=subject, case_id=case_id,
+                                version_id=version_id, page=page, now=now)
+    return Response(
+        content=png,
+        media_type="image/png",
+        # No caching: authorization is re-checked per request, and a cached page in a
+        # shared browser outlives the session that was permitted to see it.
+        headers={"Cache-Control": "no-store, private"},
+    )
+
+
+async def render_page(conn, blobs, *, subject: Subject, case_id, version_id: str, page: int,
+                      now: datetime) -> bytes:
+    """Verify, log and render one page, for a caller that has ALREADY decided the subject
+    may see this version. Commits the audit row. Used by `page.png` and by the court's
+    bundle viewer (api/bundles.py), so both verify and watermark the same way."""
     import fitz  # PyMuPDF. Imported here so the module loads without it for unit tests.
 
     from infra.blobstore import sha256_bytes
 
-    now = datetime.now(timezone.utc)
-    async with request.app.state.engine.connect() as conn:
-        _, case_id, _ = await _resolve_version(conn, policy, subject, version_id, now)
-        sha256 = (
-            await conn.execute(
-                sa.text("SELECT sha256 FROM document_version WHERE id = :v"), {"v": version_id}
-            )
-        ).scalar_one()
-        viewer = (
-            await conn.execute(
-                sa.text(
-                    "SELECT u.display_name || ' (' || p.title || ')' FROM app_user u "
-                    "JOIN post p ON p.id = u.post_id WHERE u.id = :u"
-                ),
-                {"u": subject.user_id},
-            )
-        ).scalar_one()
-
-        try:
-            data = _read_blob(request.app.state.blobs, sha256)
-        except IntegrityMismatch:
-            await conn.commit()
-            raise HTTPException(status_code=409, detail="integrity_mismatch") from None
-        if data is None:
-            await conn.commit()
-            raise HTTPException(status_code=409, detail="bytes_unavailable")
-        if sha256_bytes(data) != sha256:
-            await conn.commit()
-            raise HTTPException(status_code=409, detail="integrity_mismatch")
-
-        with fitz.open(stream=data, filetype="pdf") as doc:
-            if page < 0 or page >= doc.page_count:
-                await conn.commit()
-                raise NOT_FOUND
-
-        await append_audit(
-            conn,
-            case_id=case_id,
-            actor_id=subject.user_id,
-            action=AuditAction.DOCUMENT_VIEWED,
-            object_type="document_version",
-            object_id=version_id,
-            at=now,
+    sha256 = (
+        await conn.execute(
+            sa.text("SELECT sha256 FROM document_version WHERE id = :v"), {"v": version_id}
         )
+    ).scalar_one()
+    viewer = (
+        await conn.execute(
+            sa.text(
+                "SELECT u.display_name || ' (' || p.title || ')' FROM app_user u "
+                "JOIN post p ON p.id = u.post_id WHERE u.id = :u"
+            ),
+            {"u": subject.user_id},
+        )
+    ).scalar_one()
+
+    try:
+        data = _read_blob(blobs, sha256)
+    except IntegrityMismatch:
         await conn.commit()
+        raise HTTPException(status_code=409, detail="integrity_mismatch") from None
+    if data is None:
+        await conn.commit()
+        raise HTTPException(status_code=409, detail="bytes_unavailable")
+    if sha256_bytes(data) != sha256:
+        await conn.commit()
+        raise HTTPException(status_code=409, detail="integrity_mismatch")
+
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        if page < 0 or page >= doc.page_count:
+            await conn.commit()
+            raise NOT_FOUND
+
+    await append_audit(
+        conn,
+        case_id=case_id,
+        actor_id=subject.user_id,
+        action=AuditAction.DOCUMENT_VIEWED,
+        object_type="document_version",
+        object_id=version_id,
+        at=now,
+    )
+    await conn.commit()
 
     stamp = now.strftime("%Y-%m-%d %H:%M UTC")
     with fitz.open(stream=data, filetype="pdf") as doc:
@@ -967,14 +983,7 @@ async def version_page(
         zoom = page_zoom(target.rect.width, target.rect.height)
         pixmap = target.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
         png = pixmap.tobytes("png")
-
-    return Response(
-        content=png,
-        media_type="image/png",
-        # No caching: authorization is re-checked per request, and a cached page in a
-        # shared browser outlives the session that was permitted to see it.
-        headers={"Cache-Control": "no-store, private"},
-    )
+        return png
 
 
 @router.get("/versions/{version_id}/integrity")
@@ -1247,6 +1256,39 @@ def _clean_filename(raw: str | None) -> str:
     return candidate or "untitled.pdf"
 
 
+async def file_document(request: Request, *, case_id: str, subject: Subject, data: bytes, filename: str,
+                        doc_class: str, level: int | None, adopt_existing: bool = True) -> dict:
+    """The one intake path: sanitise, version, queue the worker, audit. For a caller that
+    has ALREADY decided the subject may file into this case - the officer's upload route,
+    and a laboratory filing its report (api/custody.py)."""
+    from infra.intake import UploadRejected
+    from infra.pipeline import Pipeline
+
+    now = datetime.now(timezone.utc)
+    # No text source and no signer: `ingest` runs no stage, so it needs neither. An
+    # api holding an OCR engine is the thing this split exists to avoid.
+    pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
+                        second_digest=request.app.state.settings.ordin_second_digest)
+    async with request.app.state.engine.connect() as conn:
+        try:
+            document_id, version_id, sha256, _source, created = await pipeline.ingest(
+                conn, case_id=case_id, filename=filename, data=data, doc_class=doc_class, level=level,
+                uploader=subject, adopt_existing=adopt_existing)
+        except UploadRejected as rejected:
+            await conn.rollback()
+            # The enumerated code, never the parser's message.
+            raise HTTPException(status_code=422, detail=rejected.code.value)
+        await append_audit(conn, case_id=case_id, actor_id=subject.user_id, action=AuditAction.DOCUMENT_UPLOADED,
+                           object_type="document_version", object_id=version_id, at=now)
+        # The class the document holds after this upload, which a repeat may not
+        # have changed (classify, never re-classify).
+        held_class, held_level = (await conn.execute(
+            sa.text("SELECT doc_class, level FROM document WHERE id = :d"), {"d": document_id})).one()
+        await conn.commit()
+    return {"document_id": document_id, "version_id": version_id, "sha256": sha256, "doc_class": held_class,
+            "level": held_level, "duplicate": not created}
+
+
 @router.post("/cases/{case_id}/documents", status_code=202)
 async def upload_document(
     case_id: str,
@@ -1282,9 +1324,7 @@ async def upload_document(
     The sanitising happens inside `Pipeline.ingest`, so it cannot be skipped by a
     future caller that does not go through this route.
     """
-    from infra.blobstore import LocalBlobStore  # noqa: F401 - type only
-    from infra.intake import MAX_BYTES, UploadRejected
-    from infra.pipeline import Pipeline
+    from infra.intake import MAX_BYTES
 
     now = datetime.now(timezone.utc)
     try:
@@ -1308,46 +1348,12 @@ async def upload_document(
     if len(data) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="exceeds_size_limit")
 
-    # No text source and no signer: `ingest` runs no stage, so it needs neither. An
-    # api holding an OCR engine is the thing this split exists to avoid.
-    pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
-                        second_digest=request.app.state.settings.ordin_second_digest)
-
-    async with request.app.state.engine.connect() as conn:
-        try:
-            if doc_class not in DOC_CLASSES:
-                raise HTTPException(status_code=422, detail="unknown_doc_class")
-            document_id, version_id, sha256, _source, created = await pipeline.ingest(
-                conn,
-                case_id=case_id,
-                filename=_clean_filename(filename),
-                data=data,
-                doc_class=doc_class,
-                level=level,
-                uploader=subject,
-            )
-        except UploadRejected as rejected:
-            await conn.rollback()
-            # The enumerated code, never the parser's message.
-            raise HTTPException(status_code=422, detail=rejected.code.value)
-
-        await append_audit(
-            conn,
-            case_id=case_id,
-            actor_id=subject.user_id,
-            action=AuditAction.DOCUMENT_UPLOADED,
-            object_type="document_version",
-            object_id=version_id,
-            at=now,
-        )
-        # The class the document holds after this upload, which a repeat may not
-        # have changed (classify, never re-classify).
-        held_class, held_level = (
-            await conn.execute(
-                sa.text("SELECT doc_class, level FROM document WHERE id = :d"), {"d": document_id}
-            )
-        ).one()
-        await conn.commit()
+    if doc_class not in DOC_CLASSES:
+        raise HTTPException(status_code=422, detail="unknown_doc_class")
+    filed = await file_document(request, case_id=case_id, subject=subject, data=data,
+                                filename=_clean_filename(filename), doc_class=doc_class, level=level)
+    document_id, version_id, sha256 = filed["document_id"], filed["version_id"], filed["sha256"]
+    held_class, held_level, created = filed["doc_class"], filed["level"], not filed["duplicate"]
 
     return {
         "document_id": document_id,

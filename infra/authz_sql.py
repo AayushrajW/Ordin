@@ -114,6 +114,22 @@ def _grant_not_self_issued(s: Subject, case: sa.Table, tables: dict, at: datetim
     )
 
 
+def _prosecution_grant_active(s: Subject, case: sa.Table, tables: dict, at: datetime) -> ColumnElement:
+    """A live `prosecution` grant to this person in this post, issued by somebody else."""
+    g = tables["access_grant"]
+    return sa.exists(
+        sa.select(sa.literal(1)).where(
+            g.c.case_id == case.c.id,
+            g.c.grantee_id == s.user_id,
+            g.c.post_id == s.post_id,
+            g.c.kind == "prosecution",
+            g.c.expires_at > sa.func.now(),
+            g.c.revoked_at.is_(None),
+            g.c.granted_by != g.c.grantee_id,
+        )
+    )
+
+
 def _case_is_sealed(s: Subject, case: sa.Table, tables: dict, at: datetime) -> ColumnElement:
     return case.c.access_class == "sealed"
 
@@ -223,6 +239,8 @@ SQL_REGISTRY = {
     "post_may_hold_grant": _constant(lambda s: s.can("case.granted")),
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,
     "assist_active": _assist_active,
+    "prosecution_grant_active": _prosecution_grant_active,
+    "post_may_prosecute": _constant(lambda s: s.can("case.prosecute")),
     "administrator_exploring": _constant(lambda s: s.exploring and s.post_is_administrative),
 }
 

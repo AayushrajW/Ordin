@@ -132,6 +132,17 @@ def _assist_active(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return c.assist_active
 
 
+def _prosecution_grant_active(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """A live `prosecution` grant on this case, to this person in this post, issued by
+    somebody else. Self-issue is excluded here rather than by `grant_not_self_issued`,
+    which looks at every grant and would let a lawful read grant vouch for it."""
+    return c.prosecution_grant_active
+
+
+def _post_may_prosecute(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("case.prosecute")
+
+
 REGISTRY: dict[str, Predicate] = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -152,6 +163,8 @@ REGISTRY: dict[str, Predicate] = {
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,
     "administrator_exploring": _administrator_exploring,
     "assist_active": _assist_active,
+    "prosecution_grant_active": _prosecution_grant_active,
+    "post_may_prosecute": _post_may_prosecute,
 }
 
 

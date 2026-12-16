@@ -249,6 +249,7 @@ ROUTE_OF_RULE = {
     "supervisory-post": "supervision",
     "purpose-limited-grant": "grant",
     "assisting-officer": "assist",
+    "prosecution-grant": "prosecution",
     "exploring-administrator": "exploring",
 }
 
@@ -586,6 +587,14 @@ async def change_case_state(
             sa.text("UPDATE case_record SET state = :s WHERE id = :c"),
             {"s": target.value, "c": case_id},
         )
+        # P7 (ADR 0041): filing gives the zone's prosecutor the case through a grant the
+        # system issues now, in this transaction; closing takes it back.
+        from infra.prosecution import close_to_prosecution, open_to_prosecution
+
+        if target is CaseState.FILED:
+            await open_to_prosecution(conn, case_id=case_id, by=subject.user_id, at=at)
+        elif target is CaseState.CLOSED:
+            await close_to_prosecution(conn, case_id=case_id, by=subject.user_id)
         await append_audit(
             conn,
             case_id=case_id,

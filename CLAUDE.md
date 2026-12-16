@@ -112,7 +112,11 @@ identity/post x organization x jurisdiction x case designation
   only. Seniority by itself still opens nothing: a DIG sees counts. A transfer ends all of
   it. Across stations (`docs/adr/0039`): a case moves only when the receiving SHO accepts;
   an officer of another station is brought in to *assist* (originals, purpose, end date)
-  or given a *read* view (redacted). Neither crosses an organization. What each kind of post may do is `policies/capabilities`, never a conditional.
+  or given a *read* view (redacted). Neither crosses an organization. Out of the police (`docs/adr/0041`): filing the
+  chargesheet makes the system issue the zone's prosecutor a purpose-limited, expiring
+  grant (originals to L2, L3 masked); a laboratory sees only the items sent to its post;
+  a court reads only the frozen bundles sent to it. Neither of the last two has a case
+  route at all. What each kind of post may do is `policies/capabilities`, never a conditional.
 - **Levels sit on the document**, L0 open to L3 protected identity
   (`policies/classification`), filtered inside every query like the case itself. L3 is
   masked for everyone until a written reason opens it, for one person, for a while.

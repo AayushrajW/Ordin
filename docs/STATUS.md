@@ -18,6 +18,29 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Slice 14, P7: routes out of the police are built** (ADR 0041, migration 0026,
+`infra/prosecution.py`, `api/bundles.py`, `api/custody.py`, `tests/test_external_routes.py`,
+Sentinel PROS-01, LAB-01, COURT-01). 2026-12-16, the builder's four decisions:
+
+- **Prosecutor:** moving a case to Chargesheet filed makes the system issue each held
+  prosecutor post over the station a `prosecution` grant (originals; L3 behind the mask,
+  opened with a reason). Closing revokes it. A post's later or extra holders get it
+  (`sync_prosecution_for_post`, run from `_hand_over`). Officers cannot end it from the
+  sharing panel.
+- **Laboratory:** the Malkhana sends an item to a lab post picked from a list; the lab sees
+  only items sent to it (`/lab`), records receipt once, and files its report into the case
+  (while the item is with it, or within 30 days of its return). It sees nothing of what
+  happens after the return, and is told nothing about what the case already holds.
+- **Court:** the SHO, IO or prosecutor sends a court post a frozen bundle of versions they
+  can read in the original (`/cases/{id}/bundles`); the court reads exactly those
+  (`/court`), L3 and over-level ones withheld; withdrawal is final.
+- The lab and the court have no `case_read` rule and no longer hold `case.granted`.
+  Capabilities v5, case_read v6.
+- An adversarial review found 12 defects, all fixed with tests.
+
+Next: P8 (deletion by records officer or administrator only, auditor, IT Act rank rule).
+Docker Desktop: if it is not running, ask the builder to open it; it starts reliably by hand.
+
 **Slice 14, P6: the Malkhana custody register is built** (ADR 0040, migration 0025,
 `api/custody.py`, `domain/custody.py`, `tests/test_custody.py`, Sentinel CUST-01). 2026-12-16:
 

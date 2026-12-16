@@ -3,7 +3,7 @@
  * rows. Server-rendered forms; the API decides every one of them again.
  */
 import { when } from "./ui";
-import type { CustodyItem } from "../lib/api";
+import type { CustodyItem, Destination } from "../lib/api";
 
 const field = "field mt-1 text-xs";
 const caption = "block text-xs font-semibold text-ink-700";
@@ -19,6 +19,7 @@ export const STATE_LABEL: Record<CustodyItem["state"], { en: string; tone: strin
 const KIND_LABEL: Record<string, string> = {
   received: "Received into the Malkhana",
   sent_out: "Sent out",
+  lab_received: "Received at the laboratory",
   returned: "Returned",
   released: "Released",
   destroyed: "Destroyed",
@@ -110,7 +111,7 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
 }
 
 /** The one or few movements the register allows next, as forms. */
-export function NextMovement({ item }: { item: CustodyItem }) {
+export function NextMovement({ item, destinations = [] }: { item: CustodyItem; destinations?: Destination[] }) {
   const next = `/malkhana#item-${item.item_id}`;
   const hidden = (
     <>
@@ -163,7 +164,13 @@ export function NextMovement({ item }: { item: CustodyItem }) {
             <option value="released">Release on an order</option>
             <option value="destroyed">Destroy on an order</option>
           </select>
-          <input name="party" maxLength={200} placeholder="To whom (needed to send out or release)" className="field text-xs" />
+          <select name="to_post_id" defaultValue="" className="field text-xs">
+            <option value="">Send to: someone outside Ordin (type below)</option>
+            {destinations.map((d) => (
+              <option key={d.post_id} value={d.post_id}>{d.title}, {d.organization} ({d.place})</option>
+            ))}
+          </select>
+          <input name="party" maxLength={200} placeholder="To whom, if not chosen above (needed to release)" className="field text-xs" />
           <input name="reference" maxLength={200} placeholder="Letter, receipt or order no. (needed to release or destroy)" className="field text-xs" />
           {remark}
           <button type="submit" className="btn-primary text-xs sm:col-span-2">Record</button>

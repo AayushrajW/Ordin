@@ -135,7 +135,8 @@ async def test_an_impossible_or_incomplete_movement_is_refused(world):  # noqa: 
 async def test_recording_the_same_seizure_twice_records_one_object(world):  # noqa: F811
     """A double click, or a retried request, must not leave a phantom item the register
     can never remove (reliability invariant: a retry produces no second record)."""
-    key = "5b0c1f8e-2d3a-4c55-9e1a-7f00d1c2b3a4"
+    # Fresh each run: the audit chain is append-only and keeps every earlier run's rows.
+    key = str(__import__("uuid").uuid4())
     first = await seize(world, item_id=key)
     again = await seize(world, item_id=key)
     assert first.status_code == again.status_code == 201

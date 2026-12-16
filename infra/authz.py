@@ -207,7 +207,8 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
 
     grants = (
         await conn.execute(
-            sa.select(access_grant.c.granted_by, access_grant.c.grantee_id, access_grant.c.purpose)
+            sa.select(access_grant.c.granted_by, access_grant.c.grantee_id, access_grant.c.purpose,
+                      access_grant.c.kind)
             .where(
                 access_grant.c.case_id == case_id,
                 access_grant.c.grantee_id == subject.user_id,
@@ -233,6 +234,7 @@ async def load_case_facts(conn, subject: Subject, case_id: str, at: datetime) ->
         grant_active=bool(grants),
         grant_is_self_issued=bool(grants) and not usable,
         grant_purpose=usable[0].purpose if usable else None,
+        prosecution_grant_active=any(g.kind == "prosecution" for g in usable),
         break_glass_active=break_glass_active,
     )
 

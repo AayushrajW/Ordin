@@ -32,6 +32,7 @@ import { LEVELS } from "../../lib/levels";
 import { OFFENCE_TAGS } from "../../components/NewCase";
 import { AccessPanel, TransferPanel } from "../../components/CrossStation";
 import { SeizedProperty } from "../../components/Custody";
+import { CourtBundlePanel } from "../../components/CourtBundle";
 import {
   apiAnswers,
   currentSubject,
@@ -45,6 +46,7 @@ import {
   type CaseAccess,
   type CaseTransfer,
   type CustodyItem,
+  type CaseBundles,
   type Candidate,
   type Completeness,
   type DocumentRecord,
@@ -72,6 +74,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
+  nobundle: "Tick at least one document to send.",
   seizure: "Say what the object is (at least 3 characters) and the date it was seized.",
   masked: "Open the protected identity first, with a reason. Nothing changed.",
   reason: "Write the reason, at least 20 characters. Nothing changed.",
@@ -224,6 +227,8 @@ export default async function CasePage({
   const may = new Set(summary?.may ?? []);
   const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
   const custody = original ? (await get<CustodyItem[]>(`/cases/${caseId}/custody`)) ?? [] : null;
+  const bundles = original && ["filed", "in_trial", "closed"].includes(record.state)
+    ? await get<CaseBundles>(`/cases/${caseId}/bundles`) : null;
   const transfer = may.has("case.transfer") ? await get<CaseTransfer>(`/cases/${caseId}/transfer`) : null;
   const access = may.has("case.assist") || may.has("case.share") ? await get<CaseAccess>(`/cases/${caseId}/access`) : null;
   const giveMode: "assist" | "read" = access && access.may.includes(give === "read" ? "read" : "assist") ? (give === "read" ? "read" : "assist") : access?.may[0] ?? "read";
@@ -242,6 +247,8 @@ export default async function CasePage({
       // access panel, where the person entitled to read it can read it.
       : summary?.route === "assist"
       ? "You are assisting on this case from another station and receive original documents. "
+      : summary?.route === "prosecution"
+      ? "The chargesheet is filed and this case is open to your office for prosecution, in the original. "
       : original
       ? "Your post opens this case and you receive original documents. "
       : "You hold a purpose-limited grant on this case and receive redacted "
@@ -889,6 +896,9 @@ export default async function CasePage({
           {custody && (custody.length > 0 || may.has("custody.seize")) && (
             <SeizedProperty caseId={caseId} items={custody} maySeize={may.has("custody.seize")} />
           )}
+          {bundles && (bundles.may_send || bundles.bundles.length > 0) && (
+            <CourtBundlePanel caseId={caseId} bundles={bundles} documents={documents ?? []} />
+          )}
           {transfer && <TransferPanel caseId={caseId} transfer={transfer} />}
           {access && <AccessPanel caseId={caseId} access={access} candidates={candidates} mode={giveMode} query={who ?? ""} />}
 
@@ -919,6 +929,8 @@ export default async function CasePage({
                   <span className="chip-brass">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
                 ) : summary?.route === "assist" ? (
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "अन्य थाने से सहायता" : "Assisting from another station"}</span>
+                ) : summary?.route === "prosecution" ? (
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "आरोप पत्र के बाद अभियोजन" : "Prosecution, after the chargesheet"}</span>
                 ) : summary?.route === "exploring" ? (
                   <span className="chip-caution">Administrator exploring</span>
                 ) : (

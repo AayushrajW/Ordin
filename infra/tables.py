@@ -54,6 +54,7 @@ access_grant = sa.Table(
     sa.Column("expires_at", sa.DateTime(timezone=True)),
     sa.Column("granted_by", sa.Uuid()),
     sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    sa.Column("kind", sa.Text()),
 )
 
 app_user = sa.Table(

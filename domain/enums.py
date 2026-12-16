@@ -139,3 +139,6 @@ class AuditAction(StrEnum):
     TRANSFER_CANCELLED = "transfer_cancelled"
     # P6: an object seized, received or moved; the detail is in `custody_movement`.
     CUSTODY_RECORDED = "custody_recorded"
+    # P7: a bundle of versions sent to a court post, and its withdrawal.
+    BUNDLE_SENT = "bundle_sent"
+    BUNDLE_WITHDRAWN = "bundle_withdrawn"

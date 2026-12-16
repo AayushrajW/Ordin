@@ -32,7 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
-from domain.custody import MovementRefused, next_state, state_of
+from domain.custody import CustodyState, MovementRefused, next_state, state_of
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -86,7 +86,10 @@ class Seizure(BaseModel):
 
 
 class Movement(BaseModel):
-    kind: Literal["received", "sent_out", "returned", "released", "destroyed"]
+    kind: Literal["received", "sent_out", "returned", "released", "destroyed", "lab_received"]
+    # Sent to a laboratory or court post chosen from `/custody/destinations` (P7): the lab
+    # then sees the item. A typed `party` reaches nobody in Ordin.
+    to_post_id: uuid.UUID | None = None
     register_no: str | None = Field(default=None, max_length=40)
     party: str | None = Field(default=None, max_length=200)
     reference: str | None = Field(default=None, max_length=200)
@@ -106,9 +109,12 @@ class Movement(BaseModel):
             raise ValueError("an item is received under a register number")
         if self.kind != "received" and self.register_no:
             raise ValueError("a register number is given only on receipt")
-        if self.kind in ("received", "returned") and self.seal_intact is None:
+        if self.to_post_id is not None and self.kind != "sent_out":
+            raise ValueError("only an item sent out goes to a post")
+        if self.kind in ("received", "returned", "lab_received") and self.seal_intact is None:
             raise ValueError("say whether the seal was intact")
-        if self.kind in ("sent_out", "released") and not (self.party and len(self.party) >= 2):
+        if (self.kind == "released" or (self.kind == "sent_out" and self.to_post_id is None)) \
+                and not (self.party and len(self.party) >= 2):
             raise ValueError("say to whom")
         if self.kind in ("released", "destroyed") and not (self.reference and len(self.reference) >= 2):
             raise ValueError("name the order it rests on")
@@ -209,17 +215,54 @@ async def register(request: Request, subject: Subject = Depends(require_subject)
     return {"station": station, "items": items}
 
 
+# Where an item may be sent so that somebody in Ordin receives it: a laboratory post
+# (`custody.examine`) or a post of a court. Organization kind decides "court", as it does
+# for the court's bundles.
+_DESTINATION = ("(p.kind = ANY(CAST(:examiners AS text[])) "
+                " OR EXISTS (SELECT 1 FROM organization o WHERE o.id = p.organization_id AND o.kind = 'court'))")
+
+
+def _destination_params() -> dict:
+    return {"examiners": capability_policy().kinds_with("custody.examine")}
+
+
+@router.get("/custody/destinations")
+async def destinations(request: Request, subject: Subject = Depends(require_subject)):
+    """The laboratory and court posts an item can be sent to, for the Malkhana's picker."""
+    async with request.app.state.engine.connect() as conn:
+        await require_capability(conn, subject, "custody.keep", resource_type="malkhana",
+                                 resource_id=subject.jurisdiction_id)
+        await conn.commit()
+        rows = (await conn.execute(sa.text(
+            "SELECT p.id, p.title, p.kind, o.name AS organization, j.name AS place FROM post p "
+            "JOIN organization o ON o.id = p.organization_id JOIN jurisdiction j ON j.id = p.jurisdiction_id "
+            f"WHERE {_DESTINATION} ORDER BY o.name, j.name, p.title"), _destination_params())).mappings().all()
+    return [{"post_id": str(r["id"]), "title": r["title"], "kind": r["kind"], "organization": r["organization"],
+             "place": r["place"]} for r in rows]
+
+
 @router.post("/custody/{item_id}/movements", status_code=201)
 async def record_movement(item_id: uuid.UUID, body: Movement, request: Request,
                           subject: Subject = Depends(require_subject)):
-    """Receive, send out, take back, release or destroy. Never changes an earlier entry."""
+    """Receive, send out, take back, release or destroy. Never changes an earlier entry.
+
+    `lab_received` is the laboratory's own entry: only the post the item was last sent to,
+    only while it is still out there. Everything else is the station's Malkhana."""
     async with request.app.state.engine.begin() as conn:
-        await require_capability(conn, subject, "custody.keep", resource_type="custody_item",
-                                 resource_id=str(item_id))
-        item = (await conn.execute(sa.text(
-            "SELECT i.id, i.case_id FROM custody_item i JOIN case_record c ON c.id = i.case_id "
-            f"WHERE i.id = :i AND {_KEPT_HERE} FOR NO KEY UPDATE OF i"),
-            {"i": item_id, "j": subject.jurisdiction_id, "o": subject.organization_id})).mappings().one_or_none()
+        if body.kind == "lab_received":
+            await require_capability(conn, subject, "custody.examine", resource_type="custody_item",
+                                     resource_id=str(item_id))
+            item = (await conn.execute(sa.text(
+                "SELECT i.id, i.case_id FROM custody_item i "
+                f"WHERE i.id = :i AND {_WITH_ME} FOR NO KEY UPDATE OF i"),
+                {"i": item_id, "me": subject.post_id})).mappings().one_or_none()
+        else:
+            await require_capability(conn, subject, "custody.keep", resource_type="custody_item",
+                                     resource_id=str(item_id))
+            item = (await conn.execute(sa.text(
+                "SELECT i.id, i.case_id FROM custody_item i JOIN case_record c ON c.id = i.case_id "
+                f"WHERE i.id = :i AND {_KEPT_HERE} FOR NO KEY UPDATE OF i"),
+                {"i": item_id, "j": subject.jurisdiction_id, "o": subject.organization_id})).mappings().one_or_none()
         if item is None:
             raise NOT_FOUND
         kinds = [r[0] for r in await conn.execute(sa.text(
@@ -228,6 +271,19 @@ async def record_movement(item_id: uuid.UUID, body: Movement, request: Request,
             after = next_state(state_of(kinds), body.kind)
         except MovementRefused as refused:
             raise HTTPException(status_code=409, detail=str(refused))
+        if body.kind == "lab_received":
+            if after is not CustodyState.OUT:
+                raise NOT_FOUND
+            if kinds and kinds[-1] == "lab_received":
+                raise HTTPException(status_code=409, detail="already_received")
+        party = body.party
+        if body.to_post_id is not None:
+            destination = (await conn.execute(sa.text(
+                "SELECT p.title || ', ' || o.name FROM post p JOIN organization o ON o.id = p.organization_id "
+                f"WHERE p.id = :p AND {_DESTINATION}"), {"p": body.to_post_id, **_destination_params()})).scalar()
+            if destination is None:
+                raise HTTPException(status_code=422, detail="not_a_destination")
+            party = destination
         if body.kind == "received":
             try:
                 async with conn.begin_nested():
@@ -236,11 +292,124 @@ async def record_movement(item_id: uuid.UUID, body: Movement, request: Request,
             except IntegrityError:
                 raise HTTPException(status_code=409, detail="register_no_taken")
         await conn.execute(sa.text(
-            "INSERT INTO custody_movement (id, item_id, seq, kind, party, reference, seal_intact, remark, actor_id) "
-            "VALUES (gen_random_uuid(), :i, :s, :k, :p, :r, :seal, :rem, :u)"),
-            {"i": item_id, "s": len(kinds) + 1, "k": body.kind, "p": body.party, "r": body.reference,
-             "seal": body.seal_intact, "rem": body.remark, "u": subject.user_id})
+            "INSERT INTO custody_movement (id, item_id, seq, kind, party, reference, seal_intact, remark, actor_id, "
+            "to_post_id) VALUES (gen_random_uuid(), :i, :s, :k, :p, :r, :seal, :rem, :u, :to)"),
+            {"i": item_id, "s": len(kinds) + 1, "k": body.kind, "p": party, "r": body.reference,
+             "seal": body.seal_intact, "rem": body.remark, "u": subject.user_id, "to": body.to_post_id})
         await append_audit(conn, case_id=str(item["case_id"]), actor_id=subject.user_id,
                            action=AuditAction.CUSTODY_RECORDED, object_type="custody_item", object_id=str(item_id))
+        if body.to_post_id is not None:
+            examines = (await conn.execute(sa.text("SELECT kind = ANY(CAST(:examiners AS text[])) FROM post "
+                                                   "WHERE id = :p"), {"p": body.to_post_id, **_destination_params()})
+                        ).scalar()
+            if examines:
+                await notify(conn, kind="lab_dispatched", case_id=str(item["case_id"]), actor_id=subject.user_id,
+                             object_id=str(item_id), post_ids=[str(body.to_post_id)])
     log.info("custody movement", extra={"actor": subject.user_id, "item_id": str(item_id), "kind": body.kind})
     return {"item_id": str(item_id), "state": after.value}
+
+
+# --- the laboratory --------------------------------------------------------------------
+
+# Items whose most recent dispatch went to this post. "Most recent", so an item sent to a
+# laboratory and later on to a court is no longer that laboratory's to acknowledge.
+_LAST_SENT_TO_ME = (
+    "(SELECT m.to_post_id FROM custody_movement m WHERE m.item_id = i.id AND m.kind = 'sent_out' "
+    " ORDER BY m.seq DESC LIMIT 1) = CAST(:me AS uuid)")
+# ...and still out there: no return since.
+_WITH_ME = (_LAST_SENT_TO_ME + " AND NOT EXISTS (SELECT 1 FROM custody_movement r WHERE r.item_id = i.id "
+            " AND r.kind = 'returned' AND r.seq > (SELECT max(s.seq) FROM custody_movement s "
+            "   WHERE s.item_id = i.id AND s.kind = 'sent_out'))")
+# Ever sent to this post: what the laboratory's list shows.
+_EVER_SENT_TO_ME = ("EXISTS (SELECT 1 FROM custody_movement m WHERE m.item_id = i.id AND m.kind = 'sent_out' "
+                    " AND m.to_post_id = CAST(:me AS uuid))")
+REPORT_WINDOW_DAYS = 30
+# Sent to this post and returned from it within the window - whatever was sent where since.
+_RETURNED_FROM_ME = (
+    "EXISTS (SELECT 1 FROM custody_movement s JOIN custody_movement r ON r.item_id = s.item_id "
+    " AND r.kind = 'returned' AND r.seq > s.seq "
+    f" AND r.at > now() - make_interval(days => {REPORT_WINDOW_DAYS}) "
+    " WHERE s.item_id = i.id AND s.kind = 'sent_out' AND s.to_post_id = CAST(:me AS uuid) "
+    " AND NOT EXISTS (SELECT 1 FROM custody_movement x WHERE x.item_id = s.item_id AND x.kind = 'returned' "
+    "   AND x.seq > s.seq AND x.seq < r.seq))")
+_MAY_REPORT = f"(({_WITH_ME}) OR {_RETURNED_FROM_ME})"
+
+
+def _for_the_lab(item: dict) -> dict:
+    """What a laboratory sees of an item's movements: up to the return that closed its own
+    latest dispatch, and of everybody else's movements only what happened and when - no
+    names of parties, references or remarks, which can be the owner's name."""
+    moves, cut, mine = item["movements"], None, item.pop("_mine_seqs", [])
+    for n, m in enumerate(moves, start=1):
+        if mine and n > mine[-1] and m["kind"] == "returned":
+            cut = n
+            break
+    shown = moves[:cut] if cut else moves
+    item["movements"] = [m if (n in mine or (mine and n > mine[-1])) else
+                         {**m, "party": None, "reference": None, "remark": None}
+                         for n, m in enumerate(shown, start=1)]
+    return item
+
+
+@router.get("/lab")
+async def lab(request: Request, subject: Subject = Depends(require_subject)):
+    """What has been sent to this laboratory post: the object, its seal, its movements and
+    the number on its packet. Nothing of the case."""
+    async with request.app.state.engine.connect() as conn:
+        await require_capability(conn, subject, "custody.examine", resource_type="lab",
+                                 resource_id=subject.post_id)
+        await conn.commit()
+        items = await _items(conn, _EVER_SENT_TO_ME, {"me": subject.post_id})
+        with_me = {str(r[0]) for r in await conn.execute(sa.text(
+            f"SELECT i.id FROM custody_item i WHERE {_WITH_ME}"), {"me": subject.post_id})}
+        may_report = {str(r[0]) for r in await conn.execute(sa.text(
+            f"SELECT i.id FROM custody_item i WHERE {_MAY_REPORT}"), {"me": subject.post_id})}
+        mine: dict[str, list[int]] = {}
+        for item_id, seq in await conn.execute(sa.text(
+                "SELECT item_id, seq FROM custody_movement WHERE to_post_id = CAST(:me AS uuid) "
+                "OR (kind = 'lab_received' AND actor_id = CAST(:u AS uuid)) ORDER BY seq"),
+                {"me": subject.post_id, "u": subject.user_id}):
+            mine.setdefault(str(item_id), []).append(seq)
+    for item in items:
+        item["with_you"] = item["item_id"] in with_me
+        item["may_report"] = item["item_id"] in may_report
+        item["_mine_seqs"] = mine.get(item["item_id"], [])
+        _for_the_lab(item)
+    return {"items": items}
+
+
+@router.post("/custody/{item_id}/report", status_code=202)
+async def file_report(item_id: uuid.UUID, request: Request, filename: str | None = None,
+                      subject: Subject = Depends(require_subject)):
+    """The laboratory files its report into the item's case, as a forensic report. While
+    the item is with it, or within REPORT_WINDOW_DAYS of its return. The examiner is told it
+    was filed and is given nothing to open: the case is not theirs to read."""
+    from api.documents import file_document
+    from infra.intake import MAX_BYTES
+
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="exceeds_size_limit")
+    async with request.app.state.engine.connect() as conn:
+        await require_capability(conn, subject, "custody.examine", resource_type="custody_item",
+                                 resource_id=str(item_id))
+        item = (await conn.execute(sa.text(
+            "SELECT i.case_id, coalesce(i.register_no, left(CAST(i.id AS text), 8)) AS label "
+            f"FROM custody_item i WHERE i.id = :i AND {_MAY_REPORT}"),
+            {"i": item_id, "me": subject.post_id})).mappings().one_or_none()
+        await conn.commit()
+    if item is None:
+        raise NOT_FOUND
+    data = await request.body()
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="exceeds_size_limit")
+    suffix = (filename or "").rsplit(".", 1)[-1].lower() if filename and "." in filename else "pdf"
+    safe_label = "".join(c if c.isalnum() or c in "-_" else "-" for c in item["label"])
+    filed = await file_document(
+        request, case_id=str(item["case_id"]), subject=subject, data=data,
+        filename=f"forensic-report-{safe_label}.{suffix[:5]}", doc_class="forensic_report", level=None,
+        adopt_existing=False)
+    log.info("lab report filed", extra={"actor": subject.user_id, "item_id": str(item_id)})
+    # Nothing more: whether the case already held these bytes, or how it classed them, is
+    # the case's business, not the laboratory's.
+    return {"filed": True}

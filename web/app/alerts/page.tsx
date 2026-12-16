@@ -25,6 +25,9 @@ const WHAT: Record<AlertNotice["kind"], { en: string; hi: string; serious: boole
   transfer_declined: { en: "declined a case your station sent", hi: "ने आपके थाने का मुक़दमा अस्वीकार किया", serious: false },
   transfer_cancelled: { en: "withdrew a case they had asked your station to take", hi: "ने अनुरोध वापस लिया", serious: false },
   access_given: { en: "gave you access to a case", hi: "ने आपको मुक़दमे की पहुँच दी", serious: false },
+  prosecution_opened: { en: "filed the chargesheet; the case is open to your office for prosecution", hi: "ने आरोप पत्र दाखिल किया; अभियोजन हेतु मुक़दमा आपके कार्यालय को खुला", serious: false },
+  lab_dispatched: { en: "sent an item to your laboratory", hi: "ने आपकी प्रयोगशाला को वस्तु भेजी", serious: false },
+  bundle_received: { en: "sent your court a case bundle", hi: "ने आपके न्यायालय को मुक़दमे का बंडल भेजा", serious: false },
   custody_awaited: { en: "recorded a seized object for the Malkhana to receive", hi: "ने मालखाने हेतु ज़ब्त वस्तु दर्ज की", serious: false },
 };
 

@@ -743,16 +743,22 @@ async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
     station, and choosing which of them inherits a case is the station house officer's
     decision, not this function's - such a case stays on the "nobody assigned" list.
 
-    Grants are not passed on: each was made to a person for a stated purpose.
+    Read grants are not passed on: each was made to a person for a stated purpose. The
+    prosecution grant is (P7): the system made it to the prosecutor post, not a person.
     """
+    from infra.prosecution import sync_prosecution_for_post
+
     holders = (
         await conn.execute(
             sa.text("SELECT count(*) FROM app_user WHERE post_id = :p AND is_active"),
             {"p": post_id},
         )
     ).scalar_one()
+    # The prosecution grant is the system's, made to the post: every holder of a shared
+    # post gets it, before the single-holder rule below for designations (ADR 0041).
+    prosecuted = await sync_prosecution_for_post(conn, post_id=post_id, by=by)
     if holders != 1:
-        return 0
+        return prosecuted
     orphaned = (
         await conn.execute(
             sa.text(
@@ -784,7 +790,7 @@ async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
                            action=AuditAction.ASSIGNMENT_CHANGED, object_type="app_user",
                            object_id=to)
         passed += 1
-    return passed
+    return passed + prosecuted
 
 
 @router.post("/users/{user_id}/second-factor")

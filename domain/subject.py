@@ -90,6 +90,8 @@ class CaseFacts:
     grant_active: bool = False
     grant_is_self_issued: bool = False
     grant_purpose: str | None = None
+    # A live grant of kind `prosecution`, issued by someone other than its holder (P7).
+    prosecution_grant_active: bool = False
 
     # Break-glass: an unexpired declaration by this subject on this case (ADR 0029).
     # It is a fact about the *subject's relationship to the case*, like the other two,

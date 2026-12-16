@@ -339,7 +339,8 @@ async def case_access(case_id: str, request: Request,
             "       i.display_name AS given_by "
             "FROM access_grant g JOIN app_user u ON u.id = g.grantee_id LEFT JOIN post p ON p.id = g.post_id "
             "LEFT JOIN jurisdiction j ON j.id = p.jurisdiction_id JOIN app_user i ON i.id = g.granted_by "
-            "WHERE g.case_id = :c AND g.revoked_at IS NULL AND g.expires_at > now() ORDER BY g.expires_at"),
+            "WHERE g.case_id = :c AND g.kind = 'read' AND g.revoked_at IS NULL AND g.expires_at > now() "
+            "ORDER BY g.expires_at"),
             {"c": case_id})).mappings().all()
     return {
         "may": may,
@@ -454,8 +455,10 @@ async def end_access(case_id: str, mode: str, record_id: uuid.UUID, request: Req
                 "AND valid_to > now() RETURNING id"), {"i": str(record_id), "c": case_id})).scalar_one_or_none()
         else:
             closed = (await conn.execute(sa.text(
-                "UPDATE access_grant SET revoked_at = now() WHERE id = :i AND case_id = :c AND revoked_at IS NULL "
-                "AND expires_at > now() RETURNING id"), {"i": str(record_id), "c": case_id})).scalar_one_or_none()
+                # A read view only: the prosecution grant is the system's, ended by closing (ADR 0041).
+                "UPDATE access_grant SET revoked_at = now() WHERE id = :i AND case_id = :c AND kind = 'read' "
+                "AND revoked_at IS NULL AND expires_at > now() RETURNING id"),
+                {"i": str(record_id), "c": case_id})).scalar_one_or_none()
         if closed is None:
             raise HTTPException(status_code=404, detail="nothing_live")
         await append_audit(conn, case_id=case_id, actor_id=subject.user_id,

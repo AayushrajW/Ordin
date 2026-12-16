@@ -91,6 +91,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   if (subject.is_reviewer) redirect("/review");
   // A Malkhana in-charge reads no case; the register is its home.
   if (subject.capabilities?.includes("custody.keep") && !subject.exploring) redirect("/malkhana");
+  if (subject.capabilities?.includes("custody.examine") && !subject.exploring) redirect("/lab");
+  if (subject.capabilities?.includes("case.bundle.read") && !subject.exploring) redirect("/court");
 
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";

@@ -10,7 +10,7 @@ import { isCrossSite, refuse } from "../../lib/guard";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MOVES = new Set(["received", "sent_out", "returned", "released", "destroyed"]);
+const MOVES = new Set(["received", "sent_out", "returned", "released", "destroyed", "lab_received"]);
 const STAGES = new Set(["under_investigation", "filed", "in_trial", "closed"]);
 const TAGS = new Set(["it_act", "pocso", "sexual_offence", "juvenile", "informant"]);
 const BASES = new Set([
@@ -165,15 +165,32 @@ export async function POST(request: Request) {
     if (typeof itemId !== "string" || !UUID.test(itemId) || !MOVES.has(kind)) return back(target, "input");
     const text = (name: string, most: number) => String(form.get(name) ?? "").trim().slice(0, most) || null;
     const seal = form.get("seal_intact");
+    const toPost = form.get("to_post_id");
     path = `/custody/${itemId}/movements`;
     body = JSON.stringify({
       kind,
+      to_post_id: kind === "sent_out" && typeof toPost === "string" && UUID.test(toPost) ? toPost : null,
       register_no: kind === "received" ? text("register_no", 40) : null,
       party: text("party", 200),
       reference: text("reference", 200),
       remark: text("remark", 500),
       seal_intact: seal === "true" ? true : seal === "false" ? false : null,
     });
+  } else if (intent === "bundle-send") {
+    const caseId = form.get("case_id");
+    const court = form.get("court_post_id");
+    const versions = form.getAll("version_ids").filter((v): v is string => typeof v === "string" && UUID.test(v));
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof court !== "string" || !UUID.test(court)) return back(target, "input");
+    if (versions.length === 0) return back(target, "nobundle");
+    path = `/cases/${caseId}/bundles`;
+    body = JSON.stringify({ court_post_id: court, version_ids: versions.slice(0, 200),
+                            note: String(form.get("note") ?? "").trim().slice(0, 500) || null });
+  } else if (intent === "bundle-withdraw") {
+    const caseId = form.get("case_id");
+    const bundleId = form.get("bundle_id");
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof bundleId !== "string" || !UUID.test(bundleId)) return back(target, "input");
+    path = `/cases/${caseId}/bundles/${bundleId}`;
+    method = "DELETE";
   } else if (intent === "tag") {
     const caseId = form.get("case_id");
     const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
@@ -227,7 +244,9 @@ export async function POST(request: Request) {
       detail = "";
     }
     if (intent === "move") return back(target, detail === "incomplete" ? "incomplete" : "badmove");
-    if (intent === "custody-move") return back(target, detail === "register_no_taken" ? "registertaken" : "badmove");
+    if (intent === "custody-move") {
+      return back(target, detail === "register_no_taken" ? "registertaken" : detail === "already_received" ? "already" : "badmove");
+    }
     if (intent === "create-case") {
       return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : "refused");
     }

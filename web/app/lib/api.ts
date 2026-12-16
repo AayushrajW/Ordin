@@ -184,6 +184,29 @@ export type AdminRole = {
 };
 
 /** GET /notices - sent to the post this person holds. Case and reason only where they may open it. */
+/** A laboratory or court post an item can be sent to (slice 14, P7). */
+export type Destination = { post_id: string; title: string; kind: string; organization: string; place: string };
+
+/** What has been sent to a court from one case, and where it can go (slice 14, P7). */
+export type CaseBundles = {
+  may_send: boolean;
+  courts: { post_id: string; title: string; organization: string; place: string }[];
+  bundles: { bundle_id: string; court: string; sent_by: string; sent_at: string; note: string | null;
+             documents: number; withdrawn: boolean }[];
+};
+
+/** A bundle as the court post receives it. */
+export type CourtBundle = {
+  bundle_id: string;
+  case_reference: string;
+  sent_at: string;
+  sent_by: string;
+  sender_post: string | null;
+  note: string | null;
+  documents: { version_id: string; doc_class: string; level: number; title: string; masked: boolean;
+               redacted: boolean; sha256: string | null }[];
+};
+
 /** One seized object and every movement it has made (slice 14, P6). */
 export type CustodyItem = {
   item_id: string;
@@ -197,7 +220,7 @@ export type CustodyItem = {
   recorded_at: string;
   state: "awaiting" | "in_custody" | "out" | "released" | "destroyed";
   movements: {
-    kind: "received" | "sent_out" | "returned" | "released" | "destroyed";
+    kind: "received" | "sent_out" | "returned" | "released" | "destroyed" | "lab_received";
     party: string | null;
     reference: string | null;
     seal_intact: boolean | null;
@@ -211,7 +234,7 @@ export type AlertNotice = {
   id: string;
   kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked"
     | "transfer_requested" | "transfer_accepted" | "transfer_declined" | "transfer_cancelled" | "access_given"
-    | "custody_awaited";
+    | "custody_awaited" | "prosecution_opened" | "lab_dispatched" | "bundle_received";
   at: string;
   seen: boolean;
   actor: string;
@@ -459,7 +482,7 @@ export type RedactionPlan = {
 };
 
 export type CaseSummary = {
-  route: "designation" | "station" | "supervision" | "grant" | "assist" | "exploring";
+  route: "designation" | "station" | "supervision" | "grant" | "assist" | "exploring" | "prosecution";
   station?: string;
   division?: string | null;
   offence_tags?: string[];
