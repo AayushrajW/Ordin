@@ -39,7 +39,7 @@ export default function RoleFields({ roles, clearance = 1 }: { roles: AdminRole[
         <span className={caption}>Where</span>
         {/* Keyed by role, so a place left over from another role is never submitted. */}
         <select key={kind} name="jurisdiction_id" required disabled={!usable} className="field min-w-[12rem] text-xs">
-          {places.map((p) => <option key={p.jurisdiction_id} value={p.jurisdiction_id}>{p.name} ({p.level})</option>)}
+          {places.map((p) => <option key={p.jurisdiction_id} value={p.jurisdiction_id}>{p.name}{p.parent ? ` - ${p.parent}` : ""} ({p.level})</option>)}
         </select>
       </label>
       {role && role.organizations.length > 1 && (

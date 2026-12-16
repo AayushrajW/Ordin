@@ -58,7 +58,7 @@ async def api(live_settings, tmp_path):
     async with owner.connect() as conn:
         case_a = (
             await conn.execute(
-                sa.select(case_record.c.id).where(case_record.c.reference == "VRN-N/2026/0001")
+                sa.select(case_record.c.id).where(case_record.c.reference == "MUM-COL/2026/0001")
             )
         ).scalar_one()
         actor = (

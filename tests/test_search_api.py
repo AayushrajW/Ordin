@@ -89,7 +89,7 @@ async def _a_word_from_an_original(engine) -> str:
 
 async def test_search_refuses_without_a_session(api):
     client, _, _ = api
-    assert (await client.get("/search/all?q=VRN")).status_code == 401
+    assert (await client.get("/search/all?q=MUM")).status_code == 401
 
 
 # --- result sets -----------------------------------------------------------------
@@ -100,7 +100,7 @@ async def test_a_reference_from_an_unreachable_case_returns_nothing(api):
     client, engine, ids = api
     await sign_in(client, ids["officer"])
 
-    mine = (await client.get("/search/all?q=VRN")).json()
+    mine = (await client.get("/search/all?q=MUM")).json()
     my_refs = {c["reference"] for c in mine["cases"]}
     others = [r for r in ids["references"] if r not in my_refs]
     assert others, "the fixture gives this subject every case; the test cannot discriminate"
@@ -117,7 +117,7 @@ async def test_a_reference_from_an_unreachable_case_returns_nothing(api):
 async def test_an_identity_with_no_route_searches_an_empty_world(api):
     client, _, ids = api
     await sign_in(client, ids["lapsed"])
-    body = (await client.get("/search/all?q=VRN")).json()
+    body = (await client.get("/search/all?q=MUM")).json()
     assert body["cases"] == [] and body["documents"] == []
 
 
@@ -167,7 +167,7 @@ async def test_the_grantee_can_still_find_the_case_itself(api):
     """Withholding content is not withholding the case. They hold a lawful grant."""
     client, _, ids = api
     await sign_in(client, ids["grantee"])
-    body = (await client.get("/search/all?q=VRN")).json()
+    body = (await client.get("/search/all?q=MUM")).json()
     assert body["cases"], "the grant opened no case to search"
 
 

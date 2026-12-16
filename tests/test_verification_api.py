@@ -59,7 +59,7 @@ async def api(live_settings, tmp_path):
     async with owner.connect() as conn:
         case_a = (
             await conn.execute(
-                sa.select(case_record.c.id).where(case_record.c.reference == "VRN-N/2026/0001")
+                sa.select(case_record.c.id).where(case_record.c.reference == "MUM-COL/2026/0001")
             )
         ).scalar_one()
         actor = (
@@ -179,7 +179,7 @@ async def test_an_unreadable_case_and_a_missing_one_are_byte_identical(api):
             (
                 await conn.execute(
                     sa.select(case_record.c.id).where(
-                        case_record.c.reference == "VRN-S/2026/0002"
+                        case_record.c.reference == "MUM-CFP/2026/0002"
                     )
                 )
             ).scalar_one()
@@ -1000,7 +1000,7 @@ async def test_a_version_signed_with_ed25519_verifies_from_the_published_key(liv
     signer = LocalEd25519Signer(generate_signing_key())
     owner = create_async_engine(live_settings.owner_dsn)
     async with owner.connect() as conn:
-        case_a = (await conn.execute(sa.select(case_record.c.id).where(case_record.c.reference == "VRN-N/2026/0001"))).scalar_one()
+        case_a = (await conn.execute(sa.select(case_record.c.id).where(case_record.c.reference == "MUM-COL/2026/0001"))).scalar_one()
         actor = (await conn.execute(sa.select(app_user.c.id).where(app_user.c.display_name.like("SHO Rahul%")))).scalar_one()
         result = await Pipeline(
             blobs=LocalBlobStore(tmp_path / "blobs"), text_source=EmbeddedTextLayer(),

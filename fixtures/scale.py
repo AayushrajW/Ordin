@@ -58,8 +58,8 @@ STREETS = [
     "Kumbhar Wadi", "Station Approach", "Fig Tree Lane",
 ]
 STATIONS = [
-    ("Vranaspur North Police Station", "VRN-N"),
-    ("Vranaspur South Police Station", "VRN-S"),
+    ("Colaba Police Station", "MUM-COL"),
+    ("Cuffe Parade Police Station", "MUM-CFP"),
     ("Kalimath Road Police Station", "KMR-E"),
     ("Sundarhalli Police Station", "SDH-W"),
 ]

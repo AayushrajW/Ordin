@@ -85,6 +85,10 @@ class PostSpec(BaseModel):
 
 
 class StructureSpec(BaseModel):
+    # Remove posts this file does not declare that nobody holds and nothing has ever
+    # referred to - no designation, grant, alert, diary entry, unmask or logged decision.
+    # A post with any history stays, because the record of who could see what names it.
+    prune_unused_posts: bool = False
     organizations: list[OrganizationSpec] = Field(default_factory=list)
     jurisdictions: list[JurisdictionSpec] = Field(default_factory=list)
     posts: list[PostSpec] = Field(default_factory=list)
@@ -136,7 +140,7 @@ def read_structure(path: Path) -> StructureSpec:
 
 async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
     """Create what is missing. Returns how many rows of each kind were created."""
-    created = {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0}
+    created = {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0, "removed": 0}
 
     org_ids: dict[str, object] = {}
     for org in spec.organizations:
@@ -228,6 +232,22 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             )
             created["posts"] += 1
 
+    if spec.prune_unused_posts:
+        declared = [(str(org_ids[p.organization]), str(jur_ids[p.jurisdiction]), p.title) for p in spec.posts]
+        removed = (await conn.execute(sa.text(
+            "DELETE FROM post p WHERE NOT p.is_administrative "
+            "AND (p.organization_id::text, p.jurisdiction_id::text, p.title) NOT IN "
+            "  (SELECT * FROM unnest(CAST(:o AS text[]), CAST(:j AS text[]), CAST(:t AS text[]))) "
+            "AND NOT EXISTS (SELECT 1 FROM app_user x WHERE x.post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM case_assignment x WHERE x.post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM access_grant x WHERE x.post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM identity_unmask x WHERE x.post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM notice x WHERE x.recipient_post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM diary_version x WHERE x.post_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM policy_decision x WHERE x.subject_post_id = p.id) "
+            "RETURNING p.id"),
+            {"o": [d[0] for d in declared], "j": [d[1] for d in declared], "t": [d[2] for d in declared]})).scalars().all()
+        created["removed"] = len(removed)
     return created
 
 
@@ -251,7 +271,7 @@ async def _main(path: Path) -> int:
     print(
         f"  structure: {created['organizations']} organization(s), "
         f"{created['jurisdictions']} jurisdiction(s), {created['posts']} post(s) created, "
-        f"{created['renamed']} renamed in place; "
+        f"{created['renamed']} renamed in place, {created['removed']} unused post(s) removed; "
         f"everything else already existed and was left alone"
     )
     return 0

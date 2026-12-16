@@ -125,6 +125,36 @@ def test_bounding_boxes_land_on_the_value_they_claim(corpus):
                 )
 
 
+def test_redacting_a_hindi_value_by_its_box_leaves_no_stroke_of_it(corpus):
+    """Hindi values are drawn as shaped pictures. A box computed from unshaped glyphs
+    left the vowel signs above the line, and a hook past its end, after redaction - the
+    text layer was gone, so every text check passed while the name stayed legible.
+    Read the pixels: around each redacted Hindi value, outside its box, nothing dark."""
+    from infra.redact import Region, redact
+
+    checked = 0
+    for pdf in pdfs(corpus):
+        side = sidecar_for(pdf)
+        hindi = [f for f in side["identifying_fields"] if any("\u0900" <= c <= "\u097f" for c in f["value"])]
+        if not hindi:
+            continue
+        regions = [Region(page_no=f["page"], x0=f["bbox"][0], y0=f["bbox"][1], x1=f["bbox"][2], y1=f["bbox"][3],
+                          rule_id="fixture", removed_text=f["value"]) for f in hindi]
+        with fitz.open(stream=redact(pdf.read_bytes(), regions).pdf_bytes, filetype="pdf") as out:
+            for f in hindi:
+                x0, y0, x1, y1 = f["bbox"]
+                # The box spans the whole drawn line: a shaped 10 pt line is 17 pt tall,
+                # vowel signs above it included. The old box was 13 pt and missed them.
+                assert y1 - y0 >= 17 - 0.01, f"{pdf.name}: {f['label']} box is shorter than the line it covers"
+                # And nothing of the value runs on past the box's end, on its own line.
+                rest = fitz.Rect(x1 + 1.5, y0 + 1.5, 539, y1 - 1.5)
+                pix = out[f["page"]].get_pixmap(dpi=200, clip=rest, colorspace=fitz.csGRAY)
+                dark = sum(1 for v in pix.samples if v < 128)
+                assert dark == 0, f"{pdf.name}: {f['label']} left {dark} dark pixels past its box"
+                checked += 1
+    assert checked, "no Hindi identifying value in the corpus to check"
+
+
 def test_at_least_one_victim_or_witness_name_is_marked(corpus):
     """Slice 7's demo asserts a victim name is absent from the redacted derivative."""
     labels = {

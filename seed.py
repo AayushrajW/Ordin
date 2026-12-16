@@ -102,13 +102,13 @@ async def seed() -> int:
     
             await conn.execute(
                 sa.text("INSERT INTO organization (id, name, kind) VALUES "
-                        "(:a, 'Vranaspur City Police', 'police'), "
-                        "(:b, 'Vranaspur District Prosecution', 'prosecution')"),
+                        "(:a, 'Mumbai Police', 'police'), "
+                        "(:b, 'Public Prosecutor''s Office, Mumbai', 'prosecution')"),
                 {"a": org_police, "b": org_pros},
             )
             await conn.execute(
                 sa.text("INSERT INTO jurisdiction (id, name, code) VALUES "
-                        "(:a, 'Vranaspur North', 'VRN-N'), (:b, 'Vranaspur South', 'VRN-S')"),
+                        "(:a, 'Colaba', 'MUM-COL'), (:b, 'Cuffe Parade', 'MUM-CFP')"),
                 {"a": jur_north, "b": jur_south},
             )
             await conn.execute(
@@ -138,9 +138,9 @@ async def seed() -> int:
             await conn.execute(
                 sa.text("INSERT INTO case_record (id, reference, organization_id, "
                         "jurisdiction_id, state, access_class) VALUES "
-                        "(:a, 'VRN-N/2026/0001', :police, :north, 'under_investigation', 'normal'), "
-                        "(:b, 'VRN-S/2026/0002', :police, :south, 'registered', 'normal'), "
-                        "(:c, 'VRN-N/2026/0003', :police, :north, 'filed', 'sealed')"),
+                        "(:a, 'MUM-COL/2026/0001', :police, :north, 'under_investigation', 'normal'), "
+                        "(:b, 'MUM-CFP/2026/0002', :police, :south, 'registered', 'normal'), "
+                        "(:c, 'MUM-COL/2026/0003', :police, :north, 'filed', 'sealed')"),
                 {"a": case_a, "b": case_b, "c": case_c,
                  "police": org_police, "north": jur_north, "south": jur_south},
             )

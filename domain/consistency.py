@@ -2,7 +2,7 @@
 
 A regular expression can only say "this text followed that label". It cannot say the
 value is *wrong* — and on the specimen complaint it was: Tesseract read the case
-reference `VRN-N/2026/0001` as `VRN-N/2026/0004` and the phone number `0900000101` as
+reference `MUM-COL/2026/0001` as `MUM-COL/2026/0004` and the phone number `0900000101` as
 `090000004`, on a clean render, and both arrived as confident drafts. A human might
 commit them without looking twice.
 

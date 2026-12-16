@@ -71,7 +71,7 @@ async def sign_in(client, user_id: str) -> None:
 # --- no session, no access ---------------------------------------------------
 
 @pytest.mark.parametrize(
-    "path", ["/cases", "/cases/count", "/search?q=VRN", "/parties/suggest?q=An", "/session"]
+    "path", ["/cases", "/cases/count", "/search?q=MUM", "/parties/suggest?q=An", "/session"]
 )
 async def test_every_protected_route_refuses_without_a_session(api, path):
     client, _ = api

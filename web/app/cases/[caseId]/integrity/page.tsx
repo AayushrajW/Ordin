@@ -6,7 +6,7 @@
  * over a "Schedule: Part A & Part B [Under Section 63(4)(c) of the Bharatiya Sakshya
  * Adhiniyam, 2023]", declared itself court-admissible, named a real police station and
  * a real court ("Kotwali North / Varanasi Metro", "CJM Court, District Varanasi") where
- * the seed uses fictional Vranaspur, carried a hardcoded "FIR No. 142/2026 · GD #88",
+ * the seed uses fictional people and numbers, carried a hardcoded "FIR No. 142/2026 · GD #88",
  * and stamped the output with "eSign 3.0 / Digital Signature Certificate (DSC)" — over
  * `SimulatedESignProvider`, a soft HMAC.
  *

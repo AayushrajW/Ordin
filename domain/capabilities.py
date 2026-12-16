@@ -22,6 +22,7 @@ CAPABILITIES = frozenset({
     "field.write", "supervision.counts",
     "identity.unmask", "diary.write", "diary.lock",
     "case.transfer", "case.assist", "case.share",
+    "custody.seize", "custody.keep",
 })
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",

@@ -19,7 +19,7 @@ STATEMENT = (
     "Victim Statement\n"
     "Victim Name: Rukmini Deshmukh\n"
     "Victim Phone: 0900000111\n"
-    "Victim Address: 27 Banyan Cross, Vranaspur North\n"
+    "Victim Address: 27 Banyan Cross, Colaba\n"
     "The statement of Ms Rukmini Deshmukh was recorded at her request.\n"
     "Ms Deshmukh stated that she had been followed on three occasions.\n"
     "She asked to be contacted only on 0900000111 and not at 27 Banyan Cross.\n"
@@ -29,7 +29,7 @@ STATEMENT = (
 KNOWN = [
     KnownValue("victim_name", "Rukmini Deshmukh", FindingKind.NAME),
     KnownValue("victim_phone", "0900000111", FindingKind.PHONE),
-    KnownValue("victim_address", "27 Banyan Cross, Vranaspur North", FindingKind.ADDRESS),
+    KnownValue("victim_address", "27 Banyan Cross, Colaba", FindingKind.ADDRESS),
 ]
 
 
@@ -145,7 +145,7 @@ def test_other_identifiers_are_found():
 
 def test_a_case_reference_is_not_mistaken_for_an_identifier():
     """Redacting the case number from a case document serves nobody."""
-    text = "Reference: VRN-N/2026/0001 filed at Vranaspur North."
+    text = "Reference: MUM-COL/2026/0001 filed at Colaba."
     assert detect(text, []) == []
 
 

@@ -262,7 +262,7 @@ async def test_search_is_scoped_by_the_same_predicate(ctx):
         await conn.execute(
             sa.select(case_record.c.reference)
             .join(allowed, allowed.c.id == case_record.c.id)
-            .where(case_record.c.reference.ilike("VRN-%"))
+            .where(case_record.c.reference.ilike("MUM-%"))
         )
     ).scalars().all()
     assert 0 < len(hits) < total
@@ -276,7 +276,7 @@ async def test_search_by_a_grantee_is_scoped_to_the_granted_case(ctx):
         await conn.execute(
             sa.select(case_record.c.reference)
             .join(allowed, allowed.c.id == case_record.c.id)
-            .where(case_record.c.reference.ilike("VRN-%"))
+            .where(case_record.c.reference.ilike("MUM-%"))
         )
     ).scalars().all()
     assert len(hits) == 1, f"the grantee saw {len(hits)} cases; the grant covers one"

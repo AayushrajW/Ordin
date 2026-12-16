@@ -4,7 +4,7 @@ Every other OCR test pins `languages="eng"`, so none of them exercised the defau
 worker uses. That default was `hin+eng`, which makes Hindi Tesseract's *primary* model -
 and the primary model read the Latin digit "1" as nothing or as "4". On the specimen
 complaint, "12 January" became "2 January", "14 Marigold" became "4 Marigold",
-"VRN-N/2026/0001" became "VRN-N/2026/0004", and the phone number vanished, each at
+"MUM-COL/2026/0001" became "MUM-COL/2026/0004", and the phone number vanished, each at
 word confidence 0. Those are exactly the values the extractors propose as fields.
 
 `eng+hin` loads the same two models (CLAUDE.md's "hin+eng" names the language set) with
@@ -44,7 +44,7 @@ def test_the_default_language_order_puts_english_first():
 
 def test_the_default_reads_the_digits_the_extractors_propose():
     text = TesseractOcr().extract(_fixture("complaint-0001").read_bytes()).text
-    for value in ("VRN-N/2026/0001", "12 January 2026", "14 Marigold Lane", "0900000101"):
+    for value in ("MUM-COL/2026/0001", "12 January 2026", "14 Marigold Lane", "0900000101"):
         assert value in text, value
 
 

@@ -137,3 +137,5 @@ class AuditAction(StrEnum):
     CASE_TRANSFERRED = "case_transferred"
     TRANSFER_DECLINED = "transfer_declined"
     TRANSFER_CANCELLED = "transfer_cancelled"
+    # P6: an object seized, received or moved; the detail is in `custody_movement`.
+    CUSTODY_RECORDED = "custody_recorded"

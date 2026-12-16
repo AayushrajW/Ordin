@@ -18,6 +18,28 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Slice 14, P6: the Malkhana custody register is built** (ADR 0040, migration 0025,
+`api/custody.py`, `domain/custody.py`, `tests/test_custody.py`, Sentinel CUST-01). 2026-12-16:
+
+- An officer of a case records a seized object on the case page ("Seized property"). The
+  station's Malkhana in-charge is told, receives it under a register number with the seal
+  checked, and records each movement on `/malkhana`: sent out, returned, released or
+  destroyed on an order. Movements cannot be changed or deleted; the case page shows the
+  whole chain, a broken seal in red.
+- The in-charge's home is the register. It shows the object and the case's number and
+  nothing else; every case route answers 404 to that post.
+- Mumbai only: every Vranaspur name in seed, tests, fixtures, Sentinel and demo logins is now
+  a Mumbai one; `previously:` lines are gone; 19 unused old posts were pruned from the live
+  database (`prune_unused_posts`, backup `var/backups/before-prune.dump`).
+- A full walkthrough fixed: Hindi sample documents drawn with broken vowel signs (so OCR read
+  them wrongly too); file sizes shown as "0.00 MB"; a document page that had to be reloaded
+  by hand while it was read; "Case" in place of the case number in the breadcrumb; an export
+  button on an empty case; activity rows in raw code words and English on Hindi screens; the
+  phone layout's account card; the "no such case" page shown when the server was down;
+  places in the role picker without their division; a seizure date taken from UTC.
+
+Next: P7 (external routes: the laboratory sees only what was sent to it), then P8.
+
 **Slice 15, work across stations (ADR 0039, migration 0024, `tests/test_cross_station.py`)
 is built, and the structure is Mumbai.** 2026-12-16:
 

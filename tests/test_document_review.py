@@ -41,7 +41,7 @@ async def api(live_settings, tmp_path):
                 sa.select(app_user.c.id).where(app_user.c.display_name.like(f"{fragment}%")))).scalar_one())
         case = (await conn.execute(sa.select(case_record.c.id, case_record.c.organization_id,
                                              case_record.c.jurisdiction_id)
-                                   .where(case_record.c.reference == "VRN-N/2026/0001"))).one()
+                                   .where(case_record.c.reference == "MUM-COL/2026/0001"))).one()
         ids["case"] = str(case.id)
         # A reviewer post in the case's station, and one in the other station.
         other_jurisdiction = (await conn.execute(sa.text(

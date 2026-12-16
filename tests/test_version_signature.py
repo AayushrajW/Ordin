@@ -47,7 +47,7 @@ async def processed(live_settings, tmp_path):
         case_id = (
             await conn.execute(
                 sa.select(case_record.c.id).where(
-                    case_record.c.reference == "VRN-N/2026/0001"
+                    case_record.c.reference == "MUM-COL/2026/0001"
                 )
             )
         ).scalar_one()

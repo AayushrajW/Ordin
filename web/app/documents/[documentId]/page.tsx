@@ -36,6 +36,7 @@ import { Confidence, Empty, Notice, TechnicalDetails, TrustStrip, relative, when
 import { docClassLabel } from "../../lib/docClass";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import {
+  apiAnswers,
   currentSubject,
   get,
   type Activity,
@@ -50,6 +51,8 @@ import {
 } from "../../lib/api";
 import { LEVELS } from "../../lib/levels";
 import UnmaskForm from "../../components/UnmaskForm";
+import AutoRefresh from "../../components/AutoRefresh";
+import { actionLabel } from "../../lib/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -428,7 +431,20 @@ export default async function DocumentPage({
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
   const document = subject ? await get<DocumentRecord>(`/documents/${documentId}`) : null;
+  const caseReference = document?.case_id
+    ? (await get<{ reference: string }>(`/cases/${document.case_id}`))?.reference ?? null
+    : null;
 
+  if (!document && subject && !(await apiAnswers())) {
+    return (
+      <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
+        <PageHeader title="The server did not answer" crumbs={[{ label: "Case files", href: "/" }]} />
+        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+          <Empty title="Nothing could be loaded">Reload in a moment. This says nothing about whether the document exists.</Empty>
+        </div>
+      </Shell>
+    );
+  }
   if (!document) {
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
@@ -454,7 +470,7 @@ export default async function DocumentPage({
              voice={{ briefing: `${docClassLabel(document, lang)}. This document protects an identity and has not been opened.` }}>
         <PageHeader
           title={docClassLabel(document, lang)}
-          crumbs={[{ label: "Case files", href: "/" }, { label: "Case", href: `/cases/${document.case_id}` }, { label: "Protected document" }]}
+          crumbs={[{ label: "Case files", href: "/" }, { label: caseReference ?? "Case", href: `/cases/${document.case_id}` }, { label: "Protected document" }]}
           meta={<TrustStrip disclosure="masked" />}
         />
         <div className="mx-auto grid max-w-5xl gap-6 px-6 py-8 md:grid-cols-[minmax(0,1fr)_20rem] lg:px-10">
@@ -636,7 +652,7 @@ export default async function DocumentPage({
         crumbs={[
           { label: lang === "hi" ? "मुक़दमा पंजिका" : "Case files", href: "/" },
           ...(document.case_id
-            ? [{ label: lang === "hi" ? "मामला" : "Case", href: `/cases/${document.case_id}` }]
+            ? [{ label: caseReference ?? (lang === "hi" ? "मामला" : "Case"), href: `/cases/${document.case_id}` }]
             : []),
           { label: document.title },
         ]}
@@ -862,7 +878,8 @@ export default async function DocumentPage({
                     : Boolean(ocr);
                   return (
                     <Empty title={extracted ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
-                      {extracted ? "No labelled value was found on this page." : "The worker has not finished reading this version. Reload in a few seconds."}
+                      {extracted ? "No labelled value was found on this page." : "The worker is reading this version. This page updates by itself."}
+                      {!extracted && <AutoRefresh />}
                     </Empty>
                   );
                 })()}
@@ -1119,7 +1136,7 @@ export default async function DocumentPage({
                         </span>
                         <span className="min-w-0 text-xs leading-snug">
                           <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>{" "}
-                          <span className="text-ink-600">{ACTIONS[a.action]?.label ?? a.action.replace(/_/g, " ")}</span>
+                          <span className="text-ink-600">{ACTIONS[a.action] && lang !== "hi" ? ACTIONS[a.action].label : actionLabel(a.action, lang)}</span>
                           {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                           <span className="mt-0.5 block text-[0.6875rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
                         </span>

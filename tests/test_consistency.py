@@ -1,7 +1,7 @@
 """Cross-checks on extracted values. Pure, no database.
 
 The cases here are the real ones. On the specimen complaint Tesseract read the case
-reference `VRN-N/2026/0001` as `VRN-N/2026/0004` and the phone `0900000101` as
+reference `MUM-COL/2026/0001` as `MUM-COL/2026/0004` and the phone `0900000101` as
 `090000004`, from a clean render, and both arrived as ordinary drafts. These tests
 assert that each would now arrive carrying a reason to look twice.
 """
@@ -13,30 +13,30 @@ def codes(anomalies):
 
 
 def test_the_real_reference_misread_is_flagged_with_the_right_suggestion():
-    found = check_field("case_reference", "VRN-N/2026/0004",
-                        case_reference="VRN-N/2026/0001", word_confidence=0.96)
+    found = check_field("case_reference", "MUM-COL/2026/0004",
+                        case_reference="MUM-COL/2026/0001", word_confidence=0.96)
     assert codes(found) == {"reference_mismatch"}
     assert found[0].severity is Severity.WARNING
-    assert found[0].suggestion == "VRN-N/2026/0001"
+    assert found[0].suggestion == "MUM-COL/2026/0001"
 
 
 def test_a_letter_for_digit_misread_in_a_reference_is_folded_before_comparing():
-    found = check_field("case_reference", "VRN-N/2O26/0001",
-                        case_reference="VRN-N/2026/0001", word_confidence=None)
-    assert found and found[0].suggestion == "VRN-N/2026/0001"
+    found = check_field("case_reference", "MUM-COL/2O26/0001",
+                        case_reference="MUM-COL/2026/0001", word_confidence=None)
+    assert found and found[0].suggestion == "MUM-COL/2026/0001"
 
 
 def test_a_genuinely_different_reference_is_information_not_an_error():
     found = check_field("case_reference", "KMR-E/2025/0417",
-                        case_reference="VRN-N/2026/0001", word_confidence=None)
+                        case_reference="MUM-COL/2026/0001", word_confidence=None)
     assert codes(found) == {"reference_other_case"}
     assert found[0].severity is Severity.INFO
     assert found[0].suggestion is None, "no suggestion: it may be a real cross-reference"
 
 
 def test_a_matching_reference_is_silent():
-    assert check_field("case_reference", "VRN-N/2026/0001",
-                       case_reference="VRN-N/2026/0001", word_confidence=0.99) == []
+    assert check_field("case_reference", "MUM-COL/2026/0001",
+                       case_reference="MUM-COL/2026/0001", word_confidence=0.99) == []
 
 
 def test_the_real_phone_misread_is_flagged():
@@ -71,6 +71,6 @@ def test_a_name_with_digits_is_flagged():
 
 def test_nothing_here_changes_a_value():
     """Invariant 9: the system proposes; a person commits. A suggestion is only text."""
-    value = "VRN-N/2026/0004"
-    check_field("case_reference", value, case_reference="VRN-N/2026/0001", word_confidence=None)
-    assert value == "VRN-N/2026/0004"
+    value = "MUM-COL/2026/0004"
+    check_field("case_reference", value, case_reference="MUM-COL/2026/0001", word_confidence=None)
+    assert value == "MUM-COL/2026/0004"

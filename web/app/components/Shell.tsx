@@ -34,7 +34,7 @@ import {
   IconClock,
 } from "./icons";
 
-type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts";
+type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -85,7 +85,7 @@ function NavLink({
   );
 }
 
-function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
+function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, keeper = false, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; keeper?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
   // While exploring, an administrator works cases like anybody else (ADR 0037).
   const isAdmin = administrative && !exploring;
   const isHi = lang === "hi";
@@ -96,8 +96,19 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       <p className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
         {isHi ? "कार्यक्षेत्र" : isBi ? "Workspace · कार्यक्षेत्र" : "Workspace"}
       </p>
-      {/* A reviewer post reads no case; its home is Review. */}
-      {!isReviewer && (
+      {keeper && (
+        <NavLink
+          href="/malkhana"
+          label={isHi ? "मालखाना" : "Malkhana"}
+          hindi={isHi ? "Malkhana" : "मालखाना"}
+          icon={<IconLock />}
+          active={active === "malkhana"}
+          lang={lang}
+        />
+      )}
+      {/* A reviewer post reads no case; its home is Review. A Malkhana in-charge reads
+          none either; its home is the register. */}
+      {!isReviewer && !(keeper && !exploring) && (
         <NavLink
           href="/"
           label={isHi ? "मुक़दमा पंजिका" : "Case files"}
@@ -109,7 +120,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       )}
       {/* Hidden from an administrator, who reads no case: both would only ever
           return nothing. */}
-      {!isAdmin && !isReviewer && (
+      {!isAdmin && !isReviewer && !(keeper && !exploring) && (
         <>
       {canUpload && <NavLink
         href="/upload"
@@ -131,7 +142,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       )}
       {/* Authenticity review (slice 12): officers on a case and reviewer posts. An
           administrator reviews nothing, so it is not offered. */}
-      {!isAdmin && (
+      {!isAdmin && !(keeper && !exploring) && (
         <NavLink
           href="/review"
           label={isHi ? "प्रामाणिकता समीक्षा" : "Review"}
@@ -235,16 +246,32 @@ export default async function Shell({
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+              {/* On a phone the account card would sit above every page; it lives here. */}
+              {subject ? (
+                <div className="mt-2 border-t border-ink-700 px-3 pt-2 text-[0.75rem]">
+                  <p className="font-semibold text-white">{subject.display_name}</p>
+                  <p className="text-ink-400">{subject.title}</p>
+                  <form method="post" action="/actions/session" className="mt-1">
+                    <input type="hidden" name="end" value="1" />
+                    <input type="hidden" name="next" value="/login" />
+                    <button type="submit" className="flex items-center gap-1.5 py-1 text-danger-300">
+                      <IconLogout className="h-3.5 w-3.5" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
+                    </button>
+                  </form>
+                </div>
+              ) : (
+                <a href="/login" className="mt-2 block px-3 py-1 text-[0.75rem] text-white">Sign in</a>
+              )}
             </nav>
           </details>
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
         </nav>
 
-        <div className="relative mt-6 border-t border-ink-800 p-3 md:mt-auto">
+        <div className="relative mt-2 hidden border-t border-ink-800 p-2 md:mt-auto md:block md:p-3">
           {subject ? (
             <details className="group">
               <summary className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-ink-850">
@@ -268,8 +295,8 @@ export default async function Shell({
                   <p className="text-[0.7rem] font-medium text-white">{subject.display_name}</p>
                   <p className="text-[0.65rem] text-ink-400">{subject.title}</p>
                   <div className="mt-1 flex items-center justify-between text-[0.625rem] text-ink-400">
-                    <span>Clearance Level {subject.clearance_level}</span>
-                    <span className="chip-verified py-0 text-[0.6rem]">Active Session</span>
+                    <span>{lang === "hi" ? `सुरक्षा स्तर ${subject.clearance_level}` : `Clearance level ${subject.clearance_level}`}</span>
+                    <span className="chip-verified py-0 text-[0.6rem]">{lang === "hi" ? "सत्र सक्रिय" : "Signed in"}</span>
                   </div>
                 </div>
 
@@ -279,7 +306,7 @@ export default async function Shell({
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-ink-200 transition hover:bg-ink-800 hover:text-white"
                   >
                     <IconSettings className="h-3.5 w-3.5 text-ink-400" />
-                    <span>Officer Preferences & Language</span>
+                    <span>{lang === "hi" ? "सेटिंग्स और भाषा" : "Settings and language"}</span>
                   </a>
                   {subject.is_administrative && (
                     <a
@@ -287,7 +314,7 @@ export default async function Shell({
                       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-brass-300 transition hover:bg-ink-800"
                     >
                       <IconLock className="h-3.5 w-3.5 text-brass-400" />
-                      <span>Admin Control Center</span>
+                      <span>{lang === "hi" ? "प्रशासन" : "Administration"}</span>
                     </a>
                   )}
                 </div>
@@ -296,7 +323,7 @@ export default async function Shell({
                   <input type="hidden" name="end" value="1" />
                   <input type="hidden" name="next" value="/login" />
                   <button type="submit" className="btn-ghost-ink w-full justify-start px-2 py-1.5 text-[0.75rem] text-danger-300 hover:text-danger-200">
-                    <IconLogout className="h-3.5 w-3.5" /> Sign out
+                    <IconLogout className="h-3.5 w-3.5" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
                   </button>
                 </form>
               </div>

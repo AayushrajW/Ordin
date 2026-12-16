@@ -25,6 +25,7 @@ const WHAT: Record<AlertNotice["kind"], { en: string; hi: string; serious: boole
   transfer_declined: { en: "declined a case your station sent", hi: "ने आपके थाने का मुक़दमा अस्वीकार किया", serious: false },
   transfer_cancelled: { en: "withdrew a case they had asked your station to take", hi: "ने अनुरोध वापस लिया", serious: false },
   access_given: { en: "gave you access to a case", hi: "ने आपको मुक़दमे की पहुँच दी", serious: false },
+  custody_awaited: { en: "recorded a seized object for the Malkhana to receive", hi: "ने मालखाने हेतु ज़ब्त वस्तु दर्ज की", serious: false },
 };
 
 const RESULT: Record<string, { tone: "verified" | "danger"; text: string }> = {

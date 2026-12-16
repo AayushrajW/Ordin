@@ -94,11 +94,11 @@ async def world(live_settings, tmp_path, request):
 
         police = await one("SELECT id FROM organization WHERE kind = 'police'")
         where = {
-            "north": await one("SELECT id FROM jurisdiction WHERE code = 'VRN-N'"),
-            "south": await one("SELECT id FROM jurisdiction WHERE code = 'VRN-S'"),
+            "north": await one("SELECT id FROM jurisdiction WHERE code = 'MUM-COL'"),
+            "south": await one("SELECT id FROM jurisdiction WHERE code = 'MUM-CFP'"),
             "subdivision": await one(
                 "INSERT INTO jurisdiction (id, name, code, level) "
-                "VALUES (gen_random_uuid(), 'City Subdivision', 'VRN-SD', 'subdivision') RETURNING id"),
+                "VALUES (gen_random_uuid(), 'City Subdivision', 'MUM-DIV', 'subdivision') RETURNING id"),
         }
         await conn.execute(sa.text("UPDATE jurisdiction SET parent_id = :p WHERE id = :n"),
                            {"p": where["subdivision"], "n": where["north"]})
@@ -115,13 +115,13 @@ async def world(live_settings, tmp_path, request):
                            ("grantee", "PP Arjun%")):
             ids[name] = await one("SELECT id FROM app_user WHERE display_name LIKE :l", l=like)
         ids["io_post"] = await one("SELECT post_id FROM app_user WHERE id = :u", u=ids["io"])
-        for key, ref in (("case", "VRN-N/2026/0001"), ("south_case", "VRN-S/2026/0002"),
-                         ("sealed", "VRN-N/2026/0003")):
+        for key, ref in (("case", "MUM-COL/2026/0001"), ("south_case", "MUM-CFP/2026/0002"),
+                         ("sealed", "MUM-COL/2026/0003")):
             ids[key] = await one("SELECT id FROM case_record WHERE reference = :r", r=ref)
         # A station case nobody is on: the IO must not see it, the SHO must.
         ids["unassigned"] = await one(
             "INSERT INTO case_record (id, reference, organization_id, jurisdiction_id, state, access_class) "
-            "VALUES (gen_random_uuid(), 'VRN-N/2026/0009', :o, :j, 'registered', 'normal') RETURNING id",
+            "VALUES (gen_random_uuid(), 'MUM-COL/2026/0009', :o, :j, 'registered', 'normal') RETURNING id",
             o=police, j=where["north"])
     await owner.dispose()
 
@@ -165,13 +165,13 @@ db = pytest.mark.requires_db
 
 @db
 async def test_each_post_reaches_the_cases_its_posting_gives_it(world):
-    north = {"VRN-N/2026/0001", "VRN-N/2026/0009"}
-    assert await world.references("io") == {"VRN-N/2026/0001"}, "assigned cases and nothing else"
-    assert await world.references("sho") == north | {"VRN-N/2026/0003"}, "station, and the seal by clearance"
+    north = {"MUM-COL/2026/0001", "MUM-COL/2026/0009"}
+    assert await world.references("io") == {"MUM-COL/2026/0001"}, "assigned cases and nothing else"
+    assert await world.references("sho") == north | {"MUM-COL/2026/0003"}, "station, and the seal by clearance"
     assert await world.references("writer") == north, "station, never a sealed case on clearance 1"
     assert await world.references("records") == north
     assert await world.references("sdpo") == north, "beneath the subdivision, and not the station outside it"
-    assert await world.references("south_sho") == {"VRN-S/2026/0002"}
+    assert await world.references("south_sho") == {"MUM-CFP/2026/0002"}
     for nobody in ("dig", "malkhana", "admin"):
         assert await world.references(nobody) == set(), nobody
 
@@ -204,7 +204,7 @@ async def test_a_supervisor_reads_and_changes_nothing(world):
     assert (await world.upload("sdpo")).json()["detail"] == "post_may_not:document.upload"
     moved = await client.post(f"/cases/{world.ids['case']}/state", json={"state": "closed"})
     assert moved.status_code == 403
-    created = await client.post("/cases", json={"reference": "VRN-N/2026/0100"})
+    created = await client.post("/cases", json={"reference": "MUM-COL/2026/0100"})
     assert created.status_code == 403
 
 
@@ -214,7 +214,7 @@ async def test_a_dig_sees_counts_and_no_case(world):
     body = (await client.get("/supervision/overview")).json()
     assert body["totals"]["cases"] == 3, "the two northern cases and the sealed one, as a number"
     assert body["totals"]["unassigned"] == 2
-    assert "VRN-N/2026" not in str(body), "a reference reached a counts-only screen"
+    assert "MUM-COL/2026" not in str(body), "a reference reached a counts-only screen"
     assert (await client.get(f"/cases/{world.ids['case']}")).status_code == 404
     assert (await (await world.as_("io")).get("/supervision/overview")).status_code == 403
 
@@ -233,7 +233,7 @@ async def test_an_sho_puts_an_officer_on_a_case_and_takes_them_off(world):
     assert "Test writer" not in {o["display_name"] for o in offered["available"]}
     assert (await client.post(url, json={"user_id": world.ids["spare"]})).status_code == 201
 
-    assert await world.references("spare") == {"VRN-N/2026/0009"}
+    assert await world.references("spare") == {"MUM-COL/2026/0009"}
     client = await world.as_("sho")
     assert (await client.delete(f"{url}/{world.ids['spare']}")).status_code == 200
     assert await world.references("spare") == set()
@@ -255,7 +255,7 @@ async def test_only_the_sho_assigns_and_never_to_another_station(world):
 
 @db
 async def test_access_ends_with_a_transfer_and_passes_to_the_next_holder(world, live_settings):
-    assert await world.references("io") == {"VRN-N/2026/0001"}
+    assert await world.references("io") == {"MUM-COL/2026/0001"}
     owner = create_async_engine(live_settings.owner_dsn)
     async with owner.begin() as conn:
         await conn.execute(sa.text("UPDATE app_user SET post_id = :p WHERE id = :u"),
@@ -268,7 +268,7 @@ async def test_access_ends_with_a_transfer_and_passes_to_the_next_holder(world, 
         "post_id": world.ids["io_post"], "clearance_level": 1, "is_active": True})
     assert placed.status_code == 200, placed.text
     assert placed.json()["cases_inherited"] == 1
-    assert await world.references("spare") == {"VRN-N/2026/0001"}
+    assert await world.references("spare") == {"MUM-COL/2026/0001"}
     assert await world.references("io") == set()
 
 
@@ -280,20 +280,20 @@ async def test_a_fresh_sho_with_no_designation_can_register_and_file(world):
     """What went wrong for the builder's own account: high clearance, on no case, and
     nowhere offered to start. Clearance was never the reason."""
     client = await world.as_("south_sho")
-    made = await client.post("/cases", json={"reference": "VRN-S/2026/0050"})
+    made = await client.post("/cases", json={"reference": "MUM-CFP/2026/0050"})
     assert made.status_code == 201, made.text
     assert made.json()["designated"] is False, "an SHO reaches the station without a row"
     world.ids["new"] = made.json()["case_id"]
     assert (await world.upload("south_sho", case="new")).status_code == 202
     overview = (await (await world.as_("admin")).get("/admin/oversight")).json()
-    assert "VRN-S/2026/0050" in {c["reference"] for c in overview["unassigned_cases"]}
+    assert "MUM-CFP/2026/0050" in {c["reference"] for c in overview["unassigned_cases"]}
 
 
 @db
 async def test_an_io_registering_a_case_is_designated_on_it(world):
-    made = await (await world.as_("io")).post("/cases", json={"reference": "VRN-N/2026/0051"})
+    made = await (await world.as_("io")).post("/cases", json={"reference": "MUM-COL/2026/0051"})
     assert made.json()["designated"] is True
-    assert "VRN-N/2026/0051" in await world.references("io")
+    assert "MUM-COL/2026/0051" in await world.references("io")
 
 
 # --- document levels ----------------------------------------------------------------------
@@ -401,5 +401,5 @@ async def test_an_exploring_administrator_has_every_access_and_nobody_else_gains
     assert (await client.get("/reviews/queue")).status_code == 200
     assert (await client.get("/admin/users")).status_code == 200
 
-    assert await world.references("io") == {"VRN-N/2026/0001"}
+    assert await world.references("io") == {"MUM-COL/2026/0001"}
     assert await world.references("dig") == set()

@@ -12,6 +12,7 @@ import {
   IconX,
 } from "./icons";
 import NewCase from "./NewCase";
+import { actionLabel } from "../lib/actions";
 import { SealedTag, StateRail, relative, stateLabel } from "./ui";
 import type { Language } from "../lib/i18n";
 import { DOC_CLASS_LABEL as CLASS_LABEL, docClassOf as classOf, type DocClass as ExhibitClass } from "../lib/docClass";
@@ -536,7 +537,7 @@ export default function DashboardView({
               <li key={`${act.caseRef}-${act.seq}`} className="flex items-center gap-4 px-5 py-2.5 text-[0.8125rem]">
                 <span className="w-36 shrink-0 truncate font-mono text-[0.6875rem] text-ink-500">{act.caseRef}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-medium text-ink-900">{act.action.replace(/_/g, " ")}</span>
+                  <span className="font-medium text-ink-900">{actionLabel(act.action, lang)}</span>
                   <span className="text-ink-500">
                     {" "}
                     · {act.actor ?? t("System", "प्रणाली")}

@@ -13,7 +13,7 @@ route to one. An administrator can give Kavya Raut a case and cannot read it.
 **One bounded disclosure, stated rather than hidden.** `GET /admin/cases` returns case
 *references and states* so that a person can be assigned to a case by picking it. That is
 metadata about cases the administrator cannot open, and it is a real disclosure: a
-reference like `VRN-N/2026/0001` says a case exists in that station in that year. It is
+reference like `MUM-COL/2026/0001` says a case exists in that station in that year. It is
 accepted here because assignment is unusable without it, it is the narrowest thing that
 makes assignment possible, and the alternative — typing a reference blind — moves the
 same knowledge into the administrator's head without removing it. Recorded as AR-19.
@@ -717,15 +717,17 @@ async def list_roles(request: Request, subject: Subject = Depends(require_admin)
     """Every role an account can be given, what it may do, and where it can be held."""
     async with request.app.state.engine.connect() as conn:
         places = (await conn.execute(sa.text(
-            "SELECT id, name, code, level FROM jurisdiction ORDER BY "
-            "array_position(ARRAY['station','subdivision','district','range','state'], level), name"))).mappings().all()
+            "SELECT j.id, j.name, j.code, j.level, p.name AS parent FROM jurisdiction j "
+            "LEFT JOIN jurisdiction p ON p.id = j.parent_id ORDER BY "
+            "array_position(ARRAY['station','subdivision','district','range','state'], j.level), p.name NULLS LAST, j.name"))).mappings().all()
         organizations = (await conn.execute(sa.text(
             "SELECT id, name, kind FROM organization ORDER BY name"))).mappings().all()
     return [{
         "kind": kind, "title": spec.title, "about": spec.about,
         "can_upload": "document.upload" in spec.can, "administers": kind == "unit_admin",
         "ranked": spec.organization == "police" and kind in ("io", "sho", "writer"),
-        "places": [{"jurisdiction_id": str(p["id"]), "name": p["name"], "code": p["code"], "level": p["level"]}
+        "places": [{"jurisdiction_id": str(p["id"]), "name": p["name"], "code": p["code"], "level": p["level"],
+                    "parent": p["parent"]}
                    for p in places if p["level"] in spec.sits_at],
         "organizations": [{"organization_id": str(o["id"]), "name": o["name"]}
                           for o in organizations if o["kind"] == spec.organization],

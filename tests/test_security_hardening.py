@@ -59,7 +59,7 @@ async def api(live_settings, tmp_path):
     owner = create_async_engine(live_settings.owner_dsn)
     async with owner.connect() as conn:
         case_a = (await conn.execute(
-            sa.select(case_record.c.id).where(case_record.c.reference == "VRN-N/2026/0001")
+            sa.select(case_record.c.id).where(case_record.c.reference == "MUM-COL/2026/0001")
         )).scalar_one()
         actor = (await conn.execute(sa.select(app_user.c.id).limit(1))).scalar_one()
         result = await Pipeline(

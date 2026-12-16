@@ -36,19 +36,19 @@ async def test_a_case_moves_only_when_the_other_station_accepts(world):  # noqa:
     transfer = asked.json()["transfer_id"]
     assert asked.json()["told"] == 1
     # Nothing has moved yet.
-    assert "VRN-N/2026/0001" not in await world.references("south_sho")
-    assert "VRN-N/2026/0001" in await world.references("io")
+    assert "MUM-COL/2026/0001" not in await world.references("south_sho")
+    assert "MUM-COL/2026/0001" in await world.references("io")
 
     client = await world.as_("south_sho")
     incoming = (await client.get("/transfers/incoming")).json()
-    assert [(t["reference"], t["reason"]) for t in incoming] == [("VRN-N/2026/0001", REASON)]
+    assert [(t["reference"], t["reason"]) for t in incoming] == [("MUM-COL/2026/0001", REASON)]
     assert (await client.get("/notices")).json()[0]["kind"] == "transfer_requested"
     accepted = await client.post(f"/transfers/{transfer}/accept")
     assert accepted.status_code == 200, accepted.text
 
-    assert "VRN-N/2026/0001" in await world.references("south_sho")
-    assert "VRN-N/2026/0001" not in await world.references("sho"), "the old station kept it"
-    assert "VRN-N/2026/0001" not in await world.references("io"), "the old designation still opened it"
+    assert "MUM-COL/2026/0001" in await world.references("south_sho")
+    assert "MUM-COL/2026/0001" not in await world.references("sho"), "the old station kept it"
+    assert "MUM-COL/2026/0001" not in await world.references("io"), "the old designation still opened it"
     assert (await (await world.as_("sho")).get("/notices")).json()[0]["kind"] == "transfer_accepted"
     async with world.engine.connect() as conn:
         live = (await conn.execute(sa.text(
@@ -70,7 +70,7 @@ async def test_a_request_can_be_declined_or_cancelled_and_nothing_moves(world): 
     second = (await ask(world)).json()["transfer_id"]
     assert (await (await world.as_("sho")).post(f"/transfers/{second}/cancel")).status_code == 200
     assert (await (await world.as_("south_sho")).get("/transfers/incoming")).json() == []
-    assert "VRN-N/2026/0001" not in await world.references("south_sho")
+    assert "MUM-COL/2026/0001" not in await world.references("south_sho")
 
 
 @db
@@ -92,9 +92,9 @@ async def test_an_officer_of_another_station_is_brought_in_to_work_it(world):  #
     assert world.ids["south_io"] in {c["user_id"] for c in candidates}
     assert world.ids["spare"] not in {c["user_id"] for c in candidates}, "a colleague of the same station"
     given = await client.post(f"/cases/{case}/access", json={
-        "user_id": world.ids["south_io"], "mode": "assist", "purpose": "Tracing the accused in Vranaspur South", "days": 14})
+        "user_id": world.ids["south_io"], "mode": "assist", "purpose": "Tracing the accused in Cuffe Parade", "days": 14})
     assert given.status_code == 201, given.text
-    assert "VRN-N/2026/0001" in await world.references("south_io")
+    assert "MUM-COL/2026/0001" in await world.references("south_io")
     helper = await world.as_("south_io")
     summary = (await helper.get(f"/cases/{case}/summary")).json()
     assert (summary["rule"], summary["disclosure"]) == ("assisting-officer", "original")
@@ -102,7 +102,7 @@ async def test_an_officer_of_another_station_is_brought_in_to_work_it(world):  #
     # Ended early: gone at the next request.
     client = await world.as_("io")
     assert (await client.delete(f"/cases/{case}/access/assist/{given.json()['id']}")).status_code == 200
-    assert "VRN-N/2026/0001" not in await world.references("south_io")
+    assert "MUM-COL/2026/0001" not in await world.references("south_io")
 
 
 @db
@@ -149,7 +149,7 @@ async def test_assistance_never_counts_as_the_stations_own_designation(world, li
     await client.post(f"/cases/{world.ids['unassigned']}/access", json={
         "user_id": world.ids["south_io"], "mode": "assist", "purpose": "Help with house-to-house enquiries", "days": 5})
     overview = (await (await world.as_("admin")).get("/admin/oversight")).json()
-    assert "VRN-N/2026/0009" in {c["reference"] for c in overview["unassigned_cases"]}
+    assert "MUM-COL/2026/0009" in {c["reference"] for c in overview["unassigned_cases"]}
     owner = create_async_engine(live_settings.owner_dsn)
     async with owner.connect() as conn:
         with pytest.raises(sa.exc.DBAPIError, match="ck_assist_bounded"):

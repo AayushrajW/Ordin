@@ -68,8 +68,8 @@ async def unreachable_cases_are_not_searchable(ctx) -> str:
     await _sign_in(ctx, "officer")
 
     # **The reachable set is what the caller can LIST, paged in full.** This used to be
-    # `/search/all?q=VRN` - a substring search on the demo corpus's own reference prefix
-    # - so any case whose reference did not contain "VRN" was classified as unreachable
+    # `/search/all?q=MUM` - a substring search on the demo corpus's own reference prefix
+    # - so any case whose reference did not contain "MUM" was classified as unreachable
     # no matter who was designated on it. The moment another scenario registered a case
     # under a different prefix, this asserted that search must not return a case the
     # officer was legitimately designated on, and failed. A precondition derived from a
@@ -146,7 +146,7 @@ async def a_grantee_gets_no_snippets(ctx) -> str:
     # Withholding content is not withholding the case, and that distinction is the whole
     # point. Checked with a *reference* query: case matching is on the reference, so the
     # word query above returns no cases to anybody, including the officer.
-    reachable = (await ctx.client.get("/search/all?q=VRN")).json()
+    reachable = (await ctx.client.get("/search/all?q=MUM")).json()
     assert reachable["cases"], (
         "the grantee cannot find the case they hold a lawful grant on; withholding the "
         "content has been over-applied to the case itself"

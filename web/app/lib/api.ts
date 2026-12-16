@@ -179,15 +179,39 @@ export type AdminRole = {
   can_upload: boolean;
   administers: boolean;
   ranked: boolean;
-  places: { jurisdiction_id: string; name: string; code: string; level: string }[];
+  places: { jurisdiction_id: string; name: string; code: string; level: string; parent?: string | null }[];
   organizations: { organization_id: string; name: string }[];
 };
 
 /** GET /notices - sent to the post this person holds. Case and reason only where they may open it. */
+/** One seized object and every movement it has made (slice 14, P6). */
+export type CustodyItem = {
+  item_id: string;
+  case_reference: string;
+  register_no: string | null;
+  description: string;
+  quantity: string | null;
+  seal_no: string | null;
+  seized_on: string;
+  recorded_by: string;
+  recorded_at: string;
+  state: "awaiting" | "in_custody" | "out" | "released" | "destroyed";
+  movements: {
+    kind: "received" | "sent_out" | "returned" | "released" | "destroyed";
+    party: string | null;
+    reference: string | null;
+    seal_intact: boolean | null;
+    remark: string | null;
+    at: string;
+    by: string;
+  }[];
+};
+
 export type AlertNotice = {
   id: string;
   kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked"
-    | "transfer_requested" | "transfer_accepted" | "transfer_declined" | "transfer_cancelled" | "access_given";
+    | "transfer_requested" | "transfer_accepted" | "transfer_declined" | "transfer_cancelled" | "access_given"
+    | "custody_awaited";
   at: string;
   seen: boolean;
   actor: string;
@@ -576,6 +600,16 @@ export async function del<T>(path: string, body?: unknown): Promise<WriteResult<
     return { ok: true, data: (await response.json()) as T };
   } catch {
     return { ok: false, reason: "The API did not respond." };
+  }
+}
+
+/** Is the API answering at all? Used only to word a refusal: "not found or not yours"
+ *  and "the server did not answer" must not look the same. */
+export async function apiAnswers(): Promise<boolean> {
+  try {
+    return (await fetch(`${API_ORIGIN}/health`, { cache: "no-store" })).ok;
+  } catch {
+    return false;
   }
 }
 

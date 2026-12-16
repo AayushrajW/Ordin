@@ -65,9 +65,9 @@ def infer_doc_class(slug: str) -> str:
 
 
 PLAN = [
-    ("VRN-N/2026/0001", ["complaint-0001", "statement-0011", "witness-0003", "seizure-0006", "property-0010"]),
-    ("VRN-S/2026/0002", ["complaint-0002"]),
-    ("VRN-N/2026/0003", ["complaint-0008-hi", "medical-0005"]),
+    ("MUM-COL/2026/0001", ["complaint-0001", "statement-0011", "witness-0003", "seizure-0006", "property-0010"]),
+    ("MUM-CFP/2026/0002", ["complaint-0002"]),
+    ("MUM-COL/2026/0003", ["complaint-0008-hi", "medical-0005"]),
 ]
 REDACT_IN = "statement-0011.pdf"
 

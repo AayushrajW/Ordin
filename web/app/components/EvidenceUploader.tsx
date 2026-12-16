@@ -381,7 +381,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                 {selectedFile.name}
               </p>
               <p className="text-xs text-ink-500">
-                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for sanitising and hashing"}
+                {selectedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB` : `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`} · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for sanitising and hashing"}
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <span className="inline-flex items-center gap-1 rounded-full bg-verified-100 px-2.5 py-0.5 text-[0.6875rem] font-semibold text-verified-800">

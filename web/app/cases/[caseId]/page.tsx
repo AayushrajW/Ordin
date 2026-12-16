@@ -27,10 +27,13 @@ import {
 import { Empty, Notice, SealedTag, StateRail, Stat, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
+import { actionLabel } from "../../lib/actions";
 import { LEVELS } from "../../lib/levels";
 import { OFFENCE_TAGS } from "../../components/NewCase";
 import { AccessPanel, TransferPanel } from "../../components/CrossStation";
+import { SeizedProperty } from "../../components/Custody";
 import {
+  apiAnswers,
   currentSubject,
   get,
   type Activity,
@@ -41,6 +44,7 @@ import {
   type CaseOfficers,
   type CaseAccess,
   type CaseTransfer,
+  type CustodyItem,
   type Candidate,
   type Completeness,
   type DocumentRecord,
@@ -68,6 +72,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
+  seizure: "Say what the object is (at least 3 characters) and the date it was seized.",
   masked: "Open the protected identity first, with a reason. Nothing changed.",
   reason: "Write the reason, at least 20 characters. Nothing changed.",
   transferpending: "A request to move this case is already waiting. Withdraw it first. Nothing changed.",
@@ -143,6 +148,16 @@ export default async function CasePage({
     : [null, [], null, [], null];
 
   if (!record) {
+    if (subject && !(await apiAnswers())) {
+      return (
+        <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
+          <PageHeader title="The server did not answer" crumbs={[{ label: "Case files", href: "/" }]} />
+          <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+            <Empty title="Nothing could be loaded">Reload in a moment. This says nothing about whether the case exists.</Empty>
+          </div>
+        </Shell>
+      );
+    }
     return (
       <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
         <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
@@ -208,6 +223,7 @@ export default async function CasePage({
   const original = summary?.disclosure === "original";
   const may = new Set(summary?.may ?? []);
   const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
+  const custody = original ? (await get<CustodyItem[]>(`/cases/${caseId}/custody`)) ?? [] : null;
   const transfer = may.has("case.transfer") ? await get<CaseTransfer>(`/cases/${caseId}/transfer`) : null;
   const access = may.has("case.assist") || may.has("case.share") ? await get<CaseAccess>(`/cases/${caseId}/access`) : null;
   const giveMode: "assist" | "read" = access && access.may.includes(give === "read" ? "read" : "assist") ? (give === "read" ? "read" : "assist") : access?.may[0] ?? "read";
@@ -235,7 +251,7 @@ export default async function CasePage({
     (record.access_class === "sealed" ? " This case is sealed." : "");
 
   // **The reference is whatever the record says it is.** This used to substitute a
-  // hand-written "VRN/26/0142" whenever the real reference was VRN-N/2026/0001, so the
+  // hand-written "VRN/26/0142" whenever the real reference was MUM-COL/2026/0001, so the
   // screen displayed a case number the case does not have. In a system whose subject is
   // the integrity of a record, a fabricated record identifier is the one thing that
   // cannot be a cosmetic choice.
@@ -316,7 +332,7 @@ export default async function CasePage({
                 {lang === "hi" ? "केस डायरी" : "Case diary"}
               </a>
             )}
-            {original && (
+            {original && documents.length > 0 && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
                 {lang === "hi" ? "संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
               </a>
@@ -493,10 +509,10 @@ export default async function CasePage({
                               )}
                               {d.review_state && d.review_state !== "accepted" && (
                                 <span className={d.review_state === "rejected" ? "chip-danger" : d.review_state === "doubtful" ? "chip-caution" : "chip-draft"}>
-                                  {d.review_state === "pending" ? "Not reviewed" : d.review_state === "doubtful" ? "Doubtful" : "Rejected"}
+                                  {d.review_state === "pending" ? (lang === "hi" ? "समीक्षा शेष" : "Not reviewed") : d.review_state === "doubtful" ? (lang === "hi" ? "संदिग्ध" : "Doubtful") : (lang === "hi" ? "अस्वीकृत" : "Rejected")}
                                 </span>
                               )}
-                              {d.review_state === "accepted" && <span className="chip-verified">Reviewed</span>}
+                              {d.review_state === "accepted" && <span className="chip-verified">{lang === "hi" ? "समीक्षित" : "Reviewed"}</span>}
                               {(d.drafts_awaiting ?? 0) > 0 && (
                                 <span className="chip-caution">{d.drafts_awaiting} to review</span>
                               )}
@@ -575,7 +591,7 @@ export default async function CasePage({
                     <li key={a.seq} className="flex items-start justify-between gap-4 px-5 py-3">
                       <span className="min-w-0 text-sm">
                         <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
-                        <span className="text-ink-600"> {a.action.replace(/_/g, " ")}</span>
+                        <span className="text-ink-600"> {actionLabel(a.action, lang)}</span>
                         {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                       </span>
                       <span className="shrink-0 text-[0.6875rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
@@ -870,6 +886,9 @@ export default async function CasePage({
             </div>
           )}
 
+          {custody && (custody.length > 0 || may.has("custody.seize")) && (
+            <SeizedProperty caseId={caseId} items={custody} maySeize={may.has("custody.seize")} />
+          )}
           {transfer && <TransferPanel caseId={caseId} transfer={transfer} />}
           {access && <AccessPanel caseId={caseId} access={access} candidates={candidates} mode={giveMode} query={who ?? ""} />}
 

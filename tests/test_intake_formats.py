@@ -22,7 +22,7 @@ from infra.intake import RejectionCode, UploadRejected, sanitise
 
 STATEMENT = (
     "Complaint Record\n"
-    "Reference: VRN-N/2026/7001\n"
+    "Reference: MUM-COL/2026/7001\n"
     "Complainant Name: Rohan Kulkarni\n"
     "Complainant Phone: 0900000777\n"
 )

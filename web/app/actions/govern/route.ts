@@ -10,6 +10,7 @@ import { isCrossSite, refuse } from "../../lib/guard";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MOVES = new Set(["received", "sent_out", "returned", "released", "destroyed"]);
 const STAGES = new Set(["under_investigation", "filed", "in_trial", "closed"]);
 const TAGS = new Set(["it_act", "pocso", "sexual_offence", "juvenile", "informant"]);
 const BASES = new Set([
@@ -25,8 +26,12 @@ function safeReturn(value: FormDataEntryValue | null): string {
 }
 
 function back(path: string, error?: string): Response {
-  const separator = path.includes("?") ? "&" : "?";
-  const target = error ? `${path}${separator}error=${encodeURIComponent(error)}` : path;
+  // The query goes before any "#fragment": after it, the browser keeps it to itself and
+  // the page never learns what was refused.
+  const hash = path.indexOf("#");
+  const [base, fragment] = hash < 0 ? [path, ""] : [path.slice(0, hash), path.slice(hash)];
+  const separator = base.includes("?") ? "&" : "?";
+  const target = error ? `${base}${separator}error=${encodeURIComponent(error)}${fragment}` : path;
   return new Response(null, { status: 303, headers: { location: target } });
 }
 
@@ -142,6 +147,33 @@ export async function POST(request: Request) {
     if (mode !== "assist" && mode !== "read") return back(target, "input");
     path = `/cases/${caseId}/access/${mode}/${recordId}`;
     method = "DELETE";
+  } else if (intent === "seize") {
+    const caseId = form.get("case_id");
+    const description = String(form.get("description") ?? "").trim();
+    const seizedOn = String(form.get("seized_on") ?? "");
+    if (typeof caseId !== "string" || !UUID.test(caseId)) return back(target, "input");
+    if (description.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(seizedOn)) return back(target, "seizure");
+    const optional = (name: string) => String(form.get(name) ?? "").trim().slice(0, 60) || null;
+    const itemId = form.get("item_id");
+    path = `/cases/${caseId}/custody`;
+    body = JSON.stringify({ item_id: typeof itemId === "string" && UUID.test(itemId) ? itemId : null,
+                            description: description.slice(0, 300), seized_on: seizedOn,
+                            seal_no: optional("seal_no"), quantity: optional("quantity") });
+  } else if (intent === "custody-move") {
+    const itemId = form.get("item_id");
+    const kind = String(form.get("kind") ?? "");
+    if (typeof itemId !== "string" || !UUID.test(itemId) || !MOVES.has(kind)) return back(target, "input");
+    const text = (name: string, most: number) => String(form.get(name) ?? "").trim().slice(0, most) || null;
+    const seal = form.get("seal_intact");
+    path = `/custody/${itemId}/movements`;
+    body = JSON.stringify({
+      kind,
+      register_no: kind === "received" ? text("register_no", 40) : null,
+      party: text("party", 200),
+      reference: text("reference", 200),
+      remark: text("remark", 500),
+      seal_intact: seal === "true" ? true : seal === "false" ? false : null,
+    });
   } else if (intent === "tag") {
     const caseId = form.get("case_id");
     const tags = form.getAll("offence_tags").filter((v): v is string => typeof v === "string" && TAGS.has(v));
@@ -195,6 +227,7 @@ export async function POST(request: Request) {
       detail = "";
     }
     if (intent === "move") return back(target, detail === "incomplete" ? "incomplete" : "badmove");
+    if (intent === "custody-move") return back(target, detail === "register_no_taken" ? "registertaken" : "badmove");
     if (intent === "create-case") {
       return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : "refused");
     }

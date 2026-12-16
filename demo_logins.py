@@ -46,10 +46,10 @@ from infra.passwords import check_quality, hash_password  # noqa: E402
 # Keyed on the display-name prefix the seed writes, so a surname change does not
 # silently repoint a credential at a different person.
 DEMO_LOGINS = [
-    ("SI Kavya", "kavya.raut@vranaspur.police.invalid", "designated-officer-2026"),
-    ("SHO Rahul", "rahul.desai@vranaspur.police.invalid", "sealed-clearance-2026"),
-    ("PP Arjun", "arjun.nair@vranaspur.prosecution.invalid", "purpose-limited-2026"),
-    ("PP Meera", "meera.nadkarni@vranaspur.prosecution.invalid", "lapsed-clearance-2026"),
+    ("SI Kavya", "kavya.raut@mumbaipolice.invalid", "designated-officer-2026"),
+    ("SHO Rahul", "rahul.desai@mumbaipolice.invalid", "sealed-clearance-2026"),
+    ("PP Arjun", "arjun.nair@mumbai-prosecution.invalid", "purpose-limited-2026"),
+    ("PP Meera", "meera.nadkarni@mumbai-prosecution.invalid", "lapsed-clearance-2026"),
 ]
 
 # What each one demonstrates. Printed, so whoever runs the demo knows which identity

@@ -88,7 +88,7 @@ async def load_ids(conn) -> dict:
     # existed. SEAL-02 registers a sealed case per run, so the second run crashed the
     # suite with MultipleResultsFound before a scenario ran. Narrowing it to
     # `ORDER BY reference LIMIT 1` then picked one of SEAL-02's own cases - `SNT-` sorts
-    # before `VRN-` - on which the officer IS designated, so two scenarios asserting
+    # before the case it meant - on which the officer IS designated, so two scenarios asserting
     # that a sealed case is unreachable failed against a case that was reachable on
     # purpose. Both attempts were the same mistake: naming the fixture by an incidental
     # property instead of by the relationship the claim depends on.
@@ -114,7 +114,7 @@ async def load_ids(conn) -> dict:
     # Scenarios used to reach for `(await client.get("/cases"))[0]` - the officer's
     # first case by reference. That is a fixture assumption wearing a computation's
     # clothes: it holds only while the seed is the only thing that registers cases.
-    # SEAL-02 registers one per run under an `SNT-` prefix, which sorts before `VRN-`,
+    # SEAL-02 registers one per run under an `SNT-` prefix, which sorts before the case it meant,
     # so `cases[0]` silently became a case the GRANTEE has no grant on - and VERIFY-03,
     # whose entire subject is what a grantee is offered, received a 404 body and failed
     # with a TypeError rather than a claim.

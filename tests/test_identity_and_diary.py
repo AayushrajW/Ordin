@@ -164,7 +164,7 @@ async def test_the_supervisor_is_told_at_once(world):  # noqa: F811
     assert (await client.get("/notices/count")).json() == {"unseen": 1}
     notice = (await client.get("/notices")).json()[0]
     assert (notice["kind"], notice["actor"], notice["reason"]) == ("identity_unmasked", "SI Kavya Raut", REASON)
-    assert notice["case_reference"] == "VRN-N/2026/0001"
+    assert notice["case_reference"] == "MUM-COL/2026/0001"
     assert (await client.post("/notices/seen")).json() == {"seen": 1}
     assert (await client.get("/notices/count")).json() == {"unseen": 0}
     for other in ("io", "writer", "sdpo", "south_sho", "admin"):
@@ -183,7 +183,7 @@ async def test_a_counts_only_supervisor_is_told_who_and_not_what(world):  # noqa
     notice = response.json()[0]
     assert notice["actor"] == "Test sdpo"
     assert (notice["case_reference"], notice["reason"], notice["document_class"]) == (None, None, None)
-    assert "VRN-N/2026" not in response.text
+    assert "MUM-COL/2026" not in response.text
 
 
 @db
@@ -431,8 +431,8 @@ async def test_an_administrator_gives_any_new_account_any_role(world, live_setti
             await conn.execute(sa.text("INSERT INTO organization (id, name, kind) "
                                        "VALUES (gen_random_uuid(), :n, :n)"), {"n": kind})
         await conn.execute(sa.text("INSERT INTO jurisdiction (id, name, code, level) VALUES "
-                                   "(gen_random_uuid(), 'District', 'VRN', 'district'), "
-                                   "(gen_random_uuid(), 'Range', 'VRN-R', 'range')"))
+                                   "(gen_random_uuid(), 'Zone 1', 'MUM-Z1', 'district'), "
+                                   "(gen_random_uuid(), 'Range', 'MUM-RS', 'range')"))
     await owner.dispose()
     client = await world.as_("admin")
     roles = (await client.get("/admin/roles")).json()
@@ -454,7 +454,7 @@ async def test_an_administrator_gives_any_new_account_any_role(world, live_setti
 async def test_two_officers_given_one_role_get_a_post_each(world, live_settings):  # noqa: F811
     client = await world.as_("admin")
     north = next(p["jurisdiction_id"] for r in (await client.get("/admin/roles")).json() if r["kind"] == "io"
-                 for p in r["places"] if p["code"] == "VRN-N")
+                 for p in r["places"] if p["code"] == "MUM-COL")
     body = {"role": {"kind": "io", "jurisdiction_id": north, "rank": "inspector"}, "clearance_level": 1}
     people = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     for person in people:
@@ -542,9 +542,9 @@ async def test_a_redacted_copy_of_a_protected_document_is_masked_too(world, live
 
 
 @pytest.mark.parametrize("key,value,shown", [
-    ("case_reference", "VRN-N / 2026 / 0001", True),
+    ("case_reference", "MUM-COL / 2026 / 0001", True),
     ("case_reference", "statement of Anjali Bhosle recorded at the shelter home", False),
-    ("case_reference", "VRN-N/2026/0001 \u0905\u0902\u091c\u0932\u093f", False),
+    ("case_reference", "MUM-COL/2026/0001 \u0905\u0902\u091c\u0932\u093f", False),
     ("date_of_report", "14 December 2026", True),
     ("date_of_report", "14/12/2026", True),
     ("date_of_report", "14/12/2026 Anjali Bhosle", False),
@@ -556,7 +556,7 @@ async def test_a_redacted_copy_of_a_protected_document_is_masked_too(world, live
 def test_an_open_field_is_shown_only_when_it_is_what_it_claims(key, value, shown):
     from api.identity import safe_to_show
 
-    assert safe_to_show(key, value, case_reference="VRN-N/2026/0001") is shown
+    assert safe_to_show(key, value, case_reference="MUM-COL/2026/0001") is shown
 
 
 @db
@@ -644,7 +644,7 @@ async def test_writing_and_submitting_at_once_does_not_deadlock(world):  # noqa:
 async def test_giving_a_role_again_keeps_the_post_and_its_cases(world, live_settings):  # noqa: F811
     client = await world.as_("admin")
     north = next(p["jurisdiction_id"] for r in (await client.get("/admin/roles")).json() if r["kind"] == "io"
-                 for p in r["places"] if p["code"] == "VRN-N")
+                 for p in r["places"] if p["code"] == "MUM-COL")
     role = {"kind": "io", "jurisdiction_id": north}
     a, b = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     for person in (a, b):
@@ -654,14 +654,14 @@ async def test_giving_a_role_again_keeps_the_post_and_its_cases(world, live_sett
     again = await client.post(f"/admin/users/{b}/place", json={"role": {**role, "rank": "inspector"}, "clearance_level": 2})
     assert again.status_code == 200, again.text
     world.ids["b"] = b
-    assert await world.references("b") == {"VRN-N/2026/0001"}, "a change of rank cost them their case"
+    assert await world.references("b") == {"MUM-COL/2026/0001"}, "a change of rank cost them their case"
 
 
 @db
 async def test_restoring_someone_whose_post_was_given_away(world, live_settings):  # noqa: F811
     client = await world.as_("admin")
     north = next(p["jurisdiction_id"] for r in (await client.get("/admin/roles")).json() if r["kind"] == "io"
-                 for p in r["places"] if p["code"] == "VRN-N")
+                 for p in r["places"] if p["code"] == "MUM-COL")
     place = {"role": {"kind": "io", "jurisdiction_id": north}, "clearance_level": 1}
     a, b = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     await client.post(f"/admin/users/{a}/place", json=place)
@@ -676,7 +676,7 @@ async def test_restoring_someone_whose_post_was_given_away(world, live_settings)
 async def test_a_case_is_registered_at_a_station(world):  # noqa: F811
     client = await world.as_("admin")
     places = {j["level"]: j["jurisdiction_id"] for j in (await client.get("/admin/jurisdictions")).json()}
-    refused = await client.post("/admin/cases", json={"reference": "VRN-SD/2026/1", "jurisdiction_id": places["subdivision"]})
+    refused = await client.post("/admin/cases", json={"reference": "MUM-DIV/2026/1", "jurisdiction_id": places["subdivision"]})
     assert refused.json()["detail"] == "case_needs_a_station"
 
 

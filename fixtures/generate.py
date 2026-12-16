@@ -69,16 +69,18 @@ class Doc:
     fields: list[Field] = dc_field(default_factory=list)
 
 
-# Fictional throughout. "Vranaspur" is not a real place; the station codes are invented
-# and deliberately do not resemble a real NCRB or state police numbering scheme.
+# The stations are real Mumbai police stations, for a recognisable setting. Everything
+# else is fictional - people, addresses, phone numbers and case numbers - and every page
+# says SPECIMEN - NOT A REAL RECORD. The reference format is invented and deliberately
+# does not resemble a real NCRB or state police numbering scheme.
 CORPUS: list[Doc] = [
     Doc(
         slug="complaint-0001", title="Complaint Record", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0001",
+        station="Colaba Police Station", reference="MUM-COL/2026/0001",
         fields=[
             Field("date_of_incident", "12 January 2026"),
             Field("complainant_name", "Anjali Bhosle"),
-            Field("complainant_address", "14 Marigold Lane, Vranaspur North"),
+            Field("complainant_address", "14 Marigold Lane, Colaba"),
             Field("complainant_phone", "0900000101"),
         ],
         body=[
@@ -91,11 +93,11 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="complaint-0002", title="Complaint Record", language="eng",
-        station="Vranaspur South Police Station", reference="VRN-S/2026/0002",
+        station="Cuffe Parade Police Station", reference="MUM-CFP/2026/0002",
         fields=[
             Field("date_of_incident", "14 January 2026"),
             Field("complainant_name", "Farida Sheikh"),
-            Field("complainant_address", "8 Tamarind Road, Vranaspur South"),
+            Field("complainant_address", "8 Tamarind Road, Cuffe Parade"),
             Field("complainant_phone", "0900000102"),
         ],
         body=[
@@ -107,11 +109,11 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="witness-0003", title="Witness Statement", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0001",
+        station="Colaba Police Station", reference="MUM-COL/2026/0001",
         fields=[
             Field("date_of_incident", "16 January 2026"),
             Field("witness_name", "Prakash Iyer"),
-            Field("witness_address", "22 Canal Street, Vranaspur North"),
+            Field("witness_address", "22 Canal Street, Colaba"),
         ],
         body=[
             "The witness states that he was closing his shop at the time.",
@@ -122,7 +124,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="witness-0004", title="Witness Statement", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0003",
+        station="Colaba Police Station", reference="MUM-COL/2026/0003",
         fields=[
             Field("date_of_incident", "18 January 2026"),
             Field("witness_name", "Leela Menon"),
@@ -136,11 +138,11 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="medical-0005", title="Medical Examination Record", language="eng",
-        station="Vranaspur District Hospital", reference="VRN-N/2026/0003",
+        station="Mumbai Civic Hospital", reference="MUM-COL/2026/0003",
         fields=[
             Field("date_of_incident", "21 January 2026"),
             Field("victim_name", "Sunita Kale"),
-            Field("victim_address", "3 Peepal Colony, Vranaspur North"),
+            Field("victim_address", "3 Peepal Colony, Colaba"),
         ],
         body=[
             "Examination conducted on referral from the investigating officer.",
@@ -151,7 +153,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="seizure-0006", title="Seizure Memo", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0001",
+        station="Colaba Police Station", reference="MUM-COL/2026/0001",
         fields=[
             Field("date_of_incident", "24 January 2026"),
             Field("officer_name", "SI Kavya Raut"),
@@ -165,7 +167,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="transfer-0007", title="Case Transfer Note", language="eng",
-        station="Vranaspur South Police Station", reference="VRN-S/2026/0002",
+        station="Cuffe Parade Police Station", reference="MUM-CFP/2026/0002",
         fields=[
             Field("date_of_incident", "27 January 2026"),
             Field("officer_name", "SHO Rahul Desai"),
@@ -178,7 +180,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="complaint-0008-hi", title="शिकायत अभिलेख", language="hin",
-        station="व्रनासपुर उत्तर पुलिस थाना", reference="VRN-N/2026/0008",
+        station="कोलाबा पुलिस थाना", reference="MUM-COL/2026/0008",
         fields=[
             Field("date_of_incident", "30 January 2026"),
             Field("complainant_name", "मीरा जोशी"),
@@ -193,7 +195,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="witness-0009-hi", title="साक्षी कथन", language="hin",
-        station="व्रनासपुर उत्तर पुलिस थाना", reference="VRN-N/2026/0008",
+        station="कोलाबा पुलिस थाना", reference="MUM-COL/2026/0008",
         fields=[
             Field("date_of_incident", "02 February 2026"),
             Field("witness_name", "रमेश गुप्ता"),
@@ -210,12 +212,12 @@ CORPUS: list[Doc] = [
     # a redaction that only covers the labelled lines leaves all of it standing.
     Doc(
         slug="statement-0011", title="Victim Statement", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0001",
+        station="Colaba Police Station", reference="MUM-COL/2026/0001",
         fields=[
             Field("date_of_incident", "05 February 2026"),
             Field("victim_name", "Rukmini Deshmukh"),
             Field("victim_phone", "0900000111"),
-            Field("victim_address", "27 Banyan Cross, Vranaspur North"),
+            Field("victim_address", "27 Banyan Cross, Colaba"),
         ],
         body=[
             "The statement of Ms Rukmini Deshmukh was recorded at her request.",
@@ -227,7 +229,7 @@ CORPUS: list[Doc] = [
     ),
     Doc(
         slug="property-0010", title="Property Register Extract", language="eng",
-        station="Vranaspur North Police Station", reference="VRN-N/2026/0001",
+        station="Colaba Police Station", reference="MUM-COL/2026/0001",
         fields=[
             Field("date_of_incident", "09 February 2026"),
             Field("officer_name", "SI Kavya Raut"),
@@ -254,6 +256,40 @@ def _font_for(language: str) -> tuple[str, str | None]:
     return "helv", None
 
 
+def _shaped(text: str, size: int, fontfile: str) -> tuple["fitz.Pixmap", float]:
+    """Devanagari shaped by MuPDF's layout engine, as a picture cropped to its ink, and
+    that picture's width in points. Deterministic: same text, same pixels.
+
+    The picture is exactly `size * 1.7` points tall and is drawn from `y - 1.2 * size`, so
+    a box covering that band and its width covers every stroke - vowel signs above the
+    line included. A box computed from unshaped glyph widths did not.
+    """
+    import html
+
+    font = Path(fontfile)
+    height = size * 1.7
+    scratch = fitz.open()
+    page = scratch.new_page(width=PAGE_W, height=height)
+    page.insert_htmlbox(
+        fitz.Rect(0, 0, PAGE_W, height),
+        f"<p>{html.escape(text)}</p>",
+        css=(f"@font-face{{font-family:nd;src:url({font.name});}}"
+             f"p{{font-family:nd;font-size:{size}pt;margin:0;white-space:pre}}"),
+        archive=fitz.Archive(str(font.parent)))
+    full = page.get_pixmap(dpi=300, alpha=True)
+    # The rightmost column holding any ink.
+    stride, n, samples = full.stride, full.n, full.samples
+    right = 0
+    for row in range(full.height):
+        base = row * stride
+        for col in range(full.width - 1, right, -1):
+            if samples[base + col * n + n - 1]:
+                right = col
+                break
+    width = (right + 2) * 72 / 300
+    return page.get_pixmap(dpi=300, alpha=True, clip=fitz.Rect(0, 0, width, height)), width
+
+
 def _render(doc: Doc, out_dir: Path) -> Path:
     fontname, fontfile = _font_for(doc.language)
     pdf = fitz.open()
@@ -273,14 +309,33 @@ def _render(doc: Doc, out_dir: Path) -> Path:
     boxes: list[dict] = []
     y = MARGIN
 
-    def write(text: str, size: int = 10, bold: bool = False) -> fitz.Rect:
-        """Place one line and return the rectangle it occupies."""
+    def write(text: str, size: int = 10, bold: bool = False, value_from: int | None = None) -> fitz.Rect:
+        """Place one line and return the rectangle its value occupies: the text after
+        `value_from`, or the whole line."""
         nonlocal y
         name = names[bold]
-        width = measure[bold].text_length(text, fontsize=size)
-        point = fitz.Point(MARGIN, y)
-        page.insert_text(point, text, fontname=name, fontsize=size)
-        rect = fitz.Rect(MARGIN, y - size, MARGIN + width, y + size * 0.3)
+        rect = None
+        if fontfile and any("\u0900" <= c <= "\u097f" for c in text):
+            # insert_text places one glyph per character and cannot join Devanagari, so
+            # the page read "शकिायत" for "शिकायत" - and OCR, reading the page, agreed. Each
+            # part is drawn shaped as a picture, with its exact characters beneath it,
+            # invisible and fitted to the picture's width, so a box over the picture
+            # removes both the ink and the text.
+            parts = [text] if value_from is None else [text[:value_from], text[value_from:]]
+            x = MARGIN
+            for k, part in enumerate(parts):
+                picture, width = _shaped(part.rstrip(), size, fontfile)
+                top = y - size * 1.2
+                page.insert_image(fitz.Rect(x, top, x + width, top + size * 1.7), pixmap=picture)
+                natural = measure[bold].text_length(part.rstrip(), fontsize=size) or 1
+                page.insert_text(fitz.Point(x, y), part, fontname=name, render_mode=3,
+                                 fontsize=min(size, size * width / natural))
+                rect = fitz.Rect(x - 1, top, x + width + 1, top + size * 1.7)
+                x += width + size * 0.3
+        else:
+            page.insert_text(fitz.Point(MARGIN, y), text, fontname=name, fontsize=size)
+            start = MARGIN + (measure[bold].text_length(text[:value_from], fontsize=size) if value_from else 0)
+            rect = fitz.Rect(start, y - size, MARGIN + measure[bold].text_length(text, fontsize=size), y + size * 0.3)
         truth.append(text)
         y += LINE
         return rect
@@ -297,8 +352,7 @@ def _render(doc: Doc, out_dir: Path) -> Path:
     for label_value in doc.fields:
         label = label_value.label.replace("_", " ").title()
         prefix = f"{label}: "
-        prefix_width = measure[False].text_length(prefix, fontsize=10)
-        rect = write(f"{prefix}{label_value.value}", size=10)
+        rect = write(f"{prefix}{label_value.value}", size=10, value_from=len(prefix))
         # The bbox covers the VALUE only, not the label - redaction must remove the
         # name, not the word "Victim Name".
         boxes.append(
@@ -306,12 +360,7 @@ def _render(doc: Doc, out_dir: Path) -> Path:
                 "label": label_value.label,
                 "value": label_value.value,
                 "page": 0,
-                "bbox": [
-                    round(rect.x0 + prefix_width, 2),
-                    round(rect.y0, 2),
-                    round(rect.x1, 2),
-                    round(rect.y1, 2),
-                ],
+                "bbox": [round(rect.x0, 2), round(rect.y0, 2), round(rect.x1, 2), round(rect.y1, 2)],
             }
         )
 

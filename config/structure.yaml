@@ -7,25 +7,30 @@
 # official jurisdiction map. Replace it with the real one before relying on who supervises
 # whom. Levels: station, subdivision (ACP division), district (DCP zone), range (region).
 #
-# `previously:` renames a row in place, keeping its cases and posts. The Vranaspur specimen
-# structure became the Colaba and Cuffe Parade stations this way.
+# `previously: <old name or code>` on an organization or jurisdiction renames that row in
+# place, keeping its cases and posts. The earlier specimen structure became Colaba and
+# Cuffe Parade this way (December 2026); those lines are gone now that it has run.
 #
 # A station needs only its Senior Police Inspector (the SHO) here. The Administration
 # screen gives any account any role at any of these places and makes the post itself.
 # Administrative posts are never declared here: `python tasks.py admin` makes the one.
 
+# Posts not declared below that nobody holds and that have no history at all are removed.
+# The Administration screen makes a post when it gives somebody a role, so nothing is lost.
+prune_unused_posts: true
+
 organizations:
-  - {name: "Mumbai Police", kind: police, previously: Vranaspur City Police}
-  - {name: "Public Prosecutor's Office, Mumbai", kind: prosecution, previously: Vranaspur District Prosecution}
-  - {name: "Regional Forensic Science Laboratory, Mumbai", kind: forensic, previously: Vranaspur Forensic Laboratory}
-  - {name: "Metropolitan Magistrate Courts, Mumbai", kind: court, previously: Vranaspur District Court}
+  - {name: "Mumbai Police", kind: police}
+  - {name: "Public Prosecutor's Office, Mumbai", kind: prosecution}
+  - {name: "Regional Forensic Science Laboratory, Mumbai", kind: forensic}
+  - {name: "Metropolitan Magistrate Courts, Mumbai", kind: court}
 
 jurisdictions:
-  - {code: MUM-RS, name: South Region, level: range, previously: VRN-R}
-  - {code: MUM-Z1, name: Zone 1, level: district, parent: MUM-RS, previously: VRN}
-  - {code: MUM-Z1-COL, name: Colaba Division, level: subdivision, parent: MUM-Z1, previously: VRN-SD}
-  - {code: MUM-COL, name: Colaba, level: station, parent: MUM-Z1-COL, previously: VRN-N}
-  - {code: MUM-CFP, name: Cuffe Parade, level: station, parent: MUM-Z1-COL, previously: VRN-S}
+  - {code: MUM-RS, name: South Region, level: range}
+  - {code: MUM-Z1, name: Zone 1, level: district, parent: MUM-RS}
+  - {code: MUM-Z1-COL, name: Colaba Division, level: subdivision, parent: MUM-Z1}
+  - {code: MUM-COL, name: Colaba, level: station, parent: MUM-Z1-COL}
+  - {code: MUM-CFP, name: Cuffe Parade, level: station, parent: MUM-Z1-COL}
   - {code: MUM-Z1-AZM, name: Azad Maidan Division, level: subdivision, parent: MUM-Z1}
   - {code: MUM-AZM, name: Azad Maidan, level: station, parent: MUM-Z1-AZM}
   - {code: MUM-MDR, name: Marine Drive, level: station, parent: MUM-Z1-AZM}

@@ -89,8 +89,8 @@ async def test_applying_twice_creates_each_row_once(engine, tmp_path):
         second = await apply_structure(conn, spec)
         assert await _counts(conn, tag) == (1, 1, 2)
 
-    assert first == {"organizations": 1, "jurisdictions": 1, "posts": 2, "renamed": 0}
-    assert second == {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0}
+    assert first == {"organizations": 1, "jurisdictions": 1, "posts": 2, "renamed": 0, "removed": 0}
+    assert second == {"organizations": 0, "jurisdictions": 0, "posts": 0, "renamed": 0, "removed": 0}
 
 
 async def test_applying_never_removes_what_the_file_does_not_name(engine, tmp_path):
@@ -171,3 +171,30 @@ organizations:
 """, encoding="utf-8")
     with pytest.raises(StructureError, match="renamed from"):
         read_structure(bad)
+
+
+async def test_pruning_removes_only_unused_undeclared_posts(engine, tmp_path):
+    tag = uuid.uuid4().hex[:8]
+    async with engine.begin() as conn:
+        await apply_structure(conn, read_structure(_spec(tmp_path, tag)))
+        jur = (await conn.execute(sa.text("SELECT id FROM jurisdiction WHERE code = :c"), {"c": f"T-{tag}"})).scalar_one()
+        org = (await conn.execute(sa.text("SELECT organization_id FROM post WHERE jurisdiction_id = :j LIMIT 1"),
+                                  {"j": jur})).scalar_one()
+        held = (await conn.execute(sa.text(
+            "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind) "
+            "VALUES (gen_random_uuid(), :o, :j, 'Held elsewhere', 'io') RETURNING id"), {"o": org, "j": jur})).scalar_one()
+        await conn.execute(sa.text("INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active) "
+                                   "VALUES (gen_random_uuid(), :p, 'Holder', 1, true)"), {"p": held})
+        await conn.execute(sa.text(
+            "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind) "
+            "VALUES (gen_random_uuid(), :o, :j, 'Forgotten', 'io')"), {"o": org, "j": jur})
+    pruned = tmp_path / "pruned.yaml"
+    pruned.write_text(_spec(tmp_path, tag).read_text(encoding="utf-8").replace("organizations:", "prune_unused_posts: true\norganizations:", 1),
+                      encoding="utf-8")
+    async with engine.begin() as conn:
+        # Restricted to this test's station: other rows in the shared test database are
+        # not this test's business, so only its own counts are checked.
+        await apply_structure(conn, read_structure(pruned))
+        titles = sorted((await conn.execute(sa.text("SELECT title FROM post WHERE jurisdiction_id = :j"),
+                                            {"j": jur})).scalars())
+    assert titles == ["Held elsewhere", "Station House Officer", "Sub-Inspector"]
