@@ -55,6 +55,7 @@ const MESSAGES: Record<string, string> = {
     "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",
   account_holds_no_post:
     "That account holds no post yet. Place it first, then designate it. Nothing changed.",
+  rank_not_for_post: "That rank is not one this post can carry. Nothing changed.",
   rank_below_required:
     "That officer's post is below the rank this case requires: an IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Set the rank on their role, or choose another officer. Nothing changed.",
 };
@@ -301,7 +302,12 @@ export default async function AdminPage({
         title="Administration"
         hindi="प्रशासन"
         meta="Placing accounts, designating officers and issuing grants. Nothing here reads a case: an administrator decides who may look, and does not look."
-        actions={<a href="/admin/disposal" className="btn-quiet text-xs">Dispose of a document</a>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <a href="/admin/people" className="btn-quiet text-xs">{subject.exploring ? "Officers, ranks and view as" : "Officers and ranks"}</a>
+            <a href="/admin/disposal" className="btn-quiet text-xs">Dispose of a document</a>
+          </div>
+        }
       />
 
       <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
@@ -545,7 +551,7 @@ export default async function AdminPage({
                         <form method="post" action="/actions/admin" className="mt-2 flex w-64 flex-col gap-2 rounded-lg border border-paper-300 bg-white p-3">
                           <input type="hidden" name="action" value="place" />
                           <input type="hidden" name="user_id" value={a.user_id} />
-                          <RoleFields roles={roles ?? []} clearance={a.clearance_level} />
+                          <RoleFields roles={roles ?? []} clearance={a.clearance_level} keepRank />
                           <p className="text-[0.6875rem] leading-snug text-ink-500">
                             Ends what their present post opens, on their next request.{a.is_active ? "" : " Also restores this account."}
                           </p>

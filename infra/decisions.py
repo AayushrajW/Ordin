@@ -15,6 +15,8 @@ versioned policy file that produced it, which is the question worth answering.
 """
 import sqlalchemy as sa
 
+from infra.acting import acting_viewer
+
 from domain.policy import Decision
 from domain.subject import Subject
 
@@ -47,7 +49,9 @@ async def record_decision(
     result = await conn.execute(
         statement,
         {
-            "user_id": subject.user_id,
+            # While an administrator views as someone, the decision is recorded as theirs:
+            # the person shown did not ask (ADR 0043). The post stays the one viewed through.
+            "user_id": acting_viewer.get() or subject.user_id,
             "post_id": subject.post_id,
             "rtype": resource_type,
             "rid": resource_id,

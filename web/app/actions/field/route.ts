@@ -103,7 +103,7 @@ export async function POST(request: Request) {
   if (upstream.status === 401) return back(target, "session");
   if (upstream.status === 403) {
     const detail = ((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail;
-    return back(target, detail === "identity_masked" ? "masked" : "postmaynot");
+    return back(target, detail === "identity_masked" ? "masked" : detail === "viewing_as_read_only" ? "viewingas" : "postmaynot");
   }
   if (upstream.status === 404) return back(target, "refused");
   if (upstream.status === 422) return back(target, "nothinglocated");

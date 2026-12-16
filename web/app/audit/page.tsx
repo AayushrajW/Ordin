@@ -58,6 +58,11 @@ export default async function AuditPage({ searchParams }: {
       <PageHeader eyebrow="Audit" title="Access logs for your area" crumbs={[{ label: "Audit" }]}
         meta="Who did what to which case, and which rule decided each request. No document, and nothing anyone typed." />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
+        {subject.exploring && (
+          <Notice tone="caution" title="Exploring: you see every area">
+            This page normally shows one post's slice. Development only; a deployment refuses explore mode.
+          </Notice>
+        )}
         {log.chain === "altered" ? (
           <Notice tone="danger" title="The audit history does not verify">
             A signed checkpoint no longer matches the chain. Report this; it means rows were changed after they were written.

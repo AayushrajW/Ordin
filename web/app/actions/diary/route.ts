@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   if (upstream.status === 422) return go(here, "error", "input");
   if (upstream.status === 403) {
     const detail = String(((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail ?? "");
-    return go(here, "error", detail === "identity_masked" ? "masked" : detail === "not_the_author" ? "author" : "postmaynot");
+    return go(here, "error", detail === "identity_masked" ? "masked" : detail === "not_the_author" ? "author" : detail === "viewing_as_read_only" ? "viewingas" : "postmaynot");
   }
   if (upstream.status === 409) return go(here, "error", "diarystate");
   return go(here, "error", "refused");

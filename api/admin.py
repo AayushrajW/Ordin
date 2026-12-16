@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 
 from api.deps import require_admin
-from domain.capabilities import RANKS
+from domain.capabilities import RANK_LABELS, RANKS
 from domain.enums import AuditAction
 from domain.subject import Subject
 from infra.audit_log import append_audit
@@ -661,8 +661,9 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
     spec = capability_policy().kinds.get(role.kind)
     if spec is None or not spec.title:
         raise HTTPException(status_code=400, detail="no_such_role")
-    if role.rank is not None and role.rank not in RANKS:
-        raise HTTPException(status_code=400, detail="no_such_rank")
+    # The ranks this kind of post may carry, and the default (policies/capabilities v7).
+    if role.rank is not None and role.rank not in spec.ranks:
+        raise HTTPException(status_code=400, detail="rank_not_for_post")
     # Held for the transaction: two placements at one station must not both take the
     # vacant post, or both make "Investigating Officer 2".
     level = (await conn.execute(sa.text("SELECT level FROM jurisdiction WHERE id = :j FOR NO KEY UPDATE"),
@@ -680,7 +681,7 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
     if len(organizations) != 1:
         raise HTTPException(status_code=400,
                             detail="no_organization_for_role" if not organizations else "choose_the_organization")
-    rank = RANKS.get(role.rank) if role.rank else None
+    code = role.rank or spec.default_rank
     at = {"o": organizations[0], "j": role.jurisdiction_id, "k": role.kind}
     # Giving somebody the role they already hold - to change a rank or a clearance - keeps
     # the post they hold, and with it their cases, grants and drafts.
@@ -690,16 +691,14 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
         "  AND NOT EXISTS (SELECT 1 FROM app_user o WHERE o.post_id = p.id AND o.is_active AND o.id <> me.id)"),
         {**at, "u": for_user})).scalar_one_or_none()
     if present is not None:
-        if rank is not None:
-            # A post working an IT Act case keeps a rank that meets it (P8).
-            from infra.offence_rules import post_rank_would_breach
-
-            if await post_rank_would_breach(conn, post_id=str(present), rank=rank):
-                raise HTTPException(status_code=409, detail="rank_below_required")
-            await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": present})
+        if role.rank is not None:
+            await _set_rank(conn, str(present), role.rank)
+        elif code is not None and (await conn.execute(sa.text(
+                "SELECT rank_code FROM post WHERE id = :p"), {"p": present})).scalar_one() is None:
+            await _set_rank(conn, str(present), code)  # the post's default, where none was recorded
         return str(present)
     rows = (await conn.execute(sa.text(
-        "SELECT p.id, p.title, p.rank, EXISTS (SELECT 1 FROM app_user u WHERE u.post_id = p.id "
+        "SELECT p.id, p.title, p.rank_code, EXISTS (SELECT 1 FROM app_user u WHERE u.post_id = p.id "
         "  AND u.is_active AND u.id <> CAST(:u AS uuid)) AS held "
         "FROM post p WHERE p.organization_id = :o AND p.jurisdiction_id = :j AND p.kind = :k ORDER BY p.title"),
         {**at, "u": for_user})).mappings().all()
@@ -707,14 +706,12 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
     # posts in the local way ("Senior Police Inspector" for an SHO), and matching the
     # policy's title alone made a second SHO post beside the empty one.
     for r in rows:
-        if not r["held"] and (rank is None or r["rank"] in (None, rank)):
-            if rank is not None and r["rank"] is None:
-                # A post working an IT Act case keeps a rank that meets it (P8).
-                from infra.offence_rules import post_rank_would_breach
-
-                if await post_rank_would_breach(conn, post_id=str(r["id"]), rank=rank):
-                    raise HTTPException(status_code=409, detail="rank_below_required")
-                await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": r["id"]})
+        # Any vacant post of the kind, unless a rank was chosen and it carries another.
+        if not r["held"] and (role.rank is None or r["rank_code"] in (None, role.rank)):
+            if r["rank_code"] is None and code is not None:
+                await _set_rank(conn, str(r["id"]), code)
+            elif role.rank is not None and r["rank_code"] != role.rank:
+                await _set_rank(conn, str(r["id"]), role.rank)
             return str(r["id"])
     taken = set((await conn.execute(sa.text(
         "SELECT title FROM post WHERE organization_id = :o AND jurisdiction_id = :j"),
@@ -723,9 +720,21 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
     while title in taken:
         title, n = f"{spec.title} {n}", n + 1
     return str((await conn.execute(sa.text(
-        "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank, is_administrative, is_reviewer) "
-        "VALUES (gen_random_uuid(), :o, :j, :t, :k, :r, :adm, :rev) RETURNING id"),
-        {**at, "t": title, "r": rank, "adm": role.kind == "unit_admin", "rev": role.kind == "reviewer"})).scalar_one())
+        "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank, rank_code, is_administrative, "
+        "is_reviewer) VALUES (gen_random_uuid(), :o, :j, :t, :k, :r, :code, :adm, :rev) RETURNING id"),
+        {**at, "t": title, "r": RANKS.get(code) if code else None, "code": code,
+         "adm": role.kind == "unit_admin", "rev": role.kind == "reviewer"})).scalar_one())
+
+
+async def _set_rank(conn, post_id: str, code: str) -> None:
+    """Give a post this rank, unless it works a case whose rules the rank would not meet
+    (policies/offence_rules: an IT Act case keeps an Inspector or above)."""
+    from infra.offence_rules import post_rank_would_breach
+
+    if await post_rank_would_breach(conn, post_id=post_id, rank=RANKS[code]):
+        raise HTTPException(status_code=409, detail="rank_below_required")
+    await conn.execute(sa.text("UPDATE post SET rank = :r, rank_code = :c WHERE id = :p"),
+                       {"r": RANKS[code], "c": code, "p": post_id})
 
 
 @router.get("/roles")
@@ -741,7 +750,10 @@ async def list_roles(request: Request, subject: Subject = Depends(require_admin)
     return [{
         "kind": kind, "title": spec.title, "about": spec.about,
         "can_upload": "document.upload" in spec.can, "administers": kind == "unit_admin",
-        "ranked": spec.organization == "police" and kind in ("io", "sho", "writer"),
+        "ranked": bool(spec.ranks),
+        # The ranks this post may carry, in order, and the one given if none is chosen (v7).
+        "ranks": [{"code": r, "label": RANK_LABELS[r]} for r in spec.ranks],
+        "default_rank": spec.default_rank,
         "places": [{"jurisdiction_id": str(p["id"]), "name": p["name"], "code": p["code"], "level": p["level"],
                     "parent": p["parent"]}
                    for p in places if p["level"] in spec.sits_at],
@@ -1367,3 +1379,50 @@ async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequest, reques
              extra={"version_id": str(version_id), "case_id": str(case_id), "basis": body.basis,
                     "bytes_destroyed": destroyed})
     return {"disposed": True}
+
+
+
+# --- officers and their ranks (ADR 0043) --------------------------------------------------
+
+
+class RankRequest(BaseModel):
+    rank: str = Field(max_length=40)
+
+
+@router.get("/officers")
+async def list_officers(request: Request, subject: Subject = Depends(require_admin)):
+    """Every placed person whose post carries a rank: their post, place and rank, and the
+    ranks that post may carry. For the Administration screen's rank table."""
+    async with request.app.state.engine.connect() as conn:
+        rows = (await conn.execute(sa.text(
+            "SELECT u.id, u.display_name, u.is_active, p.title, p.kind, p.rank_code, j.name AS place, "
+            "       pj.name AS parent FROM app_user u JOIN post p ON p.id = u.post_id "
+            "JOIN jurisdiction j ON j.id = p.jurisdiction_id LEFT JOIN jurisdiction pj ON pj.id = j.parent_id "
+            "WHERE u.is_active AND NOT p.is_administrative ORDER BY j.name, p.title, u.display_name"))).mappings().all()
+    policy = capability_policy()
+    return [{
+        "user_id": str(r["id"]), "display_name": r["display_name"], "active": r["is_active"],
+        "post": r["title"], "place": r["place"], "parent": r["parent"],
+        "rank": r["rank_code"], "rank_label": RANK_LABELS.get(r["rank_code"] or "", None),
+        "ranks": list(policy.for_kind(r["kind"]).ranks),
+        "rank_labels": {c: RANK_LABELS[c] for c in policy.for_kind(r["kind"]).ranks},
+    } for r in rows if policy.for_kind(r["kind"]).ranks]
+
+
+@router.post("/users/{user_id}/rank")
+async def set_officer_rank(user_id: uuid.UUID, body: RankRequest, request: Request,
+                           subject: Subject = Depends(require_admin)):
+    """Change one officer's rank, within the ranks their post may carry."""
+    async with request.app.state.engine.begin() as conn:
+        post = (await conn.execute(sa.text(
+            "SELECT p.id, p.kind, p.rank_code FROM app_user u JOIN post p ON p.id = u.post_id "
+            "WHERE u.id = :u AND u.is_active AND NOT p.is_administrative FOR NO KEY UPDATE OF p"),
+            {"u": user_id})).mappings().one_or_none()
+        if post is None:
+            raise HTTPException(status_code=404, detail="no_such_account")
+        if body.rank not in capability_policy().for_kind(post["kind"]).ranks:
+            raise HTTPException(status_code=400, detail="rank_not_for_post")
+        # Several people can share a post; a rank belongs to the post, and changes for all.
+        await _set_rank(conn, str(post["id"]), body.rank)
+    log.info("rank changed", extra={"actor": subject.user_id, "user_id": str(user_id), "rank": body.rank})
+    return {"rank": body.rank, "previous": post["rank_code"]}

@@ -25,6 +25,7 @@ from api.deps import require_subject
 from domain.enums import AuditAction
 from domain.review import CHECKLIST, ReviewInvalid, may_review_version, validate
 from domain.subject import Subject
+from infra.acting import acting_viewer
 from infra.audit_log import append_audit
 from infra.authz import AUTHZ_TABLES, load_case_facts
 from infra.authz_sql import case_read_filter
@@ -229,7 +230,9 @@ async def review_page(version_id: str, request: Request, page: int = 0,
         row, _ = await _access(conn, request, subject, version_id, at)
         viewer = (await conn.execute(sa.text(
             "SELECT u.display_name || ' (' || p.title || ')' FROM app_user u "
-            "JOIN post p ON p.id = u.post_id WHERE u.id = :u"), {"u": subject.user_id})).scalar_one()
+            "JOIN post p ON p.id = u.post_id WHERE u.id = :u"),
+            # The person really looking: the administrator, while viewing as someone (ADR 0043).
+            {"u": acting_viewer.get() or subject.user_id})).scalar_one()
         try:
             data = _read_blob(request.app.state.blobs, row["sha256"])
         except IntegrityMismatch:

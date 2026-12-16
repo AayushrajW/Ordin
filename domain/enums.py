@@ -142,3 +142,6 @@ class AuditAction(StrEnum):
     # P7: a bundle of versions sent to a court post, and its withdrawal.
     BUNDLE_SENT = "bundle_sent"
     BUNDLE_WITHDRAWN = "bundle_withdrawn"
+    # Explore mode only (ADR 0043): an administrator began or stopped viewing as someone.
+    VIEW_AS_STARTED = "view_as_started"
+    VIEW_AS_ENDED = "view_as_ended"

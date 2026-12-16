@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
-import { Empty } from "../components/ui";
+import { Empty, Notice } from "../components/ui";
 import { when } from "../components/ui";
 import { currentSubject, get, type CourtBundle } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
@@ -44,6 +44,11 @@ export default async function CourtPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="Received from the police and prosecution" title="Case bundles" crumbs={[{ label: "Court" }]}
         meta="Each bundle is fixed when it is sent: what you see is what was sent, and nothing else of the case." />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
+        {subject.exploring && (
+          <Notice tone="caution" title="Exploring: you see every court's bundles">
+            This page normally shows one post's slice. Development only; a deployment refuses explore mode.
+          </Notice>
+        )}
         {bundles.length === 0 && <Empty title="No bundle yet">A bundle sent to this court appears here.</Empty>}
         {bundles.map((b) => (
           <section key={b.bundle_id} className="surface overflow-hidden">

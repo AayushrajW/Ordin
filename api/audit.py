@@ -25,7 +25,9 @@ from domain.subject import Subject
 router = APIRouter(tags=["audit"])
 
 # Cases in the auditor's area: its organization, and a station at or beneath its post.
-_IN_AREA = ("c.organization_id = CAST(:o AS uuid) AND CAST(c.jurisdiction_id AS text) = ANY(CAST(:area AS text[]))")
+# Explore mode (development only, ADR 0043): every area of every organization.
+_IN_AREA = ("(:all OR (c.organization_id = CAST(:o AS uuid) "
+            "AND CAST(c.jurisdiction_id AS text) = ANY(CAST(:area AS text[]))))")
 
 
 def _filters(case_reference: str | None, action: str | None, since: datetime | None,
@@ -65,7 +67,8 @@ async def audit_log(
         await require_capability(conn, subject, "audit.read", resource_type="audit",
                                  resource_id=subject.jurisdiction_id)
         await conn.commit()
-        scope = {"o": subject.organization_id, "area": sorted(subject.jurisdiction_scope)}
+        scope = {"o": subject.organization_id, "area": sorted(subject.jurisdiction_scope),
+                 "all": subject.exploring}
 
         extra, params = _filters(case_reference, action, since, until, "e.utc_ts")
         extra = extra.replace("{action}", "e.action")

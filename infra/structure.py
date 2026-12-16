@@ -210,6 +210,7 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             "r": post.reviewer,
             "k": post.kind,
             "rank": RANKS.get(post.rank) if post.rank else None,
+            "rank_code": post.rank,
         }
         found = (
             await conn.execute(
@@ -225,8 +226,8 @@ async def apply_structure(conn, spec: StructureSpec) -> dict[str, int]:
             # `admin.py`, by somebody with shell access, and nowhere else.
             await conn.execute(
                 sa.text(
-                    "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer, kind, rank) "
-                    "VALUES (gen_random_uuid(), :o, :j, :t, :r, :k, :rank)"
+                    "INSERT INTO post (id, organization_id, jurisdiction_id, title, is_reviewer, kind, rank, rank_code) "
+                    "VALUES (gen_random_uuid(), :o, :j, :t, :r, :k, :rank, :rank_code)"
                 ),
                 params,
             )

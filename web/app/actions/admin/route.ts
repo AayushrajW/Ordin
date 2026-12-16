@@ -28,7 +28,9 @@ export async function POST(request: Request) {
   if (isCrossSite(request)) return refuse();
   const form = await request.formData();
   const action = text(form, "action", 24);
-  const back = "/admin";
+  // Back to the page the form came from, among the administration pages only.
+  const from = text(form, "back", 40);
+  const back = from === "/admin/people" ? "/admin/people" : "/admin";
 
   let result: { ok: boolean; reason?: string; code?: NamedRefusal };
 
@@ -110,6 +112,11 @@ export async function POST(request: Request) {
         access_class: text(form, "access_class", 16) || "normal",
         assigned_user_id: text(form, "assigned_user_id", 64) || undefined,
       });
+      break;
+
+    case "rank":
+      // One officer's rank, within the ranks their post may carry (ADR 0043).
+      result = await apiPost(`/admin/users/${text(form, "user_id", 64)}/rank`, { rank: text(form, "rank", 40) });
       break;
 
     case "dispose": {

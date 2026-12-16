@@ -202,17 +202,36 @@ async def seize(
 _KEPT_HERE = ("i.jurisdiction_id = CAST(:j AS uuid) AND c.organization_id = CAST(:o AS uuid)")
 
 
+# What the register shows. In explore mode (development only, ADR 0037/0043) the
+# administrator reads any station's register, chosen by `station`; everyone else reads
+# their own, and `station` is ignored. Reading only: every write keeps `_KEPT_HERE`.
+_REGISTER_VIEW = "i.jurisdiction_id = CAST(:j AS uuid) AND (:all OR c.organization_id = CAST(:o AS uuid))"
+
+
 @router.get("/malkhana")
-async def register(request: Request, subject: Subject = Depends(require_subject)):
+async def register(request: Request, station: uuid.UUID | None = None,
+                   subject: Subject = Depends(require_subject)):
     """This station's Malkhana: every item it keeps or awaits. Item and movement metadata only."""
     async with request.app.state.engine.connect() as conn:
         await require_capability(conn, subject, "custody.keep", resource_type="malkhana",
                                  resource_id=subject.jurisdiction_id)
         await conn.commit()
-        items = await _items(conn, _KEPT_HERE, {"j": subject.jurisdiction_id, "o": subject.organization_id})
-        station = (await conn.execute(sa.text("SELECT name FROM jurisdiction WHERE id = :j"),
-                                      {"j": subject.jurisdiction_id})).scalar_one_or_none()
-    return {"station": station, "items": items}
+        where = str(station) if (station and subject.exploring) else subject.jurisdiction_id
+        if subject.exploring and not station:
+            here = (await conn.execute(sa.text("SELECT level FROM jurisdiction WHERE id = :j"),
+                                       {"j": where})).scalar_one_or_none()
+            if here != "station":
+                where = str((await conn.execute(sa.text(
+                    "SELECT id FROM jurisdiction WHERE level = 'station' ORDER BY name LIMIT 1"))).scalar_one())
+        items = await _items(conn, _REGISTER_VIEW, {"j": where, "o": subject.organization_id,
+                                                    "all": subject.exploring})
+        name = (await conn.execute(sa.text("SELECT name FROM jurisdiction WHERE id = :j"),
+                                   {"j": where})).scalar_one_or_none()
+        # The stations to choose from, offered only in explore mode.
+        stations = [{"jurisdiction_id": str(r[0]), "name": r[1]} for r in await conn.execute(sa.text(
+            "SELECT id, name FROM jurisdiction WHERE level = 'station' ORDER BY name"))] if subject.exploring else []
+    return {"station": name, "station_id": where, "items": items, "exploring": subject.exploring,
+            "stations": stations}
 
 
 # Where an item may be sent so that somebody in Ordin receives it: a laboratory post
@@ -359,7 +378,10 @@ async def lab(request: Request, subject: Subject = Depends(require_subject)):
         await require_capability(conn, subject, "custody.examine", resource_type="lab",
                                  resource_id=subject.post_id)
         await conn.commit()
-        items = await _items(conn, _EVER_SENT_TO_ME, {"me": subject.post_id})
+        # Explore mode (development only): everything sent to any laboratory or court.
+        items = await _items(conn, f"(({_EVER_SENT_TO_ME}) OR (:all AND EXISTS (SELECT 1 FROM custody_movement x "
+                                   "WHERE x.item_id = i.id AND x.kind = 'sent_out' AND x.to_post_id IS NOT NULL)))",
+                             {"me": subject.post_id, "all": subject.exploring})
         with_me = {str(r[0]) for r in await conn.execute(sa.text(
             f"SELECT i.id FROM custody_item i WHERE {_WITH_ME}"), {"me": subject.post_id})}
         may_report = {str(r[0]) for r in await conn.execute(sa.text(

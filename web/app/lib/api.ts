@@ -39,6 +39,8 @@ export type Subject = {
   max_level?: number;
   /** ORDIN_ADMIN_EXPLORE is on: this administrator has every access (ADR 0037). */
   exploring?: boolean;
+  /** Explore mode only (ADR 0043): whom the administrator is viewing as. */
+  viewing_as?: { user_id: string; display_name: string; title: string } | null;
   provider: string;
   maturity: string;
 }
@@ -172,6 +174,12 @@ export type SupervisionRow = { name: string; level: string; cases: number; regis
 export type Supervision = { jurisdictions: SupervisionRow[]; totals: Omit<SupervisionRow, "name" | "level">; note: string };
 
 /** GET /admin/roles - every role an account can be given, from the policy that enforces it. */
+/** GET /admin/officers - a placed officer whose post carries a rank (ADR 0043). */
+export type Officer = {
+  user_id: string; display_name: string; active: boolean; post: string; place: string; parent: string | null;
+  rank: string | null; rank_label: string | null; ranks: string[]; rank_labels: Record<string, string>;
+};
+
 export type AdminRole = {
   kind: string;
   title: string;
@@ -179,6 +187,9 @@ export type AdminRole = {
   can_upload: boolean;
   administers: boolean;
   ranked: boolean;
+  /** The ranks this post may carry, and the default (policies/capabilities v7). */
+  ranks?: { code: string; label: string }[];
+  default_rank?: string | null;
   places: { jurisdiction_id: string; name: string; code: string; level: string; parent?: string | null }[];
   organizations: { organization_id: string; name: string }[];
 };
@@ -558,6 +569,7 @@ const NAMED_REFUSALS = [
   "no_organization_for_role",
   "choose_the_organization",
   "rank_below_required",
+  "rank_not_for_post",
   "not_anchored",
   "already_disposed",
   "locked_diary_entry",

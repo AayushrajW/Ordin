@@ -69,6 +69,7 @@ const ERRORS: Record<string, string> = {
   // A disposal refused for these two reasons used to report "alreadyopen".
   lockeddiary: "This is a locked case-diary entry. It is superseded by a correction, never disposed of. Nothing was changed.",
   alreadydisposed: "This version was already disposed. Nothing was changed.",
+  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that here. Nothing was changed.",
   reason: "Write the reason: at least 10 characters for a level, 20 to open an identity. Nothing was changed.",
   masked: "Open the protected identity first, with a reason. Nothing was changed.",

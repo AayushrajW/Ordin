@@ -11,14 +11,9 @@ import { useState } from "react";
 
 import type { AdminRole } from "../lib/api";
 
-const RANKS = [
-  ["constable", "Constable"], ["head_constable", "Head Constable"], ["asi", "Assistant Sub-Inspector"],
-  ["sub_inspector", "Sub-Inspector"], ["inspector", "Inspector"],
-] as const;
-
 const caption = "mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400";
 
-export default function RoleFields({ roles, clearance = 1 }: { roles: AdminRole[]; clearance?: number }) {
+export default function RoleFields({ roles, clearance = 1, keepRank = false }: { roles: AdminRole[]; clearance?: number; keepRank?: boolean }) {
   const [kind, setKind] = useState("");
   const role = roles.find((r) => r.kind === kind);
   // Before a role is chosen - or with scripting off, where this is all there will be -
@@ -53,9 +48,11 @@ export default function RoleFields({ roles, clearance = 1 }: { roles: AdminRole[
       {role?.ranked && (
         <label className="block">
           <span className={caption}>Rank</span>
-          <select name="rank" defaultValue="" className="field text-xs">
-            <option value="">Not recorded</option>
-            {RANKS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {/* The ranks this post may carry (policies/capabilities), its default chosen. */}
+          <select key={kind} name="rank" defaultValue={keepRank ? "" : role.default_rank ?? ""} className="field text-xs">
+            {/* Changing someone's role or clearance keeps their rank unless one is chosen. */}
+            {keepRank && <option value="">Keep current rank</option>}
+            {(role.ranks ?? []).map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
           </select>
         </label>
       )}

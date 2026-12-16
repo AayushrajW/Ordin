@@ -47,6 +47,11 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
       <PageHeader eyebrow="Forensic examination" title="Items sent to this laboratory" crumbs={[{ label: "Laboratory" }]}
         meta="You see the object, its seal and the number on its packet. Your report goes into the case; the case itself is not opened to you." />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
+        {subject.exploring && (
+          <Notice tone="caution" title="Exploring: you see every station">
+            This page normally shows one post's slice. Development only; a deployment refuses explore mode.
+          </Notice>
+        )}
         {error && <Notice tone="danger" title="Not recorded">{ERRORS[error] ?? ERRORS.refused}</Notice>}
         {filed && <Notice tone="verified" title="Report filed">It is in the case now, for the officers to read.</Notice>}
         {current.length === 0 && <Empty title="Nothing with you now">Items sent here by a station&apos;s Malkhana appear here.</Empty>}

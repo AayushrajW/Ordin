@@ -23,6 +23,7 @@ const ERRORS: Record<string, string> = {
   input: "Check the entry: it needs a date that is not ahead, and some text. Nothing was saved.",
   session: "Your session has ended. Sign in again.",
   unreachable: "The server did not answer. Nothing was saved.",
+  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that in the diary. Nothing changed.",
   author: "Only the person who wrote a draft changes it. Nothing changed.",
   masked: "Open the diary first, with a reason. Nothing changed.",

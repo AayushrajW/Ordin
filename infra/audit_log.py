@@ -58,6 +58,10 @@ async def append_audit(
     ).scalar_one_or_none() or GENESIS_HASH
 
     moment = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    # While an administrator views as someone, the row is theirs, not the person shown.
+    from infra.acting import acting_viewer
+
+    actor_id = acting_viewer.get() or actor_id
     payload = AuditPayload(
         case_id=str(case_id),
         actor_id=str(actor_id),

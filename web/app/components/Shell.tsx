@@ -19,6 +19,7 @@ import { cookies } from "next/headers";
 import { get, type Subject } from "../lib/api";
 import { getDictionaryTerm, type Language } from "../lib/i18n";
 import VoiceAssistant, { type VoiceCommand } from "./VoiceAssistant";
+import ViewAsBanner from "./ViewAsBanner";
 import {
   IconCases,
   IconChevron,
@@ -354,6 +355,7 @@ export default async function Shell({
       </aside>
 
       <main className="min-w-0">
+        <ViewAsBanner subject={subject} />
         <div className="flex items-center justify-between border-b border-ink-800 bg-ink-950 px-6 py-1.5 text-[0.6875rem] text-ink-300" role="banner">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-verified-400" />

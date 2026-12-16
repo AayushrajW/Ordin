@@ -81,13 +81,34 @@ async def require_subject(request: Request) -> Subject:
         raise HTTPException(status_code=401, detail="session_required")
 
     engine = request.app.state.engine
+    viewed = provider(request).viewing_as(token)
     async with engine.connect() as conn:
         await require_current_session(conn, request, user_id, token)
         subject = await load_subject(conn, user_id)
+        target = await load_subject(conn, viewed) if viewed else None
 
     if subject is None or not subject.is_active:
         # A deleted or suspended account presents a valid signature and no subject.
         raise HTTPException(status_code=401, detail="session_required")
+    if viewed:
+        # **View as** (ADR 0043). Only in explore mode, only for an administrator, only as
+        # an active person who is not one. Anything else fails closed: the session itself
+        # is refused, never quietly downgraded to the administrator's own view.
+        if not (request.app.state.settings.ordin_admin_explore and subject.post_is_administrative
+                and target is not None and target.is_active and not target.post_is_administrative):
+            raise HTTPException(status_code=401, detail="session_required")
+        # Read-only: showing what someone sees changes nothing in their name or anyone's.
+        if request.method not in ("GET", "HEAD") and not (
+                request.method == "DELETE" and request.url.path == "/session/view-as"):
+            raise HTTPException(status_code=403, detail="viewing_as_read_only")
+        # Exports are GETs that hand over bytes and write an export record in the reader's
+        # name: not a thing to do as somebody else.
+        if request.url.path.endswith("/export"):
+            raise HTTPException(status_code=403, detail="viewing_as_read_only")
+        from infra.acting import acting_viewer
+
+        acting_viewer.set(subject.user_id)
+        return target
     # Development only; `refuse_unsafe_production` stops a deployment that sets it.
     if request.app.state.settings.ordin_admin_explore:
         subject = exploring(subject)

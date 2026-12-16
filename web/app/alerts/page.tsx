@@ -35,6 +35,7 @@ const RESULT: Record<string, { tone: "verified" | "danger"; text: string }> = {
   "transfer-decline": { tone: "verified", text: "Declined. The case stays where it was, and they have been told." },
   transferdone: { tone: "danger", text: "That request was already answered or withdrawn." },
   refused: { tone: "danger", text: "That was refused. Nothing changed." },
+  viewingas: { tone: "danger", text: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes." },
   postmaynot: { tone: "danger", text: "Your post does not take cases for this station. Nothing changed." },
 };
 

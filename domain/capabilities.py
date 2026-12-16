@@ -31,8 +31,26 @@ POST_KINDS = frozenset({
     "unit_admin", "auditor", "reviewer", "records_officer",
 })
 # Ordinal, so "below Inspector" is a comparison.
-RANKS = {"constable": 1, "head_constable": 2, "asi": 3, "sub_inspector": 4, "inspector": 5,
-         "dsp": 6, "sp": 7, "dig": 8, "igp": 9, "dgp": 10}
+# Rank names and the level the rules compare (policies/offence_rules: "not below
+# Inspector" is level 5). Several names share a level - a Police Inspector and a Senior
+# Police Inspector are both Inspectors for the IT Act - and the name is kept on the post
+# (`post.rank_code`). Mumbai Commissionerate names, plus the district-police names kept
+# for any post that already holds one.
+RANKS = {"constable": 1, "head_constable": 2, "asi": 3, "sub_inspector": 4, "api": 4,
+         "inspector": 5, "senior_inspector": 5,
+         "acp": 6, "dsp": 6, "dcp": 7, "sp": 7, "addl_cp": 8, "dig": 8,
+         "joint_cp": 9, "igp": 9, "cp": 10, "dgp": 10}
+RANK_LABELS = {
+    "constable": "Police Constable", "head_constable": "Head Constable",
+    "asi": "Assistant Sub-Inspector", "sub_inspector": "Police Sub-Inspector",
+    "api": "Assistant Police Inspector", "inspector": "Police Inspector",
+    "senior_inspector": "Senior Police Inspector",
+    "acp": "Assistant Commissioner of Police", "dcp": "Deputy Commissioner of Police",
+    "addl_cp": "Additional Commissioner of Police", "joint_cp": "Joint Commissioner of Police",
+    "cp": "Commissioner of Police",
+    "dsp": "Deputy Superintendent of Police", "sp": "Superintendent of Police",
+    "dig": "Deputy Inspector General", "igp": "Inspector General", "dgp": "Director General",
+}
 JURISDICTION_LEVELS = ("station", "subdivision", "district", "range", "state")
 # The level whose content is masked until a reason is written (slice 14, P4).
 PROTECTED_LEVEL = 3
@@ -50,6 +68,10 @@ class KindCapabilities:
     organization: str = ""
     sits_at: tuple[str, ...] = ()
     supervised_by: tuple[str, ...] = ()
+    # v7: the ranks a holder of this kind of post may have, and the one given when none is
+    # chosen. Empty for a post that carries no police rank.
+    ranks: tuple[str, ...] = ()
+    default_rank: str | None = None
 
 
 @dataclass(frozen=True)
@@ -139,10 +161,17 @@ def load_capabilities(path: Path | str) -> CapabilityPolicy:
             raise PolicyError(f"{name}: {kind} is supervised by {list(above)}")
         if set(levels) - set(JURISDICTION_LEVELS):
             raise PolicyError(f"{name}: {kind} sits at {list(levels)}")
+        ranks = tuple(spec.get("ranks") or ())
+        default_rank = spec.get("default_rank")
+        if set(ranks) - set(RANKS):
+            raise PolicyError(f"{name}: {kind} names unknown ranks {sorted(set(ranks) - set(RANKS))}")
+        if (default_rank is not None and default_rank not in ranks) or (ranks and default_rank is None):
+            raise PolicyError(f"{name}: {kind} default rank {default_rank!r} is not one of its ranks")
         kinds[kind] = KindCapabilities(
             can, _level(spec.get("max_level"), f"{name}: {kind}"),
             title=str(spec.get("title") or ""), about=str(spec.get("about") or ""),
-            organization=str(spec.get("organization") or ""), sits_at=levels, supervised_by=above)
+            organization=str(spec.get("organization") or ""), sits_at=levels, supervised_by=above,
+            ranks=ranks, default_rank=default_rank)
     if set(kinds) != POST_KINDS:
         raise PolicyError(f"{name}: no entry for {sorted(POST_KINDS - set(kinds))}")
     return CapabilityPolicy(raw["policy_id"], int(raw["version"]), kinds)

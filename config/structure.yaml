@@ -51,35 +51,35 @@ jurisdictions:
   - {code: MUM-VLP, name: Vile Parle, level: station, parent: MUM-Z9-JUH}
 
 posts:
-  - {title: "Additional Commissioner, South Region", organization: "Mumbai Police", jurisdiction: MUM-RS, kind: dig, rank: dig}
+  - {title: "Additional Commissioner, South Region", organization: "Mumbai Police", jurisdiction: MUM-RS, kind: dig, rank: addl_cp}
   - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RS, kind: fsl}
-  - {title: "Deputy Commissioner, Zone 1", organization: "Mumbai Police", jurisdiction: MUM-Z1, kind: sp, rank: sp}
+  - {title: "Deputy Commissioner, Zone 1", organization: "Mumbai Police", jurisdiction: MUM-Z1, kind: sp, rank: dcp}
   - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z1, kind: prosecutor}
   - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z1, kind: court}
-  - {title: "Assistant Commissioner, Colaba Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-COL, kind: sdpo, rank: dsp}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-COL, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-CFP, kind: sho, rank: inspector}
-  - {title: "Assistant Commissioner, Azad Maidan Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-AZM, kind: sdpo, rank: dsp}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-AZM, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MDR, kind: sho, rank: inspector}
-  - {title: "Additional Commissioner, Central Region", organization: "Mumbai Police", jurisdiction: MUM-RC, kind: dig, rank: dig}
+  - {title: "Assistant Commissioner, Colaba Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-COL, kind: sdpo, rank: acp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-COL, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-CFP, kind: sho, rank: senior_inspector}
+  - {title: "Assistant Commissioner, Azad Maidan Division", organization: "Mumbai Police", jurisdiction: MUM-Z1-AZM, kind: sdpo, rank: acp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-AZM, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MDR, kind: sho, rank: senior_inspector}
+  - {title: "Additional Commissioner, Central Region", organization: "Mumbai Police", jurisdiction: MUM-RC, kind: dig, rank: addl_cp}
   - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RC, kind: fsl}
-  - {title: "Deputy Commissioner, Zone 5", organization: "Mumbai Police", jurisdiction: MUM-Z5, kind: sp, rank: sp}
+  - {title: "Deputy Commissioner, Zone 5", organization: "Mumbai Police", jurisdiction: MUM-Z5, kind: sp, rank: dcp}
   - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z5, kind: prosecutor}
   - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z5, kind: court}
-  - {title: "Assistant Commissioner, Dadar Division", organization: "Mumbai Police", jurisdiction: MUM-Z5-DDR, kind: sdpo, rank: dsp}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-DDR, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-SHP, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MHM, kind: sho, rank: inspector}
-  - {title: "Additional Commissioner, West Region", organization: "Mumbai Police", jurisdiction: MUM-RW, kind: dig, rank: dig}
+  - {title: "Assistant Commissioner, Dadar Division", organization: "Mumbai Police", jurisdiction: MUM-Z5-DDR, kind: sdpo, rank: acp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-DDR, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-SHP, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-MHM, kind: sho, rank: senior_inspector}
+  - {title: "Additional Commissioner, West Region", organization: "Mumbai Police", jurisdiction: MUM-RW, kind: dig, rank: addl_cp}
   - {title: "Forensic Examiner", organization: "Regional Forensic Science Laboratory, Mumbai", jurisdiction: MUM-RW, kind: fsl}
-  - {title: "Deputy Commissioner, Zone 9", organization: "Mumbai Police", jurisdiction: MUM-Z9, kind: sp, rank: sp}
+  - {title: "Deputy Commissioner, Zone 9", organization: "Mumbai Police", jurisdiction: MUM-Z9, kind: sp, rank: dcp}
   - {title: "Public Prosecutor", organization: "Public Prosecutor's Office, Mumbai", jurisdiction: MUM-Z9, kind: prosecutor}
   - {title: "Court Officer", organization: "Metropolitan Magistrate Courts, Mumbai", jurisdiction: MUM-Z9, kind: court}
-  - {title: "Assistant Commissioner, Bandra Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-BDR, kind: sdpo, rank: dsp}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-BDR, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-KHR, kind: sho, rank: inspector}
-  - {title: "Assistant Commissioner, Juhu Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-JUH, kind: sdpo, rank: dsp}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-JUH, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-STC, kind: sho, rank: inspector}
-  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-VLP, kind: sho, rank: inspector}
+  - {title: "Assistant Commissioner, Bandra Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-BDR, kind: sdpo, rank: acp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-BDR, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-KHR, kind: sho, rank: senior_inspector}
+  - {title: "Assistant Commissioner, Juhu Division", organization: "Mumbai Police", jurisdiction: MUM-Z9-JUH, kind: sdpo, rank: acp}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-JUH, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-STC, kind: sho, rank: senior_inspector}
+  - {title: "Senior Police Inspector", organization: "Mumbai Police", jurisdiction: MUM-VLP, kind: sho, rank: senior_inspector}

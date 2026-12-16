@@ -74,6 +74,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   unsafe: "Active content (JavaScript/launch macros) detected and could not be sanitized.",
   input: "Invalid submission data. Please verify case docket and file.",
   refused: "This case is not open to you for filing. Clearance does not open a case: your post, or a designation on it, does.",
+  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post reads this case and does not file into it. A writer, investigating officer or station house officer does.",
   session: "Your session has expired. Please sign in again.",
   unreachable: "The evidence repository is temporarily unreachable. Please check backend connection.",

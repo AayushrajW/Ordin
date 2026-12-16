@@ -143,6 +143,9 @@ async def withdraw_bundle(case_id: str, bundle_id: uuid.UUID, request: Request,
 
 # A bundle this court post may read: sent to the post the subject holds now, not withdrawn.
 _MINE = "b.court_post_id = CAST(:me AS uuid) AND b.revoked_at IS NULL"
+# Reading only: in explore mode (development only, ADR 0043) the administrator reads every
+# live bundle. Nothing writes through this.
+_READABLE = "b.revoked_at IS NULL AND (:all OR b.court_post_id = CAST(:me AS uuid))"
 
 
 def _withheld(level: int, subject: Subject) -> bool:
@@ -160,14 +163,15 @@ async def court_bundles(request: Request, subject: Subject = Depends(require_sub
         bundles = (await conn.execute(sa.text(
             "SELECT b.id, b.sent_at, b.note, c.reference, u.display_name AS sender, p.title AS sender_post "
             "FROM court_bundle b JOIN case_record c ON c.id = b.case_id JOIN app_user u ON u.id = b.sent_by "
-            f"LEFT JOIN post p ON p.id = u.post_id WHERE {_MINE} ORDER BY b.sent_at DESC"),
-            {"me": subject.post_id})).mappings().all()
+            f"LEFT JOIN post p ON p.id = u.post_id WHERE {_READABLE} ORDER BY b.sent_at DESC"),
+            {"me": subject.post_id, "all": subject.exploring})).mappings().all()
         docs = (await conn.execute(sa.text(
             "SELECT bv.bundle_id, v.id AS version_id, d.id AS document_id, d.title, d.doc_class, d.level, "
             "       v.derived_from_version_id IS NOT NULL AS redacted, v.sha256 "
             "FROM court_bundle_version bv JOIN court_bundle b ON b.id = bv.bundle_id "
             "JOIN document_version v ON v.id = bv.version_id JOIN document d ON d.id = v.document_id "
-            f"WHERE {_MINE} ORDER BY d.doc_class, d.title"), {"me": subject.post_id})).mappings().all()
+            f"WHERE {_READABLE} ORDER BY d.doc_class, d.title"),
+            {"me": subject.post_id, "all": subject.exploring})).mappings().all()
     by_bundle: dict[str, list] = {}
     for d in docs:
         withheld = _withheld(d["level"], subject)
@@ -188,8 +192,8 @@ async def _bundled(conn, subject: Subject, bundle_id: uuid.UUID, version_id: uui
     row = (await conn.execute(sa.text(
         "SELECT b.case_id, d.id AS document_id, d.level FROM court_bundle b "
         "JOIN court_bundle_version bv ON bv.bundle_id = b.id JOIN document_version v ON v.id = bv.version_id "
-        f"JOIN document d ON d.id = v.document_id WHERE b.id = :b AND bv.version_id = :v AND {_MINE}"),
-        {"b": bundle_id, "v": version_id, "me": subject.post_id})).mappings().one_or_none()
+        f"JOIN document d ON d.id = v.document_id WHERE b.id = :b AND bv.version_id = :v AND {_READABLE}"),
+        {"b": bundle_id, "v": version_id, "me": subject.post_id, "all": subject.exploring})).mappings().one_or_none()
     if row is None or _withheld(row["level"], subject):
         raise NOT_FOUND
     return str(row["case_id"]), str(row["document_id"])

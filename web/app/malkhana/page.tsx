@@ -22,11 +22,14 @@ const ERRORS: Record<string, string> = {
 
 const ORDER: CustodyItem["state"][] = ["awaiting", "out", "in_custody", "released", "destroyed"];
 
-export default async function MalkhanaPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
+export default async function MalkhanaPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; station?: string }> }) {
   const subject = await currentSubject();
   if (!subject) redirect("/login?next=/malkhana");
-  const { error, show } = await searchParams;
-  const register = await get<{ station: string | null; items: CustodyItem[] }>("/malkhana");
+  const { error, show, station } = await searchParams;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const register = await get<{ station: string | null; station_id: string; items: CustodyItem[]; exploring: boolean;
+                               stations: { jurisdiction_id: string; name: string }[] }>(
+    `/malkhana${station && UUID.test(station) ? `?station=${station}` : ""}`);
   const destinations = register ? (await get<Destination[]>("/custody/destinations")) ?? [] : [];
 
   if (!register) {
@@ -56,6 +59,15 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
       />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title="Not recorded">{ERRORS[error] ?? ERRORS.refused}</Notice>}
+        {register.exploring && (
+          <form method="get" action="/malkhana" className="flex flex-wrap items-end gap-2">
+            <Notice tone="caution" title="Exploring: any station's register">Development only; a deployment refuses explore mode.</Notice>
+            <select name="station" defaultValue={register.station_id} className="field text-xs">
+              {register.stations.map((s) => <option key={s.jurisdiction_id} value={s.jurisdiction_id}>{s.name}</option>)}
+            </select>
+            <button type="submit" className="btn-quiet text-xs">Show</button>
+          </form>
+        )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["awaiting", "in_custody", "out", "released"] as const).map((s) => (
             <div key={s} className="surface px-4 py-3">

@@ -73,6 +73,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   notanchored: "That version has no anchor yet, so it cannot be disposed.",
   incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
+  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
   nobundle: "Tick at least one document to send.",
   rankbelowassist: "Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed.",

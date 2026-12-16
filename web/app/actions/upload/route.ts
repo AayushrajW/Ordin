@@ -87,7 +87,10 @@ export async function POST(request: Request) {
 
   if (upstream.status === 401) return back(target, "error", "session");
   if (upstream.status === 404) return back(target, "error", "refused");
-  if (upstream.status === 403) return back(target, "error", "postmaynot");
+  if (upstream.status === 403) {
+    const detail = ((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail;
+    return back(target, "error", detail === "viewing_as_read_only" ? "viewingas" : "postmaynot");
+  }
   if (upstream.status === 429) return back(target, "error", "rate");
   if (upstream.status === 422) {
     const detail = (await upstream.json().catch(() => ({}))) as { detail?: string };

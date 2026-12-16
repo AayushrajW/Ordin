@@ -31,6 +31,7 @@ from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
+from infra.acting import acting_viewer
 from infra.audit_log import append_audit
 from infra.authz import decide
 from infra.decisions import record_decision
@@ -944,7 +945,8 @@ async def render_page(conn, blobs, *, subject: Subject, case_id, version_id: str
                 "SELECT u.display_name || ' (' || p.title || ')' FROM app_user u "
                 "JOIN post p ON p.id = u.post_id WHERE u.id = :u"
             ),
-            {"u": subject.user_id},
+            # The person really looking: the administrator, while viewing as someone (ADR 0043).
+            {"u": acting_viewer.get() or subject.user_id},
         )
     ).scalar_one()
 

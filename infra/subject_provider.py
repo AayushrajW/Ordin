@@ -57,21 +57,37 @@ class SimulatedSubjectProvider:
         *,
         now: datetime | None = None,
         lifetime: timedelta = DEFAULT_LIFETIME,
+        view_as: str | None = None,
     ) -> str:
         now = now or datetime.now(timezone.utc)
+        claims = {"sub": str(user_id), "exp": int((now + lifetime).timestamp()),
+                  # `iat`: a session older than the account's last password change is
+                  # refused (slice 13) - that is what makes a change throw out a thief.
+                  # Milliseconds: a reset and the session it must end can fall in one
+                  # second, and whole seconds let that session survive (found by test).
+                  "iat": round(now.timestamp(), 3)}
+        if view_as:
+            # Whom an administrator is viewing as, in explore mode only (ADR 0043). Signed
+            # with the rest; `api/deps.require_subject` refuses it outside explore mode.
+            claims["as"] = str(view_as)
         payload = _b64(
             json.dumps(
-                # `iat`: a session older than the account's last password change is
-                # refused (slice 13) - that is what makes a change throw out a thief.
-                {"sub": str(user_id), "exp": int((now + lifetime).timestamp()),
-                 # Milliseconds: a reset and the session it must end can fall in one
-                 # second, and whole seconds let that session survive (found by test).
-                 "iat": round(now.timestamp(), 3)},
+                claims,
                 separators=(",", ":"),
                 sort_keys=True,
             ).encode("utf-8")
         )
         return f"{payload}.{self._sign(payload)}"
+
+    def viewing_as(self, token: str | None, *, now: datetime | None = None) -> str | None:
+        """The `as` claim of a VALID token, or None."""
+        if self.parse(token, now=now) is None:
+            return None
+        try:
+            value = json.loads(_unb64(token.rpartition(".")[0])).get("as")
+        except Exception:  # noqa: BLE001
+            return None
+        return value if isinstance(value, str) and value else None
 
     def issued_at(self, token: str | None, *, now: datetime | None = None) -> float | None:
         """The issue time of a VALID token, 0 for one issued before tokens carried it."""

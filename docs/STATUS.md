@@ -18,6 +18,17 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**The administrator as a demonstration tool** (ADR 0043, migration 0028,
+`policies/capabilities.v7.yaml`, `tests/test_admin_demo.py`, Sentinel VIEWAS-01). 2026-12-17:
+
+- Each police post has its allowed ranks and a default in Mumbai Commissionerate names;
+  `/admin/people` lists officers with a rank picker. The role form offers the post's ranks.
+- Explore mode (development only) shows the whole system on the Malkhana (station picker),
+  laboratory, court and audit pages.
+- "View as" (explore mode only, `/admin/people`): exactly a person's screens, read-only,
+  with every row written meanwhile naming the administrator; a banner and a Stop button.
+- Next: the production administrator model (builder: later).
+
 **Slice 14 is complete: P8 is built** (ADR 0042, migration 0027, `policies/offence_rules.v1.yaml`,
 `api/audit.py`, `infra/mail.py`, `tests/test_offence_and_audit.py`, Sentinel ITACT-01, AUD-01,
 DISP-02). 2026-12-17, the builder's decisions:

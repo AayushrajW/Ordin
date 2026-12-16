@@ -60,6 +60,8 @@ class SubjectOut(BaseModel):
     exploring: bool = False
     provider: str = "SimulatedSubjectProvider"
     maturity: str = "mvp"
+    # Explore mode only (ADR 0043): whom the administrator is viewing as.
+    viewing_as: dict | None = None
 
 
 class SwitchRequest(BaseModel):
@@ -126,6 +128,73 @@ async def close_session(response: Response):
     return {"closed": True}
 
 
+class ViewAsRequest(BaseModel):
+    user_id: str
+
+
+def _set_session_cookie(request: Request, response: Response, token: str) -> None:
+    response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="lax",
+                        secure=request.app.state.settings.ordin_env != "dev",
+                        max_age=int(DEFAULT_LIFETIME.total_seconds()), path="/")
+
+
+@router.post("/session/view-as")
+async def start_viewing_as(body: ViewAsRequest, request: Request, response: Response):
+    """Show the system exactly as this person sees it - explore mode only (ADR 0043).
+
+    404 outside explore mode, and to anyone not an administrator: the surface does not
+    exist for them. The viewed person must be active and not an administrator."""
+    import uuid as _uuid
+
+    from api.deps import require_subject
+    from domain.enums import AuditAction
+    from infra.audit_log import append_audit
+    from infra.authz import load_subject
+
+    if not request.app.state.settings.ordin_admin_explore:
+        raise HTTPException(status_code=404, detail="not_found")
+    admin = await require_subject(request)
+    if not admin.post_is_administrative or admin.user_id == body.user_id:
+        raise HTTPException(status_code=404, detail="not_found")
+    try:
+        _uuid.UUID(body.user_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="not_found") from None
+    async with request.app.state.engine.begin() as conn:
+        target = await load_subject(conn, body.user_id)
+        if target is None or not target.is_active or target.post_is_administrative:
+            raise HTTPException(status_code=404, detail="no_such_person")
+        await append_audit(conn, case_id="-", actor_id=admin.user_id, action=AuditAction.VIEW_AS_STARTED,
+                           object_type="app_user", object_id=body.user_id)
+    _set_session_cookie(request, response, provider(request).issue(admin.user_id, view_as=body.user_id))
+    return {"viewing_as": body.user_id}
+
+
+@router.delete("/session/view-as")
+async def stop_viewing_as(request: Request, response: Response):
+    """Back to the administrator's own view."""
+    from api.deps import require_subject
+    from domain.enums import AuditAction
+    from infra.acting import acting_viewer
+    from infra.audit_log import append_audit
+
+    token = request.cookies.get(COOKIE_NAME)
+    viewed = provider(request).viewing_as(token)
+    # Only a view-as session can be ended this way, and only in explore mode: anywhere
+    # else this would be a way to renew any session without signing in again.
+    if not (request.app.state.settings.ordin_admin_explore and viewed):
+        raise HTTPException(status_code=404, detail="not_found")
+    await require_subject(request)  # the view-as session must itself still be valid
+    admin_id = acting_viewer.get()
+    if not admin_id:
+        raise HTTPException(status_code=404, detail="not_found")
+    async with request.app.state.engine.begin() as conn:
+        await append_audit(conn, case_id="-", actor_id=admin_id, action=AuditAction.VIEW_AS_ENDED,
+                           object_type="app_user", object_id=viewed)
+    _set_session_cookie(request, response, provider(request).issue(admin_id))
+    return {"viewing_as": None}
+
+
 @router.get("/session")
 async def current_session(
     request: Request, subject: Subject = Depends(require_subject)
@@ -160,4 +229,18 @@ async def current_session(
         capabilities=sorted(subject.capabilities),
         max_level=subject.max_level,
         exploring=subject.exploring,
+        viewing_as=await _viewing_as(request, subject),
     )
+
+
+async def _viewing_as(request: Request, subject: Subject) -> dict | None:
+    """Whom the administrator is viewing as, for the banner; None otherwise."""
+    from infra.acting import acting_viewer
+
+    if not acting_viewer.get():
+        return None
+    async with request.app.state.engine.connect() as conn:
+        row = (await conn.execute(sa.text(
+            "SELECT u.display_name, p.title FROM app_user u JOIN post p ON p.id = u.post_id WHERE u.id = :u"),
+            {"u": subject.user_id})).one()
+    return {"user_id": subject.user_id, "display_name": row.display_name, "title": row.title}
