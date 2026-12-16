@@ -34,7 +34,7 @@ import {
   IconClock,
 } from "./icons";
 
-type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana" | "lab" | "court";
+type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana" | "lab" | "court" | "audit";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -85,9 +85,9 @@ function NavLink({
   );
 }
 
-function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, keeper = false, examiner = false, court = false, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; keeper?: boolean; examiner?: boolean; court?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
-  // Posts that keep, examine or judge read no case of their own: their home is elsewhere.
-  const outside = (keeper || examiner || court) && !exploring;
+function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, keeper = false, examiner = false, court = false, auditor = false, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; keeper?: boolean; examiner?: boolean; court?: boolean; auditor?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
+  // Posts that keep, examine, judge or audit read no case of their own: their home is elsewhere.
+  const outside = (keeper || examiner || court || auditor) && !exploring;
   // While exploring, an administrator works cases like anybody else (ADR 0037).
   const isAdmin = administrative && !exploring;
   const isHi = lang === "hi";
@@ -111,6 +111,10 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       {examiner && (
         <NavLink href="/lab" label={isHi ? "प्रयोगशाला" : "Laboratory"} hindi={isHi ? "Laboratory" : "प्रयोगशाला"}
           icon={<IconEye />} active={active === "lab"} lang={lang} />
+      )}
+      {auditor && (
+        <NavLink href="/audit" label={isHi ? "अभिलेख लेखा परीक्षा" : "Access logs"} hindi={isHi ? "Access logs" : "अभिलेख लेखा परीक्षा"}
+          icon={<IconLock />} active={active === "audit"} lang={lang} />
       )}
       {court && (
         <NavLink href="/court" label={isHi ? "न्यायालय बंडल" : "Court bundles"} hindi={isHi ? "Court bundles" : "न्यायालय बंडल"}
@@ -256,7 +260,7 @@ export default async function Shell({
           <details className="md:hidden">
             <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
             <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
-              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+              <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
               {/* On a phone the account card would sit above every page; it lives here. */}
               {subject ? (
                 <div className="mt-2 border-t border-ink-700 px-3 pt-2 text-[0.75rem]">
@@ -278,7 +282,7 @@ export default async function Shell({
         </div>
 
         <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
         </nav>
 
         <div className="relative mt-2 hidden border-t border-ink-800 p-2 md:mt-auto md:block md:p-3">

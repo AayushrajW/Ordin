@@ -18,6 +18,24 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Slice 14 is complete: P8 is built** (ADR 0042, migration 0027, `policies/offence_rules.v1.yaml`,
+`api/audit.py`, `infra/mail.py`, `tests/test_offence_and_audit.py`, Sentinel ITACT-01, AUD-01,
+DISP-02). 2026-12-17, the builder's decisions:
+
+- **IT Act cases** are investigated by an Inspector or above (IT Act 2000 s.78, cited in the
+  policy file). Refused for a designation, assistance, inheritance by a new post holder, and
+  registration by a lower rank; tagging is refused while a lower rank is on the case.
+- **The auditor** reads `/audit`: who did what to which case and which rule decided, for its
+  area only, with the checkpoint state. No content, no typed reason, no case route.
+- **The administrator** may dispose of a version from `/admin/disposal`, chosen by class,
+  number, level and date, never by title; the records officer's checks apply.
+- **E-mail alerts** only when `ORDIN_SMTP_HOST` is set (off by default); the message says
+  nothing of the case. The health page shows whether it is on.
+
+Docker Desktop now keeps its data at `D:\Aayushraj\Docker\DockerDesktopWSL` (moved by the
+builder 2026-12-17; verified intact). Three unused old Postgres volumes were archived to
+`var/backups/old-volumes/` and removed, and 21 GB of build cache cleared.
+
 **Slice 14, P7: routes out of the police are built** (ADR 0041, migration 0026,
 `infra/prosecution.py`, `api/bundles.py`, `api/custody.py`, `tests/test_external_routes.py`,
 Sentinel PROS-01, LAB-01, COURT-01). 2026-12-16, the builder's four decisions:

@@ -17,6 +17,7 @@ import { redirect } from "next/navigation";
 import Shell, { ClearancePips, PageHeader } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
 import NewCase from "./components/NewCase";
+import { CASE_REGISTRATION_ERRORS } from "./lib/caseErrors";
 import { IconArrowRight, IconChain, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
 import { Empty, Notice, Stat, TechnicalDetails, Bi } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
@@ -69,16 +70,6 @@ const PROMISES = [
   },
 ];
 
-const HOME_ERRORS: Record<string, string> = {
-  badreference: "A case reference needs 3 to 64 characters. Nothing was registered.",
-  referenceused: "That reference is already in use. Nothing was registered.",
-  unreadablecase: "You could not open a case registered like that - a sealed case needs sealed-records clearance. Nothing was registered.",
-  refused: "That was refused. Nothing was registered.",
-  postmaynot: "Your post does not register cases. A writer, investigating officer or station house officer does.",
-  input: "That request looked wrong. Nothing was registered.",
-  session: "Your session has ended. Sign in again.",
-  unreachable: "The API did not respond.",
-};
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -93,6 +84,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   if (subject.capabilities?.includes("custody.keep") && !subject.exploring) redirect("/malkhana");
   if (subject.capabilities?.includes("custody.examine") && !subject.exploring) redirect("/lab");
   if (subject.capabilities?.includes("case.bundle.read") && !subject.exploring) redirect("/court");
+  if (subject.capabilities?.includes("audit.read") && !subject.exploring) redirect("/audit");
 
   const jar = await cookies();
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
@@ -281,7 +273,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </a>
         </div>
 
-        {error && <Notice tone="danger" title={HOME_ERRORS[error] ?? HOME_ERRORS.refused} />}
+        {error && <Notice tone="danger" title={CASE_REGISTRATION_ERRORS[error] ?? CASE_REGISTRATION_ERRORS.refused} />}
 
         {incoming && incoming.length > 0 && (
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-signal-200 bg-signal-50 px-5 py-3.5">

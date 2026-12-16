@@ -58,6 +58,8 @@ class HealthReport(BaseModel):
     status: str  # "healthy" | "unhealthy"
     version: str
     checks: list[CheckResult]
+    # Alerts by e-mail (P8). Not a dependency: "off" is the default and is healthy.
+    mail: str = "off"
 
     @property
     def is_healthy(self) -> bool:
@@ -180,12 +182,12 @@ async def check_migrations(engine: AsyncEngine, expected_head: str | None = None
     )
 
 
-async def build_report(engine: AsyncEngine, version: str) -> HealthReport:
+async def build_report(engine: AsyncEngine, version: str, *, mail: str = "off") -> HealthReport:
     checks = [
         await check_database(engine),
         await check_migrations(engine),
         await check_worker(engine),
     ]
-    report = HealthReport(status="healthy", version=version, checks=checks)
+    report = HealthReport(status="healthy", version=version, checks=checks, mail=mail)
     report.status = "healthy" if report.is_healthy else "unhealthy"
     return report

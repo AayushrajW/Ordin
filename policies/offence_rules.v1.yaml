@@ -1,0 +1,23 @@
+# Rules that follow from what a case is (slice 14, P8; ADR 0042). Versioned data, not
+# code (invariant 3), loaded by domain/offence_rules.py and unit-tested with no app.
+#
+# Each rule names the offence tag it applies to (domain/capabilities.OFFENCE_TAGS), the
+# lowest post rank (domain/capabilities.RANKS) that may investigate such a case, and the
+# statutory source. A post whose rank is not recorded is refused: the rule cannot be
+# shown to be met.
+#
+# Source confirmed by the builder on 2026-12-17.
+
+policy_id: ordin.offence_rules
+version: 1
+maturity: mvp
+production_adapter: OPA
+
+rules:
+  it_act:
+    investigator_min_rank: inspector
+    # "Notwithstanding anything contained in the Code of Criminal Procedure, 1973, a
+    # police officer not below the rank of Inspector shall investigate any offence
+    # under this Act." Information Technology Act, 2000, s.78, as substituted by the
+    # Information Technology (Amendment) Act, 2008.
+    source: "Information Technology Act, 2000, s.78 (as amended by the IT (Amendment) Act, 2008)"

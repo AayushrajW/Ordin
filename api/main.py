@@ -33,6 +33,7 @@ from api.postings import router as postings_router
 from api.transfers import router as transfers_router
 from api.custody import router as custody_router
 from api.bundles import router as bundles_router
+from api.audit import router as audit_router
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
 from api.account import router as account_router
@@ -180,6 +181,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(transfers_router)
     app.include_router(custody_router)
     app.include_router(bundles_router)
+    app.include_router(audit_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
 
@@ -190,11 +192,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Requested outside the lifespan (a bare ASGI test client does this).
             engine = create_async_engine(settings.app_dsn, pool_pre_ping=True)
             try:
-                report = await build_report(engine, settings.version)
+                report = await build_report(engine, settings.version, mail="configured" if settings.ordin_smtp_host.strip() else "off")
             finally:
                 await engine.dispose()
         else:
-            report = await build_report(engine, settings.version)
+            report = await build_report(engine, settings.version, mail="configured" if settings.ordin_smtp_host.strip() else "off")
 
         # Fail closed: anything short of every dependency up is 503.
         status_code = 200 if report.is_healthy else 503

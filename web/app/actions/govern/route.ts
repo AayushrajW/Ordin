@@ -248,9 +248,10 @@ export async function POST(request: Request) {
       return back(target, detail === "register_no_taken" ? "registertaken" : detail === "already_received" ? "already" : "badmove");
     }
     if (intent === "create-case") {
-      return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : "refused");
+      return back(target, detail === "reference_already_used" ? "referenceused" : detail === "would_not_be_readable" ? "unreadablecase" : detail === "rank_below_required" ? "rankbelow" : "refused");
     }
     if (detail.startsWith("below_floor")) return back(target, "belowfloor");
+    if (detail === "rank_below_required") return back(target, intent === "access-give" ? "rankbelowassist" : "rankbelow");
     if (detail === "level_unchanged") return back(target, "levelsame");
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");

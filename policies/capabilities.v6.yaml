@@ -1,0 +1,197 @@
+# What each kind of post may do (slice 14). Versioned data, not code (invariant 3).
+#
+# Two questions, two files. `case_read` decides WHICH cases a subject reaches and whether
+# they receive originals; this file decides what a post may DO in a case it reaches, and
+# the highest document level (L0-L3) it may read. Neither widens the other: a capability
+# is only ever used on a case the read policy already opened with originals.
+#
+# From the builder's role specification of 2026-12-14. The loader refuses an unknown
+# capability or a kind missing from this file, so a typo stops the process.
+#
+#   case.designated         may be designated on a case, and then reaches it
+#   case.read.station       reaches every case of its own station
+#   case.read.jurisdiction  reaches every case beneath its jurisdiction, read only
+#   case.granted            may hold a purpose-limited, expiring grant
+#   case.create / .assign / .move
+#   document.upload / .redact / .dispose / .level.raise / .level.lower
+#   field.write             confirm, correct or enter an extracted value
+#   case.transfer           ask another station to take a case, or accept one sent here
+#   case.assist             bring an officer of another station in to work a case
+#   custody.seize           record an object seized in a case, for the Malkhana to receive
+#   custody.keep            keep the station's Malkhana register: receive, send out, return,
+#                           release and destroy - with no read of any case
+#   custody.examine         a laboratory post: see the items sent to it, acknowledge them and
+#                           file its report into their case - with no read of any case
+#   case.prosecute          may hold the prosecution grant a case receives when it is filed
+#   case.bundle             send a court a frozen, read-only bundle of a case's documents
+#   case.bundle.read        read the bundles sent to this court post, and nothing else
+#   audit.read              read the access logs for cases at or beneath its jurisdiction:
+#                           who, what, when, which case number, which rule - no content
+#   case.share              give someone in the police a read-only, redacted, expiring view
+#   identity.unmask         open a protected identity (L3) with a written reason
+#   diary.write / .lock     write case-diary entries; approve their lock
+#   supervision.counts      aggregate counts for its jurisdiction, no case or document
+#
+# v2 (P4, P5): unmasking and the diary. SDPO, SP and the records officer reach L3, since
+# reaching it shows no identity until a reason is written. Each kind also says what an
+# administrator needs to assign it as a role - `title`, `about`, the kind of
+# `organization` it belongs to, the levels of jurisdiction it `sits_at` - and
+# `supervised_by`, the kinds of post told when its holder unmasks an identity or breaks
+# a seal: the first of them, climbing the jurisdictions, that somebody holds.
+#
+# v3 (slice 15): cross-station work. The SHO transfers; the SHO and the investigating
+# officer bring help in from another station; they and the supervisory posts share a
+# redacted read-only view. Another organization is still reached only through an
+# administrator's grant.
+#
+# v4 (P6): the Malkhana. Officers who work a case record what was seized; the Malkhana
+# in-charge receives it and records every movement, and reads no case.
+#
+# v5 (P7): routes out of the police. The prosecutor reaches a filed case through a grant
+# the system issues (`case.prosecute`), unmasks with a reason like an officer, and sends
+# bundles to the court; the SHO and investigating officer send bundles too. The
+# prosecutor reaches L3 behind the mask, as supervisors do: reaching it shows no identity
+# until a reason is written, and a trial may need the identity. The lab
+# examines and files reports; the court reads bundles. Neither holds `case.granted` any
+# longer: their own routes replace the redacted read grant, and neither has a case screen.
+#
+# v6 (P8): the auditor reads the access logs of its area (`audit.read`); the unit
+# administrator may dispose of a version (`document.dispose`), only through the
+# administration route, which shows class, number and date and never a title.
+
+policy_id: ordin.capabilities
+version: 6
+maturity: mvp
+production_adapter: OPA
+
+kinds:
+  # --- station ---------------------------------------------------------------
+  writer:
+    title: Station Writer
+    about: Opens entries and files documents for the station. Reads to L1; cannot confirm a value, or change anything once it is locked.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sho, sdpo, sp, dig]
+    # Opens entries and files documents for the station. Cannot confirm or change values.
+    max_level: 1
+    can: [case.designated, case.read.station, case.granted, case.create, document.upload, diary.write, custody.seize]
+  io:
+    title: Investigating Officer
+    about: Full rights on the cases assigned to them, and no other case.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sho, sdpo, sp, dig]
+    # Full rights on the cases assigned to them, and nothing else.
+    max_level: 3
+    can: [case.designated, case.granted, case.create, case.move, document.upload,
+          document.redact, document.level.raise, field.write, identity.unmask, diary.write, case.assist, case.share, custody.seize, case.bundle]
+  sho:
+    title: Station House Officer
+    about: Every case in the station. Assigns officers and locks the case diary.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sdpo, sp, dig]
+    # Every case in the station; assigns investigating officers.
+    max_level: 3
+    can: [case.designated, case.read.station, case.granted, case.create, case.assign,
+          case.move, document.upload, document.redact, document.level.raise,
+          document.level.lower, field.write, identity.unmask, diary.write, diary.lock, case.transfer, case.assist, case.share, custody.seize, case.bundle]
+  malkhana:
+    title: Malkhana In-charge
+    about: Evidence custody entries only. Reads no case.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sho, sdpo, sp, dig]
+    # Custody register only (phase P6). Reads no case content.
+    max_level: 0
+    can: [custody.keep]
+
+  # --- supervisory -----------------------------------------------------------
+  sdpo:
+    title: Sub-Divisional Police Officer
+    about: Reads every case in the subdivision and changes nothing.
+    organization: police
+    sits_at: [subdivision]
+    supervised_by: [sp, dig]
+    max_level: 3
+    can: [case.read.jurisdiction, case.granted, supervision.counts, identity.unmask, case.share]
+  sp:
+    title: Superintendent of Police
+    about: Reads every case in the district and changes nothing.
+    organization: police
+    sits_at: [district]
+    supervised_by: [dig]
+    max_level: 3
+    can: [case.read.jurisdiction, case.granted, supervision.counts, identity.unmask, case.share]
+  dig:
+    title: Deputy Inspector General
+    about: Counts only. Opens a case only through a grant for it.
+    organization: police
+    sits_at: [range, state]
+    supervised_by: []
+    # DIG and above: counts only, unless a grant opens one named case.
+    max_level: 2
+    can: [case.granted, supervision.counts]
+
+  # --- external: reached only by a grant -------------------------------------
+  fsl:
+    title: Forensic Examiner
+    about: Sees only the items a Malkhana sent to this laboratory, records receiving them and files its report into the case. Opens no case.
+    organization: forensic
+    sits_at: [station, subdivision, district, range, state]
+    supervised_by: []
+    max_level: 2
+    can: [custody.examine]
+  prosecutor:
+    title: Public Prosecutor
+    about: Given a case when its chargesheet is filed, in the original; opens a protected identity with a written reason; sends documents to the court.
+    organization: prosecution
+    sits_at: [station, subdivision, district, range, state]
+    supervised_by: [unit_admin]  # the prosecution office's own administrator; else the system administrator is told
+    max_level: 3
+    can: [case.granted, case.prosecute, identity.unmask, case.bundle]
+  court:
+    title: Court Officer
+    about: Reads only the frozen bundles of documents sent to this court. Opens no case.
+    organization: court
+    sits_at: [station, subdivision, district, range, state]
+    supervised_by: []
+    max_level: 2
+    can: [case.bundle.read]
+
+  # --- system ----------------------------------------------------------------
+  unit_admin:
+    title: Unit Administrator
+    about: Places people and registers cases. Reads no case.
+    organization: police
+    sits_at: [station, subdivision, district, range, state]
+    supervised_by: []
+    max_level: 0
+    can: [document.dispose]
+  auditor:
+    title: Auditor
+    about: Reads the access logs for cases in its area - who, what, when, which rule. Opens no case and no document.
+    organization: police
+    sits_at: [station, subdivision, district, range, state]
+    supervised_by: []
+    # Access logs, never documents (P8).
+    max_level: 0
+    can: [audit.read]
+  reviewer:
+    title: Evidence Examiner
+    about: Reviews documents for authenticity, to L2. Opens no case.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sho, sdpo, sp, dig]
+    # Authenticity review only, through policies/review (slice 12).
+    max_level: 2
+    can: []
+  records_officer:
+    title: Station Records Officer
+    about: The only post that disposes of a document. Reads the station.
+    organization: police
+    sits_at: [station]
+    supervised_by: [sho, sdpo, sp, dig]
+    # The only post that may destroy a document's bytes. Nothing else writes.
+    max_level: 3
+    can: [case.read.station, document.dispose, identity.unmask]

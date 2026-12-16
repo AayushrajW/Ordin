@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     # Ed25519 seed for LocalEd25519Signer (slice 12, A2). Empty in a development
     # checkout means the declared HMAC stand-in signs instead; a deployment refuses it.
     ordin_signing_key: SecretStr = SecretStr("")
+    # Alerts by e-mail (P8, ADR 0042). Empty host means no mail at all - the default, so
+    # nothing leaves the machine unless an operator sets one.
+    ordin_smtp_host: str = ""
+    ordin_smtp_port: int = 587
+    ordin_smtp_from: str = "ordin@localhost"
+    ordin_smtp_user: str = ""
+    ordin_smtp_password: SecretStr = SecretStr("")
+    ordin_smtp_starttls: bool = True
     # Record SHA3-512 beside SHA-256 on new versions (slice 12, A1). A deployment
     # choice, on by default; SHA-256 - the anchored digest - is never optional.
     ordin_second_digest: bool = True

@@ -65,6 +65,10 @@ async def run() -> int:
 
     pipeline = _build_pipeline(settings)
     actor_id = None
+    # Alerts by e-mail only when an operator configured a mail server (P8): NoMail otherwise.
+    from infra.mail import mail_provider, send_pending_notices
+
+    mailer = mail_provider(settings)
 
     failures = 0
     try:
@@ -112,6 +116,16 @@ async def run() -> int:
                     log.warning(
                         "intake batch failed", extra={"error_type": type(exc).__name__}
                     )
+
+            if getattr(mailer, "enabled", False):
+                try:
+                    async with engine.connect() as conn:
+                        await send_pending_notices(conn, mailer)
+                        await conn.commit()
+                except Exception as exc:  # noqa: BLE001
+                    # Type only: an SMTP error can carry the server's reply, an address.
+                    # The notices stay unstamped and are tried again next tick.
+                    log.warning("alert mail failed", extra={"error_type": type(exc).__name__})
 
             # **Straight on while there is a backlog.** Waiting the full interval after
             # every document halved throughput and kept a second worker from ever

@@ -88,7 +88,9 @@ async def load_subject(conn, user_id: str) -> Subject | None:
     # two flags predate `kind` and must not be widened by it.
     kind = "unit_admin" if row.is_administrative else "reviewer" if row.is_reviewer else row.kind
     held = capability_policy().for_kind(kind)
-    reaches_beneath = held.can & {"case.read.jurisdiction", "supervision.counts"}
+    # Posts whose capability covers the places beneath them: supervisors, counts, and the
+    # auditor, whose logs cover its area (P8).
+    reaches_beneath = held.can & {"case.read.jurisdiction", "supervision.counts", "audit.read"}
     return Subject(
         user_id=str(row.id),
         post_id=str(row.post_id),

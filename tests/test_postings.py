@@ -34,8 +34,10 @@ def test_every_post_that_works_a_case_may_upload_and_no_other():
     """The builder: every account can upload, except some posts. These are the posts."""
     policy = load_capabilities(latest_policy_path(POLICIES, "capabilities"))
     assert policy.kinds_with("document.upload") == ["io", "sho", "writer"]
-    assert policy.kinds_with("document.dispose") == ["records_officer"]
-    assert policy.for_kind("unit_admin").can == frozenset()
+    # P8 (builder, 2026-12-17): the administrator may dispose too, through the
+    # administration route that shows class, number and date and never a title.
+    assert policy.kinds_with("document.dispose") == ["records_officer", "unit_admin"]
+    assert policy.for_kind("unit_admin").can == frozenset({"document.dispose"})
     assert policy.for_kind("no such kind").can == frozenset()
 
 
@@ -381,8 +383,10 @@ async def test_tagging_a_case_protects_what_it_already_holds_and_its_names(world
 async def test_an_administrator_reads_nothing_by_default(world):
     client = await world.as_("admin")
     session = (await client.get("/session")).json()
-    assert (session["exploring"], session["capabilities"]) == (False, [])
+    # Disposal through the administration route only (P8, builder 2026-12-17); still no read.
+    assert (session["exploring"], session["capabilities"]) == (False, ["document.dispose"])
     assert (await world.upload("admin")).status_code == 404
+    assert world.references and "MUM-COL/2026/0001" not in await world.references("admin")
 
 
 @db

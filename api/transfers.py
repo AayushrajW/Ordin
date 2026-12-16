@@ -365,7 +365,7 @@ async def access_candidates(case_id: str, request: Request, mode: str = Query(pa
         await conn.commit()
         kinds = capability_policy().kinds_with("case.designated" if mode == "assist" else "case.granted")
         rows = (await conn.execute(sa.text(
-            "SELECT u.id, u.display_name, p.title, j.name AS station FROM app_user u "
+            "SELECT u.id, u.display_name, p.title, p.rank, j.name AS station FROM app_user u "
             "JOIN post p ON p.id = u.post_id JOIN jurisdiction j ON j.id = p.jurisdiction_id "
             "JOIN case_record c ON c.id = :c AND c.organization_id = p.organization_id "
             "WHERE u.is_active AND u.id <> CAST(:me AS uuid) AND p.kind = ANY(:k) "
@@ -373,6 +373,13 @@ async def access_candidates(case_id: str, request: Request, mode: str = Query(pa
             "  AND (u.display_name ILIKE :q OR j.name ILIKE :q OR p.title ILIKE :q) "
             "ORDER BY j.name, u.display_name LIMIT 50"),
             {"c": case_id, "me": subject.user_id, "k": kinds, "mode": mode, "q": f"%{q.strip()}%"})).mappings().all()
+        tags = (await conn.execute(sa.text("SELECT offence_tags FROM case_record WHERE id = :c"),
+                                   {"c": case_id})).scalar_one() or []
+    if mode == "assist" and tags:
+        # Assisting is investigating: offer only those whose post meets the case's rules (P8).
+        from infra.offence_rules import offence_rules
+
+        rows = [r for r in rows if offence_rules().refusal(tags, r["rank"]) is None]
     return [{"user_id": str(r["id"]), "display_name": r["display_name"], "title": r["title"],
              "station": r["station"]} for r in rows]
 
@@ -405,6 +412,11 @@ async def give_access(case_id: str, body: AccessRequest, request: Request,
             raise HTTPException(status_code=400, detail="same_station")
         record_id = str(uuid.uuid4())
         if body.mode == "assist":
+            # Assisting is investigating: the same rank rule as a designation (P8).
+            from infra.offence_rules import investigator_refusal
+
+            if await investigator_refusal(conn, case_id=case_id, user_id=str(body.user_id)) is not None:
+                raise HTTPException(status_code=409, detail="rank_below_required")
             live = (await conn.execute(sa.text(
                 "SELECT 1 FROM case_assignment WHERE case_id = :c AND user_id = :u AND post_id = :p "
                 "AND scope = 'assist' AND valid_to > now()"),

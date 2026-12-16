@@ -1627,6 +1627,113 @@ DISPOSAL_NOTE_UNDISCLOSED = (
 )
 
 
+async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: str, basis: str,
+                          now: datetime) -> tuple[str, int, int]:
+    """The disposal itself, in the caller's transaction, for a caller that has ALREADY
+    decided the subject may dispose of this version: the records officer's route and the
+    administrator's (api/admin.py). Returns (sha256, versions sharing the bytes anywhere,
+    versions sharing them in this case); the caller deletes the bytes after commit. The
+    checks - not a locked diary entry, not already disposed, anchored first - live here,
+    so neither route can skip them."""
+    # The text of a locked diary entry lives in the diary too, where nothing may
+    # change it. Destroying only this copy and recording a disposal would be untrue.
+    if (await conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM diary_version WHERE document_version_id = :v)"),
+                           {"v": version_id})).scalar_one():
+        raise HTTPException(status_code=409, detail="locked_diary_entry")
+
+    row = (
+        await conn.execute(
+            sa.text(
+                "SELECT dv.sha256, dv.lifecycle_state, "
+                "       a.content_sha256 IS NOT NULL AS anchored, "
+                "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
+                "         AS already "
+                "FROM document_version dv "
+                "LEFT JOIN anchor_record a ON a.version_id = dv.id "
+                "WHERE dv.id = :v"
+            ),
+            {"v": version_id},
+        )
+    ).mappings().one()
+
+    if row["already"] or row["lifecycle_state"] == "disposed":
+        # Idempotent in effect but reported honestly: a second disposal is not a
+        # second lawful act, and silently succeeding would put a second row on
+        # the chain for something that did not happen.
+        raise HTTPException(status_code=409, detail="already_disposed")
+    if not row["anchored"]:
+        raise HTTPException(status_code=409, detail="not_anchored")
+
+    sha256 = row["sha256"]
+    await conn.execute(
+        sa.text(
+            "UPDATE document_version SET lifecycle_state = 'disposed' WHERE id = :v"
+        ),
+        {"v": version_id},
+    )
+    await conn.execute(
+        sa.text(
+            "INSERT INTO disposition (id, version_id, disposed_at, disposed_by, basis) "
+            "VALUES (:i, :v, :t, :u, :b)"
+        ),
+        {"i": str(uuid.uuid4()), "v": version_id, "t": now,
+         "u": subject.user_id, "b": basis},
+    )
+    # AR-13's first half. The search index is a functional GIN over ocr_text
+    # (migration 0010), so deleting the row removes the document from search too.
+    for statement in (
+        "DELETE FROM extracted_field WHERE version_id = :v",
+        "DELETE FROM ocr_word WHERE version_id = :v",
+        "DELETE FROM ocr_text WHERE version_id = :v",
+    ):
+        await conn.execute(sa.text(statement), {"v": version_id})
+
+    # Is any surviving version still backed by this address? **Two answers, used
+    # for two different things.** `shared` is system-wide and decides whether the
+    # file may be deleted: the store is content-addressed across every case, so
+    # the same bytes filed in another case are the same file, and deleting it
+    # would destroy that case's evidence. `shared_here` is scoped to this case and
+    # decides only what the caller is TOLD - the caller can already read this
+    # case, so a sharer in it is no disclosure. A sharer anywhere else is never
+    # reported (see DISPOSAL_NOTE_UNDISCLOSED).
+    shared = (
+        await conn.execute(
+            sa.text(
+                "SELECT count(*) FROM document_version "
+                "WHERE sha256 = :h AND id <> :v AND lifecycle_state <> 'disposed'"
+            ),
+            {"h": sha256, "v": version_id},
+        )
+    ).scalar_one()
+    shared_here = (
+        await conn.execute(
+            sa.text(
+                "SELECT count(*) FROM document_version dv "
+                "JOIN document d ON d.id = dv.document_id "
+                "WHERE dv.sha256 = :h AND dv.id <> :v "
+                "  AND dv.lifecycle_state <> 'disposed' AND d.case_id = :c"
+            ),
+            {"h": sha256, "v": version_id, "c": case_id},
+        )
+    ).scalar_one()
+
+    await append_audit(
+        conn,
+        case_id=case_id,
+        actor_id=subject.user_id,
+        action=AuditAction.DISPOSAL_RECORDED,
+        object_type="version",
+        object_id=version_id,
+        at=now,
+    )
+
+# Outside the transaction, deliberately. A filesystem unlink cannot be rolled
+# back, so it happens only after the record of it has committed: a disposal
+# recorded with the bytes still present is recoverable, and bytes destroyed with
+# no record is the failure this ordering exists to avoid.
+    return sha256, shared, shared_here
+
+
 @router.post("/versions/{version_id}/dispose", status_code=200)
 async def dispose_version(
     version_id: str,
@@ -1679,102 +1786,9 @@ async def dispose_version(
         # replaces a document with a new version and never removes one.
         await require_capability(conn, subject, "document.dispose", resource_id=case_id)
 
-        # The text of a locked diary entry lives in the diary too, where nothing may
-        # change it. Destroying only this copy and recording a disposal would be untrue.
-        if (await conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM diary_version WHERE document_version_id = :v)"),
-                               {"v": version_id})).scalar_one():
-            raise HTTPException(status_code=409, detail="locked_diary_entry")
+        sha256, shared, shared_here = await record_disposal(
+            conn, subject=subject, case_id=case_id, version_id=version_id, basis=body.basis, now=now)
 
-        row = (
-            await conn.execute(
-                sa.text(
-                    "SELECT dv.sha256, dv.lifecycle_state, "
-                    "       a.content_sha256 IS NOT NULL AS anchored, "
-                    "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
-                    "         AS already "
-                    "FROM document_version dv "
-                    "LEFT JOIN anchor_record a ON a.version_id = dv.id "
-                    "WHERE dv.id = :v"
-                ),
-                {"v": version_id},
-            )
-        ).mappings().one()
-
-        if row["already"] or row["lifecycle_state"] == "disposed":
-            # Idempotent in effect but reported honestly: a second disposal is not a
-            # second lawful act, and silently succeeding would put a second row on
-            # the chain for something that did not happen.
-            raise HTTPException(status_code=409, detail="already_disposed")
-        if not row["anchored"]:
-            raise HTTPException(status_code=409, detail="not_anchored")
-
-        sha256 = row["sha256"]
-        await conn.execute(
-            sa.text(
-                "UPDATE document_version SET lifecycle_state = 'disposed' WHERE id = :v"
-            ),
-            {"v": version_id},
-        )
-        await conn.execute(
-            sa.text(
-                "INSERT INTO disposition (id, version_id, disposed_at, disposed_by, basis) "
-                "VALUES (:i, :v, :t, :u, :b)"
-            ),
-            {"i": str(uuid.uuid4()), "v": version_id, "t": now,
-             "u": subject.user_id, "b": body.basis},
-        )
-        # AR-13's first half. The search index is a functional GIN over ocr_text
-        # (migration 0010), so deleting the row removes the document from search too.
-        for statement in (
-            "DELETE FROM extracted_field WHERE version_id = :v",
-            "DELETE FROM ocr_word WHERE version_id = :v",
-            "DELETE FROM ocr_text WHERE version_id = :v",
-        ):
-            await conn.execute(sa.text(statement), {"v": version_id})
-
-        # Is any surviving version still backed by this address? **Two answers, used
-        # for two different things.** `shared` is system-wide and decides whether the
-        # file may be deleted: the store is content-addressed across every case, so
-        # the same bytes filed in another case are the same file, and deleting it
-        # would destroy that case's evidence. `shared_here` is scoped to this case and
-        # decides only what the caller is TOLD - the caller can already read this
-        # case, so a sharer in it is no disclosure. A sharer anywhere else is never
-        # reported (see DISPOSAL_NOTE_UNDISCLOSED).
-        shared = (
-            await conn.execute(
-                sa.text(
-                    "SELECT count(*) FROM document_version "
-                    "WHERE sha256 = :h AND id <> :v AND lifecycle_state <> 'disposed'"
-                ),
-                {"h": sha256, "v": version_id},
-            )
-        ).scalar_one()
-        shared_here = (
-            await conn.execute(
-                sa.text(
-                    "SELECT count(*) FROM document_version dv "
-                    "JOIN document d ON d.id = dv.document_id "
-                    "WHERE dv.sha256 = :h AND dv.id <> :v "
-                    "  AND dv.lifecycle_state <> 'disposed' AND d.case_id = :c"
-                ),
-                {"h": sha256, "v": version_id, "c": case_id},
-            )
-        ).scalar_one()
-
-        await append_audit(
-            conn,
-            case_id=case_id,
-            actor_id=subject.user_id,
-            action=AuditAction.DISPOSAL_RECORDED,
-            object_type="version",
-            object_id=version_id,
-            at=now,
-        )
-
-    # Outside the transaction, deliberately. A filesystem unlink cannot be rolled
-    # back, so it happens only after the record of it has committed: a disposal
-    # recorded with the bytes still present is recoverable, and bytes destroyed with
-    # no record is the failure this ordering exists to avoid.
     bytes_destroyed = False
     if not shared:
         bytes_destroyed = blobs.delete(sha256)

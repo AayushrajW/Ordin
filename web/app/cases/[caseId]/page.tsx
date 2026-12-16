@@ -75,6 +75,8 @@ const UPLOAD_ERRORS: Record<string, string> = {
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
   nobundle: "Tick at least one document to send.",
+  rankbelowassist: "Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed.",
+  rankbelow: "An IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Take officers below that rank off the case first, or choose an Inspector. Nothing changed.",
   seizure: "Say what the object is (at least 3 characters) and the date it was seized.",
   masked: "Open the protected identity first, with a reason. Nothing changed.",
   reason: "Write the reason, at least 20 characters. Nothing changed.",
@@ -645,6 +647,12 @@ export default async function CasePage({
                     ))}
                   </ul>
                 )}
+                {officers.requires && (
+                  <p className="border-t border-paper-200 pt-3 text-[0.6875rem] leading-snug text-ink-500">
+                    This case is investigated by an officer of {officers.requires.rank} rank or above
+                    ({officers.requires.source}); only they are offered here.
+                  </p>
+                )}
                 {officers.available.length > 0 ? (
                   <form method="post" action="/actions/govern" className="space-y-2 border-t border-paper-200 pt-3">
                     <input type="hidden" name="intent" value="assign" />
@@ -663,7 +671,9 @@ export default async function CasePage({
                   </form>
                 ) : (
                   <p className="border-t border-paper-200 pt-3 text-[0.6875rem] text-ink-500">
-                    {lang === "hi" ? "इस थाने में कोई अन्य विवेचक नहीं।" : "No other investigating officer is posted at this station."}
+                    {officers.requires
+                      ? (lang === "hi" ? "इस थाने में आवश्यक पद का कोई अन्य अधिकारी नहीं।" : `No other officer of ${officers.requires.rank} rank or above is posted at this station.`)
+                      : (lang === "hi" ? "इस थाने में कोई अन्य विवेचक नहीं।" : "No other investigating officer is posted at this station.")}
                   </p>
                 )}
               </div>

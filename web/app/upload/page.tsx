@@ -12,14 +12,17 @@ import {
   type DocumentRecord,
 } from "../lib/api";
 
+import { CASE_REGISTRATION_ERRORS } from "../lib/caseErrors";
+import { Notice } from "../components/ui";
+
 export const dynamic = "force-dynamic";
 
 export default async function UploadPage({
   searchParams,
 }: {
-  searchParams: Promise<{ case_id?: string; uploaded?: string }>;
+  searchParams: Promise<{ case_id?: string; uploaded?: string; error?: string }>;
 }) {
-  const { case_id: requestedCaseId } = await searchParams;
+  const { case_id: requestedCaseId, error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
@@ -77,6 +80,12 @@ export default async function UploadPage({
             : "Each file is checked by content, stripped of active content, hashed, and queued for anchoring."
         }
       />
+      {/* The new-case form here posts back to /upload: a refused registration says why. */}
+      {error && CASE_REGISTRATION_ERRORS[error] && (
+        <div className="mx-auto max-w-[88rem] px-6 pt-4 lg:px-10">
+          <Notice tone="danger" title={CASE_REGISTRATION_ERRORS[error]} />
+        </div>
+      )}
 
       <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
         {/* **Three false claims sat in a KPI tile here** - a "100%" integrity figure

@@ -445,6 +445,14 @@ async def create_case(
         designate = not policy.evaluate(
             subject, replace(prospective, assignment_active=False), now
         ).allowed
+        if designate and body.offence_tags:
+            # Registering it would make them its investigator, and what the case is may
+            # require a rank they do not hold (policies/offence_rules, P8). A writer or
+            # the SHO, who reach it through their post, register it instead.
+            from infra.offence_rules import offence_rules, post_rank
+
+            if offence_rules().refusal(body.offence_tags, await post_rank(conn, subject.user_id)) is not None:
+                raise HTTPException(status_code=409, detail="rank_below_required")
         clash = (
             await conn.execute(
                 sa.text("SELECT 1 FROM case_record WHERE reference = :r"), {"r": reference}

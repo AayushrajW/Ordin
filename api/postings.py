@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from domain.capabilities import OFFENCE_TAGS
+from domain.capabilities import RANKS
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -68,7 +69,7 @@ async def case_officers(
             "WHERE a.case_id = :c AND a.scope = 'station' AND (a.valid_to IS NULL OR a.valid_to > now()) "
             "ORDER BY u.display_name"), {"c": case_id})).mappings().all()
         available = (await conn.execute(sa.text(
-            "SELECT u.id, u.display_name, p.title FROM app_user u JOIN post p ON p.id = u.post_id "
+            "SELECT u.id, u.display_name, p.title, p.rank FROM app_user u JOIN post p ON p.id = u.post_id "
             "JOIN case_record c ON c.organization_id = p.organization_id "
             "                  AND c.jurisdiction_id = p.jurisdiction_id "
             "WHERE c.id = :c AND u.is_active AND p.kind = ANY(:kinds) "
@@ -77,8 +78,20 @@ async def case_officers(
             # Someone who can carry an investigation: designated on it, and able to move it.
             {"c": case_id, "kinds": capability_policy().kinds_with("case.designated", "case.move")},
         )).mappings().all()
+        tags = (await conn.execute(sa.text("SELECT offence_tags FROM case_record WHERE id = :c"),
+                                   {"c": case_id})).scalar_one() or []
     held = {str(r["id"]) for r in assigned}
+    # Only those whose post meets what the case requires (policies/offence_rules, P8): an
+    # IT Act case offers Inspectors and above, and says why.
+    from infra.offence_rules import offence_rules
+
+    rules = offence_rules()
+    rule = rules.refusal(tags, None)
+    available = [r for r in available if rules.refusal(tags, r["rank"]) is None]
     return {
+        "requires": None if rule is None else {
+            "rank": next(name for name, n in RANKS.items() if n == rule.min_rank).replace("_", " ").title(),
+            "source": rule.source},
         "assigned": [{"user_id": str(r["id"]), "display_name": r["display_name"],
                       "title": r["title"], "since": r["valid_from"].isoformat()} for r in assigned],
         "available": [{"user_id": str(r["id"]), "display_name": r["display_name"], "title": r["title"]}
@@ -232,6 +245,14 @@ async def add_offence_tags(
     async with request.app.state.engine.begin() as conn:
         await _open_case(conn, policy, subject, case_id)
         await require_capability(conn, subject, "document.level.raise", resource_id=case_id)
+        from infra.offence_rules import investigators_below
+
+        # Tagging must not put the case in breach silently: whoever works it below the
+        # rank the new tags require is taken off first, by the SHO (P8).
+        current = (await conn.execute(sa.text("SELECT offence_tags FROM case_record WHERE id = :c FOR UPDATE"),
+                                      {"c": case_id})).scalar_one() or []
+        if await investigators_below(conn, case_id=case_id, tags=sorted(set(current) | set(body.offence_tags))):
+            raise HTTPException(status_code=409, detail="rank_below_required")
         tags = (await conn.execute(sa.text(
             "UPDATE case_record SET offence_tags = ("
             "  SELECT array_agg(DISTINCT t ORDER BY t) FROM unnest(offence_tags || CAST(:t AS text[])) t) "

@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 
 type Check = { name: string; status: "up" | "down"; latency_ms: number | null; reason: string | null };
-type HealthReport = { status: "healthy" | "unhealthy"; version: string; checks: Check[] };
+type HealthReport = { status: "healthy" | "unhealthy"; version: string; checks: Check[]; mail?: "off" | "configured" };
 
 const DESCRIBE: Record<string, string> = {
   database: "Postgres reachable as the application role, which owns nothing",
@@ -89,6 +89,20 @@ export default async function HealthPage() {
                 </span>
               </li>
             ))}
+            <li className="flex items-center gap-4 px-5 py-4">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-paper-100 text-ink-500">
+                <IconPulse className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="mono font-semibold text-ink-900">e-mail alerts</p>
+                <p className="text-xs text-ink-500">
+                  {report.mail === "configured"
+                    ? "A mail server is set: alerts are also e-mailed, saying nothing of the case."
+                    : "No mail server is set: alerts stay inside Ordin and nothing leaves this machine."}
+                </p>
+              </div>
+              <span className="chip">{report.mail === "configured" ? "configured" : "off"}</span>
+            </li>
           </ul>
         )}
       </div>

@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
     "An administrator cannot designate themselves on a case. Another administrator has to. Nothing changed.",
   account_holds_no_post:
     "That account holds no post yet. Place it first, then designate it. Nothing changed.",
+  rank_below_required:
+    "That officer's post is below the rank this case requires: an IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Set the rank on their role, or choose another officer. Nothing changed.",
 };
 
 const DONE: Record<string, string> = {
@@ -299,6 +301,7 @@ export default async function AdminPage({
         title="Administration"
         hindi="प्रशासन"
         meta="Placing accounts, designating officers and issuing grants. Nothing here reads a case: an administrator decides who may look, and does not look."
+        actions={<a href="/admin/disposal" className="btn-quiet text-xs">Dispose of a document</a>}
       />
 
       <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">

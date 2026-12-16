@@ -112,6 +112,20 @@ export async function POST(request: Request) {
       });
       break;
 
+    case "dispose": {
+      // The administrator's disposal (P8). Confirmed by typing the version label, as the
+      // records officer does; the server re-checks everything else.
+      const caseId = text(form, "case_id", 64);
+      const versionId = text(form, "version_id", 64);
+      const there = `/admin/disposal?case=${encodeURIComponent(caseId)}`;
+      if (text(form, "confirm", 12) !== text(form, "label", 12)) return seeOther(`${there}&error=confirm`);
+      const disposed = await apiPost(`/admin/versions/${encodeURIComponent(versionId)}/dispose`, {
+        basis: text(form, "basis", 40),
+      });
+      if (disposed.ok) return seeOther(`${there}&done=1`);
+      return seeOther(`${there}&error=${disposed.code ?? "refused"}`);
+    }
+
     default:
       return seeOther(`${back}?error=unknown`);
   }

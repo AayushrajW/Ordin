@@ -355,6 +355,12 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bo
         # organization or jurisdiction, which no case_read rule can ever satisfy:
         # a row that looks like access and grants none.
         raise HTTPException(status_code=400, detail="account_holds_no_post")
+    # What the case is may require a rank (policies/offence_rules, P8): an IT Act case
+    # is investigated by an Inspector or above.
+    from infra.offence_rules import investigator_refusal
+
+    if await investigator_refusal(conn, case_id=case_id, user_id=user_id) is not None:
+        raise HTTPException(status_code=409, detail="rank_below_required")
 
     live = (
         await conn.execute(
@@ -685,6 +691,11 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
         {**at, "u": for_user})).scalar_one_or_none()
     if present is not None:
         if rank is not None:
+            # A post working an IT Act case keeps a rank that meets it (P8).
+            from infra.offence_rules import post_rank_would_breach
+
+            if await post_rank_would_breach(conn, post_id=str(present), rank=rank):
+                raise HTTPException(status_code=409, detail="rank_below_required")
             await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": present})
         return str(present)
     rows = (await conn.execute(sa.text(
@@ -698,6 +709,11 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
     for r in rows:
         if not r["held"] and (rank is None or r["rank"] in (None, rank)):
             if rank is not None and r["rank"] is None:
+                # A post working an IT Act case keeps a rank that meets it (P8).
+                from infra.offence_rules import post_rank_would_breach
+
+                if await post_rank_would_breach(conn, post_id=str(r["id"]), rank=rank):
+                    raise HTTPException(status_code=409, detail="rank_below_required")
                 await conn.execute(sa.text("UPDATE post SET rank = :r WHERE id = :p"), {"r": rank, "p": r["id"]})
             return str(r["id"])
     taken = set((await conn.execute(sa.text(
@@ -771,8 +787,14 @@ async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
             {"p": post_id, "to": to},
         )
     ).scalars().all()
+    from infra.offence_rules import investigator_refusal
+
     passed = 0
     for case_id in sorted({str(c) for c in orphaned}):
+        # A successor below the rank the case requires does not inherit it: the case
+        # shows as unassigned, and the SHO chooses who takes it (P8).
+        if await investigator_refusal(conn, case_id=case_id, user_id=to) is not None:
+            continue
         created = (
             await conn.execute(
                 sa.text(
@@ -1275,3 +1297,73 @@ async def current_access(
             for r in grants
         ],
     }
+
+
+# --- disposal by the administrator (slice 14 P8, ADR 0042) ------------------------------
+#
+# The administrator reads no evidence, so a version is chosen by what it is - its class,
+# its number, its level, when it was filed - and never by its title, which is the
+# uploaded file's name and can be a victim's. The disposal itself is the records
+# officer's, shared (`api.documents.record_disposal`): anchored first, never a locked
+# diary entry, derived text removed, bytes only when nothing else holds them.
+
+# A case of the administrator's own organization: the scope is in the query.
+_ADMIN_CASE = "c.organization_id = CAST(:o AS uuid)"
+
+
+@router.get("/cases/{case_id}/versions")
+async def disposable_versions(case_id: uuid.UUID, request: Request, subject: Subject = Depends(require_admin)):
+    async with request.app.state.engine.connect() as conn:
+        case = (await conn.execute(sa.text(
+            f"SELECT c.reference FROM case_record c WHERE c.id = :c AND {_ADMIN_CASE}"),
+            {"c": case_id, "o": subject.organization_id})).scalar_one_or_none()
+        if case is None:
+            raise HTTPException(status_code=404, detail="no_such_case")
+        rows = (await conn.execute(sa.text(
+            "SELECT v.id, v.version_no, v.lifecycle_state, v.created_at, d.doc_class, d.level, "
+            "       v.derived_from_version_id IS NOT NULL AS redacted, "
+            "       EXISTS (SELECT 1 FROM anchor_record a WHERE a.version_id = v.id) AS anchored, "
+            "       EXISTS (SELECT 1 FROM diary_version x WHERE x.document_version_id = v.id) AS diary "
+            "FROM document_version v JOIN document d ON d.id = v.document_id "
+            "WHERE d.case_id = :c ORDER BY v.created_at, v.version_no"), {"c": case_id})).mappings().all()
+    return {"case_reference": case, "versions": [{
+        "version_id": str(r["id"]), "doc_class": r["doc_class"], "level": r["level"],
+        "version_no": r["version_no"], "filed_at": r["created_at"].isoformat(),
+        "lifecycle_state": r["lifecycle_state"], "redacted": r["redacted"], "anchored": r["anchored"],
+        "locked_diary_entry": r["diary"]} for r in rows]}
+
+
+class AdminDisposeRequest(BaseModel):
+    basis: str
+
+    @model_validator(mode="after")
+    def _known(self) -> "AdminDisposeRequest":
+        from api.documents import DISPOSAL_BASES
+
+        if self.basis not in DISPOSAL_BASES:
+            raise ValueError(f"basis must be one of {DISPOSAL_BASES}")
+        return self
+
+
+@router.post("/versions/{version_id}/dispose")
+async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequest, request: Request,
+                        subject: Subject = Depends(require_admin)):
+    from api.deps import require_capability
+    from api.documents import record_disposal
+
+    now = datetime.now(timezone.utc)
+    async with request.app.state.engine.begin() as conn:
+        case_id = (await conn.execute(sa.text(
+            "SELECT c.id FROM document_version v JOIN document d ON d.id = v.document_id "
+            f"JOIN case_record c ON c.id = d.case_id WHERE v.id = :v AND {_ADMIN_CASE}"),
+            {"v": version_id, "o": subject.organization_id})).scalar_one_or_none()
+        if case_id is None:
+            raise HTTPException(status_code=404, detail="not_found")
+        await require_capability(conn, subject, "document.dispose", resource_id=str(case_id))
+        sha256, shared, _ = await record_disposal(conn, subject=subject, case_id=str(case_id),
+                                                  version_id=str(version_id), basis=body.basis, now=now)
+    destroyed = request.app.state.blobs.delete(sha256) if not shared else False
+    log.info("version disposed by an administrator",
+             extra={"version_id": str(version_id), "case_id": str(case_id), "basis": body.basis,
+                    "bytes_destroyed": destroyed})
+    return {"disposed": True}

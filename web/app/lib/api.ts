@@ -303,6 +303,8 @@ export type Candidate = { user_id: string; display_name: string; title: string; 
 export type CaseOfficers = {
   assigned: { user_id: string; display_name: string; title: string; since: string }[];
   available: { user_id: string; display_name: string; title: string }[];
+  /** What the case requires of its investigators (policies/offence_rules), if anything. */
+  requires?: { rank: string; source: string } | null;
 };
 
 export type DemoSubject = { user_id: string; display_name: string; title: string };
@@ -555,6 +557,10 @@ const NAMED_REFUSALS = [
   "role_does_not_sit_there",
   "no_organization_for_role",
   "choose_the_organization",
+  "rank_below_required",
+  "not_anchored",
+  "already_disposed",
+  "locked_diary_entry",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 

@@ -24,6 +24,7 @@ CAPABILITIES = frozenset({
     "case.transfer", "case.assist", "case.share",
     "custody.seize", "custody.keep",
     "custody.examine", "case.prosecute", "case.bundle", "case.bundle.read",
+    "audit.read",
 })
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",
