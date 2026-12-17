@@ -139,10 +139,11 @@ export default function DashboardView({
       <section aria-labelledby="cases-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="cases-heading" className="section-title text-xl">
-              {t("Your cases", "आपके मुक़दमे")}
+            <p className="eyebrow">{t("Case files", "मुक़दमा पंजिका")}</p>
+            <h2 id="cases-heading" className="mt-1.5 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink-900">
+              {isHi ? "आपके मुक़दमे" : <>Your <span className="em">cases</span></>}
             </h2>
-            <p className="mt-0.5 text-sm text-ink-500">
+            <p className="mt-1 text-sm text-ink-500">
               {t(
                 "The cases your post, a designation or an unexpired grant opens to you.",
                 "वे मुक़दमे जो आपके पद, नामांकन या वैध स्वीकृति से खुलते हैं।",
@@ -153,10 +154,10 @@ export default function DashboardView({
             {/* Offered to a post that may register one; the station is the API's to say. */}
             {subject.capabilities?.includes("case.create") && (
               <details className="relative">
-                <summary className="btn-primary cursor-pointer list-none px-3 py-1.5 text-xs">
+                <summary className="btn-primary cursor-pointer list-none px-3.5 py-2 text-xs">
                   + {t("New case", "नया मुक़दमा")}
                 </summary>
-                <div className="panel absolute left-0 z-20 mt-2 w-80 p-4 shadow-lift">
+                <div className="panel absolute left-0 z-20 mt-2 w-80 rounded-2xl p-5 shadow-page">
                   <NewCase lang={lang} />
                 </div>
               </details>
@@ -184,7 +185,7 @@ export default function DashboardView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("Filter by reference or title", "संदर्भ या शीर्षक")}
-                className="field py-1.5 pl-9 pr-8 text-xs"
+                className="field rounded-full py-2 pl-9 pr-8 text-xs"
               />
               {searchQuery && (
                 <button
@@ -202,9 +203,9 @@ export default function DashboardView({
 
         {/* **A filter that matches nothing is not an empty register.** */}
         {filteredCases.length === 0 ? (
-          <div className="panel px-6 py-10 text-center">
-            <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
-              <IconCases className="h-5 w-5" />
+          <div className="panel px-6 py-12 text-center">
+            <span className="tile-cases mx-auto mb-3 h-12 w-12 rounded-2xl">
+              <IconCases className="h-6 w-6" />
             </span>
             <p className="text-sm font-semibold text-ink-800">
               {caseItems.length > 0 ? t("No case matches this filter", "कोई मेल नहीं") : t("No case within your reach", "कोई मुक़दमा नहीं")}
@@ -239,15 +240,22 @@ export default function DashboardView({
 
               return (
                 <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
-                  <article className="surface group flex h-full flex-col overflow-hidden transition hover:border-paper-400 hover:shadow-lift">
-                    <a href={`/cases/${c.id}`} className="block px-5 pb-4 pt-5">
+                  <article className="docket group relative flex h-full flex-col">
+                    {/* A thin indigo edge along the top: the colour of case files. */}
+                    <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-ink-700 via-ink-600 to-sky-500" />
+                    <a href={`/cases/${c.id}`} className="block px-5 pb-4 pt-6">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="eyebrow">{stateLabel(c.state)}</p>
-                          <p className="mt-1 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-accent-600">
-                            {c.reference}
-                          </p>
-                          {route && <p className="mt-0.5 truncate text-xs text-ink-500">{route}</p>}
+                        <div className="flex min-w-0 items-start gap-3.5">
+                          <span className="tile-cases h-11 w-11 rounded-2xl">
+                            <IconCases className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{stateLabel(c.state)}</p>
+                            <p className="mt-0.5 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-accent-700">
+                              {c.reference}
+                            </p>
+                            {route && <p className="mt-0.5 truncate text-xs text-ink-500">{route}</p>}
+                          </div>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1.5">
                           {c.access_class === "sealed" && <SealedTag />}
@@ -255,7 +263,7 @@ export default function DashboardView({
                         </div>
                       </div>
 
-                      <div className="mt-4">
+                      <div className="mt-5 rounded-xl bg-paper-100 px-3 py-2.5 ring-1 ring-inset ring-paper-200">
                         <StateRail state={c.state} compact />
                       </div>
 
@@ -267,7 +275,7 @@ export default function DashboardView({
                             <span className="text-ink-500">{t("Filing checklist", "दाखिल सूची")}</span>
                             <span className="num font-semibold text-ink-800">{comp.percent}%</span>
                           </div>
-                          <div className="h-1 w-full overflow-hidden rounded-full bg-paper-200">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-200">
                             <div
                               className={`h-full rounded-full ${
                                 comp.may_proceed === true ? "bg-verified-500" : comp.may_proceed === false ? "bg-caution-400" : "bg-paper-400"
@@ -280,15 +288,15 @@ export default function DashboardView({
                     </a>
 
                     {docs.length > 0 && (
-                      <ul className="mx-5 mb-4 divide-y divide-paper-200 rounded-lg border border-paper-200">
+                      <ul className="mx-5 mb-4 divide-y divide-paper-200 overflow-hidden rounded-xl border border-paper-200">
                         {docs.slice(0, 3).map((d) => (
                           <li key={d.id}>
                             <a
                               href={`/documents/${d.id}`}
                               className="flex items-center justify-between gap-3 px-3 py-2 text-[0.8125rem] transition hover:bg-paper-100"
                             >
-                              <span className="flex min-w-0 items-center gap-2">
-                                <IconDoc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <span className="tile-documents h-6 w-6 rounded-lg"><IconDoc className="h-3.5 w-3.5" /></span>
                                 <span className="truncate font-medium text-ink-800">{d.title}</span>
                               </span>
                               <span className="flex shrink-0 items-center gap-2">
@@ -310,7 +318,7 @@ export default function DashboardView({
                       </ul>
                     )}
 
-                    <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 bg-paper-100/60 px-5 py-3 text-xs">
+                    <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-paper-200 bg-paper-100/70 px-5 py-3 text-xs">
                       <span className="flex flex-wrap items-center gap-2 text-ink-500">
                         <span>
                           <span className="num font-semibold text-ink-800">{s?.documents ?? docs.length}</span>{" "}
@@ -347,7 +355,7 @@ export default function DashboardView({
                         >
                           <IconChain className="h-4 w-4" />
                         </a>
-                        <a href={`/cases/${c.id}`} className="btn-primary ml-1 px-3 py-1 text-xs">
+                        <a href={`/cases/${c.id}`} className="btn-primary ml-1 px-3.5 py-1.5 text-xs">
                           {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                         </a>
                       </span>
@@ -363,12 +371,15 @@ export default function DashboardView({
       {/* ── Exhibits ──────────────────────────────────────────────────────────── */}
       <section className="panel" aria-labelledby="exhibits-heading">
         <div className="panel-head">
-          <div>
+          <div className="flex items-center gap-3">
+            <span className="tile-documents h-10 w-10"><IconDoc className="h-5 w-5" /></span>
+            <div>
             <h2 id="exhibits-heading" className="panel-title">
               {t("Exhibits", "साक्ष्य")}
               <span className="num ml-2 text-sm font-normal text-ink-400">{allExhibits.length}</span>
             </h2>
             <p className="panel-sub">{t("Every document you may see, across your cases.", "आपके सभी मुक़दमों के दस्तावेज़।")}</p>
+            </div>
           </div>
           {allExhibits.length > 0 && (
             <div className="segmented" role="group" aria-label={t("Filter by class", "वर्ग")}>
@@ -388,7 +399,7 @@ export default function DashboardView({
         {/* Distribution by stored class: one thin bar, not a chart pretending to analysis. */}
         {allExhibits.length > 0 && (
           <div className="border-b border-paper-200 px-5 py-3">
-            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-paper-200">
+            <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-paper-200">
               {SEGMENTS.map(({ key, bar }) =>
                 classCount[key] ? (
                   <div
@@ -416,6 +427,7 @@ export default function DashboardView({
           <div className="px-6 py-10 text-center text-xs text-ink-500">
             {allExhibits.length === 0 ? (
               <>
+                <span className="tile-documents mx-auto mb-3 h-12 w-12 rounded-2xl"><IconDoc className="h-6 w-6" /></span>
                 <p className="text-sm font-semibold text-ink-800">{t("No exhibits yet", "अभी कोई साक्ष्य नहीं")}</p>
                 <p className="mt-1">
                   {t(
@@ -454,11 +466,11 @@ export default function DashboardView({
                     <tr key={doc.id}>
                       <td>
                         <a href={`/documents/${doc.id}`} className="flex items-center gap-3">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-500">
+                          <span className="tile-documents h-9 w-9">
                             <IconDoc className="h-4 w-4" />
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-ink-900 hover:text-accent-600">{doc.title}</span>
+                            <span className="block truncate font-semibold text-ink-900 hover:text-accent-700">{doc.title}</span>
                             <span className="block text-[0.75rem] text-ink-500">{CLASS_LABEL[docClass][isHi ? "hi" : "en"]}</span>
                           </span>
                         </a>
@@ -522,20 +534,25 @@ export default function DashboardView({
       {activities.length > 0 && (
         <section className="panel" aria-labelledby="audit-heading">
           <div className="panel-head">
-            <div>
+            <div className="flex items-center gap-3">
+              <span className="tile-audit h-10 w-10"><IconChain className="h-5 w-5" /></span>
+              <div>
               <h2 id="audit-heading" className="panel-title">
                 {t("Recent activity", "हालिया गतिविधि")}
               </h2>
               <p className="panel-sub">{t("Append-only audit rows; each commits to the one before it.", "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ।")}</p>
+              </div>
             </div>
             <span className="chip-draft">
               <IconChain className="h-3 w-3" /> {t("Tamper-evident", "छेड़छाड़ पता लगाने योग्य")}
             </span>
           </div>
-          <ol className="divide-y divide-paper-200">
+          <ol className="relative px-5 py-2">
+            <span aria-hidden className="absolute bottom-5 left-[1.6rem] top-5 w-px bg-emerald-200" />
             {activities.slice(0, 6).map((act) => (
-              <li key={`${act.caseRef}-${act.seq}`} className="flex items-center gap-4 px-5 py-3 text-[0.875rem]">
-                <span className="w-36 shrink-0 truncate font-mono text-[0.75rem] text-ink-500">{act.caseRef}</span>
+              <li key={`${act.caseRef}-${act.seq}`} className="relative flex items-center gap-4 py-3 text-[0.875rem]">
+                <span aria-hidden className="relative z-10 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 ring-4 ring-emerald-100" />
+                <span className="w-36 shrink-0 truncate rounded-md bg-paper-100 px-2 py-0.5 font-mono text-[0.75rem] text-ink-600 ring-1 ring-inset ring-paper-200">{act.caseRef}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium text-ink-900">{actionLabel(act.action, lang)}</span>
                   <span className="text-ink-500">
@@ -544,7 +561,7 @@ export default function DashboardView({
                     {act.post ? `, ${act.post}` : ""}
                   </span>
                 </span>
-                <time dateTime={act.at} className="shrink-0 text-xs text-ink-400">
+                <time dateTime={act.at} className="shrink-0 font-mono text-[0.72rem] text-ink-400">
                   {relative(act.at)}
                 </time>
               </li>

@@ -3,6 +3,7 @@
  * court post and tick the documents; the bundle is frozen when it is sent.
  */
 import { when } from "./ui";
+import { IconChecklist } from "./icons";
 import type { CaseBundles, DocumentRecord } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
 
@@ -21,8 +22,12 @@ export function CourtBundlePanel({ caseId, bundles, documents }: {
       c.version !== undefined);
   return (
     <section id="court" className="panel scroll-mt-6" aria-labelledby="court-heading">
-      <div className="panel-head">
-        <h2 id="court-heading" className="panel-title">Send to court</h2>
+      <div className="panel-head justify-start">
+        <span className="tile-court h-9 w-9 shadow-sm ring-1 ring-purple-200/60"><IconChecklist className="h-4 w-4" /></span>
+        <div className="min-w-0">
+          <p className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.14em] text-ink-400">Court</p>
+          <h2 id="court-heading" className="panel-title">Send to court</h2>
+        </div>
       </div>
       <div className="space-y-3 px-5 py-4">
         {bundles.may_send && bundles.courts.length > 0 && choices.length > 0 ? (
@@ -39,10 +44,10 @@ export function CourtBundlePanel({ caseId, bundles, documents }: {
                 ))}
               </select>
             </label>
-            <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-paper-200 px-3 py-2">
+            <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-purple-100 bg-purple-50/40 px-3 py-2">
               <legend className="px-1 text-xs font-semibold text-ink-700">Documents</legend>
               {choices.map((c) => (
-                <label key={c.version.id} className="flex items-center gap-2 text-xs text-ink-800">
+                <label key={c.version.id} className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-ink-800 hover:bg-white">
                   <input type="checkbox" name="version_ids" value={c.version.id} />
                   <span className="truncate">{c.title}</span>
                   <span className="shrink-0 text-ink-500">{docClassLabel({ doc_class: c.docClass })}</span>
@@ -67,7 +72,7 @@ export function CourtBundlePanel({ caseId, bundles, documents }: {
         {bundles.bundles.length > 0 && (
           <ul className="space-y-2 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-600">
             {bundles.bundles.map((b) => (
-              <li key={b.bundle_id} className="flex items-start justify-between gap-2">
+              <li key={b.bundle_id} className="flex items-start justify-between gap-2 rounded-xl border border-paper-200 border-l-4 border-l-purple-300 bg-paper-50 px-3 py-2">
                 <span>
                   <strong className="text-ink-800">{b.court}</strong>: {b.documents} document{b.documents === 1 ? "" : "s"},
                   {" "}{b.sent_by}, {when(b.sent_at)}{b.withdrawn ? " · withdrawn" : ""}

@@ -7,11 +7,11 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   const { token, error } = await searchParams;
   return (
     <AuthFrame eyebrow="Account recovery" title="Set a new password">
-      {error && <p role="alert" className="rounded-lg bg-danger-50 px-4 py-3 text-[0.8125rem] text-danger-700 ring-1 ring-inset ring-danger-100">{RECOVERY_ERRORS[error] ?? RECOVERY_ERRORS.refused}</p>}
+      {error && <p role="alert" className="rounded-xl border-l-4 border-danger-500 bg-danger-50 px-4 py-3 text-[0.8125rem] text-danger-700">{RECOVERY_ERRORS[error] ?? RECOVERY_ERRORS.refused}</p>}
       {token && error !== "invalid" ? (
         <ResetPasswordForm token={token} />
       ) : (
-        <a href="/forgot" className="btn-primary w-full justify-center py-2.5">Ask for a new link</a>
+        <a href="/forgot" className="btn-primary w-full justify-center py-3">Ask for a new link</a>
       )}
     </AuthFrame>
   );

@@ -5,8 +5,9 @@
 /*
  * Ordin — base layer and component primitives.
  *
- * Components are CSS classes rather than a component library: no dependency, no
- * JavaScript, and the pages render complete on the server with scripting disabled.
+ * Components are CSS classes rather than a component library: no JavaScript, and the
+ * pages render complete on the server with scripting disabled. The palette and what each
+ * colour signals are described in tailwind.config.ts.
  */
 
 @layer base {
@@ -22,21 +23,20 @@
     color-scheme: light;
   }
   html {
-    /* A little larger than the browser default: long reading, all day, on station PCs. */
-    font-size: 16.5px;
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-paper font-sans text-ink-900;
-    font-feature-settings: "cv11", "ss01", "tnum" 0;
+    @apply bg-paper font-sans text-[0.9375rem] text-ink-900;
+    font-feature-settings: "cv11", "ss01", "ss03";
   }
   ::selection {
     @apply bg-accent-100 text-ink-900;
   }
   :focus-visible {
-    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-paper;
+    @apply outline-none ring-2 ring-accent-400 ring-offset-2 ring-offset-paper;
   }
   summary {
     list-style: none;
@@ -44,33 +44,36 @@
   summary::-webkit-details-marker {
     display: none;
   }
+  h1, h2, h3 {
+    font-optical-sizing: auto;
+  }
 }
 
 @layer components {
   /* --- surfaces --------------------------------------------------------------- */
   .surface {
-    @apply rounded-xl border border-paper-300 bg-white shadow-card;
+    @apply rounded-2xl border border-paper-300/80 bg-white shadow-card;
   }
   .surface-quiet {
-    @apply rounded-xl border border-paper-300/60 bg-paper-50;
+    @apply rounded-2xl border border-paper-300/70 bg-paper-100;
   }
+  /* Kept for older markup: now a deep indigo feature card, used sparingly. */
   .surface-ink {
-    @apply rounded-xl border border-ink-700 bg-ink-850 text-ink-100;
+    @apply rounded-2xl border border-ink-700 bg-ink-900 text-ink-100 shadow-glow;
   }
 
-  /* A titled panel: one frame for every list, table and summary on a page, so the
-     screens stop inventing their own borders, paddings and header rows. */
+  /* A titled panel: one frame for every list, table and summary on a page. */
   .panel {
-    @apply overflow-hidden rounded-xl border border-paper-300 bg-white shadow-card;
+    @apply overflow-hidden rounded-2xl border border-paper-300/80 bg-white shadow-card;
   }
   .panel-head {
-    @apply flex flex-wrap items-center justify-between gap-3 border-b border-paper-300 bg-paper-100 px-5 py-3;
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-paper-300/70 px-5 py-3.5;
   }
   .panel-title {
-    @apply font-display text-[0.95rem] font-semibold text-ink-900;
+    @apply font-display text-[1.05rem] font-semibold tracking-tight text-ink-900;
   }
   .panel-sub {
-    @apply mt-0.5 text-xs text-ink-500;
+    @apply mt-0.5 text-[0.8rem] text-ink-500;
   }
   .panel-body {
     @apply px-5 py-4;
@@ -78,41 +81,46 @@
 
   /* Tables inside a panel share one rhythm. */
   .table-register {
-    @apply relative w-full text-left text-[0.8125rem];
+    @apply relative w-full text-left text-[0.875rem];
   }
   .table-register thead {
     @apply border-b border-paper-300 bg-paper-100;
   }
   .table-register th {
-    @apply px-5 py-2.5 text-[0.72rem] font-semibold uppercase tracking-wide text-ink-500;
+    @apply px-5 py-3 font-mono text-[0.68rem] font-medium uppercase tracking-[0.12em] text-ink-400;
   }
   .table-register td {
-    @apply px-5 py-3 align-middle;
+    @apply px-5 py-3.5 align-middle;
   }
   .table-register tbody tr {
-    @apply border-b border-paper-200 transition-colors last:border-0 hover:bg-accent-50/40;
+    @apply border-b border-paper-200 transition-colors last:border-0 hover:bg-accent-50/50;
   }
 
   /* Segmented filter control. */
   .segmented {
-    @apply inline-flex flex-wrap items-center gap-1 rounded-lg bg-paper-200/70 p-1;
+    @apply inline-flex flex-wrap items-center gap-1 rounded-xl bg-paper-200 p-1;
   }
   .segmented button {
-    @apply rounded-md px-3 py-1 text-xs font-semibold text-ink-500 transition hover:text-ink-900;
+    @apply rounded-lg px-3 py-1.5 text-[0.8rem] font-semibold text-ink-500 transition hover:text-ink-900;
   }
   .segmented button[aria-pressed="true"] {
     @apply bg-white text-ink-900 shadow-card;
   }
 
   /* --- type ------------------------------------------------------------------- */
+  /* Small mono labels in saffron, above titles and sections. */
   .eyebrow {
-    @apply text-[0.72rem] font-semibold uppercase tracking-eyebrow text-accent-700;
+    @apply font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-accent-600;
   }
   .page-title {
-    @apply font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink-900;
+    @apply font-display text-[2.1rem] font-semibold leading-[1.1] tracking-[-0.02em] text-ink-900;
+  }
+  /* An emphasised word inside a headline: Fraunces italic in saffron. */
+  .em {
+    @apply font-display font-medium italic text-accent-600;
   }
   .section-title {
-    @apply font-display text-[0.95rem] font-semibold tracking-tight text-ink-900;
+    @apply font-display text-[1.2rem] font-semibold tracking-tight text-ink-900;
   }
   .mono {
     @apply font-mono text-[0.8125rem] tracking-tight;
@@ -123,66 +131,91 @@
 
   /* --- buttons ---------------------------------------------------------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[0.85rem] font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[0.875rem] font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
   }
+  /* The one place saffron fills: "act here". */
   .btn-primary {
-    @apply btn bg-accent-600 text-white shadow-seal hover:bg-accent-700 active:bg-accent-800;
+    @apply btn bg-gradient-to-b from-accent-500 to-accent-600 text-white shadow-seal hover:from-accent-600 hover:to-accent-700 active:to-accent-800;
   }
   .btn-accent {
-    @apply btn bg-accent-600 text-white shadow-seal hover:bg-accent-700;
+    @apply btn-primary;
+  }
+  /* Deep indigo for a strong but secondary action. */
+  .btn-ink {
+    @apply btn bg-ink-900 text-white hover:bg-ink-800;
   }
   .btn-quiet {
-    @apply btn border border-paper-400 bg-white text-ink-800 hover:border-accent-300 hover:bg-accent-50/50;
+    @apply btn border border-paper-400/80 bg-white text-ink-800 shadow-[0_1px_1px_rgba(18,22,63,0.04)] hover:border-ink-200 hover:bg-paper-100;
   }
   .btn-danger {
-    @apply btn border border-danger-100 bg-danger-50 text-danger-700 hover:border-danger-500/40;
+    @apply btn border border-danger-200 bg-danger-50 text-danger-700 hover:border-danger-300 hover:bg-danger-100;
   }
   .btn-ghost-ink {
-    @apply btn text-ink-200 hover:bg-ink-800 hover:text-white;
+    @apply btn text-ink-200 hover:bg-white/10 hover:text-white;
   }
 
   /* --- chips ------------------------------------------------------------------ */
   .chip {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[0.72rem] font-semibold;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.72rem] font-semibold;
   }
-  .chip-verified { @apply chip bg-verified-50 text-verified-700 ring-1 ring-inset ring-verified-100; }
-  .chip-draft { @apply chip bg-paper-200 text-ink-600 ring-1 ring-inset ring-paper-300; }
-  .chip-caution { @apply chip bg-caution-50 text-caution-700 ring-1 ring-inset ring-caution-100; }
-  .chip-danger { @apply chip bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-100; }
-  .chip-signal { @apply chip bg-signal-50 text-signal-700 ring-1 ring-inset ring-signal-100; }
-  .chip-accent { @apply chip bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-100; }
+  .chip-verified { @apply chip bg-verified-50 text-verified-700 ring-1 ring-inset ring-verified-200/70; }
+  .chip-draft { @apply chip bg-paper-200 text-ink-600 ring-1 ring-inset ring-paper-400/60; }
+  .chip-caution { @apply chip bg-caution-50 text-caution-700 ring-1 ring-inset ring-caution-200/70; }
+  .chip-danger { @apply chip bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-200/70; }
+  .chip-signal { @apply chip bg-signal-50 text-signal-700 ring-1 ring-inset ring-signal-200/70; }
+  .chip-accent { @apply chip bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-200/70; }
   .chip-ink { @apply chip bg-ink-100 text-ink-800 ring-1 ring-inset ring-ink-200; }
 
   .dot { @apply inline-block h-1.5 w-1.5 rounded-full; }
 
   /* --- forms ------------------------------------------------------------------ */
   .field {
-    @apply w-full rounded-lg border border-paper-400 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400/70 transition focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-100;
+    @apply w-full rounded-xl border border-paper-400/80 bg-white px-3.5 py-2.5 text-[0.9rem] text-ink-900 shadow-[inset_0_1px_1px_rgba(18,22,63,0.03)] placeholder:text-ink-300 transition focus:border-accent-400 focus:outline-none focus:ring-4 focus:ring-accent-100;
+  }
+
+  /* --- area tiles: the colour of the part of Ordin something belongs to ---------- */
+  .tile {
+    @apply grid shrink-0 place-items-center rounded-xl;
+  }
+  .tile-cases { @apply tile bg-ink-100 text-ink-700; }
+  .tile-documents { @apply tile bg-sky-100 text-sky-700; }
+  .tile-review { @apply tile bg-violet-100 text-violet-700; }
+  .tile-malkhana { @apply tile bg-amber-100 text-amber-700; }
+  .tile-lab { @apply tile bg-teal-100 text-teal-700; }
+  .tile-court { @apply tile bg-purple-100 text-purple-700; }
+  .tile-audit { @apply tile bg-emerald-100 text-emerald-700; }
+  .tile-alerts { @apply tile bg-rose-100 text-rose-700; }
+  .tile-upload { @apply tile bg-accent-100 text-accent-700; }
+  .tile-search { @apply tile bg-indigo-100 text-indigo-700; }
+  .tile-assurance { @apply tile bg-slate-100 text-slate-700; }
+
+  /* --- heroes: a deep indigo band with a soft saffron glow ---------------------- */
+  .hero-ink {
+    @apply relative overflow-hidden bg-ink-900 text-white;
+    background-image:
+      radial-gradient(60% 90% at 100% 0%, rgba(239, 106, 30, 0.28), transparent 60%),
+      radial-gradient(50% 80% at 0% 100%, rgba(62, 152, 222, 0.18), transparent 60%),
+      linear-gradient(135deg, #12163f 0%, #1f255f 55%, #2a3175 100%);
+  }
+  /* A faint dotted grid over a hero, for texture. */
+  .hero-grid {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
 
   /* --- misc ------------------------------------------------------------------- */
-  .divider { @apply h-px w-full bg-paper-300/70; }
+  .divider { @apply h-px w-full bg-paper-300/80; }
   .kbd {
-    @apply rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-500;
+    @apply rounded-md border border-paper-400 bg-paper-100 px-1.5 py-0.5 font-mono text-[0.72rem] text-ink-500;
   }
-  /* Kept as a name for older markup; the working surface is now plain. */
-  .grain {
-    background: none;
-  }
-  .desk {
-    background:
-      radial-gradient(120% 80% at 50% 0%, #1B2745 0%, #0B1222 60%, #070B16 100%);
-  }
+  /* Kept as names for older markup; the working surface is plain ivory. */
+  .grain { background: none; }
+  .desk { @apply bg-paper-200; }
 
   /* Thin national-colour bar. Identification, not decoration. */
   .tricolor {
-    height: 4px;
-    background: linear-gradient(
-      to bottom,
-      #ff9933 0 1.34px,
-      #ffffff 1.34px 2.67px,
-      #138808 2.67px 4px
-    );
+    height: 3px;
+    background: linear-gradient(to right, #ff9933 0 33.3%, #ffffff 33.3% 66.6%, #138808 66.6% 100%);
   }
 
   .hi {
@@ -191,53 +224,48 @@
   }
 
   .docket {
-    @apply overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-card transition-all duration-200 hover:shadow-lift hover:border-slate-300;
+    @apply overflow-hidden rounded-2xl border border-paper-300/80 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift;
   }
 
   .stamp {
-    @apply inline-flex items-center gap-2 rounded-sm border-2 border-danger-600/70 px-2 py-0.5
-           font-serif text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-danger-700;
-    transform: rotate(-2deg);
+    @apply inline-flex items-center gap-2 rounded-md border-2 border-danger-600/70 px-2 py-0.5
+           font-mono text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-danger-700;
   }
 
   .specimen-tape {
-    @apply flex items-center justify-center gap-3 border-b border-caution-100 bg-caution-50
-           px-4 py-1 text-center text-[0.7rem] font-semibold uppercase tracking-[0.12em]
-           text-caution-700;
+    @apply flex items-center justify-center gap-2 border-b border-accent-100 bg-accent-50
+           px-4 py-1 text-center font-mono text-[0.68rem] font-medium uppercase tracking-[0.14em]
+           text-accent-800;
   }
 
-  .register-rule {
-    @apply h-px w-full bg-paper-300;
+  .register-rule { @apply h-px w-full bg-paper-300; }
+
+  .trust-strip { @apply flex flex-wrap items-center gap-1.5; }
+
+  .jump-nav { @apply flex flex-wrap gap-2 text-[0.75rem] font-semibold; }
+  .jump-nav a {
+    @apply rounded-full border border-paper-300 bg-white px-3 py-1.5 text-ink-600 shadow-card hover:border-accent-300 hover:text-ink-900;
   }
 
   /* --- the frame (Shell) -------------------------------------------------------- */
   .topbar {
-    @apply sticky top-0 z-30 bg-ink-900 text-white shadow-[0_1px_0_rgba(0,0,0,0.25)];
+    @apply sticky top-0 z-30 text-white;
+    background: linear-gradient(90deg, #0a0c29 0%, #12163f 45%, #1f255f 100%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 30px -18px rgba(10, 12, 41, 0.7);
   }
   .topbar-link {
-    @apply inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-medium text-ink-100 transition hover:bg-ink-800 hover:text-white;
+    @apply inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[0.84rem] font-medium text-ink-100 transition hover:bg-white/10 hover:text-white;
   }
   .sidebar {
-    @apply border-r border-paper-300 bg-white;
+    @apply border-r border-paper-300/80 bg-paper-100;
   }
   .nav-group {
-    @apply px-3 pb-1.5 pt-5 text-[0.7rem] font-semibold uppercase tracking-eyebrow text-ink-400;
+    @apply px-3 pb-1.5 pt-5 font-mono text-[0.66rem] font-medium uppercase tracking-eyebrow text-ink-300;
   }
   .nav-item {
-    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-[0.875rem] font-medium text-ink-700 transition hover:bg-paper-200 hover:text-ink-900;
+    @apply flex items-center gap-3 rounded-xl px-2 py-1.5 text-[0.9rem] font-medium text-ink-700 transition hover:bg-white hover:text-ink-900 hover:shadow-card;
   }
   .nav-item[aria-current="page"] {
-    @apply bg-accent-50 text-accent-800 shadow-[inset_3px_0_0_0_theme(colors.accent.500)];
-  }
-
-  .trust-strip {
-    @apply flex flex-wrap items-center gap-1.5;
-  }
-
-  .jump-nav {
-    @apply flex flex-wrap gap-2 text-[0.6875rem] font-semibold;
-  }
-  .jump-nav a {
-    @apply rounded-full border border-paper-300 bg-white px-3 py-1 text-ink-600 hover:border-accent-300 hover:text-ink-900;
+    @apply bg-white text-ink-900 shadow-card ring-1 ring-paper-300/80;
   }
 }

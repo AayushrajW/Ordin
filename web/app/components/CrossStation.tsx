@@ -3,7 +3,7 @@
  * bringing someone from another station in. Server-rendered forms, so they work with
  * scripting off. The API decides every one of them again.
  */
-import { IconArrowRight } from "./icons";
+import { IconArrowRight, IconUser } from "./icons";
 import { when } from "./ui";
 import type { CaseAccess, CaseTransfer, Candidate } from "../lib/api";
 
@@ -14,8 +14,12 @@ export function TransferPanel({ caseId, transfer }: { caseId: string; transfer: 
   const next = `/cases/${caseId}`;
   return (
     <section className="panel" aria-labelledby="transfer-heading">
-      <div className="panel-head">
-        <h2 id="transfer-heading" className="panel-title">Move to another station</h2>
+      <div className="panel-head justify-start">
+        <span className="tile-cases h-9 w-9 shadow-sm ring-1 ring-ink-200/60"><IconArrowRight className="h-4 w-4" /></span>
+        <div className="min-w-0">
+          <p className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.14em] text-ink-400">Cross-station</p>
+          <h2 id="transfer-heading" className="panel-title">Move to another station</h2>
+        </div>
       </div>
       <div className="space-y-3 px-5 py-4">
         {transfer.pending ? (
@@ -24,7 +28,7 @@ export function TransferPanel({ caseId, transfer }: { caseId: string; transfer: 
               Waiting for <strong>{transfer.pending.to_station}</strong> to accept. Asked by {transfer.pending.requested_by},{" "}
               {when(transfer.pending.requested_at)}. Nothing moves until they do.
             </p>
-            <p className="rounded-lg bg-paper-100 px-3 py-2 text-xs text-ink-600">{transfer.pending.reason}</p>
+            <p className="rounded-xl border-l-4 border-ink-300 bg-ink-100/50 px-3 py-2 text-xs text-ink-700">{transfer.pending.reason}</p>
             <form method="post" action="/actions/govern">
               <input type="hidden" name="intent" value="transfer-cancel" />
               <input type="hidden" name="transfer_id" value={transfer.pending.transfer_id} />
@@ -58,9 +62,11 @@ export function TransferPanel({ caseId, transfer }: { caseId: string; transfer: 
           </form>
         )}
         {transfer.history.length > 0 && (
-          <ul className="space-y-1 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
+          <ul className="space-y-1.5 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
             {transfer.history.map((h, i) => (
-              <li key={i}>{h.from} to {h.to}: <strong>{h.state}</strong>, {when(h.at)}{h.remark ? ` - ${h.remark}` : ""}</li>
+              <li key={i} className="flex gap-2">
+                <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-300" />
+                <span>{h.from} to {h.to}: <strong>{h.state}</strong>, {when(h.at)}{h.remark ? ` - ${h.remark}` : ""}</span></li>
             ))}
           </ul>
         )}
@@ -76,15 +82,19 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
   const both = access.may.length > 1;
   return (
     <section id="outside" className="panel scroll-mt-6" aria-labelledby="outside-heading">
-      <div className="panel-head">
-        <h2 id="outside-heading" className="panel-title">Shared beyond this station</h2>
+      <div className="panel-head justify-start">
+        <span className="tile-search h-9 w-9 shadow-sm ring-1 ring-indigo-200/60"><IconUser className="h-4 w-4" /></span>
+        <div className="min-w-0">
+          <p className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.14em] text-ink-400">Cross-station</p>
+          <h2 id="outside-heading" className="panel-title">Shared beyond this station</h2>
+        </div>
       </div>
       <div className="space-y-3 px-5 py-4">
         {access.assisting.length + access.reading.length === 0 && (
           <p className="text-xs text-ink-500">Nobody holds this case except through this station.</p>
         )}
         {[...access.assisting.map((a) => ({ ...a, mode: "assist" as const })), ...access.reading.map((a) => ({ ...a, mode: "read" as const }))].map((a) => (
-          <div key={a.id} className="rounded-lg border border-paper-300 px-3 py-2 text-xs">
+          <div key={a.id} className={`rounded-xl border border-paper-300/80 border-l-4 bg-paper-50 px-3 py-2.5 text-xs ${a.mode === "assist" ? "border-l-verified-400" : "border-l-signal-400"}`}>
             <p className="flex items-center justify-between gap-2">
               <strong className="text-ink-800">{a.display_name}</strong>
               <span className={a.mode === "assist" ? "chip-verified" : "chip-signal"}>{a.mode === "assist" ? "Assisting" : "Read only"}</span>
@@ -106,7 +116,7 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
 
         <div className="border-t border-paper-200 pt-3">
           {both && (
-            <nav className="mb-2 flex gap-1 text-[0.75rem]" aria-label="Kind of access">
+            <nav className="mb-3 inline-flex gap-1 rounded-full bg-paper-200 p-1 text-[0.75rem]" aria-label="Kind of access">
               <a href={`${next}?give=assist#outside`} className={mode === "assist" ? "chip-verified" : "chip-draft"}>Bring in to work it</a>
               <a href={`${next}?give=read#outside`} className={mode === "read" ? "chip-signal" : "chip-draft"}>Read-only view</a>
             </nav>

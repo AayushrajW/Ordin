@@ -26,28 +26,28 @@ export default function RouteError({
   reset: () => void;
 }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-paper-100 px-6">
-      <div className="surface mx-auto w-full max-w-lg px-8 py-10 text-center">
-        <div
-          aria-hidden
-          className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full border border-danger-200 bg-danger-50 text-danger-600"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-paper px-6 py-12">
+      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-ink-100/80 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-danger-100/40 blur-3xl" aria-hidden />
+      <div className="relative w-full max-w-lg rounded-3xl border border-paper-300/80 bg-white px-8 py-10 text-center shadow-lift">
+        <div aria-hidden className="tile-alerts mx-auto mb-5 h-12 w-12">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-6 w-6">
             <path d="M12 9v4M12 17h.01" strokeLinecap="round" />
             <circle cx="12" cy="12" r="9" />
           </svg>
         </div>
-        <h1 className="page-title text-2xl">This screen could not be built</h1>
-        <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-600">
+        <p className="eyebrow">Page error</p>
+        <h1 className="page-title mt-2 text-[1.9rem]">This screen could not be built</h1>
+        <p className="mt-4 text-[0.875rem] leading-relaxed text-ink-600">
           Something failed while assembling the page. Nothing was written, and no record
           was changed. The cause is in the server log; the reference below identifies it.
         </p>
         {error.digest && (
-          <p className="mono mt-4 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.75rem] text-ink-500">
+          <p className="mono mt-5 rounded-xl border-l-4 border-ink-700 bg-paper-200/70 px-3 py-2 text-left text-[0.75rem] text-ink-500">
             reference {error.digest}
           </p>
         )}
-        <div className="mt-6 flex items-center justify-center gap-3">
+        <div className="mt-7 flex items-center justify-center gap-3">
           <button type="button" onClick={reset} className="btn-primary">
             Try again
           </button>

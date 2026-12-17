@@ -16,7 +16,7 @@ export default function UnmaskForm({ documentId, caseId, next, what, lang = "en"
 }) {
   const t = (en: string, hi: string) => (lang === "hi" ? hi : en);
   return (
-    <form method="post" action="/actions/govern" className="space-y-3 text-left">
+    <form method="post" action="/actions/govern" className="space-y-3 rounded-2xl border border-rose-100 bg-gradient-to-b from-rose-50/60 to-white p-4 text-left">
       <input type="hidden" name="intent" value="unmask" />
       {documentId && <input type="hidden" name="document_id" value={documentId} />}
       {caseId && <input type="hidden" name="case_id" value={caseId} />}
@@ -41,7 +41,7 @@ export default function UnmaskForm({ documentId, caseId, next, what, lang = "en"
         </label>
         <button type="submit" className="btn-primary">{t("Open with this reason", "कारण सहित खोलें")}</button>
       </div>
-      <p className="text-[0.75rem] leading-relaxed text-ink-500">
+      <p className="border-t border-rose-100 pt-3 text-[0.75rem] leading-relaxed text-ink-500">
         {t(
           "Your name, the time and this reason are kept for good, and your supervising officer is told now (the administrator, where nobody holds that post).",
           "आपका नाम, समय और कारण स्थायी रूप से दर्ज होंगे, और आपके पर्यवेक्षक को तुरंत सूचना जाएगी।",

@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
-import { IconAlert, IconArrowRight, IconLock, IconPen } from "../components/icons";
+import { IconAlert, IconArrowRight, IconCases, IconEye, IconLock, IconPen } from "../components/icons";
 import { Empty, Notice, when } from "../components/ui";
 import { currentSubject, get, type AlertNotice, type IncomingTransfer } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
@@ -39,6 +39,20 @@ const RESULT: Record<string, { tone: "verified" | "danger"; text: string }> = {
   postmaynot: { tone: "danger", text: "Your post does not take cases for this station. Nothing changed." },
 };
 
+/** The colour of the part of Ordin an alert belongs to; the words always say what it is. */
+function look(kind: AlertNotice["kind"], serious: boolean): { tile: string; edge: string; icon: React.ReactNode } {
+  if (serious)
+    return {
+      tile: "tile-alerts",
+      edge: "border-l-rose-500",
+      icon: kind === "identity_unmasked" ? <IconLock className="h-5 w-5" /> : <IconAlert className="h-5 w-5" />,
+    };
+  if (kind === "custody_awaited") return { tile: "tile-malkhana", edge: "border-l-amber-500", icon: <IconLock className="h-5 w-5" /> };
+  if (kind === "bundle_received") return { tile: "tile-court", edge: "border-l-purple-500", icon: <IconCases className="h-5 w-5" /> };
+  if (kind === "lab_dispatched") return { tile: "tile-lab", edge: "border-l-teal-500", icon: <IconEye className="h-5 w-5" /> };
+  return { tile: "tile-cases", edge: "border-l-ink-600", icon: <IconPen className="h-5 w-5" /> };
+}
+
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   const { done, error } = await searchParams;
   const result = RESULT[error ?? ""] ?? RESULT[done ?? ""] ?? (error ? RESULT.refused : null);
@@ -54,7 +68,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
     <Shell subject={subject} returnTo="/alerts" active="alerts" voice={{ briefing: `Alerts. ${unseen} not yet seen.` }}>
       <PageHeader
         crumbs={[{ label: t("Alerts", "सूचनाएँ") }]}
-        title={t("Alerts", "सूचनाएँ")}
+        eyebrow={t("Sent to your post", "आपके पद हेतु")}
+        title={lang === "hi" ? "सूचनाएँ" : <>Your <span className="em">alerts</span></>}
         meta={t("Sent to your post. Whoever holds it reads them.", "आपके पद को भेजी गई सूचनाएँ।")}
         actions={unseen > 0 ? (
           <form method="post" action="/actions/govern">
@@ -68,12 +83,13 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
         {result && <Notice tone={result.tone} title={result.text} />}
         {incoming && incoming.length > 0 && (
           <section aria-labelledby="incoming-heading">
-            <h2 id="incoming-heading" className="section-title mb-3 text-lg">
+            <h2 id="incoming-heading" className="section-title mb-4 flex items-center gap-3 text-lg">
+              <span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>
               {t("Cases offered to your station", "आपके थाने को भेजे गए मुक़दमे")}
             </h2>
             <ul className="space-y-3">
               {incoming.map((x) => (
-                <li key={x.transfer_id} className="panel px-5 py-4">
+                <li key={x.transfer_id} className="panel border-l-4 border-l-signal-500 px-6 py-5">
                   <p className="text-[0.9375rem] text-ink-800">
                     <span className="font-mono font-semibold">{x.reference}</span> from <strong>{x.from_station}</strong>
                     {x.sealed && <span className="chip-caution ml-2">sealed</span>}
@@ -81,7 +97,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                   <p className="mt-0.5 text-[0.8125rem] text-ink-500">
                     {x.requested_by}{x.requester_post ? `, ${x.requester_post}` : ""} · {when(x.requested_at)} · {x.documents} {x.documents === 1 ? "document" : "documents"} · {x.case_state.replace(/_/g, " ")}
                   </p>
-                  <p className="mt-2 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.8125rem] text-ink-700">{x.reason}</p>
+                  <p className="mt-3 rounded-xl border border-paper-300 bg-paper-100 px-3.5 py-2.5 text-[0.8125rem] text-ink-700">{x.reason}</p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <form method="post" action="/actions/govern">
                       <input type="hidden" name="intent" value="transfer-accept" />
@@ -113,10 +129,11 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           <ul className="space-y-3">
             {notices.map((n) => {
               const what = WHAT[n.kind];
+              const tone = look(n.kind, what.serious);
               return (
-                <li key={n.id} className={`panel flex gap-4 px-5 py-4 ${n.seen ? "opacity-70" : ""}`}>
-                  <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${what.serious ? "bg-danger-50 text-danger-700" : "bg-paper-200 text-ink-600"}`}>
-                    {n.kind === "identity_unmasked" ? <IconLock className="h-4 w-4" /> : what.serious ? <IconAlert className="h-4 w-4" /> : <IconPen className="h-4 w-4" />}
+                <li key={n.id} className={`panel flex gap-4 border-l-4 px-5 py-4 transition hover:shadow-lift ${tone.edge} ${n.seen ? "opacity-75" : ""}`}>
+                  <span className={`${tone.tile} mt-0.5 h-11 w-11 rounded-2xl`}>
+                    {tone.icon}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[0.9375rem] text-ink-800">
@@ -128,7 +145,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                       {when(n.at)} · {n.station}{n.case_reference ? <> · <span className="font-mono">{n.case_reference}</span></> : null}
                       {n.until ? ` · ${t("open until", "समाप्ति")} ${when(n.until)}` : ""}
                     </p>
-                    {n.reason && <p className="mt-2 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.8125rem] text-ink-700">{n.reason}</p>}
+                    {n.reason && <p className="mt-2.5 rounded-xl border border-paper-300 bg-paper-100 px-3.5 py-2.5 text-[0.8125rem] text-ink-700">{n.reason}</p>}
                     {!n.case_id && n.kind === "transfer_requested" && (
                       <p className="mt-2 text-[0.8125rem] text-ink-500">{t("Shown under Cases offered to your station, while it waits.", "ऊपर देखें।")}</p>
                     )}
@@ -137,7 +154,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                     )}
                   </div>
                   {n.case_id && (
-                    <a href={n.kind.startsWith("diary") ? `/cases/${n.case_id}/diary` : `/cases/${n.case_id}`} className="btn-quiet self-start px-3 py-1.5 text-[0.8125rem]">
+                    <a href={n.kind.startsWith("diary") ? `/cases/${n.case_id}/diary` : `/cases/${n.case_id}`} className="btn-quiet self-start rounded-full px-3.5 py-1.5 text-[0.8125rem]">
                       {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                     </a>
                   )}

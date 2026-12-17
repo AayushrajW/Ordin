@@ -72,7 +72,8 @@ export default async function UploadPage({
     >
       <PageHeader
         crumbs={[{ label: isHi ? "मुक़दमा पंजिका" : "Case files", href: "/" }, { label: isHi ? "साक्ष्य अपलोड" : "Upload evidence" }]}
-        title={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+        eyebrow={isHi ? "साक्ष्य अंतर्ग्रहण" : "Evidence intake"}
+        title={isHi ? "साक्ष्य अपलोड" : <>Upload <span className="em">evidence</span></>}
         hindi={isBi ? "साक्ष्य अंतर्ग्रहण" : undefined}
         meta={
           isHi

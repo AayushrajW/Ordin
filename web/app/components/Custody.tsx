@@ -3,6 +3,7 @@
  * rows. Server-rendered forms; the API decides every one of them again.
  */
 import { when } from "./ui";
+import { IconLock } from "./icons";
 import type { CustodyItem, Destination } from "../lib/api";
 
 const field = "field mt-1 text-xs";
@@ -30,7 +31,7 @@ export function Movements({ item }: { item: CustodyItem }) {
     return <p className="text-[0.75rem] text-ink-500">Recorded by {item.recorded_by}, {when(item.recorded_at)}. Not yet received.</p>;
   }
   return (
-    <ol className="space-y-1 border-l-2 border-paper-200 pl-3 text-[0.75rem] text-ink-600">
+    <ol className="space-y-1 border-l-2 border-amber-200 pl-3 text-[0.75rem] text-ink-600">
       <li>Recorded by {item.recorded_by}, {when(item.recorded_at)}</li>
       {item.movements.map((m, i) => (
         <li key={i}>
@@ -52,13 +53,19 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
   return (
     <section id="custody" className="panel scroll-mt-6" aria-labelledby="custody-heading">
       <div className="panel-head">
-        <h2 id="custody-heading" className="panel-title">Seized property</h2>
-        <span className="text-[0.75rem] text-ink-500">{items.length}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="tile-malkhana h-9 w-9 shadow-sm ring-1 ring-amber-200/60"><IconLock className="h-4 w-4" /></span>
+          <div className="min-w-0">
+            <p className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.14em] text-ink-400">Malkhana</p>
+            <h2 id="custody-heading" className="panel-title">Seized property</h2>
+          </div>
+        </div>
+        <span className="num rounded-full bg-amber-50 px-2.5 py-0.5 font-display text-[0.95rem] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200/70">{items.length}</span>
       </div>
       <div className="space-y-3 px-5 py-4">
         {items.length === 0 && <p className="text-xs text-ink-500">Nothing seized in this case has been recorded.</p>}
         {items.map((item) => (
-          <div key={item.item_id} className="space-y-1.5 rounded-lg border border-paper-200 px-3 py-2.5">
+          <div key={item.item_id} className="space-y-1.5 rounded-xl border border-paper-200 border-l-4 border-l-amber-300 bg-paper-50/70 px-3 py-2.5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-ink-900">{item.description}</p>
               <span className={`${STATE_LABEL[item.state].tone} shrink-0 text-[0.75rem]`}>{STATE_LABEL[item.state].en}</span>
@@ -71,7 +78,7 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
           </div>
         ))}
         {maySeize && (
-          <details className="rounded-lg border border-dashed border-paper-300 px-3 py-2">
+          <details className="rounded-xl border border-dashed border-amber-300 bg-amber-50/40 px-3 py-2">
             <summary className="cursor-pointer text-xs font-semibold text-ink-800">Record a seized object</summary>
             <form method="post" action="/actions/govern" className="mt-2 space-y-2">
               <input type="hidden" name="intent" value="seize" />

@@ -1,7 +1,8 @@
 /**
  * The case dashboard, and the front door for anyone already signed in.
  *
- * Without a session this redirects to `/login`, which is a real login (ADR 0024) — or
+ * Without a session this redirects to `/welcome`, the landing page that leads to the
+ * real login at `/login` (ADR 0024) — or
  * to `/awaiting-placement` when the account is authenticated but holds no post.
  *
  * Holds the quick-action launcher (upload, search, integrity record, Sentinel), the
@@ -14,12 +15,12 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import Shell, { ClearancePips, PageHeader } from "./components/Shell";
+import Shell, { ClearancePips } from "./components/Shell";
 import DashboardView from "./components/DashboardView";
 import NewCase from "./components/NewCase";
 import { CASE_REGISTRATION_ERRORS } from "./lib/caseErrors";
-import { IconArrowRight, IconChain, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
-import { Empty, Notice, Stat, TechnicalDetails, Bi } from "./components/ui";
+import { IconArrowRight, IconCases, IconChain, IconDoc, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
+import { Empty, Notice, TechnicalDetails, Bi, STATES, stateLabel } from "./components/ui";
 import { getDictionaryTerm, type Language } from "./lib/i18n";
 import {
   authStatus,
@@ -71,12 +72,37 @@ const PROMISES = [
 ];
 
 
+/** Each stage of the journey in its own hue; the label always says which stage it is. */
+const JOURNEY_TONE: Record<string, { card: string; dot: string; text: string }> = {
+  registered: { card: "border-ink-200 bg-ink-100/50", dot: "bg-ink-700 text-white", text: "text-ink-700" },
+  under_investigation: { card: "border-sky-200 bg-sky-50", dot: "bg-sky-700 text-white", text: "text-sky-800" },
+  filed: { card: "border-violet-200 bg-violet-50", dot: "bg-violet-700 text-white", text: "text-violet-800" },
+  in_trial: { card: "border-purple-200 bg-purple-50", dot: "bg-purple-700 text-white", text: "text-purple-800" },
+  closed: { card: "border-slate-200 bg-slate-50", dot: "bg-slate-600 text-white", text: "text-slate-700" },
+};
+
+/** A stat card: the area's colour tile, a mono label and the number in Fraunces. */
+function StatCard({
+  tile, icon, label, value, hint, caution = false,
+}: { tile: string; icon: React.ReactNode; label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; caution?: boolean }) {
+  return (
+    <div className="surface relative overflow-hidden px-5 py-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{label}</p>
+        <span className={`${tile} h-10 w-10`}>{icon}</span>
+      </div>
+      <p className={`num mt-2 font-display text-[2rem] font-semibold leading-none tracking-tight sm:text-[2.4rem] ${caution ? "text-caution-600" : "text-ink-900"}`}>{value}</p>
+      {hint && <p className="mt-2.5 text-[0.75rem] leading-snug text-ink-500">{hint}</p>}
+    </div>
+  );
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
-    redirect(status?.must_change_password ? "/account/password" : status?.authenticated ? "/awaiting-placement" : "/login");
+    redirect(status?.must_change_password ? "/account/password" : status?.authenticated ? "/awaiting-placement" : "/welcome");
   }
   // A reviewer post reaches no case; its work is the Review screen (slice 12).
   if (subject.is_reviewer) redirect("/review");
@@ -132,6 +158,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   const drafts = summaries.reduce((n, s) => n + (s?.drafts_awaiting ?? 0), 0);
   const originalReader = summaries.some((s) => s?.disclosure === "original");
 
+  // How many of the listed cases sit at each stage (Sentinel's fixtures are not casework).
+  const journey: Record<string, number> = {};
+  for (const c of cases) {
+    if (c.reference.startsWith("SNT-")) continue;
+    journey[c.state] = (journey[c.state] ?? 0) + 1;
+  }
+  // A greeting by the hour on a station wall clock (IST).
+  const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
   const briefing =
     `Case files. ${counted?.count ?? cases.length} ` +
     `${(counted?.count ?? cases.length) === 1 ? "case is" : "cases are"} within reach of ` +
@@ -155,49 +191,83 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         })),
       }}
     >
-      <PageHeader
-        eyebrow={isHi ? `पद: ${subject.title}` : subject.title}
-        title={getDictionaryTerm("nav_cases", lang)}
-        hindi={isHi ? "मुक़दमा पंजिका एवं अन्वेषण संचिका" : isBi ? "मामला पंजिका" : undefined}
-        meta={
-          <span className="flex flex-wrap items-center gap-2.5">
-            <span className="font-medium text-ink-800">{subject.display_name}</span>
-            <span className="text-ink-300">/</span>
-            <span className="flex items-center gap-2">
-              {isHi ? "सुरक्षा स्तर" : "Clearance"} <ClearancePips level={subject.clearance_level} />
-            </span>
-          </span>
-        }
-        actions={
-          <>
-            {subject.is_administrative && (
-              <a href="/admin" className="btn-quiet px-3 py-1.5 text-xs">
-                <IconLock className="h-3.5 w-3.5 text-ink-400" />
-                {isHi ? "प्रशासन" : "Administration"}
-              </a>
-            )}
-            {/* An administrator reads no case, so search and upload can do nothing
-                for them; the buttons were offered anyway. */}
-            {!adminOnly && (
-              <>
-                <a href="/search" className="btn-quiet px-3 py-1.5 text-xs">
-                  <IconSearch className="h-3.5 w-3.5 text-ink-400" />
-                  {isHi ? "खोज" : "Search"}
-                </a>
-                {/* For every post that files documents, with or without a case yet: the
-                    upload screen offers to register one. Hiding it left an officer with
-                    no case no way to find out how to start. */}
-                {may.has("document.upload") && (
-                  <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
-                    <IconUpload className="h-3.5 w-3.5 text-accent-100" />
-                    {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+      {/* ── Greeting band: who you are and what is within reach today ───────────── */}
+      <div className="mx-auto max-w-[88rem] px-6 pt-6 lg:px-10">
+        <section className="hero-ink animate-rise rounded-3xl shadow-glow" aria-labelledby="home-greeting">
+          <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-accent-500/20 blur-3xl" />
+          <div className="relative px-6 py-8 sm:px-8 lg:px-10 lg:py-10">
+            <div className="flex flex-wrap items-start justify-between gap-6">
+              <div className="min-w-0 max-w-3xl">
+                <p className="font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-accent-300">
+                  {getDictionaryTerm("nav_cases", lang)}
+                  {isBi ? <span lang="hi" className="hi ml-2 normal-case tracking-normal text-ink-200">मामला पंजिका</span> : null}
+                  {isHi ? <span className="ml-2 normal-case tracking-normal text-ink-200">· मुक़दमा पंजिका एवं अन्वेषण संचिका</span> : null}
+                </p>
+                <h1 id="home-greeting" className="mt-3 font-display text-[2rem] font-semibold leading-[1.1] tracking-[-0.02em] text-white sm:text-[2.6rem]">
+                  {isHi ? "नमस्ते, " : `${greeting}, `}
+                  <span className="font-display font-medium italic text-accent-300">{subject.display_name}</span>
+                </h1>
+                <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9rem] text-ink-200">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 font-medium text-white">
+                    {isHi ? `पद: ${subject.title}` : subject.title}
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    {isHi ? "सुरक्षा स्तर" : "Clearance"} <ClearancePips level={subject.clearance_level} dark />
+                  </span>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {subject.is_administrative && (
+                  <a href="/admin" className="btn border border-white/15 bg-white/[0.08] px-3.5 py-2 text-xs text-white hover:bg-white/[0.14]">
+                    <IconLock className="h-3.5 w-3.5 text-ink-200" />
+                    {isHi ? "प्रशासन" : "Administration"}
                   </a>
                 )}
-              </>
+                {/* An administrator reads no case, so search and upload can do nothing
+                    for them; the buttons were offered anyway. */}
+                {!adminOnly && (
+                  <>
+                    <a href="/search" className="btn border border-white/15 bg-white/[0.08] px-3.5 py-2 text-xs text-white hover:bg-white/[0.14]">
+                      <IconSearch className="h-3.5 w-3.5 text-ink-200" />
+                      {isHi ? "खोज" : "Search"}
+                    </a>
+                    {/* For every post that files documents, with or without a case yet: the
+                        upload screen offers to register one. Hiding it left an officer with
+                        no case no way to find out how to start. */}
+                    {may.has("document.upload") && (
+                      <a href="/upload" className="btn-primary px-4 py-2 text-xs">
+                        <IconUpload className="h-3.5 w-3.5 text-accent-100" />
+                        {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+                      </a>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Today's counts, as the page already has them - nothing computed here. */}
+            {!adminOnly && (
+              <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-3xl">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
+                  <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "खुले मुक़दमे" : "Cases open to you"}</dt>
+                  <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-white">{counted?.count ?? cases.length}</dd>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
+                  <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "दस्तावेज़" : "Documents"}</dt>
+                  <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-white">{documents}</dd>
+                </div>
+                {originalReader && (
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
+                    <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "समीक्षा शेष" : "Awaiting a person"}</dt>
+                    <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-accent-300">{drafts}</dd>
+                  </div>
+                )}
+              </dl>
             )}
-          </>
-        }
-      />
+          </div>
+        </section>
+      </div>
 
       {subject.exploring && (
         <div className="mx-auto max-w-[88rem] px-6 pt-6 lg:px-10">
@@ -214,11 +284,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         // "grantee", and said "redacted derivatives only" - all wrong for the role.
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <section className="panel">
-            <div className="grid gap-8 px-6 py-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div className="grid gap-8 px-6 py-8 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
+              <span className="tile-audit h-14 w-14 rounded-2xl"><IconLock className="h-6 w-6" /></span>
               <div>
                 <p className="eyebrow">{isHi ? "प्रशासक" : "Administrator"}</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-ink-900">
-                  {isHi ? "आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।" : "You decide who may look. You do not look."}
+                  {isHi ? "आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।" : <>You decide who may look. You do <span className="em">not</span> look.</>}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
                   {isHi
@@ -237,20 +308,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       ) : (
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-6 lg:px-10">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <Stat
+          <StatCard
+            tile="tile-cases"
+            icon={<IconCases className="h-5 w-5" />}
             label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
             value={counted?.count ?? cases.length}
             hint={isHi ? "नीति द्वारा क्वेरी के भीतर निर्धारित" : "Decided by policy inside the query"}
           />
-          <Stat
+          <StatCard
+            tile="tile-documents"
+            icon={<IconDoc className="h-5 w-5" />}
             label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
             value={documents}
             hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Originals and their derivatives") : cases.length === 0 ? (isHi ? "अभी कोई मुक़दमा नहीं" : "No case yet") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
           />
-          <Stat
+          <StatCard
+            tile="tile-review"
+            icon={<IconPen className="h-5 w-5" />}
             label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
             value={originalReader ? drafts : cases.length ? "—" : 0}
-            tone={drafts ? "caution" : "ink"}
+            caution={Boolean(drafts)}
             hint={
               originalReader
                 ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, मानव पुष्टि की प्रतीक्षा में" : "Machine-read fields awaiting a person")
@@ -259,41 +336,83 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed with a grant")
             }
           />
-          <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-accent-300 hover:shadow-lift">
-            <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
-            <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconPulse className="h-5 w-5 text-accent-400" /> {isHi ? "सुरक्षा दावे" : "Security claims"}
+          <a href="/sentinel" className="surface group relative flex flex-col justify-between overflow-hidden px-5 py-5 transition hover:-translate-y-0.5 hover:border-ink-200 hover:shadow-lift">
+            <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-slate-200/50 blur-2xl" />
+            <div className="relative flex items-start justify-between gap-3">
+              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
+              <span className="tile-assurance h-10 w-10"><IconPulse className="h-5 w-5" /></span>
+            </div>
+            <p className="relative mt-2 font-display text-[1.2rem] font-semibold text-ink-900">
+              {isHi ? "सुरक्षा दावे" : "Security claims"}
             </p>
             {/* Not "runs live against this system": on a system holding real records
                 the scenarios run in the separate test database (ADR 0015). */}
-            <p className="mt-2 flex items-center gap-1 text-xs text-ink-500 group-hover:text-ink-800">
+            <p className="relative mt-2 flex items-center gap-1 text-xs text-ink-500 group-hover:text-ink-800">
               {isHi ? "प्रत्येक दावा और उसका परीक्षण" : "Each claim and the test behind it"}
               <IconArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>
         </div>
 
+        {/* The journey a case takes, coloured stage by stage, with how many of the
+            cases listed below sit at each. Counts are of the list itself. */}
+        {cases.length > 0 && (
+          <section className="panel" aria-labelledby="journey-heading">
+            <div className="panel-head">
+              <div>
+                <p className="eyebrow">{isHi ? "मुक़दमे की यात्रा" : "Case journey"}</p>
+                <h2 id="journey-heading" className="panel-title mt-1">
+                  {isHi ? "प्रत्येक चरण पर आपके मुक़दमे" : <>Where your cases <span className="em">stand</span></>}
+                </h2>
+              </div>
+              <span className="text-[0.75rem] text-ink-500">{isHi ? "सामान्य चरण" : "Generic procedural stages"}</span>
+            </div>
+            <ol className="grid grid-cols-2 gap-3 px-5 py-5 sm:grid-cols-3 lg:grid-cols-5">
+              {STATES.map((s, i) => {
+                const n = journey[s.key] ?? 0;
+                const tone = JOURNEY_TONE[s.key] ?? JOURNEY_TONE.registered;
+                return (
+                  <li key={s.key} className={`relative rounded-2xl border px-4 py-4 ${tone.card}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`num grid h-7 w-7 place-items-center rounded-full text-[0.75rem] font-semibold ${tone.dot}`}>{i + 1}</span>
+                      {i < STATES.length - 1 && (
+                        <IconArrowRight aria-hidden className={`hidden h-3.5 w-3.5 lg:block ${tone.text}`} />
+                      )}
+                    </div>
+                    <p className={`mt-3 text-[0.8125rem] font-semibold ${tone.text}`}>{stateLabel(s.key, lang)}</p>
+                    <p className="num mt-1 font-display text-[1.6rem] font-semibold leading-none text-ink-900">{n}</p>
+                    <p className="mt-1 text-[0.72rem] text-ink-500">{isHi ? "मुक़दमे" : n === 1 ? "case" : "cases"}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
+
         {error && <Notice tone="danger" title={CASE_REGISTRATION_ERRORS[error] ?? CASE_REGISTRATION_ERRORS.refused} />}
 
         {incoming && incoming.length > 0 && (
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-signal-200 bg-signal-50 px-5 py-3.5">
-            <p className="text-sm text-signal-800">
-              <span className="font-semibold">
-                {incoming.length === 1
-                  ? `${incoming[0].from_station} has asked your station to take ${incoming[0].reference}.`
-                  : `${incoming.length} cases are waiting for your station to accept or decline.`}
-              </span>{" "}
-              {isHi ? "स्वीकार करने तक मुक़दमा नहीं खुलेगा।" : "It stays with them until you accept."}
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-l-4 border-signal-200 border-l-signal-500 bg-white px-5 py-4 shadow-card">
+            <p className="flex items-center gap-3 text-sm text-signal-800">
+              <span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>
+              <span>
+                <span className="font-semibold">
+                  {incoming.length === 1
+                    ? `${incoming[0].from_station} has asked your station to take ${incoming[0].reference}.`
+                    : `${incoming.length} cases are waiting for your station to accept or decline.`}
+                </span>{" "}
+                {isHi ? "स्वीकार करने तक मुक़दमा नहीं खुलेगा।" : "It stays with them until you accept."}
+              </span>
             </p>
             <a href="/alerts" className="btn-quiet px-3 py-1.5 text-xs">{isHi ? "देखें" : "Review"} <IconArrowRight className="h-3 w-3" /></a>
           </section>
         )}
 
         {drafts > 0 && originalReader && draftCase && (
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-3.5">
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-l-4 border-caution-200 border-l-caution-400 bg-white px-5 py-4 shadow-card">
             <p className="flex items-center gap-3 text-sm text-caution-800">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-caution-100 text-caution-700">
-                <IconPen className="h-3.5 w-3.5" />
+              <span className="tile-review h-9 w-9">
+                <IconPen className="h-4 w-4" />
               </span>
               {/* Was "awaits IO digital signature verification under DSC". No field
                   is ever signed: committing one is an attributed status update. */}
@@ -312,14 +431,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 const doc = documentsList.flat().find((d) => (d.drafts_awaiting ?? 0) > 0);
                 return doc ? `/documents/${doc.id}` : `/cases/${draftCase.id}`;
               })()}
-              className="btn-quiet px-3 py-1.5 text-xs"
+              className="btn-primary px-3.5 py-1.5 text-xs"
             >
               {isHi ? "समीक्षा करें" : "Review fields"} <IconArrowRight className="h-3 w-3" />
             </a>
           </section>
         )}
-
-
         {fetchedCases === null ? (
           <Empty title="The case list could not be loaded">
             The API did not answer. This says nothing about what you may open.

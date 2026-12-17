@@ -7,7 +7,8 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../../components/Shell";
-import { Empty, Notice, when } from "../../components/ui";
+import { IconAlert, IconDoc, IconLock, IconTrash } from "../../components/icons";
+import { AreaTitle, Empty, Notice, when } from "../../components/ui";
 import { currentSubject, get, type AdminCase } from "../../lib/api";
 import { docClassLabel } from "../../lib/docClass";
 
@@ -38,13 +39,17 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
 
   return (
     <Shell subject={subject} returnTo="/admin/disposal" active="admin">
-      <PageHeader eyebrow="Administration" title="Dispose of a document"
+      <PageHeader eyebrow="Administration" title={<AreaTitle tile="tile-assurance" icon={<IconTrash className="h-6 w-6" />}>Dispose of a <span className="em">document</span></AreaTitle>}
         crumbs={[{ label: "Administration", href: "/admin" }, { label: "Disposal" }]}
         meta="Destroys a version's stored bytes and its extracted text, keeping its anchor and the record of why. It cannot be undone." />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title="Not disposed of">{ERRORS[error] ?? ERRORS.refused}</Notice>}
         {done && <Notice tone="verified" title="Disposed of">The version now verifies as disposed, with its basis recorded.</Notice>}
-        <form method="get" action="/admin/disposal" className="flex flex-wrap items-end gap-2">
+        <div className="relative flex gap-3 overflow-hidden rounded-2xl border border-danger-100 bg-danger-50/70 py-3.5 pl-5 pr-4 text-[0.8125rem] text-danger-800 shadow-card before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-danger-500 before:content-['']">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-danger-100 text-danger-700"><IconAlert className="h-4 w-4" /></span>
+          <p className="pt-1">It cannot be undone. Versions are listed by class, number, level and date, never by title.</p>
+        </div>
+        <form method="get" action="/admin/disposal" className="surface flex flex-wrap items-end gap-3 px-5 py-4">
           <label className="text-[0.75rem] font-semibold text-ink-600">Case
             <select name="case" required defaultValue={caseId ?? ""} className="field mt-1 min-w-[16rem]">
               <option value="" disabled>Choose a case</option>
@@ -53,22 +58,29 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
           </label>
           <button type="submit" className="btn-primary">Show its versions</button>
         </form>
-        {chosen && (chosen.versions.length === 0 ? <Empty title="No document">This case holds no document.</Empty> : (
+        {chosen && (chosen.versions.length === 0 ? <Empty title="No document" icon={<IconDoc className="h-5 w-5" />}>This case holds no document.</Empty> : (
           <ul className="space-y-3">
             {chosen.versions.map((v) => {
               const label = `v${v.version_no}`;
               const disposable = v.lifecycle_state !== "disposed" && v.anchored && !v.locked_diary_entry;
               return (
-                <li key={v.version_id} className="surface space-y-2 px-5 py-4 text-[0.875rem]">
-                  <p className="font-semibold text-ink-900">
-                    {docClassLabel({ doc_class: v.doc_class })} · {label}{v.redacted ? " · redacted copy" : ""} · L{v.level}
-                  </p>
-                  <p className="text-ink-500">
-                    Filed {when(v.filed_at)} · {v.lifecycle_state}
-                    {v.anchored ? " · anchored" : " · not yet anchored"}{v.locked_diary_entry ? " · locked diary entry" : ""}
-                  </p>
+                <li key={v.version_id} className="surface space-y-3 px-5 py-4 text-[0.875rem] transition hover:shadow-lift">
+                  <div className="flex items-start gap-3">
+                    <span className={v.lifecycle_state === "disposed" ? "tile-assurance h-10 w-10" : "tile-documents h-10 w-10"}>
+                      {v.locked_diary_entry ? <IconLock className="h-5 w-5" /> : <IconDoc className="h-5 w-5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink-900">
+                        {docClassLabel({ doc_class: v.doc_class })} · {label}{v.redacted ? " · redacted copy" : ""} · L{v.level}
+                      </p>
+                      <p className="text-ink-500">
+                        Filed {when(v.filed_at)} · {v.lifecycle_state}
+                        {v.anchored ? " · anchored" : " · not yet anchored"}{v.locked_diary_entry ? " · locked diary entry" : ""}
+                      </p>
+                    </div>
+                  </div>
                   {disposable && (
-                    <form method="post" action="/actions/admin" className="flex flex-wrap items-end gap-2">
+                    <form method="post" action="/actions/admin" className="flex flex-wrap items-end gap-2 rounded-xl border border-danger-100 bg-danger-50/40 px-3 py-3">
                       <input type="hidden" name="action" value="dispose" />
                       <input type="hidden" name="version_id" value={v.version_id} />
                       <input type="hidden" name="case_id" value={caseId} />
@@ -81,7 +93,7 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
                         <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
                       </select>
                       <input name="confirm" required pattern={label} placeholder={`Type ${label} to confirm`} className="field w-auto" />
-                      <button type="submit" className="btn-danger">Dispose of it</button>
+                      <button type="submit" className="btn-danger"><IconTrash className="h-4 w-4" /> Dispose of it</button>
                     </form>
                   )}
                 </li>

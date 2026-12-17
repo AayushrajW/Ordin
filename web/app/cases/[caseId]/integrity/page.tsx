@@ -32,7 +32,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../../../components/Shell";
-import { IconChain, IconCheck, IconDoc, IconLock } from "../../../components/icons";
+import { IconAlert, IconChain, IconCheck, IconClock, IconDoc, IconLock, IconPulse, IconX } from "../../../components/icons";
 import {
   currentSubject,
   get,
@@ -58,6 +58,23 @@ const VERDICT: Record<Integrity["state"], { en: string; hi: string; tone: string
   PENDING: { en: "Not yet anchored", hi: "अभी एंकर नहीं हुआ", tone: "text-signal-700" },
   DISPOSED_ANCHOR_ONLY: { en: "Disposed (disposal recorded); anchor retained", hi: "निपटान दर्ज; एंकर सुरक्षित", tone: "text-ink-600" },
   UNAVAILABLE: { en: "Stored bytes could not be read", hi: "संग्रहीत बाइट पढ़े नहीं जा सके", tone: "text-caution-700" },
+};
+
+/** How each state looks: the card, the chip and the edge of a version row. Presentation only. */
+const LOOK: Record<Integrity["state"], { word: string; hi: string; card: string; chip: string; edge: string }> = {
+  VERIFIED: { word: "Verified", hi: "सत्यापित", card: "from-verified-700 via-verified-800 to-verified-900", chip: "chip-verified", edge: "border-l-verified-400" },
+  MISMATCH: { word: "Mismatch", hi: "बेमेल", card: "from-danger-600 via-danger-700 to-danger-900", chip: "chip-danger", edge: "border-l-danger-500" },
+  PENDING: { word: "Pending", hi: "लंबित", card: "from-signal-600 via-signal-700 to-signal-900", chip: "chip-signal", edge: "border-l-signal-400" },
+  DISPOSED_ANCHOR_ONLY: { word: "Disposed", hi: "निस्तारित", card: "from-slate-600 via-slate-700 to-slate-900", chip: "chip-draft", edge: "border-l-slate-400" },
+  UNAVAILABLE: { word: "Unavailable", hi: "अनुपलब्ध", card: "from-caution-700 via-caution-800 to-caution-900", chip: "chip-caution", edge: "border-l-caution-400" },
+};
+
+const STATE_ICON: Record<Integrity["state"], React.ReactNode> = {
+  VERIFIED: <IconCheck className="h-7 w-7" />,
+  MISMATCH: <IconX className="h-7 w-7" />,
+  PENDING: <IconClock className="h-7 w-7" />,
+  DISPOSED_ANCHOR_ONLY: <IconLock className="h-7 w-7" />,
+  UNAVAILABLE: <IconAlert className="h-7 w-7" />,
 };
 
 /** States that need a person to look. Disposal is a recorded outcome, not a fault. */
@@ -116,6 +133,25 @@ export default async function IntegrityRecordPage({
     (v) => !v.integrity || NEEDS_ATTENTION.has(v.integrity.state)
   ).length;
   const mismatches = allVersions.filter((v) => v.integrity?.state === "MISMATCH").length;
+  // The headline is the worst state among the verdicts below, never better than any of
+  // them. A missing verdict counts as UNAVAILABLE: nothing is known about it.
+  const counts = (Object.keys(VERDICT) as Integrity["state"][]).map((state) => ({
+    state,
+    n: allVersions.filter((v) => (v.integrity?.state ?? "UNAVAILABLE") === state).length,
+  }));
+  const countOf = (state: Integrity["state"]) => counts.find((c) => c.state === state)?.n ?? 0;
+  const headline: Integrity["state"] | null =
+    allVersions.length === 0
+      ? null
+      : countOf("MISMATCH") > 0
+      ? "MISMATCH"
+      : countOf("UNAVAILABLE") > 0
+      ? "UNAVAILABLE"
+      : countOf("PENDING") > 0
+      ? "PENDING"
+      : countOf("VERIFIED") > 0
+      ? "VERIFIED"
+      : "DISPOSED_ANCHOR_ONLY";
 
   return (
     <Shell subject={subject} returnTo={`/cases/${caseId}/integrity`} active="cases">
@@ -126,7 +162,12 @@ export default async function IntegrityRecordPage({
           { label: isHi ? "अखंडता अभिलेख" : "Integrity record" },
         ]}
         eyebrow={isHi ? "अखंडता अभिलेख" : "Evidence integrity record"}
-        title={record.reference}
+        title={
+          <span className="flex flex-wrap items-center gap-3.5">
+            <span aria-hidden className="tile-audit h-12 w-12 rounded-2xl shadow-card ring-1 ring-emerald-200/70"><IconChain className="h-6 w-6" /></span>
+            <span className="font-mono text-[1.7rem] font-semibold tracking-[-0.01em] sm:text-[2.05rem]">{record.reference}</span>
+          </span>
+        }
         meta={
           <p className="text-xs text-ink-600">
             {isHi
@@ -141,10 +182,58 @@ export default async function IntegrityRecordPage({
         }
       />
 
-      <div className="mx-auto max-w-[70rem] space-y-4 px-6 py-6 lg:px-10">
+      <div className="mx-auto max-w-[70rem] space-y-5 px-6 py-6 lg:px-10">
+        {headline && (
+          <section
+            aria-labelledby="verdict-heading"
+            className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${LOOK[headline].card} px-6 py-7 text-white shadow-lift sm:px-8`}
+          >
+            <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+            <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+            <div className="relative flex flex-wrap items-center justify-between gap-6">
+              <div className="flex items-center gap-5">
+                <span aria-hidden className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+                  {STATE_ICON[headline]}
+                </span>
+                <div>
+                  <p className="font-mono text-[0.7rem] font-medium uppercase tracking-[0.16em] text-white/80">
+                    {isHi ? "उपलब्ध संस्करणों की स्थिति" : "Across the versions available to you"}
+                  </p>
+                  <h2 id="verdict-heading" className="mt-1 font-display text-[2.6rem] font-semibold leading-none tracking-[-0.02em] sm:text-[3.2rem]">
+                    {isHi ? LOOK[headline].hi : LOOK[headline].word}
+                  </h2>
+                  <p className="mt-2 max-w-xl text-[0.85rem] leading-snug text-white/90">
+                    {isHi
+                      ? VERDICT[headline].hi
+                      : headline === "VERIFIED"
+                      ? countOf("DISPOSED_ANCHOR_ONLY") > 0
+                        ? "Every version below matches its anchored digest, or is disposed with its anchor retained."
+                        : "Every version below matches its anchored digest."
+                      : headline === "DISPOSED_ANCHOR_ONLY"
+                      ? "Every version below is disposed, with its disposal recorded and its anchor retained."
+                      : headline === "MISMATCH"
+                      ? `${mismatches} ${mismatches === 1 ? "version does" : "versions do"} not match the anchored digest. Read each state below.`
+                      : headline === "PENDING"
+                      ? "At least one version below is not yet anchored. A pending anchor is a normal state, not a missing record."
+                      : "At least one version below could not be read, or returned no verdict."}
+                  </p>
+                </div>
+              </div>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label={isHi ? "स्थितिवार संस्करण" : "Versions by state"}>
+                {counts.map(({ state, n }) => (
+                  <li key={state} className={`rounded-2xl px-3 py-2 ring-1 ${n > 0 ? "bg-white/15 ring-white/30" : "bg-white/5 ring-white/10"}`}>
+                    <p className="num font-display text-[1.5rem] font-semibold leading-none">{n}</p>
+                    <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-white/85">{isHi ? LOOK[state].hi : LOOK[state].word}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
         {/* What this is, said before anything else, so it cannot be mistaken for
             something it is not. The page it replaced asserted the opposite. */}
-        <div className="surface-quiet px-5 py-4 text-xs leading-relaxed text-ink-600">
+        <div className="rounded-2xl border border-paper-300/80 border-l-4 border-l-ink-400 bg-paper-100 px-5 py-4 text-xs leading-relaxed text-ink-600">
           <p>
             <strong className="text-ink-800">
               {isHi ? "यह प्रमाणपत्र नहीं है।" : "This is not a certificate."}
@@ -160,16 +249,16 @@ export default async function IntegrityRecordPage({
           </p>
         </div>
 
-        <div className="surface overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 px-5 py-3.5">
-            <h2 className="section-title flex items-center gap-2">
-              <IconDoc className="h-4 w-4 text-accent-500" />
+        <div className="panel">
+          <div className="panel-head">
+            <h2 className="panel-title flex items-center gap-3">
+              <span aria-hidden className="tile-documents h-9 w-9 shadow-sm"><IconDoc className="h-4 w-4" /></span>
               {isHi ? "दस्तावेज़" : "Documents"}
               <span className="text-xs font-normal text-ink-500">
                 ({checked.length} · {allVersions.length} {isHi ? "संस्करण" : allVersions.length === 1 ? "version" : "versions"})
               </span>
             </h2>
-            <p className="mono text-[0.75rem] text-ink-500">{generatedAt}</p>
+            <p className="mono rounded-full bg-paper-100 px-3 py-1 text-[0.72rem] text-ink-500 ring-1 ring-inset ring-paper-300/70">{generatedAt}</p>
           </div>
 
           {checked.length === 0 ? (
@@ -186,8 +275,8 @@ export default async function IntegrityRecordPage({
             <ul className="divide-y divide-paper-200">
               {checked.map(({ doc, versions }) => (
                 <li key={doc.id} className="px-5 py-4">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-                    <IconDoc className="h-4 w-4 text-ink-400" />
+                  <p className="flex items-center gap-3 text-sm font-semibold text-ink-900">
+                    <span aria-hidden className="tile-documents h-8 w-8"><IconDoc className="h-4 w-4" /></span>
                     {doc.title}
                   </p>
                   {versions.length === 0 ? (
@@ -195,11 +284,11 @@ export default async function IntegrityRecordPage({
                       {isHi ? "कोई संस्करण उपलब्ध नहीं।" : "No version available to you."}
                     </p>
                   ) : (
-                    <ul className="mt-2 space-y-2 border-l border-paper-200 pl-4">
+                    <ul className="mt-3 space-y-2 sm:pl-11">
                       {versions.map(({ version, integrity }) => {
                         const verdict = integrity ? VERDICT[integrity.state] : null;
                         return (
-                          <li key={version.id}>
+                          <li key={version.id} className={`rounded-xl border border-paper-300/70 border-l-4 bg-paper-100/70 px-3.5 py-2.5 ${LOOK[integrity?.state ?? "UNAVAILABLE"].edge}`}>
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <span className="mono text-[0.75rem] text-ink-600">
                                 v{version.version_no}
@@ -207,7 +296,8 @@ export default async function IntegrityRecordPage({
                                   ? isHi ? " · संपादित प्रति" : " · redacted derivative"
                                   : isHi ? " · मूल" : " · original"}
                               </span>
-                              <span className={`text-xs font-semibold ${verdict?.tone ?? "text-caution-700"}`}>
+                              <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${verdict?.tone ?? "text-caution-700"}`}>
+                                <span className={LOOK[integrity?.state ?? "UNAVAILABLE"].chip}>{integrity?.state ?? "UNAVAILABLE"}</span>
                                 {integrity?.state === "VERIFIED" ? (
                                   <IconCheck className="mr-1 inline h-3.5 w-3.5" />
                                 ) : integrity?.state === "DISPOSED_ANCHOR_ONLY" ? (
@@ -252,18 +342,19 @@ export default async function IntegrityRecordPage({
         </div>
 
         {activity && activity.length > 0 && (
-          <div className="surface overflow-hidden">
-            <h2 className="section-title flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-              <IconChain className="h-4 w-4 text-accent-500" />
+          <div className="panel">
+            <h2 className="panel-title flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
+              <span aria-hidden className="tile-audit h-9 w-9 shadow-sm"><IconPulse className="h-4 w-4" /></span>
               {isHi ? "अभिरक्षा" : "Custody"}
             </h2>
             <ol className="divide-y divide-paper-200">
               {activity.slice(0, 20).map((a) => (
                 <li
                   key={a.seq}
-                  className="flex items-baseline justify-between gap-3 px-5 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs"
                 >
-                  <span>
+                  <span className="flex items-center gap-2.5">
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
                     <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
                     <span className="text-ink-600"> {a.action.replace(/_/g, " ")}</span>
                   </span>
@@ -271,7 +362,8 @@ export default async function IntegrityRecordPage({
                 </li>
               ))}
             </ol>
-            <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.75rem] text-ink-500">
+            <p className="flex items-center gap-2 border-t border-paper-200 bg-paper-100 px-5 py-2.5 text-[0.75rem] text-ink-500">
+              <IconChain className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
               {isHi
                 ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही एवं पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।"
                 : "Append-only hash chain. Actions and identifiers only — never document text."}

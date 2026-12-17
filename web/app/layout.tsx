@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
+// Bundled fonts (ADR 0044): the files ship inside the app and are served by Ordin itself.
+// Never `next/font/google`, which fetches from Google's CDN and would break an offline
+// deployment (invariant 11).
+import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/fraunces/index.css";
+import "@fontsource-variable/fraunces/wght-italic.css";
 import "./globals.css";
-
-/**
- * No `next/font/google`. That helper fetches from Google's CDN at build time and
- * would break the air-gapped deployment (security invariant 11). A system font
- * stack costs nothing and ships with the machine.
- */
 export const metadata: Metadata = {
   title: "Ordin · Evidence registry",
-  description: "Case-centric evidence intelligence for Indian legal and investigation agencies",
+  description: "Case-centric evidence intelligence for Indian police, prosecution, forensic laboratories and courts",
 };
 
 export default function RootLayout({

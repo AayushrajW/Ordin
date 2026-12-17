@@ -93,6 +93,36 @@ export const IconMic = (p: P) => (
   <Svg {...p}><rect x="7.4" y="2.8" width="5.2" height="9" rx="2.6" /><path d="M4.6 9.6a5.4 5.4 0 0 0 10.8 0M10 15v2.4" /></Svg>
 );
 
+// Area icons (Malkhana, laboratory, court, people). Still stroke-only, same grid.
+// Still no shield (threat AR-12, above): access is drawn as a key, never a shield.
+export const IconBox = (p: P) => (
+  <Svg {...p}><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z" /><path d="m3 6.5 7 3.5 7-3.5M10 10v7M6.5 4.75l7 3.5" /></Svg>
+);
+export const IconFlask = (p: P) => (
+  <Svg {...p}><path d="M7.8 2.8h4.4M8.5 2.8v4.6L4 15.2a1.3 1.3 0 0 0 1.1 2h9.8a1.3 1.3 0 0 0 1.1-2L11.5 7.4V2.8" /><path d="M5.9 12.2h8.2" /></Svg>
+);
+export const IconScale = (p: P) => (
+  <Svg {...p}><path d="M10 3v14M6 17h8M4.5 5.5h11M10 4.2l0 1.3" /><path d="m4.5 5.5-2.2 5a2.3 2.3 0 0 0 4.4 0zM15.5 5.5l-2.2 5a2.3 2.3 0 0 0 4.4 0z" /></Svg>
+);
+export const IconUsers = (p: P) => (
+  <Svg {...p}><circle cx="7.5" cy="7" r="2.8" /><path d="M2.5 16.5c.6-2.8 2.6-4.3 5-4.3s4.4 1.5 5 4.3" /><path d="M12.6 4.4a2.8 2.8 0 0 1 0 5.2M14.3 12.4c1.6.5 2.8 1.9 3.2 4.1" /></Svg>
+);
+export const IconKey = (p: P) => (
+  <Svg {...p}><circle cx="6.8" cy="13.2" r="3.3" /><path d="m9.2 10.8 7.3-7.3M14.2 5.8l2 2M12.2 7.8l1.6 1.6" /></Svg>
+);
+export const IconBolt = (p: P) => (
+  <Svg {...p}><path d="M11 2.5 4.5 11.2h5L9 17.5l6.5-8.7h-5z" /></Svg>
+);
+export const IconLanguage = (p: P) => (
+  <Svg {...p}><path d="M3 4.5h7M6.5 3v1.5M8.6 4.5c-.6 3.4-2.6 5.9-5.3 7.1M5 7.6c.9 1.6 2.3 2.9 4 3.6" /><path d="m10.5 17 3-7.5 3 7.5M11.4 14.8h4.2" /></Svg>
+);
+export const IconServer = (p: P) => (
+  <Svg {...p}><rect x="3.2" y="3.2" width="13.6" height="5.6" rx="1.4" /><rect x="3.2" y="11.2" width="13.6" height="5.6" rx="1.4" /><path d="M6.2 6h.01M6.2 14h.01M9.5 6h4.3M9.5 14h4.3" /></Svg>
+);
+export const IconTrash = (p: P) => (
+  <Svg {...p}><path d="M3.8 5.5h12.4M8 5.5V3.8h4v1.7M5.4 5.5l.8 11h7.6l.8-11M8.4 8.5v5M11.6 8.5v5" /></Svg>
+);
+
 export function Seal({ className = "h-9 w-9" }: P) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden className={className}>

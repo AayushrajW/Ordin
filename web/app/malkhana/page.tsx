@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
 import { Movements, NextMovement, STATE_LABEL } from "../components/Custody";
-import { Empty, Notice } from "../components/ui";
+import { IconBox, IconCheck, IconClock, IconArrowRight, IconLock } from "../components/icons";
+import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem, type Destination } from "../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -35,9 +36,9 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
   if (!register) {
     return (
       <Shell subject={subject} returnTo="/malkhana" active="malkhana">
-        <PageHeader title="Malkhana" crumbs={[{ label: "Malkhana" }]} />
+        <PageHeader title={<AreaTitle tile="tile-malkhana" icon={<IconBox className="h-6 w-6" />}>Malkhana</AreaTitle>} crumbs={[{ label: "Malkhana" }]} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-          <Empty title="Not for this post">The Malkhana register is kept by the station&apos;s Malkhana in-charge.</Empty>
+          <Empty title="Not for this post" icon={<IconBox className="h-5 w-5" />}>The Malkhana register is kept by the station&apos;s Malkhana in-charge.</Empty>
         </div>
       </Shell>
     );
@@ -53,7 +54,11 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
     <Shell subject={subject} returnTo="/malkhana" active="malkhana">
       <PageHeader
         eyebrow="Case property"
-        title={`Malkhana${register.station ? ` · ${register.station}` : ""}`}
+        title={
+          <AreaTitle tile="tile-malkhana" icon={<IconBox className="h-6 w-6" />}>
+            Malkhana{register.station ? <> · <span className="em">{register.station}</span></> : ""}
+          </AreaTitle>
+        }
         crumbs={[{ label: "Malkhana" }]}
         meta="Every object this station keeps, its seal, and each hand it has passed through. Entries are never changed: a mistake is answered by the next movement."
       />
@@ -70,36 +75,51 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["awaiting", "in_custody", "out", "released"] as const).map((s) => (
-            <div key={s} className="surface px-5 py-4">
-              <p className="text-[0.75rem] font-semibold text-ink-500">{STATE_LABEL[s].en}</p>
-              <p className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-ink-900">{s === "released" ? count("released") + count("destroyed") : count(s)}</p>
-            </div>
+            <Stat
+              key={s}
+              label={STATE_LABEL[s].en}
+              value={s === "released" ? count("released") + count("destroyed") : count(s)}
+              tile={{ awaiting: "tile bg-caution-100 text-caution-700", in_custody: "tile-malkhana", out: "tile bg-signal-100 text-signal-700", released: "tile-assurance" }[s]}
+              icon={{
+                awaiting: <IconClock className="h-4 w-4" />,
+                in_custody: <IconLock className="h-4 w-4" />,
+                out: <IconArrowRight className="h-4 w-4" />,
+                released: <IconCheck className="h-4 w-4" />,
+              }[s]}
+            />
           ))}
         </div>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="eyebrow">{closed ? "Every item in the register" : "Items held or in motion"}</p>
           <a href={closed ? "/malkhana" : "/malkhana?show=all"} className="btn-quiet">
             {closed ? "Hide released and destroyed" : "Show released and destroyed"}
           </a>
         </div>
         {items.length === 0 ? (
-          <Empty title="Nothing here">When an officer records a seized object in one of this station&apos;s cases, it appears here to be received.</Empty>
+          <Empty title="Nothing here" icon={<IconBox className="h-5 w-5" />}>When an officer records a seized object in one of this station&apos;s cases, it appears here to be received.</Empty>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {items.map((item) => (
-              <li key={item.item_id} id={`item-${item.item_id}`} className="surface scroll-mt-6 space-y-2 px-5 py-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="section-title">{item.description}</p>
-                    <p className="mono mt-0.5 text-ink-500">
-                      {item.case_reference}
-                      {item.register_no ? ` · register ${item.register_no}` : ""}
-                      {item.seal_no ? ` · seal ${item.seal_no}` : ""}
-                      {item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
-                    </p>
+              <li key={item.item_id} id={`item-${item.item_id}`}
+                  className="surface relative scroll-mt-6 overflow-hidden transition hover:shadow-lift space-y-3 px-5 py-4 pl-6 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-gradient-to-b before:from-amber-300 before:to-amber-500 before:content-['']">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="tile-malkhana mt-0.5 h-10 w-10"><IconBox className="h-5 w-5" /></span>
+                    <div className="min-w-0">
+                      <p className="section-title">{item.description}</p>
+                      <p className="mono mt-0.5 text-ink-500">
+                        {item.case_reference}
+                        {item.register_no ? ` · register ${item.register_no}` : ""}
+                        {item.seal_no ? ` · seal ${item.seal_no}` : ""}
+                        {item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
+                      </p>
+                    </div>
                   </div>
                   <span className={`${STATE_LABEL[item.state].tone}`}>{STATE_LABEL[item.state].en}</span>
                 </div>
-                <Movements item={item} />
+                <div className="rounded-xl bg-paper-100 px-4 py-3">
+                  <Movements item={item} />
+                </div>
                 <NextMovement item={item} destinations={destinations} />
               </li>
             ))}

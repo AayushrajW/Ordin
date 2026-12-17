@@ -19,9 +19,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
-import { IconAlert, IconArrowRight, IconCases, IconCheck, IconClock, IconLock, IconPulse, IconUpload } from "../components/icons";
+import { IconAlert, IconArrowRight, IconCases, IconChain, IconCheck, IconClock, IconKey, IconLock, IconPulse, IconSettings, IconTrash, IconUpload, IconUser, IconUsers } from "../components/icons";
 import RoleFields from "../components/RoleFields";
-import { Empty, Notice, Stat, relative, stateLabel, STATES } from "../components/ui";
+import { AreaTitle, Empty, Notice, Stat, relative, stateLabel, STATES } from "../components/ui";
 import {
   currentSubject,
   get,
@@ -75,6 +75,21 @@ const DONE: Record<string, string> = {
   create_case: "Case registered. Its creation is recorded on the audit chain.",
 };
 
+/** A section heading led by its area tile: people and cases indigo, access emerald, audit slate. */
+function SectionHead({ tile, icon, title, aside }: {
+  tile: string; icon: React.ReactNode; title: React.ReactNode; aside?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="flex items-center gap-3 font-display text-[1.3rem] font-semibold tracking-tight text-ink-900">
+        <span className={`${tile} h-10 w-10 shadow-card`}>{icon}</span>
+        {title}
+      </h2>
+      {aside}
+    </div>
+  );
+}
+
 /** One row of "Needs attention": what is wrong, about whom, and the action that fixes it. */
 function AttentionRow({ tone, title, detail, action }: {
   tone: "danger" | "caution" | "signal";
@@ -84,8 +99,8 @@ function AttentionRow({ tone, title, detail, action }: {
 }) {
   const dot = { danger: "bg-danger-500", caution: "bg-caution-500", signal: "bg-signal-500" }[tone];
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-paper-100">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-white ${dot}`} />
       <span className="min-w-0 flex-1">
         <span className="block text-[0.875rem] font-medium text-ink-900">{title}</span>
         {detail && <span className="block text-[0.8125rem] text-ink-500">{detail}</span>}
@@ -187,8 +202,8 @@ function NeedsAttention({ o }: { o: Oversight }) {
       <div className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title flex items-center gap-2">
-              <IconAlert className="h-4 w-4 text-caution-600" /> Needs attention
+            <h2 className="panel-title flex items-center gap-3">
+              <span className="tile-alerts h-9 w-9"><IconAlert className="h-4 w-4" /></span> Needs attention
               {items.length > 0 && <span className="chip-caution">{items.length}</span>}
             </h2>
             <p className="panel-sub">
@@ -198,8 +213,8 @@ function NeedsAttention({ o }: { o: Oversight }) {
           </div>
         </div>
         {items.length === 0 ? (
-          <p className="flex items-center gap-2 px-5 py-6 text-sm text-verified-700">
-            <IconCheck className="h-4 w-4" /> Nothing needs attention. Every open case has an officer, and no access is lapsing or unused.
+          <p className="flex items-center gap-3 px-5 py-6 text-sm text-verified-700">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-verified-100"><IconCheck className="h-4 w-4" /></span> Nothing needs attention. Every open case has an officer, and no access is lapsing or unused.
           </p>
         ) : (
           <ul className="divide-y divide-paper-200">{items}</ul>
@@ -209,7 +224,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
       <div className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title">Cases by stage</h2>
+            <h2 className="panel-title flex items-center gap-3"><span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>Cases by stage</h2>
             <p className="panel-sub">Counts per station; references only.</p>
           </div>
         </div>
@@ -272,7 +287,7 @@ export default async function AdminPage({
   if (accounts === null) {
     return (
       <Shell subject={subject} returnTo="/admin" active="admin">
-        <PageHeader crumbs={[{ label: "Administration" }]} title="Not available" />
+        <PageHeader crumbs={[{ label: "Administration" }]} title={<AreaTitle tile="tile-assurance" icon={<IconSettings className="h-6 w-6" />}>Not available</AreaTitle>} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="There is no administration here for this identity">
             It does not exist, or you may not reach it — deliberately indistinguishable.
@@ -299,13 +314,14 @@ export default async function AdminPage({
     >
       <PageHeader
         crumbs={[{ label: "Administration" }]}
-        title="Administration"
+        eyebrow="Accounts · designations · grants"
+        title={<AreaTitle tile="tile-cases" icon={<IconUsers className="h-6 w-6" />}><span className="em">Administration</span></AreaTitle>}
         hindi="प्रशासन"
         meta="Placing accounts, designating officers and issuing grants. Nothing here reads a case: an administrator decides who may look, and does not look."
         actions={
           <div className="flex flex-wrap gap-2">
-            <a href="/admin/people" className="btn-quiet">{subject.exploring ? "Officers, ranks and view as" : "Officers and ranks"}</a>
-            <a href="/admin/disposal" className="btn-quiet">Dispose of a document</a>
+            <a href="/admin/people" className="btn-quiet"><IconUsers className="h-4 w-4" />{subject.exploring ? "Officers, ranks and view as" : "Officers and ranks"}</a>
+            <a href="/admin/disposal" className="btn-quiet"><IconTrash className="h-4 w-4" />Dispose of a document</a>
           </div>
         }
       />
@@ -315,7 +331,7 @@ export default async function AdminPage({
       {/* Slice 13. Held for two minutes in an httpOnly cookie scoped to /admin, never in
           the URL, so it reaches no history, log or referrer. */}
       {issuedTemp && (
-        <div className="mt-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-4">
+        <div className="relative mt-4 overflow-hidden rounded-2xl border border-caution-200 bg-caution-50 px-6 py-5 shadow-card before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-caution-400 before:content-['']">
           <p className="section-title text-caution-900">
             Temporary password for {accounts.find((x) => x.user_id === issuedTemp.user_id)?.display_name ?? "the account"}
           </p>
@@ -333,16 +349,22 @@ export default async function AdminPage({
         {/* "Operational" counted suspended accounts: placed means only that a post is set. */}
         <Stat
           label="Accounts"
+          tile="tile-cases"
+          icon={<IconUsers className="h-4 w-4" />}
           value={accounts.length}
           hint={`${placed.filter((a) => a.is_active).length} active · ${placed.filter((a) => !a.is_active).length} suspended · ${waiting.length} awaiting placement`}
         />
         <Stat
           label="Cases registered"
+          tile="tile-cases"
+          icon={<IconCases className="h-4 w-4" />}
           value={(cases ?? []).length}
           hint={`${(jurisdictions ?? []).length} jurisdictions on record`}
         />
         <Stat
           label="Live access"
+          tile="tile-audit"
+          icon={<IconKey className="h-4 w-4" />}
           value={(access?.designations.length ?? 0) + (access?.grants.length ?? 0)}
           hint={`${access?.designations.length ?? 0} designations · ${access?.grants.length ?? 0} grants`}
         />
@@ -351,26 +373,33 @@ export default async function AdminPage({
             append-only, enforced by the app role holding no UPDATE or DELETE grant. */}
         <Stat
           label="Administrative audit rows"
+          tile="tile-assurance"
+          icon={<IconChain className="h-4 w-4" />}
           value={auditFeed?.total ?? 0}
           hint={`Latest ${auditFeed?.entries.length ?? 0} shown · append-only, hash-chained`}
         />
       </div>
 
+      <nav aria-label="On this page" className="jump-nav mt-6">
+        {oversight && <a href="#attention">Needs attention</a>}
+        <a href="#register">Register a case</a>
+        <a href="#awaiting">Awaiting placement</a>
+        <a href="#accounts">Accounts</a>
+        <a href="#designate">Designate and grant</a>
+        <a href="#access">Who holds access</a>
+        <a href="#audit">Audit trail</a>
+      </nav>
+
       {oversight && <NeedsAttention o={oversight} />}
 
       {/* Case Docket Registration */}
       <section id="register" className="scroll-mt-6 mt-8">
-        <div className="flex items-baseline justify-between">
-          <h2 className="flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">
-            <IconCases className="h-5 w-5 text-accent-600" />
-            Register a case
-          </h2>
-        </div>
+        <SectionHead tile="tile-cases" icon={<IconCases className="h-5 w-5" />} title="Register a case" />
         <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Register a case record in Ordin, bound to a station jurisdiction, and optionally designate an initial Investigating Officer.
         </p>
 
-        <form method="post" action="/actions/admin" className="surface mt-4 px-5 py-4">
+        <form method="post" action="/actions/admin" className="surface relative mt-4 overflow-hidden px-6 py-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-ink-700 before:via-ink-500 before:to-indigo-300 before:content-['']">
           <input type="hidden" name="action" value="create_case" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
             <label className="block">
@@ -432,12 +461,10 @@ export default async function AdminPage({
 
       {/* 1. The queue. */}
       <section id="awaiting" className="scroll-mt-6 mt-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Awaiting placement</h2>
-          <span className="text-[0.8125rem] text-ink-500">
+        <SectionHead tile="tile-cases" icon={<IconUser className="h-5 w-5" />} title="Awaiting placement"
+          aside={<span className={waiting.length === 0 ? "chip-draft" : "chip-caution"}>
             {waiting.length === 0 ? "nobody" : `${waiting.length} waiting`}
-          </span>
-        </div>
+          </span>} />
         <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           These accounts exist and hold no post, so they have no organization, no
           jurisdiction and no clearance, and can open nothing at all. Give each one a role
@@ -445,7 +472,8 @@ export default async function AdminPage({
         </p>
 
         {waiting.length === 0 ? (
-          <div className="surface-quiet mt-4 px-5 py-6 text-[0.875rem] text-ink-500">
+          <div className="surface-quiet mt-4 flex items-center gap-3 border-dashed px-5 py-6 text-[0.875rem] text-ink-500">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ink-400 shadow-card"><IconCheck className="h-4 w-4" /></span>
             Nobody is waiting. Accounts appear here when somebody requests one at{" "}
             <span className="kbd">/signup</span>.
           </div>
@@ -456,11 +484,11 @@ export default async function AdminPage({
                 key={a.user_id}
                 method="post"
                 action="/actions/admin"
-                className="surface flex flex-wrap items-end gap-4 px-5 py-4"
+                className="surface relative flex flex-wrap items-end gap-4 overflow-hidden px-5 py-4 pl-6 transition hover:shadow-lift before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-gradient-to-b before:from-ink-400 before:to-ink-700 before:content-['']"
               >
                 <input type="hidden" name="action" value="place" />
                 <input type="hidden" name="user_id" value={a.user_id} />
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-50 text-[0.8125rem] font-semibold text-accent-700 ring-1 ring-accent-100">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-ink-100 to-ink-200 text-[0.8125rem] font-semibold text-ink-800 ring-1 ring-ink-200">
                   {initials(a.display_name)}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -479,7 +507,8 @@ export default async function AdminPage({
 
       {/* 2. Everyone. */}
       <section id="accounts" className="scroll-mt-6 mt-10">
-        <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Accounts</h2>
+        <SectionHead tile="tile-cases" icon={<IconUsers className="h-5 w-5" />} title="Accounts"
+          aside={<span className="chip-ink">{placed.length} placed</span>} />
         <div className="panel mt-4 overflow-x-auto">
           <table className="table-register">
             <thead>
@@ -496,8 +525,13 @@ export default async function AdminPage({
               {placed.map((a) => (
                 <tr key={a.user_id} className={a.is_active ? "" : "opacity-55"}>
                   <td className="align-top">
-                    <p className="font-semibold text-ink-900">{a.display_name}</p>
-                    <p className="text-[0.8125rem] text-ink-500">{a.email ?? "no email on file"}</p>
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink-100 text-[0.75rem] font-semibold text-ink-700">{initials(a.display_name)}</span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink-900">{a.display_name}</p>
+                        <p className="text-[0.8125rem] text-ink-500">{a.email ?? "no email on file"}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="align-top text-ink-600">
                     {a.post_title}
@@ -548,7 +582,7 @@ export default async function AdminPage({
                     {a.email && a.user_id !== subject.user_id && (
                       <details className="text-left">
                         <summary className="btn-quiet inline-flex cursor-pointer list-none px-3 py-1.5">Change role</summary>
-                        <form method="post" action="/actions/admin" className="mt-2 flex w-72 flex-col gap-3 rounded-lg border border-paper-300 bg-paper-100 p-4">
+                        <form method="post" action="/actions/admin" className="mt-2 flex w-72 flex-col gap-3 rounded-2xl border border-paper-300 bg-paper-100 p-4 shadow-lift">
                           <input type="hidden" name="action" value="place" />
                           <input type="hidden" name="user_id" value={a.user_id} />
                           <RoleFields roles={roles ?? []} clearance={a.clearance_level} keepRank />
@@ -617,12 +651,12 @@ export default async function AdminPage({
       {/* 3. Designations and grants. */}
       <section id="designate" className="scroll-mt-6 mt-10 grid gap-6 lg:grid-cols-2">
         <div>
-          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Designate on a case</h2>
+          <SectionHead tile="tile-cases" icon={<IconCases className="h-5 w-5" />} title="Designate on a case" />
           <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
             A designation is decisive and bounded: the officer must also be in the case&apos;s
             organization and jurisdiction, or the rule does not hold.
           </p>
-          <form method="post" action="/actions/admin" className="surface mt-4 space-y-3 px-5 py-4">
+          <form method="post" action="/actions/admin" className="surface relative mt-4 space-y-3 overflow-hidden px-5 py-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-ink-700 before:to-indigo-300 before:content-['']">
             <input type="hidden" name="action" value="assign" />
             <label className="block">
               <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
@@ -658,12 +692,12 @@ export default async function AdminPage({
         </div>
 
         <div>
-          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Issue a grant</h2>
+          <SectionHead tile="tile-audit" icon={<IconKey className="h-5 w-5" />} title="Issue a grant" />
           <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
             The only route across an organization boundary. Purpose-limited, expiring, and
             never to yourself — refused here as well as by the policy at read time.
           </p>
-          <form method="post" action="/actions/admin" className="surface mt-4 space-y-3 px-5 py-4">
+          <form method="post" action="/actions/admin" className="surface relative mt-4 space-y-3 overflow-hidden px-5 py-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-emerald-600 before:to-emerald-300 before:content-['']">
             <input type="hidden" name="action" value="grant" />
             <label className="block">
               <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
@@ -728,13 +762,13 @@ export default async function AdminPage({
 
       {/* Who currently holds access — AR-14. */}
       <section id="access" className="scroll-mt-6 mt-10">
-        <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Who holds access now</h2>
+        <SectionHead tile="tile-audit" icon={<IconKey className="h-5 w-5" />} title="Who holds access now" />
         <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Both routes, live. The threat model recorded the absence of this answer as an
           accepted risk; it is answerable here.
         </p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="surface px-5 py-4">
+          <div className="surface relative overflow-hidden px-5 py-4 pl-6 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-emerald-500 before:content-['']">
             <div className="flex items-center justify-between gap-3">
               <p className="section-title">Designations (station officers, and help from other stations)</p>
               <span className="chip-verified">Full Document Access</span>
@@ -744,7 +778,7 @@ export default async function AdminPage({
             ) : (
               <ul className="mt-3 space-y-2">
                 {access!.designations.map((d) => (
-                  <li key={`${d.case_id}-${d.user_id}`} className="flex items-center justify-between gap-3 text-[0.875rem]">
+                  <li key={`${d.case_id}-${d.user_id}`} className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-[0.875rem] transition hover:bg-paper-100">
                     <span className="min-w-0">
                       <span className="block font-semibold text-ink-900">{d.display_name}</span>
                       <span className="font-mono text-[0.8125rem] text-ink-500">{d.reference}</span>
@@ -763,7 +797,7 @@ export default async function AdminPage({
               </ul>
             )}
           </div>
-          <div className="surface px-5 py-4">
+          <div className="surface relative overflow-hidden px-5 py-4 pl-6 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-emerald-300 before:content-['']">
             <div className="flex items-center justify-between gap-3">
               <p className="section-title">Grants (read-only, redacted)</p>
               <span className="chip-accent">Derivative Access Only</span>
@@ -773,7 +807,7 @@ export default async function AdminPage({
             ) : (
               <ul className="mt-3 space-y-2.5">
                 {access!.grants.map((g) => (
-                  <li key={g.grant_id} className="flex items-start justify-between gap-3">
+                  <li key={g.grant_id} className="flex items-start justify-between gap-3 rounded-xl px-2 py-1.5 transition hover:bg-paper-100">
                     <div className="min-w-0">
                       <p className="text-[0.875rem] font-semibold text-ink-900">{g.display_name}</p>
                       <p className="text-[0.8125rem] text-ink-500">
@@ -798,13 +832,8 @@ export default async function AdminPage({
 
       {/* 4. Administrative audit trail */}
       <section id="audit" className="scroll-mt-6 mt-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">
-            <IconPulse className="h-5 w-5 text-verified-600" />
-            Administrative Audit Trail
-          </h2>
-          <span className="text-[0.8125rem] text-ink-500">Hash-chained events</span>
-        </div>
+        <SectionHead tile="tile-assurance" icon={<IconPulse className="h-5 w-5" />} title="Administrative Audit Trail"
+          aside={<span className="chip-ink"><IconChain className="h-3 w-3" /> Hash-chained events</span>} />
         <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Case registration, designations and grants are each appended as a row that
           commits to the row before it. Placing, suspending and restoring an account are
@@ -823,7 +852,7 @@ export default async function AdminPage({
               (auditFeed?.entries ?? []).map((entry) => (
                 <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.8125rem] transition hover:bg-accent-50/40">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-2 w-2 rounded-full bg-verified-500 shrink-0" />
+                    <span className="h-2 w-2 rounded-full bg-slate-400 shrink-0" />
                     <span className="rounded border border-paper-300 bg-paper-100 px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold text-ink-800">
                       {entry.action.replace(/_/g, " ")}
                     </span>
@@ -850,7 +879,7 @@ export default async function AdminPage({
         </div>
       </section>
 
-      <p className="mt-10 max-w-4xl text-[0.8125rem] leading-relaxed text-ink-500">
+      <p className="mt-10 max-w-4xl rounded-2xl border border-paper-300 bg-paper-100 px-5 py-4 text-[0.8125rem] leading-relaxed text-ink-500">
         This screen lists case <em>references</em> so that a case can be picked. That is
         metadata about cases this account cannot open, and it is a real disclosure — recorded
         as AR-19 rather than left implicit. It shows no document, no extracted field, no party

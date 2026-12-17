@@ -14,8 +14,8 @@
  * the expected one.
  */
 import Shell, { PageHeader } from "../components/Shell";
-import { IconAlert, IconArrowRight, IconCheck, IconChevron, IconX, IconPulse } from "../components/icons";
-import { Notice } from "../components/ui";
+import { IconAlert, IconArrowRight, IconBolt, IconCheck, IconChevron, IconX, IconPulse } from "../components/icons";
+import { AreaTitle, Notice } from "../components/ui";
 import { currentSubject, get, post } from "../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -61,19 +61,19 @@ function Ring({ passing, total }: { passing: number; total: number }) {
   return (
     <div className="relative h-36 w-36">
       <svg viewBox="0 0 120 120" className="h-36 w-36 -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#DFE5EC" strokeWidth="9" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="9" />
         <circle
           cx="60" cy="60" r={r} fill="none"
-          stroke={clean ? "#1F8A63" : "#C2412F"} strokeWidth="9" strokeLinecap="round"
+          stroke={clean ? "#33A97B" : "#D94C63"} strokeWidth="9" strokeLinecap="round"
           strokeDasharray={`${c * share} ${c}`}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <p className="num font-display text-[2.1rem] font-semibold leading-none text-ink-900">
-            {passing}<span className="text-lg text-ink-500">/{total}</span>
+          <p className="num font-display text-[2.1rem] font-semibold leading-none text-white">
+            {passing}<span className="text-lg text-ink-200">/{total}</span>
           </p>
-          <p className="mt-1 text-[0.75rem] font-semibold text-ink-500">holding</p>
+          <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">holding</p>
         </div>
       </div>
     </div>
@@ -125,7 +125,7 @@ export default async function SentinelPage() {
            voice={{ briefing }}>
       <PageHeader
         eyebrow="Live security verification"
-        title="Sentinel"
+        title={<AreaTitle tile="tile-search" icon={<IconBolt className="h-6 w-6" />}><span className="em">Sentinel</span></AreaTitle>}
         hindi="प्रहरी"
         meta={
           runnable
@@ -161,7 +161,10 @@ export default async function SentinelPage() {
             {claimFamilies.map(([family, rows]) => (
               <section key={family} className="panel" aria-labelledby={`claims-${family}`}>
                 <div className="panel-head">
-                  <h2 id={`claims-${family}`} className="panel-title">{FAMILY[family] ?? family}</h2>
+                  <h2 id={`claims-${family}`} className="panel-title flex items-center gap-3">
+                    <span className="tile-assurance h-8 w-8"><IconPulse className="h-4 w-4" /></span>
+                    {FAMILY[family] ?? family}
+                  </h2>
                   <span className="chip-draft">Not run here · {rows.length}</span>
                 </div>
                 <ul className="divide-y divide-paper-200">
@@ -193,11 +196,18 @@ export default async function SentinelPage() {
           </Notice>
         ) : (
           <>
-            <section className="panel">
-              <div className="flex flex-wrap items-center gap-8 px-6 py-6">
+            <section className="hero-ink rounded-3xl shadow-glow">
+              <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+              <div aria-hidden className={`pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full blur-3xl ${
+                failing.length === 0 ? "bg-verified-400/25" : refuted.length ? "bg-danger-500/30" : "bg-caution-400/25"}`} />
+              <div className="relative flex flex-wrap items-center gap-8 px-7 py-7">
                 <Ring passing={run.data.passing} total={run.data.total} />
                 <div className="min-w-0 flex-1">
-                  <p className={`text-[0.8125rem] font-semibold ${failing.length === 0 ? "text-verified-700" : refuted.length ? "text-danger-700" : "text-caution-700"}`}>
+                  <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[0.8125rem] font-semibold ring-1 ring-inset ${
+                    failing.length === 0 ? "bg-verified-500/15 text-verified-200 ring-verified-300/30"
+                      : refuted.length ? "bg-danger-500/20 text-danger-100 ring-danger-300/30"
+                        : "bg-caution-400/15 text-caution-100 ring-caution-300/30"}`}>
+                    <span className={`dot ${failing.length === 0 ? "bg-verified-300" : refuted.length ? "bg-danger-300" : "bg-caution-300"}`} />
                     {failing.length === 0
                       ? "All claims holding"
                       : [
@@ -205,44 +215,53 @@ export default async function SentinelPage() {
                           broken.length ? `${broken.length} scenario${broken.length === 1 ? "" : "s"} could not run` : null,
                         ].filter(Boolean).join(" · ")}
                   </p>
-                  <p className="mt-2 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink-900">
+                  <p className="mt-3 max-w-2xl font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-white">
                     {failing.length === 0
                       ? "Every security claim held against the running system."
                       : refuted.length
                         ? "Something this system promises is not currently true."
                         : "Some claims went untested: their scenarios broke before deciding anything."}
                   </p>
-                  <p className="mt-3 text-[0.875rem] text-ink-500">
+                  <p className="mt-3 text-[0.875rem] text-ink-100">
                     Ran {new Date(run.data.ran_at).toLocaleTimeString("en-IN", { hour12: false })} ·{" "}
                     {critical} critical scenarios · nothing stored, nothing cached
                   </p>
                 </div>
               </div>
-              <dl className="grid gap-3 border-t border-paper-300 bg-paper-100 px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
-                  {families.map(([family, rows]) => {
-                    const ok = rows.filter((r) => r.outcome === "pass").length;
-                    return (
-                      <div key={family} className="rounded-lg border border-paper-300 bg-white px-4 py-3">
-                        <div className="flex items-center justify-between">
-                          <dt className="text-[0.8125rem] font-semibold text-ink-700">
-                            {FAMILY[family] ?? family}
-                          </dt>
-                          <span className={`inline-block h-2 w-2 rounded-full ${ok === rows.length ? "bg-verified-500" : "bg-danger-500"}`} />
-                        </div>
-                        <dd className="num mt-2 font-display text-xl font-semibold text-ink-900 flex items-baseline gap-1">
-                          <span className={ok === rows.length ? "text-verified-700" : "text-danger-700"}>{ok}</span>
-                          <span className="text-[0.8125rem] font-normal text-ink-500">/ {rows.length}</span>
-                        </dd>
-                      </div>
-                    );
-                  })}
-              </dl>
             </section>
+
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {families.map(([family, rows]) => {
+                const ok = rows.filter((r) => r.outcome === "pass").length;
+                const clean = ok === rows.length;
+                return (
+                  <div key={family} className="surface flex items-center gap-3 px-4 py-3.5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                    <span className={`tile h-10 w-10 ${clean ? "bg-verified-100 text-verified-700" : "bg-danger-100 text-danger-700"}`}>
+                      {clean ? <IconCheck className="h-5 w-5" /> : <IconX className="h-5 w-5" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <dt className="truncate text-[0.8125rem] font-semibold text-ink-700">
+                        {FAMILY[family] ?? family}
+                      </dt>
+                      <dd className="num mt-0.5 flex items-baseline gap-1 font-display text-xl font-semibold text-ink-900">
+                        <span className={clean ? "text-verified-700" : "text-danger-700"}>{ok}</span>
+                        <span className="text-[0.8125rem] font-normal text-ink-500">/ {rows.length} holding</span>
+                      </dd>
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
 
             {families.map(([family, rows]) => (
               <section key={family}>
-                <div className="mb-3 flex items-baseline justify-between">
-                  <h2 className="section-title">{FAMILY[family] ?? family}</h2>
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="section-title flex items-center gap-3">
+                    <span className={`tile h-8 w-8 ${rows.every((r) => r.outcome === "pass") ? "bg-verified-100 text-verified-700" : "bg-danger-100 text-danger-700"}`}>
+                      {rows.every((r) => r.outcome === "pass") ? <IconCheck className="h-4 w-4" /> : <IconX className="h-4 w-4" />}
+                    </span>
+                    {FAMILY[family] ?? family}
+                  </h2>
                   <p className="text-[0.8125rem] text-ink-500">
                     {rows.filter((r) => r.outcome === "pass").length} of {rows.length} holding
                   </p>
@@ -252,7 +271,7 @@ export default async function SentinelPage() {
                     <li key={r.id}>
                       <details className="group" open={r.outcome !== "pass"}>
                         <summary className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition hover:bg-accent-50/40">
-                          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
+                          <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${
                             r.outcome === "pass" ? "bg-verified-50 text-verified-600 ring-1 ring-verified-100"
                               : r.outcome === "fail" ? "bg-danger-50 text-danger-600 ring-1 ring-danger-100"
                                 : "bg-caution-50 text-caution-600 ring-1 ring-caution-100"}`}>

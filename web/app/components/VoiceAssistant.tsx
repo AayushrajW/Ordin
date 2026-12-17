@@ -243,16 +243,22 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
   return (
     <div className="fixed bottom-5 right-5 z-50 print:hidden">
       {open && (
-        <div className="mb-3 w-[23rem] overflow-hidden rounded-xl border border-paper-300 bg-white text-ink-900 shadow-lift animate-rise">
-          <div className="flex items-center justify-between border-b border-paper-300 bg-paper-100 px-5 py-3">
-            <div>
-              <p className="eyebrow">
-                Voice assistant
-              </p>
-              <p className="panel-title">Reads and navigates</p>
+        <div className="mb-3 w-[23rem] max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-3xl border border-paper-300 bg-white text-ink-900 shadow-page animate-rise">
+          <div className="hero-ink flex items-center justify-between px-5 py-4">
+            <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+            <div className="relative flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-accent-400 to-accent-600 text-white shadow-seal">
+                <IconMic className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-accent-200">
+                  Voice assistant
+                </p>
+                <p className="font-display text-[1.05rem] font-semibold tracking-tight text-white">Reads and navigates</p>
+              </div>
             </div>
             <button onClick={() => setOpen(false)} aria-label="Close voice assistant"
-                    className="btn px-2 py-1 text-ink-500 hover:bg-paper-200 hover:text-ink-900">
+                    className="btn relative px-2 py-1 text-ink-200 hover:bg-white/10 hover:text-white">
               <IconX className="h-4 w-4" />
             </button>
           </div>
@@ -262,14 +268,14 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
               <IconEye className="h-4 w-4" /> Read this screen
             </button>
             {canSpeak && voices.length === 0 && (
-              <p className="flex gap-2 rounded-lg border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
+              <p className="flex gap-2 rounded-xl border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 No speech voices are installed for this browser, so nothing will be heard.
                 On Windows: Settings › Time &amp; language › Speech › Manage voices.
               </p>
             )}
 
-            <div className="rounded-lg border border-paper-300 bg-paper-100 px-3 py-2.5">
+            <div className="rounded-2xl border border-paper-300 bg-paper-100 px-3.5 py-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[0.8125rem] font-semibold text-ink-900">Listen for commands</span>
                 <button
@@ -304,12 +310,12 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
             </div>
 
             <div>
-              <p className="text-[0.75rem] font-semibold text-ink-600">
+              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-[0.12em] text-ink-500">
                 Say
               </p>
               <ul className="mt-1.5 space-y-1">
                 {commands.map((c) => (
-                  <li key={c.phrase} className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
+                  <li key={c.phrase} className="flex items-baseline justify-between gap-3 rounded-lg px-1.5 py-0.5 text-[0.8125rem] transition hover:bg-accent-50/60">
                     <button onClick={() => run(c.phrase)} className="text-left font-mono text-accent-700 hover:underline">
                       “{c.phrase}”
                     </button>
@@ -332,11 +338,12 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Voice assistant"
-        className={`grid h-12 w-12 place-items-center rounded-full border border-accent-700 bg-accent-600 text-white shadow-lift transition hover:scale-105 ${
+        className={`group relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-accent-400 via-accent-500 to-accent-700 text-white shadow-seal ring-4 ring-white/80 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
           listening ? "animate-pulse-ring" : ""
         }`}
       >
-        {status.tone === "ok" && !open ? <IconCheck className="h-5 w-5" /> : <IconMic className="h-5 w-5" />}
+        <span aria-hidden className="pointer-events-none absolute inset-1 rounded-full bg-gradient-to-b from-white/25 to-transparent" />
+        {status.tone === "ok" && !open ? <IconCheck className="relative h-6 w-6" /> : <IconMic className="relative h-6 w-6" />}
       </button>
     </div>
   );

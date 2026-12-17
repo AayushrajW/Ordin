@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import DiaryEditor from "../../../components/DiaryEditor";
 import Shell, { PageHeader } from "../../../components/Shell";
 import UnmaskForm from "../../../components/UnmaskForm";
-import { IconArrowRight, IconLock } from "../../../components/icons";
+import { IconArrowRight, IconLock, IconPen } from "../../../components/icons";
 import { Empty, Notice, when } from "../../../components/ui";
 import { currentSubject, get, type CaseRecord, type Diary, type DiaryVersion } from "../../../lib/api";
 import { LEVELS } from "../../../lib/levels";
@@ -99,17 +99,30 @@ export default async function DiaryPage({ params, searchParams }: {
     >
       <PageHeader
         crumbs={[{ label: t("Case files", "मुक़दमा पंजिका"), href: "/" }, { label: record.reference, href: `/cases/${caseId}` }, { label: t("Case diary", "केस डायरी") }]}
-        title={t("Case diary", "केस डायरी")}
-        meta={<span className="font-mono">{record.reference} · {LEVELS[diary.level][lang === "hi" ? "hi" : "en"]}</span>}
+        title={
+          <span className="flex items-center gap-3.5">
+            <span aria-hidden className="tile-cases h-12 w-12 rounded-2xl shadow-card ring-1 ring-ink-200/70"><IconPen className="h-6 w-6" /></span>
+            {t("Case diary", "केस डायरी")}
+          </span>
+        }
+        meta={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white px-3 py-1 font-mono text-[0.8rem] font-semibold text-ink-800 shadow-card ring-1 ring-paper-300/80">{record.reference}</span>
+            <span className={diary.level >= 3 ? "chip-danger" : diary.level === 2 ? "chip-caution" : "chip-draft"}>
+              <IconLock className="h-3 w-3" /> {LEVELS[diary.level][lang === "hi" ? "hi" : "en"]}
+            </span>
+            <span className="chip-ink">{diary.entries.length} {t(diary.entries.length === 1 ? "entry" : "entries", "प्रविष्टियाँ")}</span>
+          </span>
+        }
       />
       <div className="mx-auto max-w-4xl space-y-6 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
         {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
 
         {diary.masked && (
-          <section className="panel px-6 py-6" aria-labelledby="masked-heading">
-            <h2 id="masked-heading" className="flex items-center gap-2 section-title text-xl">
-              <IconLock className="h-5 w-5 text-accent-500" /> {t("This diary protects an identity", "इस डायरी में संरक्षित पहचान है")}
+          <section className="panel border-l-4 border-l-rose-300 px-6 py-6" aria-labelledby="masked-heading">
+            <h2 id="masked-heading" className="flex items-center gap-3 section-title text-xl">
+              <span aria-hidden className="tile-alerts h-10 w-10"><IconLock className="h-5 w-5" /></span> {t("This diary protects an identity", "इस डायरी में संरक्षित पहचान है")}
             </h2>
             <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
               {t("You can see who wrote and when. The text opens with a written reason.", "लेखक और समय दिखते हैं। पाठ लिखित कारण देने पर खुलता है।")}
@@ -129,8 +142,11 @@ export default async function DiaryPage({ params, searchParams }: {
         )}
 
         {diary.may_write && (
-          <details className="panel px-6 py-4" open={diary.entries.length === 0 && !error}>
-            <summary className="cursor-pointer text-sm font-semibold text-ink-900">+ {t("New entry", "नई प्रविष्टि")}</summary>
+          <details className="panel border-dashed px-6 py-4" open={diary.entries.length === 0 && !error}>
+            <summary className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-ink-900">
+              <span aria-hidden className="tile-upload h-9 w-9"><IconPen className="h-4 w-4" /></span>
+              + {t("New entry", "नई प्रविष्टि")}
+            </summary>
             <div className="mt-4"><DiaryEditor intent="write" caseId={caseId} today={today} label={t("Save draft", "प्रारूप सहेजें")} submitLabel={submit} /></div>
           </details>
         )}
@@ -140,11 +156,12 @@ export default async function DiaryPage({ params, searchParams }: {
         )}
 
         {diary.entries.map((entry) => (
-          <article key={entry.entry_id} className="panel overflow-hidden">
+          <article key={entry.entry_id} className={`panel overflow-hidden border-l-4 ${entry.versions[0]?.state === "locked" ? "border-l-verified-400" : entry.versions[0]?.state === "submitted" ? "border-l-caution-400" : "border-l-ink-300"}`}>
             {entry.versions.map((v, i) => (
-              <section key={v.version_id} className={`px-6 py-5 ${i ? "border-t border-paper-200 bg-paper-50" : ""}`}>
+              <section key={v.version_id} className={`px-6 py-5 ${i ? "border-t border-dashed border-paper-300 bg-paper-100" : ""}`}>
                 <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className={i ? "text-xs font-semibold text-ink-500" : "section-title text-lg"}>
+                  <h2 className={i ? "text-xs font-semibold text-ink-500" : "flex flex-wrap items-center gap-2.5 section-title text-lg"}>
+                    {!i && <span aria-hidden className="tile-cases h-8 w-8"><IconPen className="h-4 w-4" /></span>}
                     {entry.entry_no ? `${t("Entry", "प्रविष्टि")} ${entry.entry_no}` : t("Your entry", "आपकी प्रविष्टि")} · {v.entry_date}
                     {v.version_no > 1 || i ? <span className="ml-2 font-mono text-xs text-ink-400">v{v.version_no}</span> : null}
                   </h2>
@@ -154,13 +171,13 @@ export default async function DiaryPage({ params, searchParams }: {
                     {v.integrity === "MISMATCH" && <span className="chip-danger">MISMATCH</span>}
                   </span>
                 </header>
-                <p className="mt-1 text-[0.75rem] text-ink-500">
+                <p className="mt-1.5 text-[0.75rem] text-ink-500">
                   {v.author}, {v.author_post}
                   {v.locked_at ? ` · ${t("locked by", "लॉक")} ${v.locked_by}, ${when(v.locked_at)}` : v.submitted_at ? ` · ${t("submitted", "प्रस्तुत")} ${when(v.submitted_at)}` : ""}
                 </p>
                 {v.reason && <p className="mt-2 text-xs text-ink-600"><strong>{t("Why corrected:", "संशोधन का कारण:")}</strong> {v.reason}</p>}
                 {v.return_remark && (
-                  <p className="mt-2 rounded-lg bg-caution-50 px-3 py-2 text-xs text-caution-800">
+                  <p className="mt-2 rounded-xl border-l-4 border-caution-400 bg-caution-50 px-3 py-2 text-xs text-caution-800">
                     <strong>{t("Returned:", "लौटाया गया:")}</strong> {v.return_remark}
                   </p>
                 )}
@@ -169,9 +186,9 @@ export default async function DiaryPage({ params, searchParams }: {
                     <DiaryEditor intent="edit" caseId={caseId} versionId={v.version_id} today={today} date={v.entry_date} body={v.body ?? ""} label={t("Save draft", "प्रारूप सहेजें")} submitLabel={submit} />
                   </div>
                 ) : v.body === null ? (
-                  <p className="mt-3 flex items-center gap-2 text-xs text-ink-400"><IconLock className="h-3.5 w-3.5" /> {t("Text protected", "पाठ संरक्षित")}</p>
+                  <p className="mt-3 flex items-center gap-2 rounded-xl bg-paper-100 px-4 py-3 text-xs text-ink-500 ring-1 ring-inset ring-paper-300/60"><IconLock className="h-3.5 w-3.5" /> {t("Text protected", "पाठ संरक्षित")}</p>
                 ) : (
-                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-800">{v.body}</p>
+                  <p className="mt-3 whitespace-pre-wrap rounded-xl bg-paper-100 px-4 py-3 text-sm leading-relaxed text-ink-800 ring-1 ring-inset ring-paper-300/60">{v.body}</p>
                 )}
 
                 <div className="mt-4 flex flex-wrap items-start gap-2">

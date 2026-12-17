@@ -19,6 +19,8 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // The palette of tailwind.config.ts, inlined: ivory canvas, midnight indigo type,
+  // a saffron action (white on accent-600 meets AA).
   return (
     <html lang="en">
       <body
@@ -27,62 +29,96 @@ export default function GlobalError({
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          background: "#F3F5F8",
-          color: "#0E2340",
-          fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif",
+          background: "radial-gradient(60% 50% at 0% 0%, #EAEBF4 0%, transparent 70%), radial-gradient(50% 50% at 100% 100%, #FFE6D3 0%, transparent 70%), #FAF7F2",
+          color: "#12163F",
+          fontFamily: '"Inter Variable", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif',
           padding: "1.5rem",
         }}
       >
         <main
           style={{
             maxWidth: "32rem",
+            width: "100%",
             textAlign: "center",
             background: "#FFFFFF",
-            border: "1px solid #DFE5EC",
-            borderRadius: "0.75rem",
-            padding: "2.5rem 2rem",
+            border: "1px solid #E9E2D6",
+            borderRadius: "1.75rem",
+            overflow: "hidden",
+            boxShadow: "0 2px 6px rgba(18,22,63,0.06), 0 22px 44px -20px rgba(18,22,63,0.30)",
           }}
         >
-          <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0, lineHeight: 1.25 }}>
-            Ordin could not start this page
-          </h1>
-          <p style={{ marginTop: "0.75rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#4A5E7A" }}>
-            The application shell itself failed. Nothing was written and no record was
-            changed. The cause is in the server log.
-          </p>
-          {error.digest && (
+          <div
+            aria-hidden
+            style={{
+              height: "0.5rem",
+              background: "linear-gradient(135deg, #12163F 0%, #1F255F 55%, #2A3175 100%)",
+            }}
+          />
+          <div style={{ padding: "2.5rem 2rem" }}>
             <p
               style={{
-                marginTop: "1rem",
-                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-                fontSize: "0.75rem",
-                color: "#4A5E7A",
-                background: "#F7F9FB",
-                border: "1px solid #DFE5EC",
-                borderRadius: "0.5rem",
-                padding: "0.5rem 0.75rem",
+                margin: 0,
+                fontFamily: '"Cascadia Code", ui-monospace, Consolas, monospace',
+                fontSize: "0.7rem",
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                color: "#C94D10",
               }}
             >
-              reference {error.digest}
+              Application error
             </p>
-          )}
-          <button
-            type="button"
-            onClick={reset}
-            style={{
-              marginTop: "1.5rem",
-              cursor: "pointer",
-              borderRadius: "0.5rem",
-              border: 0,
-              background: "#0B5B80",
-              color: "#fff",
-              padding: "0.5rem 1.25rem",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Try again
-          </button>
+            <h1
+              style={{
+                fontFamily: '"Fraunces Variable", "Iowan Old Style", Georgia, Cambria, serif',
+                fontSize: "1.75rem",
+                fontWeight: 600,
+                margin: "0.5rem 0 0",
+                lineHeight: 1.15,
+                letterSpacing: "-0.02em",
+              }}
+            >
+              Ordin could not start this page
+            </h1>
+            <p style={{ marginTop: "0.9rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#4E5480" }}>
+              The application shell itself failed. Nothing was written and no record was
+              changed. The cause is in the server log.
+            </p>
+            {error.digest && (
+              <p
+                style={{
+                  marginTop: "1rem",
+                  fontFamily: '"Cascadia Code", ui-monospace, Consolas, monospace',
+                  fontSize: "0.75rem",
+                  color: "#4E5480",
+                  background: "#F4EFE7",
+                  borderLeft: "4px solid #2A3175",
+                  borderRadius: "0.75rem",
+                  padding: "0.5rem 0.75rem",
+                  textAlign: "left",
+                }}
+              >
+                reference {error.digest}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={reset}
+              style={{
+                marginTop: "1.5rem",
+                cursor: "pointer",
+                borderRadius: "0.9rem",
+                border: 0,
+                background: "linear-gradient(to bottom, #C94D10, #A33E0D)",
+                boxShadow: "0 1px 2px rgba(201,77,16,0.18), 0 6px 16px -6px rgba(239,106,30,0.45)",
+                color: "#fff",
+                padding: "0.65rem 1.4rem",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+              }}
+            >
+              Try again
+            </button>
+          </div>
         </main>
       </body>
     </html>

@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import type { AdminRole } from "../lib/api";
 
-const caption = "mb-1 block text-[0.75rem] font-semibold text-ink-600";
+const caption = "mb-1.5 block font-mono text-[0.68rem] font-medium uppercase tracking-[0.12em] text-ink-500";
 
 export default function RoleFields({ roles, clearance = 1, keepRank = false }: { roles: AdminRole[]; clearance?: number; keepRank?: boolean }) {
   const [kind, setKind] = useState("");
@@ -65,7 +65,7 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
         </select>
       </label>
       {role && (
-        <p className="w-full basis-full text-[0.8125rem] leading-relaxed text-ink-600" aria-live="polite">
+        <p className="w-full basis-full rounded-xl border border-ink-100 bg-ink-100/40 px-3.5 py-2.5 text-[0.8125rem] leading-relaxed text-ink-700" aria-live="polite">
           {role.about} {role.can_upload ? "Uploads documents." : "Does not upload."}
           {!usable && (
             <strong className="block text-danger-700">
@@ -73,7 +73,7 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
             </strong>
           )}
           {role.administers && (
-            <label className="mt-2 flex items-start gap-2 text-caution-800">
+            <label className="mt-2 flex items-start gap-2 rounded-lg bg-caution-50 px-2.5 py-2 text-caution-800 ring-1 ring-inset ring-caution-200">
               <input type="checkbox" required className="mt-0.5" />
               This person will be able to place every other account and register cases.
             </label>

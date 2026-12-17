@@ -7,7 +7,8 @@
  * phrase "All dependencies healthy", so that wording is load-bearing.
  */
 import Shell, { PageHeader } from "../components/Shell";
-import { IconCheck, IconPulse, IconX } from "../components/icons";
+import { IconCheck, IconClock, IconPulse, IconServer, IconX } from "../components/icons";
+import { AreaTitle } from "../components/ui";
 import { currentSubject } from "../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -46,34 +47,48 @@ export default async function HealthPage() {
     <Shell subject={subject} returnTo="/health" active="health" voice={{ briefing }}>
       <PageHeader
         eyebrow="Operations"
-        title="System health"
+        title={<AreaTitle tile="tile-assurance" icon={<IconServer className="h-6 w-6" />}>System <span className="em">health</span></AreaTitle>}
         hindi="प्रणाली स्वास्थ्य"
         meta="Four containers on one machine, no network egress. This page renders health only and enforces nothing."
       />
       <div className="mx-auto max-w-3xl space-y-6 px-6 py-6 lg:px-10">
-        <section className={`rounded-xl border px-6 py-5 shadow-card ${
-          healthy ? "border-verified-100 bg-verified-50" : "border-danger-100 bg-danger-50"}`}>
-          <div className="flex items-center gap-4">
-            <span className={`grid h-12 w-12 place-items-center rounded-full ${healthy ? "bg-verified-600 text-white" : "bg-danger-600 text-white"}`}>
-              {healthy ? <IconCheck className="h-6 w-6" /> : <IconX className="h-6 w-6" />}
+        <section className="hero-ink rounded-3xl px-7 py-7 shadow-glow">
+          <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+          <div aria-hidden className={`pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl ${
+            report === null ? "bg-danger-500/30" : healthy ? "bg-verified-400/30" : "bg-danger-500/30"}`} />
+          <div className="relative flex flex-wrap items-center gap-5">
+            <span className={`relative grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-white shadow-lift ring-4 ${
+              healthy ? "bg-gradient-to-br from-verified-400 to-verified-700 ring-verified-400/20" : "bg-gradient-to-br from-danger-400 to-danger-700 ring-danger-400/20"}`}>
+              {healthy ? <IconCheck className="h-8 w-8" /> : <IconX className="h-8 w-8" />}
             </span>
-            <div>
-              <p className="font-display text-xl font-semibold text-ink-900">
+            <div className="min-w-0">
+              <p className="font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-ink-200">Status</p>
+              <p className="mt-1 font-display text-[1.9rem] font-semibold leading-tight tracking-tight text-white">
                 {report === null ? "API unreachable" : healthy ? "All dependencies healthy" : "Degraded"}
               </p>
-              <p className="text-sm text-ink-500">
-                {report ? `Ordin API v${report.version}` : <>Start it with <span className="kbd">python tasks.py up</span></>}
+              <p className="mt-1 text-sm text-ink-100">
+                {report ? `Ordin API v${report.version}` : <>Start it with <span className="rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[0.72rem] text-white">python tasks.py up</span></>}
               </p>
             </div>
+            {report && (
+              <div className="ml-auto flex gap-3">
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
+                  <p className="num font-display text-[1.6rem] font-semibold leading-none text-white">
+                    {report.checks.filter((c) => c.status === "up").length}<span className="text-base text-ink-200">/{report.checks.length}</span>
+                  </p>
+                  <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">checks up</p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
         {report && (
-          <ul className="surface divide-y divide-paper-200 overflow-hidden">
+          <ul className="panel divide-y divide-paper-200">
             {report.checks.map((check) => (
-              <li key={check.name} className="flex items-center gap-4 px-5 py-4">
-                <span className={`grid h-9 w-9 place-items-center rounded-lg ${check.status === "up" ? "bg-verified-50 text-verified-600" : "bg-danger-50 text-danger-600"}`}>
-                  <IconPulse className="h-4 w-4" />
+              <li key={check.name} className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-paper-100">
+                <span className={`grid h-10 w-10 place-items-center rounded-xl ${check.status === "up" ? "bg-verified-100 text-verified-700" : "bg-danger-100 text-danger-700"}`}>
+                  {check.name === "worker" ? <IconClock className="h-5 w-5" /> : check.name === "database" ? <IconServer className="h-5 w-5" /> : <IconPulse className="h-5 w-5" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="mono font-semibold text-ink-900">{check.name}</p>
@@ -89,9 +104,9 @@ export default async function HealthPage() {
                 </span>
               </li>
             ))}
-            <li className="flex items-center gap-4 px-5 py-4">
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-paper-100 text-ink-500">
-                <IconPulse className="h-4 w-4" />
+            <li className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-paper-100">
+              <span className="tile-assurance h-10 w-10">
+                <IconPulse className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="mono font-semibold text-ink-900">e-mail alerts</p>

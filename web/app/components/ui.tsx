@@ -88,8 +88,17 @@ export function when(iso: string): string {
 }
 
 export function Stat({
-  label, value, hint, tone = "ink",
-}: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; tone?: "ink" | "accent" | "caution" | "verified" }) {
+  label, value, hint, tone = "ink", tile, icon,
+}: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  tone?: "ink" | "accent" | "caution" | "verified";
+  /** An area tile class (e.g. "tile-lab"), so a number carries the colour of where it lives. */
+  tile?: string;
+  /** The icon drawn in the tile; a tile without one shows a small dot. */
+  icon?: React.ReactNode;
+}) {
   const accent = {
     ink: "text-ink-900",
     accent: "text-accent-600",
@@ -97,11 +106,29 @@ export function Stat({
     verified: "text-verified-600",
   }[tone];
   return (
-    <div className="surface px-5 py-4">
-      <p className="eyebrow">{label}</p>
-      <p className={`num mt-2 font-display text-[1.6rem] font-semibold leading-none tracking-tight sm:text-[1.9rem] ${accent}`}>{value}</p>
-      {hint && <p className="mt-2 text-[0.75rem] leading-snug text-ink-500">{hint}</p>}
+    <div className="surface group relative overflow-hidden px-5 py-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
+      <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full bg-paper-200/70 blur-2xl transition group-hover:bg-accent-100/60" />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="eyebrow">{label}</p>
+        {(tile || icon) && (
+          <span className={`${tile ?? "tile-cases"} h-9 w-9 shadow-card`}>
+            {icon ?? <span className="dot bg-current" />}
+          </span>
+        )}
+      </div>
+      <p className={`num relative mt-2 font-display text-[1.75rem] font-semibold leading-none tracking-tight sm:text-[2.1rem] ${accent}`}>{value}</p>
+      {hint && <p className="relative mt-2 text-[0.75rem] leading-snug text-ink-500">{hint}</p>}
     </div>
+  );
+}
+
+/** A page title led by its area tile, so each part of Ordin opens in its own colour. */
+export function AreaTitle({ tile, icon, children }: { tile: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-4">
+      <span className={`${tile} h-12 w-12 rounded-2xl shadow-card ring-1 ring-white/60`}>{icon}</span>
+      <span className="min-w-0">{children}</span>
+    </span>
   );
 }
 
@@ -109,16 +136,23 @@ export function Notice({
   tone, title, children,
 }: { tone: "danger" | "caution" | "verified" | "signal"; title: string; children?: React.ReactNode }) {
   const styles = {
-    danger: "border-danger-100 bg-danger-50 text-danger-700",
-    caution: "border-caution-100 bg-caution-50 text-caution-700",
-    verified: "border-verified-100 bg-verified-50 text-verified-700",
-    signal: "border-signal-100 bg-signal-50 text-signal-700",
+    danger: "border-danger-100 bg-danger-50/80 text-danger-700 before:bg-danger-500",
+    caution: "border-caution-100 bg-caution-50/80 text-caution-700 before:bg-caution-400",
+    verified: "border-verified-100 bg-verified-50/80 text-verified-700 before:bg-verified-500",
+    signal: "border-signal-100 bg-signal-50/80 text-signal-700 before:bg-signal-500",
+  }[tone];
+  const iconTone = {
+    danger: "bg-danger-100 text-danger-700",
+    caution: "bg-caution-100 text-caution-700",
+    verified: "bg-verified-100 text-verified-700",
+    signal: "bg-signal-100 text-signal-700",
   }[tone];
   const icon = { danger: <IconX />, caution: <IconAlert />, verified: <IconCheck />, signal: <IconClock /> }[tone];
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={`flex gap-3 rounded-xl border px-4 py-3 text-sm ${styles}`}>
-      <span className="mt-0.5 shrink-0">{icon}</span>
-      <div>
+    <div role={tone === "danger" ? "alert" : "status"}
+         className={`relative flex gap-3 overflow-hidden rounded-2xl border py-3.5 pl-5 pr-4 text-sm shadow-card before:absolute before:inset-y-0 before:left-0 before:w-1 before:content-[''] ${styles}`}>
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${iconTone}`}>{icon}</span>
+      <div className="min-w-0 pt-0.5">
         <p className="font-semibold">{title}</p>
         {children && <div className="mt-0.5 text-[0.8125rem] opacity-90">{children}</div>}
       </div>
@@ -187,13 +221,18 @@ export function TrustStrip({
 
 export function Empty({ title, icon, children }: { title: string; icon?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="panel grid place-items-center px-6 py-12 text-center">
-      <div className="mx-auto max-w-md">
-        <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
-          {icon ?? <IconDoc className="h-5 w-5" />}
+    <div className="panel relative grid place-items-center overflow-hidden px-6 py-14 text-center">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_70%_at_50%_0%,rgba(239,106,30,0.06),transparent_70%)]" />
+      <div className="relative mx-auto max-w-md">
+        <span className="relative mx-auto mb-4 grid h-16 w-16 place-items-center">
+          <span aria-hidden className="absolute inset-0 rounded-full bg-gradient-to-br from-paper-200 to-ink-100" />
+          <span aria-hidden className="absolute inset-2 rounded-full border border-dashed border-ink-200" />
+          <span className="relative grid h-9 w-9 place-items-center rounded-full bg-white text-ink-500 shadow-card">
+            {icon ?? <IconDoc className="h-5 w-5" />}
+          </span>
         </span>
         <p className="section-title">{title}</p>
-        {children && <div className="mt-2 text-sm text-ink-500">{children}</div>}
+        {children && <div className="mt-2 text-sm leading-relaxed text-ink-500">{children}</div>}
       </div>
     </div>
   );

@@ -56,9 +56,9 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
 
   if (workable.length === 0) {
     return (
-      <div className="panel px-6 py-12 text-center">
-        <span className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-paper-200 text-ink-400">
-          <IconCases className="h-5 w-5" />
+      <div className="panel px-6 py-14 text-center">
+        <span className="tile-upload mx-auto mb-4 h-14 w-14 rounded-2xl">
+          <IconCases className="h-6 w-6" />
         </span>
         <p className="text-sm font-semibold text-ink-800">
           {canUpload ? t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं") : t("Your post does not file documents", "आपका पद दस्तावेज़ दाखिल नहीं करता")}
@@ -81,14 +81,40 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
     );
   }
 
+  // The stepper only names the steps below; it decides nothing.
+  const steps = [
+    { n: 1, en: "Choose the case", hi: "मुक़दमा चुनें", done: Boolean(selectedCase) },
+    { n: 2, en: "Add the document", hi: "दस्तावेज़ जोड़ें", done: false },
+    { n: 3, en: "The worker reads and anchors", hi: "वर्कर पढ़ता व एंकर करता है", done: false },
+  ];
+
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="space-y-6">
+    <ol className="surface grid gap-2 p-2 sm:grid-cols-3" aria-label={t("Upload steps", "अपलोड के चरण")}>
+      {steps.map((step, i) => (
+        <li
+          key={step.n}
+          className={`flex items-center gap-3 rounded-xl px-4 py-3 ${i === 1 ? "bg-accent-50 ring-1 ring-inset ring-accent-100" : ""}`}
+        >
+          <span className="num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-accent-500 to-accent-600 font-display text-[0.95rem] font-semibold text-white shadow-seal">
+            {step.done ? <IconCheck className="h-4 w-4" /> : step.n}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-mono text-[0.65rem] font-medium uppercase tracking-eyebrow text-ink-400">
+              {t(`Step ${step.n}`, `चरण ${step.n}`)}
+            </span>
+            <span className="block truncate text-[0.875rem] font-semibold text-ink-900">{t(step.en, step.hi)}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="min-w-0 space-y-6">
         {/* Step 1 - the case */}
         <section className="panel" aria-labelledby="step-case">
           <div className="panel-head">
             <div className="flex items-center gap-3">
-              <span className="num grid h-6 w-6 place-items-center rounded-full bg-accent-600 text-[0.75rem] font-semibold text-white">1</span>
+              <span className="num grid h-8 w-8 place-items-center rounded-full bg-gradient-to-b from-accent-500 to-accent-600 font-display text-[0.9rem] font-semibold text-white shadow-seal">1</span>
               <h2 id="step-case" className="panel-title">{t("Choose the case", "मुक़दमा चुनें")}</h2>
             </div>
             {selectedCase && (
@@ -108,13 +134,14 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => setSelectedCaseId(c.id)}
-                  className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-left transition ${
+                  className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition ${
                     isSelected
-                      ? "border-accent-600 bg-accent-50 ring-1 ring-accent-600"
-                      : "border-paper-300 bg-white hover:border-accent-300"
+                      ? "border-accent-500 bg-accent-50 shadow-card ring-1 ring-accent-500"
+                      : "border-paper-300 bg-white hover:-translate-y-0.5 hover:border-ink-200 hover:shadow-card"
                   }`}
                 >
-                  <span className="min-w-0">
+                  <span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-sm font-semibold text-ink-900">{c.reference}</span>
                     <span className="mt-0.5 block text-[0.8125rem] text-ink-500">
                       {stateLabel(c.state)} · {docCount} {t(docCount === 1 ? "document" : "documents", "दस्तावेज़")}
@@ -137,7 +164,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         {selectedCase && (
           <section aria-labelledby="step-file" className="space-y-3">
             <div className="flex items-center gap-3 px-1">
-              <span className="num grid h-6 w-6 place-items-center rounded-full bg-accent-600 text-[0.75rem] font-semibold text-white">2</span>
+              <span className="num grid h-8 w-8 place-items-center rounded-full bg-gradient-to-b from-accent-500 to-accent-600 font-display text-[0.9rem] font-semibold text-white shadow-seal">2</span>
               <h2 id="step-file" className="panel-title">
                 {t("Add the document", "दस्तावेज़ जोड़ें")}
                 <span className="ml-2 font-mono text-xs font-normal text-ink-500">{selectedCase.reference}</span>
@@ -151,14 +178,18 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
       <aside className="space-y-6">
         <section className="panel" aria-labelledby="intake-steps">
           <div className="panel-head">
-            <h2 id="intake-steps" className="panel-title">{t("What happens on upload", "अपलोड पर क्या होता है")}</h2>
+            <div className="flex items-center gap-3">
+              <span className="tile-assurance h-9 w-9"><IconCheck className="h-4 w-4" /></span>
+              <h2 id="intake-steps" className="panel-title">{t("What happens on upload", "अपलोड पर क्या होता है")}</h2>
+            </div>
           </div>
-          <ol className="space-y-4 px-5 py-4">
+          <ol className="relative space-y-4 px-5 py-5">
+            <span aria-hidden className="absolute bottom-8 left-[2.05rem] top-8 w-px bg-paper-300" />
             {INTAKE_STEPS.map((step, i) => {
               const [title, body] = isHi ? step.hi : step.en;
               return (
                 <li key={title} className="flex gap-3">
-                  <span className="num mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper-200 text-[0.72rem] font-semibold text-ink-600">
+                  <span className="num relative z-10 mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-[0.72rem] font-semibold text-ink-700 ring-1 ring-paper-400">
                     {i + 1}
                   </span>
                   <span>
@@ -179,7 +210,8 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         {selectedCase && (
           <section className="panel" aria-labelledby="in-case">
             <div className="panel-head">
-              <h2 id="in-case" className="panel-title">
+              <h2 id="in-case" className="panel-title flex items-center gap-3">
+                <span className="tile-documents h-9 w-9"><IconDoc className="h-4 w-4" /></span>
                 {t("Already in this case", "इस मुक़दमे में")}
                 <span className="num ml-2 text-sm font-normal text-ink-400">{caseDocs.length}</span>
               </h2>
@@ -193,7 +225,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
                   return (
                     <li key={doc.id}>
                       <a href={`/documents/${doc.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-paper-100/60">
-                        <IconDoc className="h-4 w-4 shrink-0 text-ink-400" />
+                        <span className="tile-documents h-8 w-8 rounded-lg"><IconDoc className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[0.875rem] font-medium text-ink-900">{doc.title}</span>
                           <span className="block text-[0.75rem] text-ink-500">
@@ -211,6 +243,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
           </section>
         )}
       </aside>
+    </div>
     </div>
   );
 }

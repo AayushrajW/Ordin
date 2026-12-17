@@ -15,45 +15,56 @@
  * than being read an empty document.
  */
 function Bar({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-paper-200 ${className}`} />;
+  return <div className={`animate-pulse rounded-full bg-paper-200 ${className}`} />;
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  return <div className="space-y-3 rounded-2xl border border-paper-300/80 bg-white px-6 py-6 shadow-card">{children}</div>;
 }
 
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-paper-100" aria-busy="true">
+    <div className="min-h-screen bg-paper" aria-busy="true">
       <span role="status" className="sr-only">
         Loading
       </span>
 
-      <div className="border-b border-paper-300 bg-white px-6 py-6 lg:px-10">
-        <div className="mx-auto max-w-[88rem] space-y-3">
-          <Bar className="h-3 w-24" />
-          <Bar className="h-7 w-72" />
-          <Bar className="h-3 w-48" />
+      <div className="hero-ink h-14">
+        <div className="hero-grid pointer-events-none absolute inset-0" aria-hidden />
+      </div>
+
+      <div className="border-b border-paper-300/70 px-6 py-8 lg:px-10">
+        <div className="mx-auto flex max-w-[88rem] items-center gap-4">
+          <div className="h-12 w-12 shrink-0 animate-pulse rounded-xl bg-ink-100" />
+          <div className="flex-1 space-y-3">
+            <Bar className="h-2.5 w-24 bg-accent-100" />
+            <Bar className="h-7 w-72" />
+            <Bar className="h-3 w-48" />
+          </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="space-y-4">
-            <div className="surface space-y-3 px-5 py-5">
+      <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="space-y-5">
+            <Card>
               <Bar className="h-4 w-40" />
               <Bar className="h-3 w-full" />
               <Bar className="h-3 w-5/6" />
               <Bar className="h-3 w-4/6" />
-            </div>
-            <div className="surface space-y-3 px-5 py-5">
+            </Card>
+            <Card>
               <Bar className="h-4 w-32" />
               <Bar className="h-3 w-full" />
               <Bar className="h-3 w-3/4" />
-            </div>
+            </Card>
           </div>
-          <div className="space-y-4">
-            <div className="surface space-y-3 px-5 py-5">
+          <div className="space-y-5">
+            <Card>
               <Bar className="h-3 w-28" />
               <Bar className="h-3 w-full" />
               <Bar className="h-3 w-2/3" />
-            </div>
+            </Card>
           </div>
         </div>
       </div>

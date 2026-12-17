@@ -9,7 +9,8 @@
  */
 import { redirect } from "next/navigation";
 
-import { Seal } from "../components/icons";
+import { IconClock, IconLogout } from "../components/icons";
+import { AuthCard, AuthShell, BrandPanel } from "../components/RecoveryForms";
 import { authStatus, currentSubject } from "../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -22,43 +23,48 @@ export default async function AwaitingPlacementPage() {
   if (!status?.authenticated) redirect("/login");
 
   return (
-    <main className="min-h-screen bg-paper-100">
-      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-16">
-      <div className="mb-8 flex items-center gap-3">
-        <Seal className="h-10 w-10 text-accent-500" />
-        <div>
-          <p className="font-display text-xl font-semibold tracking-tight text-ink-900">Ordin</p>
-          <p className="eyebrow">
-            Evidence registry
+    <AuthShell
+      brand={
+        <BrandPanel
+          headline={
+            <>
+              Access comes from <span className="em text-accent-300">the office you hold.</span>
+            </>
+          }
+          lead="An administrator places an account on a post. Until then it has no organization, no jurisdiction and no clearance — and nothing to open."
+        />
+      }
+    >
+      <AuthCard
+        eyebrow="Account status"
+        tile="tile-malkhana"
+        icon={<IconClock className="h-5 w-5" />}
+        title={<>You are signed in{status.display_name ? `, ${status.display_name}` : ""}.</>}
+        intro={
+          <p className="chip-caution mt-3 w-fit">
+            <span className="dot bg-caution-500" aria-hidden />
+            Awaiting placement
           </p>
-        </div>
-      </div>
-
-      <div className="surface px-7 py-7">
-        <p className="chip-caution">
-          Awaiting placement
-        </p>
-        <h1 className="page-title mt-3 text-2xl">
-          You are signed in{status.display_name ? `, ${status.display_name}` : ""}.
-        </h1>
-        <p className="mt-3 text-[0.9rem] leading-relaxed text-ink-700">
+        }
+      >
+        <p className="text-[0.9rem] leading-relaxed text-ink-700">
           Your account holds no post yet, so it has no organization, no jurisdiction and
           no clearance. Until an administrator places it, there is no case it can open.
         </p>
-        <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-500">
+        <p className="rounded-2xl border-l-4 border-ink-700 bg-ink-100/60 px-4 py-3.5 text-[0.8125rem] leading-relaxed text-ink-600">
           This is not a delay in the system finding your records. Access here comes from
           the office you hold, and nobody — including you — can assign that from a signup
           form. It is the same reason a warrant card is issued rather than printed.
         </p>
 
-        <form method="post" action="/actions/auth" className="mt-6">
+        <form method="post" action="/actions/auth">
           <input type="hidden" name="mode" value="logout" />
           <button type="submit" className="btn-quiet">
+            <IconLogout className="h-4 w-4" />
             Sign out
           </button>
         </form>
-      </div>
-      </div>
-    </main>
+      </AuthCard>
+    </AuthShell>
   );
 }

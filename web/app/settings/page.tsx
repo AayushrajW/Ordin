@@ -15,16 +15,17 @@ import Shell, { PageHeader } from "../components/Shell";
 import {
   IconCheck,
   IconLock,
-  IconDoc,
   IconSpark,
   IconUser,
   IconClock,
   IconChain,
   IconSettings,
+  IconKey,
+  IconLanguage,
 } from "../components/icons";
 import { AddPasskey, BackupCodes, PasskeyAction } from "../components/PasskeyButtons";
 import { ChangePasswordForm, RECOVERY_ERRORS } from "../components/RecoveryForms";
-import { relative } from "../components/ui";
+import { AreaTitle, relative } from "../components/ui";
 import { currentSubject, get } from "../lib/api";
 
 type MyPasskeys = {
@@ -53,7 +54,7 @@ export default async function SettingsPage({
     <Shell subject={subject} returnTo="/settings" active="settings">
       <PageHeader
         eyebrow={currentLang === "hi" ? "प्रणाली विन्यास" : currentLang === "bilingual" ? "System Configuration · विन्यास" : "System Configuration"}
-        title="Settings & Preferences"
+        title={<AreaTitle tile="tile-assurance" icon={<IconSettings className="h-6 w-6" />}>Settings &amp; <span className="em">Preferences</span></AreaTitle>}
         hindi={currentLang !== "en" ? "विन्यास एवं वरीयताएँ" : undefined}
         meta="Choose your terminology language, see the identity you are signed in as, and read what this build's cryptographic components actually are."
         crumbs={[{ label: "Workspace", href: "/" }, { label: "Settings" }]}
@@ -72,9 +73,12 @@ export default async function SettingsPage({
             {subject && (
               <section className="panel" aria-labelledby="password-heading">
                 <div className="panel-head">
-                  <div>
-                    <h2 id="password-heading" className="panel-title">Password</h2>
-                    <p className="panel-sub">Change the password you sign in with.</p>
+                  <div className="flex items-center gap-3">
+                    <span className="tile-cases h-10 w-10"><IconKey className="h-5 w-5" /></span>
+                    <div>
+                      <h2 id="password-heading" className="panel-title">Password</h2>
+                      <p className="panel-sub">Change the password you sign in with.</p>
+                    </div>
                   </div>
                 </div>
                 <div className="max-w-md space-y-3 px-5 py-4">
@@ -88,19 +92,22 @@ export default async function SettingsPage({
               // ADR 0036. The device checks the fingerprint; Ordin stores a public key.
               <section className="panel" aria-labelledby="passkeys-heading">
                 <div className="panel-head">
-                  <div>
+                  <div className="flex items-start gap-3">
+                    <span className="tile-review h-10 w-10"><IconLock className="h-5 w-5" /></span>
+                    <div>
                     <h2 id="passkeys-heading" className="panel-title">Fingerprint &amp; passkeys</h2>
                     <p className="panel-sub">
                       Sign in with your phone or laptop&rsquo;s fingerprint, face or PIN. Your fingerprint never
                       leaves the device; Ordin keeps only a public key.
                     </p>
+                    </div>
                   </div>
                   {mine.required && <span className="chip-verified">Required at sign-in</span>}
                 </div>
                 <div className="space-y-4 px-5 py-4">
                   {passkey === "added" && <p className="text-[0.8125rem] font-medium text-verified-700">Passkey added. You can now sign in with it.</p>}
                   {mine.passkeys.length > 0 ? (
-                    <ul className="divide-y divide-paper-200 rounded-lg border border-paper-300">
+                    <ul className="divide-y divide-paper-200 overflow-hidden rounded-xl border border-paper-300">
                       {mine.passkeys.map((k) => (
                         <li key={k.id} className="flex items-center gap-3 px-4 py-3 text-[0.875rem]">
                           <span className="min-w-0 flex-1">
@@ -118,7 +125,7 @@ export default async function SettingsPage({
                   )}
                   <AddPasskey />
                   {mine.passkeys.length > 0 && <BackupCodes left={mine.recovery_codes_left ?? 0} />}
-                  <div className="flex items-center justify-between gap-4 rounded-lg bg-paper-100 px-4 py-3">
+                  <div className="flex items-center justify-between gap-4 rounded-xl border border-violet-100 bg-violet-50/50 px-4 py-3">
                     <p className="text-[0.8125rem] leading-snug text-ink-700">
                       <span className="block font-semibold">Require fingerprint after my password</span>
                       A stolen password alone will not open your account.
@@ -130,10 +137,10 @@ export default async function SettingsPage({
             )}
             {/* Section 1: Language & Terminology Preference */}
             <div className="panel">
-              <div className="border-b border-paper-300 bg-paper-100 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent-100 text-accent-700">
-                    <IconDoc className="h-4 w-4" />
+              <div className="border-b border-paper-300 bg-gradient-to-r from-paper-100 to-white px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="tile-documents h-10 w-10">
+                    <IconLanguage className="h-5 w-5" />
                   </span>
                   <div>
                     <h2 className="panel-title">
@@ -158,7 +165,7 @@ export default async function SettingsPage({
                 <input type="hidden" name="next" value="/settings" />
 
                 {/* Option 1: English */}
-                <label className={`block cursor-pointer rounded-xl border p-4 transition ${
+                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
                   currentLang === "en"
                     ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
                     : "border-paper-300 bg-white hover:bg-paper-100"
@@ -185,7 +192,7 @@ export default async function SettingsPage({
                       <span className="chip-verified">Active</span>
                     )}
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
                     <div>• First Information Report (FIR)</div>
                     <div>• Police Charge Sheet</div>
                     <div>• Seizure & Recovery Memo</div>
@@ -194,7 +201,7 @@ export default async function SettingsPage({
                 </label>
 
                 {/* Option 2: Authentic Hindi */}
-                <label className={`block cursor-pointer rounded-xl border p-4 transition ${
+                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
                   currentLang === "hi"
                     ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
                     : "border-paper-300 bg-white hover:bg-paper-100"
@@ -221,7 +228,7 @@ export default async function SettingsPage({
                       <span className="chip-verified">सक्रिय</span>
                     )}
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-paper-100 p-3 text-[0.8125rem] text-ink-700 font-medium">
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-700 font-medium">
                     <div>• प्रथम सूचना रिपोर्ट (प्र.सू.रि.)</div>
                     <div>• अंतिम पुलिस आरोप पत्र / चालान</div>
                     <div>• जब्ती एवं बरामदगी पंचनामा</div>
@@ -230,7 +237,7 @@ export default async function SettingsPage({
                 </label>
 
                 {/* Option 3: Bilingual */}
-                <label className={`block cursor-pointer rounded-xl border p-4 transition ${
+                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
                   currentLang === "bilingual"
                     ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
                     : "border-paper-300 bg-white hover:bg-paper-100"
@@ -257,7 +264,7 @@ export default async function SettingsPage({
                       <span className="chip-verified">Active</span>
                     )}
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
                     <div>• FIR · प्रथम सूचना रिपोर्ट</div>
                     <div>• Charge Sheet · आरोप पत्र</div>
                     <div>• Seizure Memo · जब्ती पंचनामा</div>
@@ -275,10 +282,10 @@ export default async function SettingsPage({
 
             {/* Section 2: Procedural rules and components */}
             <div className="panel">
-              <div className="border-b border-paper-300 bg-paper-100 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-verified-100 text-verified-700">
-                    <IconSettings className="h-4 w-4" />
+              <div className="border-b border-paper-300 bg-gradient-to-r from-paper-100 to-white px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="tile-audit h-10 w-10">
+                    <IconSettings className="h-5 w-5" />
                   </span>
                   <div>
                     <h2 className="panel-title">
@@ -343,19 +350,18 @@ export default async function SettingsPage({
                 It now shows what the session resolves to, and nothing the API does
                 not supply. Clearance grants no case on its own; designation or a grant
                 does. */}
-            <div className="panel">
-              <div className="panel-head">
-                <div className="flex items-center gap-2">
-                  <IconUser className="h-4 w-4 text-accent-600" />
-                  <h3 className="panel-title">
-                    Signed in as
-                  </h3>
-                </div>
+            <div className="hero-ink overflow-hidden rounded-2xl shadow-glow">
+              <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+              <div className="relative flex items-center gap-2 border-b border-white/10 px-5 py-3.5">
+                <IconUser className="h-4 w-4 text-accent-300" />
+                <h3 className="font-display text-[1.05rem] font-semibold tracking-tight text-white">
+                  Signed in as
+                </h3>
               </div>
 
-              <div className="space-y-4 px-5 py-5">
+              <div className="relative space-y-4 px-5 py-5">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-12 w-12 place-items-center rounded-full bg-ink-800 text-sm font-bold text-white ring-2 ring-accent-500/40">
+                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-ink-600 to-ink-800 text-base font-bold text-white ring-2 ring-accent-400/50">
                     {(subject?.display_name ?? "—")
                       .split(/\s+/)
                       .filter(Boolean)
@@ -364,30 +370,30 @@ export default async function SettingsPage({
                       .join("")}
                   </span>
                   <div>
-                    <p className="font-display text-[1rem] font-semibold text-ink-900">{subject?.display_name ?? "—"}</p>
-                    <p className="text-[0.8125rem] font-medium text-accent-700">{subject?.title ?? "—"}</p>
+                    <p className="font-display text-[1.15rem] font-semibold text-white">{subject?.display_name ?? "—"}</p>
+                    <p className="text-[0.8125rem] font-medium text-accent-200">{subject?.title ?? "—"}</p>
                   </div>
                 </div>
 
-                <div className="space-y-2.5 rounded-lg border border-paper-300 bg-paper-100 px-4 py-3 text-[0.8125rem]">
-                  <div className="flex justify-between">
-                    <span className="text-ink-500">Security clearance:</span>
-                    <span className="chip-draft">
+                <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-[0.8125rem]">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-200">Security clearance:</span>
+                    <span className="chip bg-white/10 text-white ring-1 ring-inset ring-white/20">
                       Level {subject?.clearance_level ?? "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-500">Identity provider:</span>
-                    <span className="font-mono text-ink-700">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-200">Identity provider:</span>
+                    <span className="font-mono text-ink-100">
                       {subject ? `${subject.provider} · ${subject.maturity}` : "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-500">Sign-in:</span>
-                    <span className="font-medium text-ink-700">Email and password (Argon2id)</span>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-ink-200">Sign-in:</span>
+                    <span className="text-right font-medium text-ink-100">Email and password (Argon2id)</span>
                   </div>
                 </div>
-                <p className="text-[0.75rem] leading-relaxed text-ink-500">
+                <p className="text-[0.75rem] leading-relaxed text-ink-200">
                   Clearance opens no case by itself. A case is reachable through a
                   designation on it or an unexpired grant; clearance additionally
                   decides whether a sealed case is.
@@ -398,8 +404,8 @@ export default async function SettingsPage({
             {/* Cryptographic components, as each provider declares itself */}
             <div className="panel">
               <div className="panel-head">
-                <div className="flex items-center gap-2">
-                  <IconChain className="h-4 w-4 text-accent-600" />
+                <div className="flex items-center gap-3">
+                  <span className="tile-assurance h-9 w-9"><IconChain className="h-4 w-4" /></span>
                   <h3 className="panel-title">
                     Signing, encryption and password hashing
                   </h3>

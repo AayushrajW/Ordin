@@ -17,7 +17,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
-import { IconArrowRight, IconDoc, IconSearch } from "../components/icons";
+import { IconArrowRight, IconCases, IconDoc, IconSearch } from "../components/icons";
 import { Empty, Notice, SealedTag, StateRail, TechnicalDetails } from "../components/ui";
 import { currentSubject, get, type SearchResults } from "../lib/api";
 
@@ -95,14 +95,20 @@ export default async function SearchPage({
     >
       <PageHeader
         crumbs={[{ label: "Search" }]}
-        title="Search"
+        eyebrow="Search"
+        title={<>Find a case, or a word in a <span className="em">document</span></>}
         hindi="खोज"
         meta="Case references and document text. What you cannot open is not in the results, the counts or the snippets."
       />
 
       <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-        <form method="get" action="/search" className="surface flex items-center gap-3 px-5 py-3.5">
-          <IconSearch className="h-4 w-4 shrink-0 text-ink-400" />
+        <div className="hero-ink rounded-3xl p-5 shadow-glow sm:p-7">
+          <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+          <p className="relative mb-3 font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-accent-300">
+            Cases and document text
+          </p>
+        <form method="get" action="/search" className="relative flex items-center gap-3 rounded-2xl bg-white py-2 pl-5 pr-2 shadow-lift ring-1 ring-white/20 focus-within:ring-4 focus-within:ring-accent-300/40">
+          <span className="tile-search h-10 w-10"><IconSearch className="h-5 w-5" /></span>
           <input
             type="search"
             name="q"
@@ -112,32 +118,33 @@ export default async function SearchPage({
             maxLength={128}
             placeholder="A case reference, or a word from a document"
             aria-label="Search cases and documents"
-            className="w-full bg-transparent text-[0.9375rem] text-ink-900 outline-none placeholder:text-ink-400"
+            className="w-full bg-transparent py-2 text-[1.05rem] text-ink-900 outline-none placeholder:text-ink-400"
           />
-          <button type="submit" className="btn-primary shrink-0">
+          <button type="submit" className="btn-primary shrink-0 px-6 py-3">
             Search
           </button>
         </form>
 
         {/* Operational query suggestions */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
-          <span className="text-[0.8125rem] font-semibold text-ink-500">
+        <div className="relative mt-4 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+          <span className="text-[0.8125rem] font-semibold text-ink-200">
             Suggested searches:
           </span>
           {SAMPLE_QUERIES.map((sq) => (
             <Link
               key={sq.label}
               href={`/search?q=${encodeURIComponent(sq.label)}`}
-              className={`rounded-md border px-2 py-0.5 font-mono text-[0.75rem] transition ${
+              className={`rounded-full border px-3 py-1 font-mono text-[0.75rem] transition ${
                 term.toLowerCase() === sq.label.toLowerCase()
-                  ? "border-signal-600 bg-signal-50 font-semibold text-ink-800"
-                  : "border-paper-300 bg-white text-ink-600 hover:border-accent-400 hover:bg-accent-50/50"
+                  ? "border-white bg-white font-semibold text-ink-900"
+                  : "border-white/20 bg-white/[0.08] text-white hover:border-accent-300 hover:bg-white/[0.14]"
               }`}
               title={sq.desc}
             >
               {sq.label}
             </Link>
           ))}
+        </div>
         </div>
 
         {results?.note && (
@@ -169,8 +176,9 @@ export default async function SearchPage({
 
         {(results?.cases.length ?? 0) > 0 && (
           <section className="mt-8">
-            <div className="flex items-baseline justify-between border-b border-paper-200 pb-2">
-              <h2 className="section-title">
+            <div className="flex items-center justify-between border-b border-paper-200 pb-3">
+              <h2 className="section-title flex items-center gap-3">
+                <span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>
                 Cases · {results!.cases.length}
               </h2>
               <span className="text-[0.8125rem] text-ink-500">Reachable under caller&apos;s authorization</span>
@@ -184,8 +192,9 @@ export default async function SearchPage({
                   <li key={c.case_id}>
                     <Link
                       href={`/cases/${c.case_id}`}
-                      className="surface group flex items-center justify-between gap-4 px-5 py-3.5 transition hover:-translate-y-px hover:border-accent-300 hover:shadow-lift"
+                      className="surface group flex items-center justify-between gap-4 px-5 py-4 transition hover:-translate-y-px hover:border-ink-200 hover:shadow-lift"
                     >
+                      <span className="tile-cases h-10 w-10"><IconCases className="h-5 w-5" /></span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-mono text-[0.95rem] font-semibold text-ink-900">
@@ -215,12 +224,15 @@ export default async function SearchPage({
 
         {(results?.documents.length ?? 0) > 0 && (
           <section className="mt-8">
-            <div className="flex items-baseline justify-between border-b border-paper-200 pb-2">
-              <div>
+            <div className="flex items-center justify-between border-b border-paper-200 pb-3">
+              <div className="flex items-center gap-3">
+                <span className="tile-documents h-9 w-9"><IconDoc className="h-4 w-4" /></span>
+                <div>
                 <h2 className="section-title">Documents · {results!.documents.length}</h2>
                 <p className="mt-0.5 text-[0.8125rem] text-ink-500">
                   Matched in the OCR text of an original you are designated on.
                 </p>
+                </div>
               </div>
               <span className="chip-verified">
                 Original Reader • Full OCR Search
@@ -231,11 +243,11 @@ export default async function SearchPage({
                 <li key={d.version_id}>
                   <Link
                     href={`/documents/${d.document_id}?version=${d.version_id}`}
-                    className="surface group block px-5 py-3.5 transition hover:-translate-y-px hover:border-accent-300 hover:shadow-lift"
+                    className="surface group block px-5 py-4 transition hover:-translate-y-px hover:border-ink-200 hover:shadow-lift"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-3">
-                        <IconDoc className="h-4 w-4 shrink-0 text-ink-700" />
+                        <span className="tile-documents h-8 w-8 rounded-lg"><IconDoc className="h-4 w-4" /></span>
                         <p className="text-[0.9rem] font-semibold text-ink-900">{d.title}</p>
                         <span className="font-mono text-[0.8125rem] text-ink-500">
                           {d.case_reference}

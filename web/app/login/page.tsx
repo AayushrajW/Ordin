@@ -15,7 +15,8 @@ import { redirect } from "next/navigation";
 
 import { PasskeySignIn } from "../components/PasskeyButtons";
 import PasswordField from "../components/PasswordField";
-import { IconChain, IconEye, IconLock, Seal } from "../components/icons";
+import { AuthCard, AuthShell, BrandPanel, type BrandPoint } from "../components/RecoveryForms";
+import { IconArrowRight, IconChain, IconEye, IconLock } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
 import type { Language } from "../lib/i18n";
 
@@ -41,9 +42,10 @@ const MESSAGES: Record<string, string> = {
 // preventing it, "Military-grade" is marketing, "zero plaintext exposure" is false
 // of any system that serves the bytes back, and there are no warrants in this
 // model at all. Each line below now describes something that exists in the code.
-const ASSURANCES = [
+const ASSURANCES: BrandPoint[] = [
   {
-    icon: <IconLock className="h-4 w-4" />,
+    tile: "tile-cases",
+    icon: <IconLock className="h-[18px] w-[18px]" />,
     title: "Access decided per request",
     // Purpose is recorded on a grant and shown, but no predicate reads it. And a
     // single-document route decides per request in Python after finding the row's
@@ -51,20 +53,23 @@ const ASSURANCES = [
     body: "Post, organization, jurisdiction, case designation, clearance and grant expiry are re-checked on every request — inside the query for every list, count, search and export, and as a fresh decision for a single document. A grant's purpose is recorded, not tested.",
   },
   {
-    icon: <IconLock className="h-4 w-4" />,
+    tile: "tile-assurance",
+    icon: <IconLock className="h-[18px] w-[18px]" />,
     title: "Argon2id passwords, AES-256-GCM blobs",
     // Blobs are encrypted only when ORDIN_MASTER_KEY is set; without it they are
     // written in plaintext (api/config.py), which is the development default.
     body: "Passwords are hashed with Argon2id, and evidence blobs are encrypted at rest with envelope encryption when a master key is configured — using established libraries only.",
   },
   {
-    icon: <IconChain className="h-4 w-4" />,
+    tile: "tile-audit",
+    icon: <IconChain className="h-[18px] w-[18px]" />,
     title: "Append-only hash-chained audit",
     // Not "every view": the OCR-text and field reads write no audit row.
     body: "Every rendered page view, field commit and upload appends a row that commits to the one before it. The application's database role holds no UPDATE or DELETE grant on it.",
   },
   {
-    icon: <IconEye className="h-4 w-4" />,
+    tile: "tile-lab",
+    icon: <IconEye className="h-[18px] w-[18px]" />,
     title: "Works offline",
     body: "No external network calls by default, no cloud account and no paid API. Four containers on one machine.",
   },
@@ -87,144 +92,120 @@ export default async function LoginPage({
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
-      <section className="relative overflow-hidden border-b border-paper-300 bg-white text-ink-700 lg:border-b-0 lg:border-r">
-        <div className="tricolor" aria-hidden />
-        <div className="relative flex h-full max-w-xl flex-col px-8 py-12 lg:px-14 lg:py-16">
-          <div className="flex items-center gap-3">
-            <Seal className="h-11 w-11" />
-            <div>
-              <p className="font-display text-2xl font-semibold leading-none text-ink-900">Ordin</p>
-              <p className="eyebrow mt-1">
-                Evidence registry
+    <AuthShell
+      brand={
+        <BrandPanel
+          headlineAs="h1"
+          points={ASSURANCES}
+          pointsCompact={false}
+          badge={
+            /* This chip read "Government of India · Ministry of Home Affairs · CCTNS
+               Integrated" — a government masthead over a student prototype, which is
+               impersonation whatever the intent, and an integration claim besides. */
+            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[0.75rem] font-medium text-ink-100">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent-400" aria-hidden />
+              Prototype · Specimen data · Not a government system
+            </p>
+          }
+          footnote="Every stand-in in this build declares its own maturity. The signer is a soft HMAC, and the anchor store is a hash chain in this system's own database."
+        >
+          {lang !== "en" && (
+            <>
+              <p lang="hi" className="hi mt-3 text-lg text-ink-200">
+                मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।
               </p>
-              {lang !== "en" && (
-                <p lang="hi" className="hi mt-0.5 text-[0.8rem] text-ink-500">
-                  डिजिटल साक्ष्य अभिलेखागार
-                </p>
-              )}
-            </div>
-          </div>
+              <p lang="hi" className="hi mt-1 text-[0.8rem] text-ink-200">
+                डिजिटल साक्ष्य अभिलेखागार
+              </p>
+            </>
+          )}
+        </BrandPanel>
+      }
+    >
+      <AuthCard
+        eyebrow="Officer access"
+        title="Officer sign-in"
+        titleAs="h2"
+        tile="tile-cases"
+        icon={<IconLock className="h-5 w-5" />}
+        intro={
+          <>
+            {lang !== "en" && (
+              <p lang="hi" className="hi mt-1 text-base text-ink-500">
+                अधिकारी सुरक्षित प्रवेश
+              </p>
+            )}
+            <p className="mt-2 text-sm leading-relaxed text-ink-500">
+              Sign in with the email address and password an administrator placed on your account.
+            </p>
+          </>
+        }
+      >
+        {created && (
+          <p className="rounded-xl border-l-4 border-verified-500 bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700">
+            Account created. An administrator has to place it before it can open
+            anything — sign in now to check its status.
+          </p>
+        )}
+        {reset && (
+          <p className="rounded-xl border-l-4 border-verified-500 bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700">
+            Password changed. Sign in with the new one.
+          </p>
+        )}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border-l-4 border-danger-500 bg-danger-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-danger-700"
+          >
+            {MESSAGES[error] ?? MESSAGES.refused}
+          </p>
+        )}
 
-          {/* This chip read "Government of India · Ministry of Home Affairs · CCTNS
-              Integrated" — a government masthead over a student prototype, which is
-              impersonation whatever the intent, and an integration claim besides. */}
-          <p className="chip-accent mt-10 w-fit px-3 py-1">
-            Prototype · Specimen data · Not a government system
+        <form method="post" action="/actions/auth" className="space-y-4">
+          <input type="hidden" name="mode" value="login" />
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+              Departmental email
+            </span>
+            <input
+              type="email"
+              name="email"
+              required
+              autoComplete="username"
+              placeholder="officer@mumbaipolice.invalid"
+              className="field w-full"
+            />
+          </label>
+
+          <PasswordField autoComplete="current-password" />
+          <p className="-mt-2 text-right text-[0.8125rem]">
+            <a href="/forgot" className="font-medium text-ink-500 underline-offset-2 hover:text-ink-900 hover:underline">Forgot password?</a>
           </p>
 
-          <h1 className="mt-6 font-display text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-ink-900">
-            The case record,
-            <br />
-            <span className="text-accent-700">and whether it still verifies.</span>
-          </h1>
-          {lang !== "en" && (
-            <p lang="hi" className="hi mt-3 text-lg text-ink-600">
-              मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।
-            </p>
-          )}
-          <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-600">
-            A case record that keeps each document's digest, re-decides who may see it on
-            every request, and reports what still matches — or plainly what does not.
-          </p>
+          <button type="submit" className="btn-primary w-full justify-center py-3 text-[0.95rem]">
+            {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}
+            <IconArrowRight className="h-4 w-4" />
+          </button>
+        </form>
 
-          <ul className="mt-10 grid gap-5 sm:grid-cols-2">
-            {ASSURANCES.map((a) => (
-              <li key={a.title} className="animate-rise">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-100">
-                  {a.icon}
-                </span>
-                <p className="mt-3 text-[0.9rem] font-semibold text-ink-900">{a.title}</p>
-                <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-600">{a.body}</p>
-              </li>
-            ))}
-          </ul>
-
-          <p className="mt-auto pt-12 text-[0.75rem] leading-relaxed text-ink-500">
-            Every stand-in in this build declares its own maturity. The signer is a soft
-            HMAC, and the anchor store is a hash chain in this system's own database.
-          </p>
-        </div>
-      </section>
-
-      <section className="flex items-center bg-paper-100 px-6 py-12 lg:px-14">
-        <div className="surface mx-auto w-full max-w-md px-7 py-8">
-          <p className="eyebrow">Officer access</p>
-          <h2 className="page-title mt-2">
-            Officer sign-in
-          </h2>
-          {lang !== "en" && (
-            <p lang="hi" className="hi mt-1 text-base text-ink-500">
-              अधिकारी सुरक्षित प्रवेश
-            </p>
-          )}
-          <p className="mt-2 text-sm leading-relaxed text-ink-500">
-            Sign in with the email address and password an administrator placed on your account.
-          </p>
-
-          {created && (
-            <p className="mt-6 rounded-lg bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
-              Account created. An administrator has to place it before it can open
-              anything — sign in now to check its status.
-            </p>
-          )}
-          {reset && (
-            <p className="mt-6 rounded-lg bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
-              Password changed. Sign in with the new one.
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="mt-6 rounded-lg bg-danger-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-danger-700 ring-1 ring-inset ring-danger-100"
-            >
-              {MESSAGES[error] ?? MESSAGES.refused}
-            </p>
-          )}
-
-          <form method="post" action="/actions/auth" className="mt-4 space-y-4">
-            <input type="hidden" name="mode" value="login" />
-            <label className="block">
-              <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
-                Departmental email
-              </span>
-              <input
-                type="email"
-                name="email"
-                required
-                autoComplete="username"
-                placeholder="officer@mumbaipolice.invalid"
-                className="field w-full"
-              />
-            </label>
-
-            <PasswordField autoComplete="current-password" />
-            <p className="-mt-2 text-right text-[0.8125rem]">
-              <a href="/forgot" className="text-ink-500 underline underline-offset-2 hover:text-ink-900">Forgot password?</a>
-            </p>
-
-            <button type="submit" className="btn-primary w-full justify-center py-2.5">
-              {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}
-            </button>
-          </form>
-
-          {/* ADR 0036: the device checks the fingerprint; Ordin never sees it. */}
-          <div className="mt-4 flex items-center gap-3 text-[0.75rem] text-ink-500">
+        {/* ADR 0036: the device checks the fingerprint; Ordin never sees it. */}
+        <div>
+          <div className="flex items-center gap-3 font-mono text-[0.68rem] uppercase tracking-[0.12em] text-ink-400">
             <span className="h-px flex-1 bg-paper-300" /> or <span className="h-px flex-1 bg-paper-300" />
           </div>
           <PasskeySignIn />
-
-          <p className="mt-6 border-t border-paper-300 pt-5 text-[0.8125rem] text-ink-500">
-            No account?{" "}
-            <Link
-              href="/signup"
-              className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700"
-            >
-              Request departmental access
-            </Link>
-          </p>
         </div>
-      </section>
-    </main>
+
+        <p className="rounded-2xl bg-paper-200/70 px-4 py-3.5 text-[0.8125rem] text-ink-500">
+          No account?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700"
+          >
+            Request departmental access
+          </Link>
+        </p>
+      </AuthCard>
+    </AuthShell>
   );
 }

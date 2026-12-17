@@ -255,7 +255,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
     <div className="panel animate-rise">
       {showHeader && <div className="panel-head">
         <div className="flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-paper-200 text-ink-600">
+          <span className="tile-upload h-9 w-9">
             <IconUpload className="h-4 w-4" />
           </span>
           <h3 className="panel-title">{isHi ? "दस्तावेज़ जोड़ें" : "Add a document"}</h3>
@@ -269,7 +269,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 px-5 py-5"
+        className="space-y-6 px-5 py-6 sm:px-6"
       >
         <input type="hidden" name="case_id" value={caseId} />
         <input type="hidden" name="next" value={`/cases/${caseId}`} />
@@ -350,16 +350,19 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           onClick={() => {
             if (!uploading) fileInputRef.current?.click();
           }}
-          className={`relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-7 text-center transition cursor-pointer ${
+          className={`group relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-3xl border-2 border-dashed px-6 py-12 text-center transition ${
             dragActive
-              ? "border-accent-500 bg-accent-50"
+              ? "scale-[1.01] border-accent-500 bg-accent-50 shadow-seal"
               : selectedFile
-              ? "border-verified-400 bg-verified-50/30"
+              ? "border-verified-400 bg-verified-50/40"
               : uploadError
               ? "border-danger-300 bg-paper-50/60 hover:bg-paper-100/60"
-              : "border-paper-400 bg-paper-100 hover:bg-accent-50/40 hover:border-accent-300"
+              : "border-paper-400 bg-gradient-to-b from-paper-100 to-accent-50/40 hover:border-accent-300 hover:shadow-card"
           }`}
         >
+          {/* Soft colour behind the drop target; decoration only. */}
+          <span aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-accent-200/30 blur-3xl" />
+          <span aria-hidden className="pointer-events-none absolute -bottom-14 -left-10 h-40 w-40 rounded-full bg-sky-200/30 blur-3xl" />
           {/* Note: no 'required' on hidden input to prevent Chrome uncompressible focus abort */}
           <input
             ref={fileInputRef}
@@ -370,15 +373,16 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
             className="hidden"
           />
 
-          <span className={`grid h-12 w-12 place-items-center rounded-full shadow-sm ring-1 ring-paper-300 mb-3 ${
-            selectedFile ? "bg-verified-100 text-verified-700" : "bg-white text-accent-600"
+          <span className={`relative mb-4 grid h-16 w-16 place-items-center rounded-2xl shadow-lift ring-1 transition group-hover:-translate-y-0.5 ${
+            selectedFile ? "bg-verified-100 text-verified-700 ring-verified-200" : "bg-white text-accent-600 ring-paper-300"
           }`}>
-            {selectedFile ? <IconCheck className="h-6 w-6 text-verified-600" /> : <IconDoc className="h-6 w-6" />}
+            {selectedFile ? <IconCheck className="h-7 w-7 text-verified-600" /> : <IconUpload className="h-7 w-7" />}
           </span>
 
           {selectedFile ? (
-            <div className="space-y-1">
-              <p className="font-semibold text-sm text-ink-900 break-all max-w-lg mx-auto">
+            <div className="relative space-y-1">
+              <p className="mx-auto flex max-w-lg items-center justify-center gap-2 break-all text-sm font-semibold text-ink-900">
+                <IconDoc className="h-4 w-4 shrink-0 text-ink-400" />
                 {selectedFile.name}
               </p>
               <p className="text-[0.8125rem] text-ink-500">
@@ -400,29 +404,29 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               </div>
             </div>
           ) : (
-            <div>
-              <p className="font-semibold text-sm text-ink-800">
-                {isHi ? "फ़ाइल यहाँ छोड़ें, या चुनें" : "Drop a file here, or browse"}
+            <div className="relative">
+              <p className="font-display text-[1.35rem] font-semibold tracking-tight text-ink-900">
+                {isHi ? "फ़ाइल यहाँ छोड़ें, या चुनें" : <>Drop a file here, or <span className="em">browse</span></>}
               </p>
-              <p className="mt-1 text-[0.8125rem] text-ink-500">
+              <p className="mt-1.5 text-[0.875rem] text-ink-500">
                 {isHi
                   ? "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो"
                   : "PDF, photo or scan, text file, or Word .docx"}
               </p>
-              <div className="mt-3">
+              <div className="mt-5">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="btn-quiet px-3.5 py-1.5 text-[0.8125rem]"
+                  className="btn-quiet rounded-full px-4 py-2 text-[0.8125rem]"
                 >
                   <IconUpload className="h-3.5 w-3.5 text-accent-600" />
                   {isHi ? "फ़ाइल चुनें" : "Choose file"}
                 </button>
               </div>
-              <p className="mt-2 text-[0.75rem] text-ink-500">
+              <p className="mt-3 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ink-400">
                 {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं मेटाडेटा हटाया जाता है" : "Up to 25 MB · active content and metadata are removed"}
               </p>
             </div>
@@ -431,7 +435,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
 
         {/* Uploading progress bar */}
         {uploading && (
-          <div className="space-y-2 rounded-lg border border-accent-200 bg-accent-50 px-5 py-4 animate-rise">
+          <div className="space-y-2 rounded-2xl border border-accent-200 bg-accent-50 px-5 py-4 animate-rise">
             <div className="flex items-center justify-between text-[0.8125rem]">
               <span className="font-semibold text-ink-900 flex items-center gap-1.5">
                 <IconClock className="h-3.5 w-3.5 text-accent-600 animate-spin" />
@@ -462,7 +466,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           <button
             type="submit"
             disabled={uploading}
-            className="btn-primary px-5 py-2"
+            className="btn-primary px-6 py-2.5"
           >
             <IconUpload className="h-4 w-4" />
             {uploading

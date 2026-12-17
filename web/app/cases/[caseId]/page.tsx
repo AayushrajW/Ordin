@@ -17,14 +17,20 @@ import EvidenceUploader from "../../components/EvidenceUploader";
 import {
   IconAlert,
   IconArrowRight,
+  IconCases,
   IconChain,
   IconCheck,
   IconChecklist,
   IconDoc,
+  IconEye,
   IconLock,
+  IconPen,
+  IconRedact,
+  IconPulse,
   IconUpload,
+  IconUser,
 } from "../../components/icons";
-import { Empty, Notice, SealedTag, StateRail, Stat, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
+import { Empty, Notice, SealedTag, STATES, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
 import { getDictionaryTerm, type Language } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
 import { actionLabel } from "../../lib/actions";
@@ -110,6 +116,84 @@ function grouped(rows: Activity[]) {
   return out;
 }
 
+/** A measured figure with the colour of the area it belongs to. Presentation only. */
+function TileStat({
+  tile, icon, label, value, hint, tone = "ink",
+}: {
+  tile: string; icon: React.ReactNode; label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode;
+  tone?: "ink" | "caution" | "verified";
+}) {
+  const color = { ink: "text-ink-900", caution: "text-caution-600", verified: "text-verified-600" }[tone];
+  return (
+    <div className="surface group relative overflow-hidden px-5 py-4 transition hover:-translate-y-0.5 hover:shadow-lift">
+      <div aria-hidden className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-paper-200/70 blur-2xl" />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="font-mono text-[0.68rem] font-medium uppercase tracking-[0.12em] text-ink-400">{label}</p>
+        <span className={`${tile} h-9 w-9`}>{icon}</span>
+      </div>
+      <p className={`num relative mt-1 font-display text-[2rem] font-semibold leading-none tracking-tight sm:text-[2.3rem] ${color}`}>{value}</p>
+      {hint && <p className="relative mt-2 text-[0.75rem] leading-snug text-ink-500">{hint}</p>}
+    </div>
+  );
+}
+
+/** A panel's header with its area tile. Presentation only. */
+function TileHead({
+  tile, icon, kicker, children, right,
+}: { tile: string; icon: React.ReactNode; kicker?: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="panel-head">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={`${tile} h-9 w-9 shadow-sm`}>{icon}</span>
+        <div className="min-w-0">
+          {kicker && <p className="font-mono text-[0.62rem] font-medium uppercase tracking-[0.14em] text-ink-400">{kicker}</p>}
+          {children}
+        </div>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+/** The procedural stages as a numbered rail: done in indigo, the current one lit. */
+function StageRail({ state, lang }: { state: string; lang: Language }) {
+  const index = STATES.findIndex((s) => s.key === state);
+  return (
+    <ol className="flex flex-wrap items-center gap-1.5" aria-label={`Stage: ${stateLabel(state)}`}>
+      {STATES.map((s, i) => {
+        const done = i < index;
+        const here = i === index;
+        return (
+          <li key={s.key} className="flex items-center gap-1.5" aria-current={here ? "step" : undefined}>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ${
+                here
+                  ? "bg-gradient-to-r from-ink-800 to-ink-600 text-white shadow-card ring-2 ring-accent-300"
+                  : done
+                  ? "bg-ink-100 text-ink-800"
+                  : "bg-white text-ink-400 ring-1 ring-inset ring-paper-300"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`grid h-4 w-4 place-items-center rounded-full text-[0.6rem] ${
+                  here ? "bg-accent-500 text-white" : done ? "bg-ink-700 text-white" : "bg-paper-200 text-ink-400"
+                }`}
+              >
+                {done ? <IconCheck className="h-2.5 w-2.5" /> : i + 1}
+              </span>
+              {stateLabel(s.key, lang)}
+            </span>
+            {i < STATES.length - 1 && (
+              <span aria-hidden className={`h-px w-3 ${done ? "bg-ink-400" : "bg-paper-400"}`} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2.5">
@@ -186,8 +270,9 @@ export default async function CasePage({
               (ADR 0029), so a stranger who submits this learns exactly what they
               already knew. The text below is careful to promise nothing about whether
               this case exists. */}
-          <details className="surface overflow-hidden">
-            <summary className="cursor-pointer px-5 py-3.5 text-sm font-semibold text-ink-800">
+          <details className="surface overflow-hidden border-l-4 border-l-rose-300">
+            <summary className="flex cursor-pointer items-center gap-3 px-5 py-3.5 text-sm font-semibold text-ink-800">
+              <span aria-hidden className="tile-alerts h-8 w-8"><IconLock className="h-4 w-4" /></span>
               Declare break-glass on a sealed case
             </summary>
             <div className="space-y-3 border-t border-paper-200 px-5 py-4">
@@ -307,20 +392,24 @@ export default async function CasePage({
         crumbs={[{ label: lang === "hi" ? "मुक़दमा पंजिका" : "Case files", href: "/" }, { label: displayRef }]}
         eyebrow={stateLabel(record.state)}
         title={
-          <div className="flex items-baseline gap-3">
-            <span className="font-mono text-[1.85rem] font-bold tracking-tight text-ink-900">{displayRef}</span>
+          <div className="flex flex-wrap items-center gap-3.5">
+            <span aria-hidden className="tile-cases h-12 w-12 rounded-2xl shadow-card ring-1 ring-ink-200/70">
+              <IconCases className="h-6 w-6" />
+            </span>
+            <span className="font-mono text-[1.7rem] font-semibold tracking-[-0.01em] text-ink-900 sm:text-[2.05rem]">{displayRef}</span>
             {secondaryRef && <span className="mono text-sm text-ink-400">({secondaryRef})</span>}
           </div>
         }
         hindi={lang === "hi" ? "मामला अभिलेख" : lang === "bilingual" ? "मामला अभिलेख" : undefined}
         meta={
-          <div className="space-y-2">
+          <div className="space-y-3">
             {summary?.station && (
-              <p className="text-xs text-ink-500">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-ink-600 shadow-card ring-1 ring-paper-300/80">
+                <span aria-hidden className="dot bg-ink-600" />
                 {summary.station} station{summary.division ? ` · ${summary.division}` : ""}
               </p>
             )}
-            <StateRail state={record.state} />
+            <StageRail state={record.state} lang={lang} />
             <TrustStrip
               disclosure={summary?.disclosure}
               sealed={record.access_class === "sealed"}
@@ -334,16 +423,18 @@ export default async function CasePage({
               href={`/cases/${caseId}/integrity`}
               className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-[0.8125rem] font-semibold"
             >
-              <IconChain className="h-3.5 w-3.5 text-white/80" />
+              <IconChain className="h-3.5 w-3.5 text-white" />
               {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
             </a>
             {original && (
               <a href={`/cases/${caseId}/diary`} className="btn-quiet">
+                <IconPen className="h-3.5 w-3.5 text-ink-500" />
                 {lang === "hi" ? "केस डायरी" : "Case diary"}
               </a>
             )}
             {original && documents.length > 0 && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
+                <IconUpload className="h-3.5 w-3.5 text-ink-500" />
                 {lang === "hi" ? "संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
               </a>
             )}
@@ -358,20 +449,26 @@ export default async function CasePage({
             BSA § 63 Verified"** with nothing on the page having verified anything; no
             integrity call is made here, and none is implied. */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 animate-rise">
-          <Stat
+          <TileStat
+            tile="tile-documents"
+            icon={<IconDoc className="h-4 w-4" />}
             label={lang === "hi" ? "दस्तावेज़" : "Documents"}
             value={displayDocs.length}
             hint={original ? (lang === "hi" ? "मूल प्रतियाँ उपलब्ध" : "You receive originals") : (lang === "hi" ? "केवल विलोपित प्रतियाँ" : "Redacted derivatives only")}
           />
           {/* Was `restrictedCount > 0 ? restrictedCount : 1` - a case with no redacted
               derivative reported one. A zero is a fact about the case. */}
-          <Stat
+          <TileStat
+            tile="tile-assurance"
+            icon={<IconRedact className="h-4 w-4" />}
             label={lang === "hi" ? "विलोपित प्रतियाँ" : "Redacted derivatives"}
             value={restrictedCount}
             hint={lang === "hi" ? "स्वीकृति-धारकों हेतु" : "What a purpose-limited grant receives"}
           />
           {/* **Null is not zero**: the count is withheld from a derivative reader. */}
-          <Stat
+          <TileStat
+            tile="tile-review"
+            icon={<IconEye className="h-4 w-4" />}
             label={lang === "hi" ? "समीक्षा शेष" : "Awaiting review"}
             value={draftsAwaiting ?? "—"}
             tone={draftsAwaiting ? "caution" : "ink"}
@@ -383,7 +480,9 @@ export default async function CasePage({
           />
           {/* An unknown is shown as unknown: `completeness` is null when the endpoint
               refused (a reader without the originals), never "still computing". */}
-          <Stat
+          <TileStat
+            tile="tile-audit"
+            icon={<IconChecklist className="h-4 w-4" />}
             label={lang === "hi" ? "दाखिल जाँच सूची" : "Filing checklist"}
             value={compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}
             tone={completeness?.may_proceed === true ? "verified" : "ink"}
@@ -434,7 +533,9 @@ export default async function CasePage({
             {completeness && <a href="#completeness">{lang === "hi" ? "जाँच सूची" : "Completeness"}</a>}
           </nav>
 
-          <div id="documents" className="flex scroll-mt-6 items-baseline justify-between">
+          <div id="documents" className="flex scroll-mt-6 flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex items-center gap-3">
+            <span aria-hidden className="tile-documents h-10 w-10 shadow-card ring-1 ring-sky-200/70"><IconDoc className="h-5 w-5" /></span>
             <h2 className="section-title">
               {lang === "hi" ? "मामला साक्ष्य दस्तावेज़" : "Case documents"}
               {lang === "bilingual" && (
@@ -448,7 +549,8 @@ export default async function CasePage({
                 </span>
               )}
             </h2>
-            <p className="text-xs text-ink-400">
+            </div>
+            <p className={original ? "chip-verified" : "chip-signal"}>
               {original
                 ? (lang === "hi" ? "आप मूल दस्तावेज़ देख रहे हैं" : "You receive originals")
                 : (lang === "hi" ? "केवल संपादित / विलोपित प्रति उपलब्ध" : "You receive redacted derivatives only")}
@@ -462,7 +564,7 @@ export default async function CasePage({
                 : "No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed."}
             </Empty>
           ) : (
-            <div className="panel">
+            <div className="panel border-t-4 border-t-sky-300/80">
               <div className="overflow-x-auto">
                 <table className="table-register">
                   <thead>
@@ -489,7 +591,7 @@ export default async function CasePage({
                         <tr key={d.id}>
                           <td>
                             <a href={`/documents/${d.id}`} className="group flex items-center gap-3">
-                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-500">
+                              <span className="tile-documents h-10 w-10 transition group-hover:shadow-card">
                                 <IconDoc className="h-4 w-4" />
                               </span>
                               <span className="min-w-0">
@@ -549,7 +651,7 @@ export default async function CasePage({
                             <span className="inline-flex items-center gap-1">
                               <a
                                 href={`/cases/${caseId}/integrity?docId=${d.id}`}
-                                className="rounded-md p-1.5 text-ink-400 transition hover:bg-paper-200 hover:text-ink-900"
+                                className="grid h-8 w-8 place-items-center rounded-lg text-emerald-700 transition hover:bg-emerald-50 hover:text-emerald-800"
                                 title={lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
                                 aria-label={lang === "hi" ? "अखंडता जाँचें" : `Check the integrity of ${d.title}`}
                               >
@@ -574,10 +676,10 @@ export default async function CasePage({
           )}
 
           {original && (
-            <div id="custody" className="surface overflow-hidden scroll-mt-6">
-              <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-                <IconChain className="h-4 w-4 text-accent-500" />
-                <h2 className="section-title">
+            <div id="custody" className="panel scroll-mt-6">
+              <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
+                <span aria-hidden className="tile-audit h-9 w-9 shadow-sm"><IconPulse className="h-4 w-4" /></span>
+                <h2 className="panel-title">
                   {lang === "hi" ? "साक्ष्य अभिरक्षा शृंखला" : "Recent custody"}
                   {lang === "bilingual" && (
                     <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
@@ -596,20 +698,23 @@ export default async function CasePage({
                   {lang === "hi" ? "कोई गतिविधि दर्ज नहीं है। पहला दस्तावेज़ अपलोड करें।" : "No recorded activity yet. Upload a document to begin the trail."}
                 </p>
               ) : (
-                <ol className="divide-y divide-paper-100">
+                <ol className="relative px-5 py-2">
+                  <span aria-hidden className="absolute bottom-4 left-[1.6rem] top-4 w-px bg-emerald-100" />
                   {grouped(activity).slice(0, 12).map((a) => (
-                    <li key={a.seq} className="flex items-start justify-between gap-4 px-5 py-3">
+                    <li key={a.seq} className="relative flex items-start justify-between gap-4 py-2.5 pl-6">
+                      <span aria-hidden className="absolute left-0 top-[0.95rem] h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
                       <span className="min-w-0 text-sm">
                         <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
                         <span className="text-ink-600"> {actionLabel(a.action, lang)}</span>
                         {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                       </span>
-                      <span className="shrink-0 text-[0.75rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
+                      <span className="shrink-0 font-mono text-[0.72rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
                     </li>
                   ))}
                 </ol>
               )}
-              <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.75rem] text-ink-400">
+              <p className="flex items-center gap-2 border-t border-paper-200 bg-paper-100 px-5 py-2.5 text-[0.75rem] text-ink-500">
+                <IconChain className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                 {lang === "hi"
                   ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री कभी नहीं।"
                   : "Append-only hash chain. Actions and identifiers only — never document text."}
@@ -621,17 +726,20 @@ export default async function CasePage({
         <aside className="space-y-4">
           {officers && (
             <section id="officers" className="panel scroll-mt-6" aria-labelledby="officers-heading">
-              <div className="panel-head">
+              <TileHead tile="tile-cases" icon={<IconUser className="h-4 w-4" />}>
                 <h2 id="officers-heading" className="panel-title">{lang === "hi" ? "विवेचक" : "Officers on this case"}</h2>
-              </div>
+              </TileHead>
               <div className="space-y-3 px-5 py-4">
                 {officers.assigned.length === 0 ? (
                   <p className="text-xs text-caution-700">{lang === "hi" ? "अभी कोई अधिकारी नामित नहीं।" : "Nobody is assigned yet."}</p>
                 ) : (
                   <ul className="space-y-2">
                     {officers.assigned.map((o) => (
-                      <li key={o.user_id} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="min-w-0">
+                      <li key={o.user_id} className="flex items-center justify-between gap-2 rounded-xl bg-paper-100 px-2.5 py-2 text-xs ring-1 ring-inset ring-paper-300/60">
+                        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-ink-700 to-ink-900 text-[0.7rem] font-semibold text-white">
+                          {o.display_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold text-ink-800">{o.display_name}</span>
                           <span className="text-[0.75rem] text-ink-500">{o.title}</span>
                         </span>
@@ -683,17 +791,20 @@ export default async function CasePage({
 
           {stageMoves && (
             <section id="stage" className="panel scroll-mt-6" aria-labelledby="stage-heading">
-              <div className="panel-head">
+              <TileHead
+                tile="tile-cases"
+                icon={<IconArrowRight className="h-4 w-4" />}
+                right={<span className="chip-ink">{stateLabel(stageMoves.current, lang)}</span>}
+              >
                 <h2 id="stage-heading" className="panel-title">{lang === "hi" ? "मुक़दमे का चरण" : "Case stage"}</h2>
-                <span className="chip-accent">{stateLabel(stageMoves.current, lang)}</span>
-              </div>
+              </TileHead>
               <div className="space-y-3 px-5 py-4">
                 {stageMoves.moves.length === 0 ? (
                   <p className="text-xs text-ink-500">{lang === "hi" ? "यह मुक़दमा बंद है; आगे कोई चरण नहीं, और इसे पुनः खोला नहीं जा सकता।" : "This case is closed. No stage follows it, and it cannot be reopened."}</p>
                 ) : (
                   stageMoves.moves.map((m) =>
                     m.state === "closed" ? (
-                      <details key={m.state} className="rounded-lg border border-paper-300 px-3 py-2.5">
+                      <details key={m.state} className="rounded-xl border border-paper-300 bg-paper-100 px-3 py-2.5">
                         <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमा बंद करें…" : "Close the case…"}</summary>
                         <form method="post" action="/actions/govern" className="mt-2 space-y-2">
                           <input type="hidden" name="intent" value="move" />
@@ -710,7 +821,7 @@ export default async function CasePage({
                         </form>
                       </details>
                     ) : m.may_proceed === false ? (
-                      <div key={m.state} className="rounded-lg border border-caution-200 bg-caution-50 px-3 py-2.5">
+                      <div key={m.state} className="rounded-xl border border-caution-200 border-l-4 border-l-caution-400 bg-caution-50 px-3 py-2.5">
                         <p className="flex items-center justify-between gap-2 text-xs font-semibold text-caution-800">
                           {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`}
                           <span className="chip-caution">{lang === "hi" ? "अवरुद्ध" : "blocked"}</span>
@@ -762,10 +873,10 @@ export default async function CasePage({
           )}
 
           {completeness && (
-            <div id="completeness" className="surface overflow-hidden scroll-mt-6 rounded-xl border border-paper-300">
-              <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-                <IconChecklist className="h-4 w-4 text-accent-500" />
-                <h2 className="section-title">
+            <div id="completeness" className="panel scroll-mt-6">
+              <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
+                <span aria-hidden className="tile-audit h-9 w-9 shadow-sm"><IconChecklist className="h-4 w-4" /></span>
+                <h2 className="panel-title">
                   {/* "आरोप पत्र" is "charge sheet", a statutory document this checklist
                       is not; and the hi branch printed that same title twice. */}
                   {lang === "hi" ? "मामला फ़ाइल जाँच सूची" : "Case file checklist"}
@@ -791,7 +902,7 @@ export default async function CasePage({
                 )}
 
                 <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-bold tabular-nums text-ink-900">
+                  <span className="num font-display text-[2.4rem] font-semibold leading-none tracking-tight text-ink-900">
                     {completeness.percent === null ? "—" : `${completeness.percent}%`}
                   </span>
                   <span className="text-xs text-ink-500">
@@ -800,7 +911,7 @@ export default async function CasePage({
                   </span>
                 </div>
                 <div
-                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-paper-300"
+                  className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-paper-200 ring-1 ring-inset ring-paper-300/70"
                   role="progressbar"
                   aria-valuenow={completeness.percent ?? 0}
                   aria-valuemin={0}
@@ -824,7 +935,7 @@ export default async function CasePage({
                     and printed "0 expected items not present". Tailwind here has no
                     800 shade for verified or caution, so those classes rendered unstyled. */}
                 <div
-                  className={`mt-4 rounded-lg p-3 text-xs border ${
+                  className={`mt-4 rounded-xl border border-l-4 p-3 text-xs ${
                     completeness.may_proceed === true
                       ? "bg-verified-50 border-verified-200 text-verified-700"
                       : completeness.may_proceed === false
@@ -864,7 +975,7 @@ export default async function CasePage({
                 </p>
                 <ul className="mt-2 space-y-2">
                   {completeness.satisfied.map((label) => (
-                    <li key={label} className="flex items-center gap-2 text-xs text-verified-700 bg-verified-50/50 px-2.5 py-1.5 rounded-md border border-verified-200/60">
+                    <li key={label} className="flex items-center gap-2 rounded-lg border border-verified-200/60 bg-verified-50/60 px-2.5 py-1.5 text-xs text-verified-700">
                       <IconCheck className="h-3.5 w-3.5 shrink-0 text-verified-600" />
                       <span className="font-medium">{label}</span>
                     </li>
@@ -872,7 +983,7 @@ export default async function CasePage({
                   {completeness.shortfalls.map((s) => (
                     <li
                       key={s.doc_class}
-                      className={`flex items-start gap-2 text-xs px-2.5 py-1.5 rounded-md border ${
+                      className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
                         s.blocking
                           ? "bg-danger-50/60 border-danger-200/60 text-danger-700"
                           : "bg-caution-50/60 border-caution-200/60 text-caution-700"
@@ -913,10 +1024,10 @@ export default async function CasePage({
           {transfer && <TransferPanel caseId={caseId} transfer={transfer} />}
           {access && <AccessPanel caseId={caseId} access={access} candidates={candidates} mode={giveMode} query={who ?? ""} />}
 
-          <div id="access" className="surface overflow-hidden scroll-mt-6">
-            <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-              <IconLock className="h-4 w-4 text-accent-500" />
-              <h2 className="section-title">
+          <div id="access" className="panel scroll-mt-6">
+            <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
+              <span aria-hidden className="tile-search h-9 w-9 shadow-sm"><IconLock className="h-4 w-4" /></span>
+              <h2 className="panel-title">
                 {lang === "hi" ? "पहुँच का आधार" : "Why you can see this"}
                 {lang === "bilingual" && (
                   <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
@@ -971,7 +1082,7 @@ export default async function CasePage({
                 <span className="block mono text-[0.75rem] font-normal text-ink-400">rule {summary?.rule}</span>
               </Row>
             </dl>
-            <p className="border-t border-paper-200 bg-paper-50 px-5 py-3 text-[0.75rem] leading-relaxed text-ink-500">
+            <p className="border-t border-paper-200 bg-paper-100 px-5 py-3 text-[0.75rem] leading-relaxed text-ink-500">
               {lang === "hi"
                 ? "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।"
                 : "Re-evaluated on every request. A transfer, or a lapsed grant, clearance or designation, takes effect immediately — not at the end of a session."}
@@ -985,9 +1096,10 @@ export default async function CasePage({
               on this whole page and never saw it. The feature was unreachable from the
               product it was built into. */}
           {record.access_class === "sealed" && (
-            <div className="surface overflow-hidden">
-              <div className="border-b border-paper-200 px-5 py-3.5">
-                <h2 className="section-title">Sealed record</h2>
+            <div className="panel border-l-4 border-l-rose-300">
+              <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
+                <span aria-hidden className="tile-alerts h-9 w-9 shadow-sm"><IconLock className="h-4 w-4" /></span>
+                <h2 className="panel-title">Sealed record</h2>
               </div>
               <p className="px-5 py-4 text-xs leading-relaxed text-ink-600">
                 You are reading this case, so no exception is needed. Break-glass exists
@@ -1000,7 +1112,10 @@ export default async function CasePage({
 
           {may.has("document.level.raise") && untagged.length > 0 && (
             <details className="surface px-5 py-3.5">
-              <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमे में क्या संलिप्त है" : "Mark what this case involves"}</summary>
+              <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-700">
+                <span aria-hidden className="tile-alerts h-7 w-7"><IconAlert className="h-3.5 w-3.5" /></span>
+                {lang === "hi" ? "मुक़दमे में क्या संलिप्त है" : "Mark what this case involves"}
+              </summary>
               <form method="post" action="/actions/govern" className="mt-3 space-y-2 text-[0.75rem] text-ink-600">
                 <input type="hidden" name="intent" value="tag" />
                 <input type="hidden" name="case_id" value={caseId} />

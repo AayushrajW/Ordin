@@ -8,8 +8,9 @@
  */
 import { redirect } from "next/navigation";
 
-import Shell, { PageHeader } from "../../components/Shell";
-import { Empty, Notice } from "../../components/ui";
+import Shell, { PageHeader, initials } from "../../components/Shell";
+import { IconEye, IconUsers } from "../../components/icons";
+import { AreaTitle, Empty, Notice, Stat } from "../../components/ui";
 import { currentSubject, get, type AdminAccount, type Officer } from "../../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -31,23 +32,33 @@ export default async function People({ searchParams }: { searchParams: Promise<{
 
   return (
     <Shell subject={subject} returnTo="/admin/people" active="admin">
-      <PageHeader eyebrow="Administration" title="Officers and ranks"
+      <PageHeader eyebrow="Administration" title={<AreaTitle tile="tile-cases" icon={<IconUsers className="h-6 w-6" />}>Officers and <span className="em">ranks</span></AreaTitle>}
         crumbs={[{ label: "Administration", href: "/admin" }, { label: "Officers and ranks" }]}
         meta="Each officer's rank is chosen from the ranks their post may carry. The rank rules - an IT Act case needs an Inspector - use it." />
       <div className="mx-auto max-w-[88rem] space-y-6 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
         {done === "rank" && <Notice tone="verified" title="Rank changed." />}
 
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat label="Officers" value={officers.length} tile="tile-cases" icon={<IconUsers className="h-4 w-4" />} />
+          <Stat label="Rank recorded" value={officers.filter((o) => o.rank).length} tile="tile-audit" />
+          <Stat label="Suspended" value={officers.filter((o) => !o.active).length} tile="tile-assurance" />
+        </div>
+
         {subject.exploring && (
-          <section className="surface space-y-3 px-5 py-4">
-            <h2 className="section-title">View as someone</h2>
-            <p className="text-[0.875rem] leading-relaxed text-ink-600">
+          <section className="hero-ink space-y-3 rounded-3xl px-6 py-6 shadow-glow">
+            <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+            <h2 className="relative flex items-center gap-3 font-display text-[1.3rem] font-semibold tracking-tight text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/15"><IconEye className="h-5 w-5" /></span>
+              View as someone
+            </h2>
+            <p className="relative max-w-3xl text-[0.875rem] leading-relaxed text-ink-100">
               See Ordin exactly as this person does - their cases, menus and limits - to show what each role can do.
               Read-only: nothing can be changed while viewing, and every page opened is recorded against you, not them.
               Development only.
             </p>
             {viewable.length === 0 ? <Empty title="Nobody placed yet">Give someone a role first.</Empty> : (
-              <form method="post" action="/actions/view-as" className="flex flex-wrap items-end gap-2">
+              <form method="post" action="/actions/view-as" className="relative flex flex-wrap items-end gap-2">
                 <input type="hidden" name="intent" value="start" />
                 <select name="user_id" required defaultValue="" className="field w-auto min-w-[20rem]">
                   <option value="" disabled>Choose a person</option>
@@ -63,7 +74,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
           </section>
         )}
 
-        {officers.length === 0 ? <Empty title="No ranked officer">Officers appear here once they hold a police post.</Empty> : (
+        {officers.length === 0 ? <Empty title="No ranked officer" icon={<IconUsers className="h-5 w-5" />}>Officers appear here once they hold a police post.</Empty> : (
           <div className="panel overflow-x-auto">
             <table className="table-register">
               <thead>
@@ -73,7 +84,12 @@ export default async function People({ searchParams }: { searchParams: Promise<{
               <tbody>
                 {officers.map((o) => (
                   <tr key={o.user_id} className={o.active ? "" : "text-ink-400"}>
-                    <td className="font-semibold">{o.display_name}{o.active ? "" : " (suspended)"}</td>
+                    <td className="font-semibold">
+                      <span className="flex items-center gap-3">
+                        <span className="tile-cases h-8 w-8 text-[0.7rem]">{initials(o.display_name)}</span>
+                        <span>{o.display_name}{o.active ? "" : " (suspended)"}</span>
+                      </span>
+                    </td>
                     <td>{o.post}</td>
                     <td>{o.place}{o.parent ? ` - ${o.parent}` : ""}</td>
                     <td>

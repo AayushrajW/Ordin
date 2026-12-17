@@ -86,10 +86,10 @@ export default function DiaryEditor({ intent, caseId, versionId, today, date, bo
       )}
       <label className="block text-[0.8125rem] font-semibold text-ink-700">
         Entry
-        <textarea name="body" required maxLength={20000} rows={8} defaultValue={body} className="field mt-1 text-sm leading-relaxed" />
+        <textarea name="body" required maxLength={20000} rows={8} defaultValue={body} className="field mt-1 bg-paper-100/60 text-sm leading-relaxed focus:bg-white" />
       </label>
-      {problem && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-xs text-danger-700">{problem}</p>}
-      <div className="flex flex-wrap gap-2">
+      {problem && <p role="alert" className="rounded-xl border-l-4 border-danger-400 bg-danger-50 px-3 py-2 text-xs text-danger-700">{problem}</p>}
+      <div className="flex flex-wrap gap-2 border-t border-paper-200 pt-3">
         <button type="submit" disabled={busy} className="btn-quiet">{busy ? "Saving..." : label}</button>
         {/* Saves what is on the screen, then submits that - never an older draft. */}
         <button type="submit" name="then" value="submit" disabled={busy} className="btn-primary">{submitLabel}</button>

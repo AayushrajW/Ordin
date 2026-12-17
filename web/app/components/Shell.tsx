@@ -58,13 +58,16 @@ export function ClearancePips({ level, dark = false }: { level: number; dark?: b
   );
 }
 
+/** Each part of Ordin has its own colour (tailwind.config.ts), shown as a small tile. */
+type Tone = "cases" | "documents" | "review" | "malkhana" | "lab" | "court" | "audit" | "alerts" | "upload" | "search" | "assurance";
+
 function NavLink({
-  href, label, hindi, icon, active, lang = "en",
-}: { href: string; label: string; hindi?: string; icon: React.ReactNode; active: boolean; lang?: Language }) {
+  href, label, hindi, icon, active, lang = "en", tone = "assurance",
+}: { href: string; label: string; hindi?: string; icon: React.ReactNode; active: boolean; lang?: Language; tone?: Tone }) {
   const showSub = lang === "bilingual" && Boolean(hindi);
   return (
     <a href={href} aria-current={active ? "page" : undefined} className="nav-item group">
-      <span className={active ? "text-accent-600" : "text-ink-400 group-hover:text-ink-600"}>{icon}</span>
+      <span className={`tile-${tone} h-8 w-8 [&>svg]:h-[1.05rem] [&>svg]:w-[1.05rem]`}>{icon}</span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate">{label}</span>
         {showSub && (
@@ -92,7 +95,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       </p>
       {keeper && (
         <NavLink
-          href="/malkhana"
+          href="/malkhana" tone="malkhana"
           label={isHi ? "मालखाना" : "Malkhana"}
           hindi={isHi ? "Malkhana" : "मालखाना"}
           icon={<IconLock />}
@@ -101,22 +104,22 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         />
       )}
       {examiner && (
-        <NavLink href="/lab" label={isHi ? "प्रयोगशाला" : "Laboratory"} hindi={isHi ? "Laboratory" : "प्रयोगशाला"}
+        <NavLink href="/lab" tone="lab" label={isHi ? "प्रयोगशाला" : "Laboratory"} hindi={isHi ? "Laboratory" : "प्रयोगशाला"}
           icon={<IconEye />} active={active === "lab"} lang={lang} />
       )}
       {auditor && (
-        <NavLink href="/audit" label={isHi ? "अभिलेख लेखा परीक्षा" : "Access logs"} hindi={isHi ? "Access logs" : "अभिलेख लेखा परीक्षा"}
+        <NavLink href="/audit" tone="audit" label={isHi ? "अभिलेख लेखा परीक्षा" : "Access logs"} hindi={isHi ? "Access logs" : "अभिलेख लेखा परीक्षा"}
           icon={<IconLock />} active={active === "audit"} lang={lang} />
       )}
       {court && (
-        <NavLink href="/court" label={isHi ? "न्यायालय बंडल" : "Court bundles"} hindi={isHi ? "Court bundles" : "न्यायालय बंडल"}
+        <NavLink href="/court" tone="court" label={isHi ? "न्यायालय बंडल" : "Court bundles"} hindi={isHi ? "Court bundles" : "न्यायालय बंडल"}
           icon={<IconCases />} active={active === "court"} lang={lang} />
       )}
       {/* A reviewer post reads no case; its home is Review. A Malkhana in-charge, a
           laboratory and a court read none either; their homes are their own pages. */}
       {!isReviewer && !outside && (
         <NavLink
-          href="/"
+          href="/" tone="cases"
           label={isHi ? "मुक़दमा पंजिका" : "Case files"}
           hindi={isHi ? "Case files" : "मामला पंजिका"}
           icon={<IconCases />}
@@ -129,7 +132,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       {!isAdmin && !isReviewer && !outside && (
         <>
       {canUpload && <NavLink
-        href="/upload"
+        href="/upload" tone="upload"
         label={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
         hindi={isHi ? "Upload Evidence" : "साक्ष्य अंतर्ग्रहण"}
         icon={<IconUpload />}
@@ -137,7 +140,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         lang={lang}
       />}
       <NavLink
-        href="/search"
+        href="/search" tone="search"
         label={isHi ? "साक्ष्य अन्वेषण व खोज" : "Search"}
         hindi={isHi ? "Evidence Search" : "साक्ष्य अन्वेषण व खोज"}
         icon={<IconSearch />}
@@ -150,7 +153,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
           administrator reviews nothing, so it is not offered. */}
       {!isAdmin && !outside && (
         <NavLink
-          href="/review"
+          href="/review" tone="review"
           label={isHi ? "प्रामाणिकता समीक्षा" : "Review"}
           hindi={isHi ? "Authenticity review" : "प्रामाणिकता समीक्षा"}
           icon={<IconEye />}
@@ -159,7 +162,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         />
       )}
       <NavLink
-        href="/alerts"
+        href="/alerts" tone="alerts"
         label={`${isHi ? "सूचनाएँ" : "Alerts"}${unseen ? ` (${unseen})` : ""}`}
         hindi={isHi ? "Alerts" : "सूचनाएँ"}
         icon={<IconClock />}
@@ -170,7 +173,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
       </p>
       <NavLink
-        href="/sentinel"
+        href="/sentinel" tone="assurance"
         label={isHi ? "प्रहरी सुरक्षा" : "Sentinel"}
         hindi={isHi ? "Sentinel Assurance" : "प्रहरी सुरक्षा"}
         icon={<IconChecklist />}
@@ -178,7 +181,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         lang={lang}
       />
       <NavLink
-        href="/health"
+        href="/health" tone="assurance"
         label={isHi ? "प्रणाली स्वास्थ्य" : "System health"}
         hindi={isHi ? "System Health" : "प्रणाली स्वास्थ्य"}
         icon={<IconPulse />}
@@ -187,7 +190,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       />
       {administrative && (
         <NavLink
-          href="/admin"
+          href="/admin" tone="audit"
           label={isHi ? "प्रशासन व नियंत्रण" : "Administration"}
           hindi={isHi ? "Administration" : "प्रशासन व नियंत्रण"}
           icon={<IconLock />}
@@ -199,7 +202,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         {isHi ? "विन्यास एवं वरीयताएँ" : isBi ? "Preferences · वरीयताएँ" : "Preferences"}
       </p>
       <NavLink
-        href="/settings"
+        href="/settings" tone="assurance"
         label={isHi ? "सेटिंग्स व विन्यास" : "Settings"}
         hindi={isHi ? "User Settings" : "विन्यास"}
         icon={<IconSettings />}
@@ -239,7 +242,7 @@ export default async function Shell({
     <div className="min-h-screen bg-paper">
       <header className="topbar" role="banner">
         <div className="tricolor" aria-hidden />
-        <div className="flex h-14 items-center gap-3 px-4 lg:px-6">
+        <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
           {/* On a phone the sections live behind this menu. */}
           <details className="relative md:hidden">
             <summary className="topbar-link cursor-pointer" aria-label="Menu">
@@ -264,7 +267,7 @@ export default async function Shell({
           <a href="/" className="flex shrink-0 items-center gap-2.5">
             <Seal className="h-8 w-8" />
             <span className="leading-none">
-              <span className="block font-display text-[1.15rem] font-semibold tracking-tight text-white">Ordin</span>
+              <span className="block font-display text-[1.35rem] font-semibold tracking-tight text-white">Ordin</span>
               <span className="mt-0.5 hidden text-[0.68rem] font-medium text-ink-300 sm:block">
                 {lang === "hi" ? "डिजिटल साक्ष्य अभिलेख" : "Evidence registry"}
               </span>
@@ -279,7 +282,7 @@ export default async function Shell({
                 <input
                   name="q" type="search" maxLength={120}
                   placeholder={lang === "hi" ? "मुक़दमे और दस्तावेज़ खोजें" : "Search cases and documents"}
-                  className="w-full rounded-lg border border-ink-700 bg-ink-850 py-2 pl-9 pr-3 text-[0.85rem] text-white placeholder:text-ink-300 focus:border-accent-300 focus:outline-none focus:ring-2 focus:ring-accent-400/40"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.07] py-2 pl-9 pr-3 text-[0.875rem] text-white placeholder:text-ink-300 backdrop-blur transition focus:border-accent-300/70 focus:bg-white/[0.12] focus:outline-none focus:ring-4 focus:ring-accent-400/20"
                 />
               </label>
             </form>
@@ -306,7 +309,7 @@ export default async function Shell({
             {subject ? (
               <details className="group relative">
                 <summary className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition hover:bg-ink-800">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-500 text-[0.75rem] font-semibold text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent-400 to-accent-600 text-[0.78rem] font-semibold text-white ring-2 ring-white/15">
                     {initials(subject.display_name)}
                   </span>
                   <span className="hidden min-w-0 text-left leading-tight lg:block">
@@ -315,14 +318,14 @@ export default async function Shell({
                   </span>
                   <IconChevron className="hidden h-4 w-4 rotate-90 text-ink-300 transition group-open:-rotate-90 lg:block" />
                 </summary>
-                <div className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-xl border border-paper-300 bg-white text-ink-900 shadow-lift">
-                  <div className="border-b border-paper-300 bg-paper-100 px-4 py-3">
-                    <p className="text-[0.9rem] font-semibold">{subject.display_name}</p>
-                    <p className="text-[0.78rem] text-ink-500">{subject.title}</p>
-                    <div className="mt-2 flex items-center justify-between text-[0.72rem] text-ink-500">
+                <div className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-paper-300 bg-white text-ink-900 shadow-lift">
+                  <div className="hero-ink px-4 py-4 text-white">
+                    <p className="font-display text-[1.05rem] font-semibold">{subject.display_name}</p>
+                    <p className="text-[0.8rem] text-ink-200">{subject.title}</p>
+                    <div className="mt-2.5 flex items-center justify-between text-[0.72rem] text-ink-200">
                       <span className="flex items-center gap-2">
                         {lang === "hi" ? `सुरक्षा स्तर ${subject.clearance_level}` : `Clearance level ${subject.clearance_level}`}
-                        <ClearancePips level={subject.clearance_level} />
+                        <ClearancePips level={subject.clearance_level} dark />
                       </span>
                       <span className="chip-verified">{lang === "hi" ? "सत्र सक्रिय" : "Signed in"}</span>
                     </div>
@@ -361,15 +364,15 @@ export default async function Shell({
         </div>
       </header>
 
-      <div className="md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
+      <div className="md:grid md:grid-cols-[16.5rem_minmax(0,1fr)]">
         <aside className="sidebar hidden md:block">
-          <nav className="sticky top-[5.6rem] max-h-[calc(100vh-5.6rem)] space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Primary">
+          <nav className="sticky top-[6.1rem] max-h-[calc(100vh-6.1rem)] space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Primary">
             <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
           </nav>
         </aside>
         <main className="min-w-0">
           <ViewAsBanner subject={subject} />
-          <div className="min-h-[calc(100vh-5.6rem)] pb-16">{children}</div>
+          <div className="min-h-[calc(100vh-6.1rem)] pb-16">{children}</div>
         </main>
       </div>
 
@@ -407,14 +410,16 @@ export async function PageHeader({
   const showHindi = lang === "hi" || (lang === "bilingual" && Boolean(hindi));
 
   return (
-    <header className="border-b border-paper-300 bg-white">
-      <div className="mx-auto max-w-[88rem] px-6 py-5 lg:px-10">
+    <header className="relative overflow-hidden border-b border-paper-300/80 bg-gradient-to-b from-white to-paper-100">
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-accent-200/30 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -left-16 top-8 h-56 w-56 rounded-full bg-sky-200/20 blur-3xl" />
+      <div className="relative mx-auto max-w-[88rem] px-6 py-7 lg:px-10">
         {crumbs && (
           <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[0.8rem] text-ink-500">
             {crumbs.map((c, i) => (
               <span key={i} className="flex items-center gap-1.5">
                 {c.href ? (
-                  <a href={c.href} className="text-accent-700 hover:underline">{c.label}</a>
+                  <a href={c.href} className="font-medium text-ink-600 underline-offset-4 hover:text-accent-700 hover:underline">{c.label}</a>
                 ) : (
                   <span className="text-ink-700">{c.label}</span>
                 )}

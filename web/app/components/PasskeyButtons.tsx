@@ -56,11 +56,11 @@ export function PasskeySignIn() {
   return (
     <div className="mt-3">
       <button type="button" onClick={go} disabled={busy}
-              className="btn-quiet w-full justify-center py-2.5 text-sm">
-        <Fingerprint /> {busy ? "Waiting for your fingerprint…" : "Sign in with fingerprint or passkey"}
+              className="btn-quiet w-full justify-center py-3 text-sm">
+        <span className="tile-review h-6 w-6 rounded-lg"><Fingerprint className="h-3.5 w-3.5" /></span> {busy ? "Waiting for your fingerprint…" : "Sign in with fingerprint or passkey"}
       </button>
       {!supported && <p className="mt-2 text-[0.75rem] text-ink-500">{MESSAGES.unsupported}</p>}
-      {error && <p role="alert" className="mt-2 text-xs text-danger-700">{error}</p>}
+      {error && <p role="alert" className="mt-2 rounded-lg border-l-4 border-danger-500 bg-danger-50 px-3 py-2 text-xs text-danger-700">{error}</p>}
     </div>
   );
 }
@@ -90,10 +90,10 @@ export function SecondStep({ challengeId, options }: { challengeId: string; opti
 
   return (
     <div className="space-y-3">
-      <button type="button" onClick={go} disabled={busy} className="btn-primary w-full justify-center py-2.5">
+      <button type="button" onClick={go} disabled={busy} className="btn-primary w-full justify-center py-3">
         <Fingerprint /> {busy ? "Waiting for your fingerprint…" : "Confirm with fingerprint"}
       </button>
-      {error && <p role="alert" className="text-xs text-danger-700">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border-l-4 border-danger-500 bg-danger-50 px-3 py-2 text-xs text-danger-700">{error}</p>}
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function AddPasskey() {
           <Fingerprint /> {busy ? "Waiting…" : "Add passkey"}
         </button>
       </div>
-      {error && <p role="alert" className="text-xs text-danger-700">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border-l-4 border-danger-500 bg-danger-50 px-3 py-2 text-xs text-danger-700">{error}</p>}
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function BackupCodes({ left }: { left: number }) {
   }
   if (codes) {
     return (
-      <div className="space-y-2 rounded-lg border border-caution-200 bg-caution-50 p-4">
+      <div className="space-y-2 rounded-2xl border border-caution-200 border-l-4 border-l-caution-500 bg-caution-50 p-4">
         <p className="text-xs font-semibold text-caution-800">Save these now - they will not be shown again.</p>
         <ol className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-sm text-ink-900">
           {codes.map((c) => <li key={c}>{c}</li>)}
@@ -184,7 +184,7 @@ export function BackupCodes({ left }: { left: number }) {
     );
   }
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg bg-paper-100 px-4 py-3">
+    <div className="flex items-center justify-between gap-4 rounded-2xl border border-paper-300/80 bg-paper-100 px-4 py-3">
       <p className="text-xs leading-snug text-ink-700">
         <span className="block font-semibold">Backup codes</span>
         {left > 0 ? `${left} unused. For a lost or broken phone.` : "None yet. For a lost or broken phone."}

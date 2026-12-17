@@ -6,7 +6,8 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
-import { Empty, Notice, when } from "../components/ui";
+import { IconChain, IconChecklist, IconPulse, IconSearch } from "../components/icons";
+import { AreaTitle, Empty, Notice, Stat, when } from "../components/ui";
 import { currentSubject, get } from "../lib/api";
 import { actionLabel } from "../lib/actions";
 
@@ -39,9 +40,9 @@ export default async function AuditPage({ searchParams }: {
   if (!log) {
     return (
       <Shell subject={subject} returnTo="/audit" active="audit">
-        <PageHeader title="Access logs" crumbs={[{ label: "Audit" }]} />
+        <PageHeader title={<AreaTitle tile="tile-audit" icon={<IconPulse className="h-6 w-6" />}>Access logs</AreaTitle>} crumbs={[{ label: "Audit" }]} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-          <Empty title="Not for this post">The access logs are read by an auditor&apos;s post.</Empty>
+          <Empty title="Not for this post" icon={<IconPulse className="h-5 w-5" />}>The access logs are read by an auditor&apos;s post.</Empty>
         </div>
       </Shell>
     );
@@ -55,7 +56,7 @@ export default async function AuditPage({ searchParams }: {
 
   return (
     <Shell subject={subject} returnTo="/audit" active="audit">
-      <PageHeader eyebrow="Audit" title="Access logs for your area" crumbs={[{ label: "Audit" }]}
+      <PageHeader eyebrow="Audit" title={<AreaTitle tile="tile-audit" icon={<IconPulse className="h-6 w-6" />}>Access logs for <span className="em">your area</span></AreaTitle>} crumbs={[{ label: "Audit" }]}
         meta="Who did what to which case, and which rule decided each request. No document, and nothing anyone typed." />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
         {subject.exploring && (
@@ -63,16 +64,29 @@ export default async function AuditPage({ searchParams }: {
             This page normally shows one post's slice. Development only; a deployment refuses explore mode.
           </Notice>
         )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat label="What people did" value={log.total_events} tile="tile-audit" icon={<IconPulse className="h-4 w-4" />} />
+          <Stat label="Access decisions" value={log.total_decisions} tile="tile-cases" icon={<IconChecklist className="h-4 w-4" />} />
+          <Stat
+            label="Chain"
+            value={log.chain === "intact" ? "Intact" : log.chain === "altered" ? "Altered" : "Unsigned"}
+            tone={log.chain === "intact" ? "verified" : log.chain === "altered" ? "ink" : "caution"}
+            tile={log.chain === "altered" ? "tile bg-danger-100 text-danger-700" : log.chain === "intact" ? "tile bg-verified-100 text-verified-700" : "tile bg-caution-100 text-caution-700"}
+            icon={<IconChain className="h-4 w-4" />}
+          />
+        </div>
         {log.chain === "altered" ? (
           <Notice tone="danger" title="The audit history does not verify">
             A signed checkpoint no longer matches the chain. Report this; it means rows were changed after they were written.
           </Notice>
         ) : (
-          <p className="text-[0.8125rem] text-ink-500">
+          <p className="flex items-center gap-2 text-[0.8125rem] text-ink-500">
+            <span className={`dot ${log.chain === "intact" ? "bg-verified-500" : "bg-caution-500"}`} />
             Chain: {log.chain === "intact" ? "every signed checkpoint verifies" : "no signing key on this machine, so checkpoints are not signed"}.
           </p>
         )}
-        <form method="get" action="/audit" className="flex flex-wrap items-end gap-2">
+        <form method="get" action="/audit" className="surface flex flex-wrap items-end gap-3 px-5 py-4">
+          <span className="tile-search hidden h-10 w-10 self-end sm:grid"><IconSearch className="h-5 w-5" /></span>
           <label className="text-[0.75rem] font-semibold text-ink-600">Case number
             <input name="case" defaultValue={caseRef ?? ""} maxLength={60} className="field mt-1" placeholder="MUM-COL/2026/0145" />
           </label>
@@ -88,7 +102,7 @@ export default async function AuditPage({ searchParams }: {
           <a href={link({ view: "decisions" })} className={decisions ? "btn bg-white py-1.5 text-ink-900 shadow-card" : "btn py-1.5 text-ink-600 hover:bg-white hover:text-ink-900"}>Access decisions ({log.total_decisions})</a>
         </div>
         {!decisions ? (
-          log.events.length === 0 ? <Empty title="Nothing recorded">No activity matches.</Empty> : (
+          log.events.length === 0 ? <Empty title="Nothing recorded" icon={<IconPulse className="h-5 w-5" />}>No activity matches.</Empty> : (
             <div className="panel overflow-x-auto">
               <table className="table-register">
                 <thead>
@@ -98,11 +112,11 @@ export default async function AuditPage({ searchParams }: {
                 <tbody>
                   {log.events.map((e) => (
                     <tr key={e.seq}>
-                      <td className="mono text-ink-400">{e.seq}</td>
+                      <td className="mono text-ink-400">#{e.seq}</td>
                       <td className="whitespace-nowrap">{when(e.at)}</td>
-                      <td>{e.actor ?? "System"}<span className="text-ink-500">{e.post ? `, ${e.post}` : ""}</span></td>
-                      <td>{actionLabel(e.action)}</td>
-                      <td className="mono">{e.case_reference}</td>
+                      <td><span className="font-medium text-ink-900">{e.actor ?? "System"}</span><span className="text-ink-500">{e.post ? `, ${e.post}` : ""}</span></td>
+                      <td><span className="chip-ink">{actionLabel(e.action)}</span></td>
+                      <td className="mono text-ink-700">{e.case_reference}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -110,7 +124,7 @@ export default async function AuditPage({ searchParams }: {
             </div>
           )
         ) : (
-          log.decisions.length === 0 ? <Empty title="No decisions">No access decision matches.</Empty> : (
+          log.decisions.length === 0 ? <Empty title="No decisions" icon={<IconChecklist className="h-5 w-5" />}>No access decision matches.</Empty> : (
             <div className="panel overflow-x-auto">
               <table className="table-register">
                 <thead>
@@ -121,7 +135,7 @@ export default async function AuditPage({ searchParams }: {
                   {log.decisions.map((d) => (
                     <tr key={d.seq}>
                       <td className="whitespace-nowrap">{when(d.at)}</td>
-                      <td>{d.actor ?? "-"}<span className="text-ink-500">{d.post ? `, ${d.post}` : ""}</span></td>
+                      <td><span className="font-medium text-ink-900">{d.actor ?? "-"}</span><span className="text-ink-500">{d.post ? `, ${d.post}` : ""}</span></td>
                       <td className="mono">{d.action}</td>
                       <td className="mono">{d.case_reference}</td>
                       <td>
