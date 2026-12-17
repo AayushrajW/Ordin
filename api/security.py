@@ -3,7 +3,7 @@
 **Headers.** The API serves JSON and PNG to one caller — the web tier's server — and
 nothing it returns should ever be framed, sniffed, cached, or embedded cross-origin.
 The headers say so explicitly rather than relying on the web tier to strip or add them,
-because an API reachable directly (a judge's `curl`, a misconfigured proxy) must be
+because an API reachable directly (a stray `curl`, a misconfigured proxy) must be
 safe on its own. `Cache-Control: no-store` matters most: every response here is the
 product of an authorization decision made *for this request*, and a cached copy outlives
 the session that was entitled to it.

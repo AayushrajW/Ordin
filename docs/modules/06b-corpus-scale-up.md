@@ -32,7 +32,7 @@ matrix applied while rasterising and the speckle is `Pixmap.set_pixel`. Crude, a
 makes the resulting figure a figure about OCR rather than about a text layer compared
 with itself (ADR 0012).
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"What does degradation do to your accuracy?"**
 

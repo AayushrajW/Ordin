@@ -74,25 +74,25 @@ export default function DiaryEditor({ intent, caseId, versionId, today, date, bo
       <input type="hidden" name="intent" value={intent} />
       <input type="hidden" name="case_id" value={caseId} />
       {versionId && <input type="hidden" name="version_id" value={versionId} />}
-      <label className="block text-xs font-semibold text-ink-700">
+      <label className="block text-[0.8125rem] font-semibold text-ink-700">
         Date of the entry
         <input type="date" name="entry_date" required max={today} defaultValue={date ?? today} className="field mt-1 w-44 text-sm" />
       </label>
       {intent === "correct" && (
-        <label className="block text-xs font-semibold text-ink-700">
+        <label className="block text-[0.8125rem] font-semibold text-ink-700">
           Why it is corrected
           <input name="reason" required minLength={10} maxLength={500} className="field mt-1 text-sm" placeholder="Kept with the correction, for good" />
         </label>
       )}
-      <label className="block text-xs font-semibold text-ink-700">
+      <label className="block text-[0.8125rem] font-semibold text-ink-700">
         Entry
         <textarea name="body" required maxLength={20000} rows={8} defaultValue={body} className="field mt-1 text-sm leading-relaxed" />
       </label>
       {problem && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-xs text-danger-700">{problem}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className="btn-quiet text-xs">{busy ? "Saving..." : label}</button>
+        <button type="submit" disabled={busy} className="btn-quiet">{busy ? "Saving..." : label}</button>
         {/* Saves what is on the screen, then submits that - never an older draft. */}
-        <button type="submit" name="then" value="submit" disabled={busy} className="btn-primary text-xs">{submitLabel}</button>
+        <button type="submit" name="then" value="submit" disabled={busy} className="btn-primary">{submitLabel}</button>
       </div>
     </form>
   );

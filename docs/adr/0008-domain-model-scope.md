@@ -42,10 +42,10 @@ forgotten in one raw query.
   a table, and the seed carries a lapsed assignment, an expired grant and a lapsed
   clearance so the three independent validity clocks can be tested separately.
 - **The state names are an open question, recorded in `docs/STATUS.md`.** They must be
-  confirmed against a source before they appear in UI copy, a fixture or the deck.
+  confirmed against a source before they appear in UI copy, a fixture or the docs.
   Because transitions are data, that confirmation is an edit to one table.
 - Deferring `ExtractedField` means slice 5a inherits the invariant-7-versus-manual-entry
   question. That is the right place for it; it is not the right question to answer by
   accident in a migration.
-- Twelve entities is still more than a hackathon strictly needs. The trim that would
+- Twelve entities is still more than a first build strictly needs. The trim that would
   hurt least next is `party`, but it is what the redaction demo targets, so it stays.

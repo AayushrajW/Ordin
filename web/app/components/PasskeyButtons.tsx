@@ -59,7 +59,7 @@ export function PasskeySignIn() {
               className="btn-quiet w-full justify-center py-2.5 text-sm">
         <Fingerprint /> {busy ? "Waiting for your fingerprint…" : "Sign in with fingerprint or passkey"}
       </button>
-      {!supported && <p className="mt-2 text-[0.6875rem] text-ink-500">{MESSAGES.unsupported}</p>}
+      {!supported && <p className="mt-2 text-[0.75rem] text-ink-500">{MESSAGES.unsupported}</p>}
       {error && <p role="alert" className="mt-2 text-xs text-danger-700">{error}</p>}
     </div>
   );
@@ -153,7 +153,7 @@ export function PasskeyAction({ op, id, required, label, danger = false }: {
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" onClick={go} className={`btn-quiet px-3 py-1 text-xs ${danger ? "text-danger-700 hover:bg-danger-50" : ""}`}>{label}</button>
-      {error && <span role="alert" className="mt-1 text-[0.6875rem] text-danger-700">{error}</span>}
+      {error && <span role="alert" className="mt-1 text-[0.75rem] text-danger-700">{error}</span>}
     </span>
   );
 }
@@ -178,7 +178,7 @@ export function BackupCodes({ left }: { left: number }) {
         <ol className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-sm text-ink-900">
           {codes.map((c) => <li key={c}>{c}</li>)}
         </ol>
-        <p className="text-[0.6875rem] text-caution-800">Each works once, in place of your fingerprint, if you lose your device. Keep them somewhere safe and offline.</p>
+        <p className="text-[0.75rem] text-caution-800">Each works once, in place of your fingerprint, if you lose your device. Keep them somewhere safe and offline.</p>
         <button type="button" onClick={() => window.location.reload()} className="btn-quiet px-3 py-1 text-xs">I have saved them</button>
       </div>
     );
@@ -191,7 +191,7 @@ export function BackupCodes({ left }: { left: number }) {
       </p>
       <span className="flex flex-col items-end">
         <button type="button" onClick={go} className="btn-quiet px-3 py-1 text-xs">{left > 0 ? "Make new codes" : "Create codes"}</button>
-        {error && <span role="alert" className="mt-1 text-[0.6875rem] text-danger-700">{error}</span>}
+        {error && <span role="alert" className="mt-1 text-[0.75rem] text-danger-700">{error}</span>}
       </span>
     </div>
   );

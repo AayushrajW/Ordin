@@ -3,7 +3,7 @@
 ## Context
 ADR 0002 chose a `SimulatedSubjectProvider`: a signed session token issued for any
 seeded identity, with no credential, named so nobody could mistake it for an identity
-provider. Correct for a hackathon and indefensible in a deployment, which the builder
+provider. Correct for a prototype and indefensible in a deployment, which the builder
 asked for on 2026-09-20.
 
 ## Decision

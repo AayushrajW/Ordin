@@ -16,7 +16,7 @@ and rule id that produced it.
 describing the rules plus a hand-written SQL fragment implementing them. Those are two
 encodings of one intent; they drift, and because CLAUDE.md requires the policy tests to
 run with no database, those tests stay green while the SQL does something else. The
-policy file becomes decorative and nobody finds out until a judge types three letters
+policy file becomes decorative and nobody finds out until someone types three letters
 into a search box.
 
 Here both halves key off one registry of predicate names. The loader rejects a policy
@@ -37,7 +37,7 @@ filtered page. A filtered page proves rows were removed before the caller saw th
 smaller count proves they were removed before the database counted them, which is the
 only version that does not leak through a total, a last-page number or an export size.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"How do I know the filter is actually on every query?"**
 

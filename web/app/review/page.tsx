@@ -31,18 +31,18 @@ const ERRORS: Record<string, string> = {
 function Row({ item }: { item: ReviewItem }) {
   return (
     <li>
-      <a href={`/review/${item.version_id}`} className="flex flex-wrap items-center gap-4 px-5 py-3 transition hover:bg-paper-100/60">
+      <a href={`/review/${item.version_id}`} className="flex flex-wrap items-center gap-4 px-5 py-3.5 transition hover:bg-paper-100/60">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-paper-200 text-ink-500">
           <IconDoc className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-ink-900">{item.title}</span>
-          <span className="block text-xs text-ink-500">
+          <span className="block truncate text-[0.9rem] font-semibold text-ink-900">{item.title}</span>
+          <span className="block text-[0.8125rem] text-ink-500">
             <span className="font-mono">{item.case_reference}</span> · {docClassLabel(item, "en")}
             {item.uploader ? ` · filed by ${item.uploader}` : ""}
           </span>
         </span>
-        <span className="text-xs text-ink-400">waiting {relative(item.uploaded_at).replace(" ago", "")}</span>
+        <span className="text-[0.8125rem] text-ink-500">waiting {relative(item.uploaded_at).replace(" ago", "")}</span>
         <span className="btn-quiet px-3 py-1 text-xs">
           Review <IconArrowRight className="h-3 w-3" />
         </span>
@@ -81,7 +81,7 @@ export default async function ReviewPage({
         meta="A named person examines each document and records whether it is what it claims to be. Nobody reviews a document they filed."
       />
 
-      <div className="mx-auto max-w-[88rem] space-y-6 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] space-y-6 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title={ERRORS[error] ?? "That was refused."} />}
         {reviewed && (
           <Notice tone="verified" title={`Recorded: ${reviewed}`}>
@@ -107,12 +107,12 @@ export default async function ReviewPage({
                 <div className="segmented" role="tablist" aria-label="Review lists">
                   {tabs.map((t) => (
                     <a key={t.key} href={`/review?tab=${t.key}`} role="tab" aria-selected={tab === t.key}
-                       className={`rounded-md px-3 py-1 text-xs font-semibold transition ${tab === t.key ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900"}`}>
+                       className={`rounded-md px-3 py-1 text-[0.8125rem] font-semibold transition ${tab === t.key ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900"}`}>
                       {t.label} <span className="num ml-1 text-ink-400">{t.count}</span>
                     </a>
                   ))}
                 </div>
-                <span className="text-xs text-ink-500">Oldest first</span>
+                <span className="text-[0.8125rem] text-ink-500">Oldest first</span>
               </div>
 
               {tab === "mine" ? (
@@ -124,11 +124,11 @@ export default async function ReviewPage({
                       <li key={m.review_id}>
                         <a href={`/review/${m.version_id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-paper-100/60">
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-ink-900">{m.title}</span>
-                            <span className="block font-mono text-xs text-ink-500">{m.case_reference}</span>
+                            <span className="block truncate text-[0.9rem] font-semibold text-ink-900">{m.title}</span>
+                            <span className="block font-mono text-[0.8125rem] text-ink-500">{m.case_reference}</span>
                           </span>
                           <span className={DECISION_TONE[m.decision] ?? "chip-draft"}>{m.decision}</span>
-                          <span className="text-xs text-ink-400">{relative(m.reviewed_at)}</span>
+                          <span className="text-[0.8125rem] text-ink-500">{relative(m.reviewed_at)}</span>
                         </a>
                       </li>
                     ))}
@@ -147,7 +147,7 @@ export default async function ReviewPage({
               })()}
             </section>
 
-            <details className="surface-quiet px-4 py-3 text-xs text-ink-500">
+            <details className="surface-quiet px-5 py-4 text-[0.8125rem] text-ink-500">
               <summary className="cursor-pointer font-semibold text-ink-700">
                 <IconEye className="mr-1 inline h-3.5 w-3.5" /> What a review is, and is not
               </summary>

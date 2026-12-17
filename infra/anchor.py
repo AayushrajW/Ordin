@@ -20,7 +20,7 @@ anyone holding an earlier copy of the head. It does not make it tamper-proof:
   - The anchor store sits in the same database, under the same administrator, as the
     artefact it anchors. An anchor under the same control as the thing it attests
     provides no independent attestation (PRV-10, AR-4). That is the honest limit and
-    the pitch must state it before a judge does.
+    every description of the product must state it before a reader has to ask.
 
 **Invariant 4** fixes the payload: `case_id, doc_id, version, sha256, actor_id,
 action, utc_ts`. No PII. The insert below writes exactly that and the chain columns.
@@ -117,7 +117,7 @@ class LocalAnchorStore:
         # UPDATE or DELETE on them.
         #
         # That is a false accusation of tampering against an untouched store, on the one
-        # mechanism this product is pitched on. The audit chain was given
+        # mechanism this product is built on. The audit chain was given
         # `pg_advisory_xact_lock` for exactly this and its comment says "nothing else in
         # the build takes an advisory lock" - which was true, and was the bug. A separate
         # key, because the two chains are independent and serialising them against each

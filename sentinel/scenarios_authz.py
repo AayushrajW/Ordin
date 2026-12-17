@@ -1,8 +1,8 @@
 """Slice 3's contribution to Sentinel.
 
-Each of these is a claim the pitch makes, expressed as something that can visibly go
+Each of these is a claim Ordin makes, expressed as something that can visibly go
 red. They run against the live API over HTTP — not against the query layer — because
-the claim is about the system a judge can poke, not about a function.
+the claim is about the system anyone can poke, not about a function.
 
 `ctx` carries an httpx client already pointed at the app, plus the seeded identifiers.
 """

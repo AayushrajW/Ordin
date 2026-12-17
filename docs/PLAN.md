@@ -13,7 +13,7 @@
 | Usable working hours (3–4 days, solo) | ~34 |
 | **Hard stop on coding** | **hour 30** |
 | Committed slice work | 30 |
-| Rehearsal, module briefs, submission | hours 30–34 |
+| Rehearsal, module briefs, hand-over | hours 30–34 |
 
 **At hour 30 coding stops and rehearsal begins with whatever is green.** Not "if
 things are going badly" — always. A slice that is 80% done at hour 30 is worth zero
@@ -31,7 +31,7 @@ independent estimates put it at 59, 61 and 69.5. The spine alone (slices 1–6) 
 
 That makes BOOTSTRAP's escape hatch — *"stop here if time runs out; everything below
 is upside"* — not a fallback but the **predicted outcome**: every available hour spent
-on the platform every competing team also builds, and none on the four things a judge
+on the platform every comparable system also has, and none on the four things a reviewer
 would actually remember. That directly inverts CLAUDE.md's own scope discipline:
 *the base is the platform, not the deliverable.*
 
@@ -42,7 +42,7 @@ each, and says plainly what the other four cost and why they are gone.
 
 ## Build order
 
-Tier A must land or there is no product. Tier B is the pitch. Tier C exists only if
+Tier A must land or there is no product. Tier B is the walkthrough. Tier C exists only if
 Tier A comes in under estimate — it is not planned work, it is upside.
 
 | # | Slice | "Done" means | h | Unblocks | Tier |
@@ -92,7 +92,7 @@ content-addressing, dual hashing, upload hardening, crypto-erase and four-state 
 
 **R5 — Split slice 5 and run 5a → 5b → 7.** *Strong.* Redaction needs the text layer and
 bbox map from 5a; it does not need span highlighting. Keeping 5b minimal gets slice 7 —
-the pitch opener — inside the budget instead of just outside it.
+the walkthrough opener — inside the budget instead of just outside it.
 
 **R6 — Authentication does not exist anywhere in slices 1–12.** *Blocking.* All seven
 dimensions are evaluated against a subject that nothing establishes. Within this budget
@@ -132,8 +132,8 @@ ever built, it declares `maturity: mvp` and claims content binding only — neve
 unlinkability, and never that withheld-unit count and boundaries are concealed, because
 by construction they are not.
 
-**R11 — `BOOTSTRAP.md` "Finale shape" is stale.** It is written for a 36-hour on-site
-event with three or four evaluator visits. That event does not exist. Following it would
+**R11 — `BOOTSTRAP.md` "Delivery shape" was stale.** It was written for a series of
+reviews with visible increments between them. That does not happen. Following it would
 misallocate the last day. Per CLAUDE.md's end-of-session rule, correct the file.
 
 ---
@@ -167,8 +167,8 @@ Two known limits worth writing down rather than discovering at 3am:
 | **Slice 12, selective disclosure** | 6–8h against zero hours after the hard stop. Cut for budget alone — a Merkle tree over `hashlib` is standard composition, not custom cryptography. |
 | **Slice 10, completeness engine** | 3.5h, and blocked on statutory citations CLAUDE.md forbids guessing. It also introduces a disclosure channel it does not address: a case-wide completeness flag tells a narrowly-authorized reader what the case contains without letting them read it. |
 | **Slice 11's extraction precision/recall** | Structurally self-referential. Retained: OCR CER, which is genuine. |
-| **Envelope encryption + crypto-erase (part of 4b)** | Protects against a stolen disk, not against anyone holding a database connection — OCR text and extracted field values sit in Postgres in plaintext either way. Keep the `KeyProvider` interface, declare the maturity, do not claim encryption at rest in the deck. |
-| **Full 40–60 document corpus** | No judge sees document 13 through 60. Fixtures do the same work for tests and demo. |
+| **Envelope encryption + crypto-erase (part of 4b)** | Protects against a stolen disk, not against anyone holding a database connection — OCR text and extracted field values sit in Postgres in plaintext either way. Keep the `KeyProvider` interface, declare the maturity, do not claim encryption at rest in any public copy. |
+| **Full 40–60 document corpus** | No reviewer sees document 13 through 60. Fixtures do the same work for tests and demo. |
 | **Two-person approval, retention administration, disclosure packages, NER, any LLM, Redis, OPA, MinIO, Vault, ClamAV, Fabric, pgvector** | Already cut in BOOTSTRAP; unchanged. |
 
 ---
@@ -178,7 +178,7 @@ Two known limits worth writing down rather than discovering at 3am:
 | At | Check | If not |
 |---|---|---|
 | Hour 12 | Slice 3 green | Cut slice 2's entity set to the 8 the golden thread needs and re-plan. Slice 3 is the intellectual core; it does not get trimmed. |
-| Hour 20 | Slice 4a green, 5a started | Cut 5b to a read-only document view and go straight to 7. The pitch opener must exist. |
+| Hour 20 | Slice 4a green, 5a started | Cut 5b to a read-only document view and go straight to 7. The walkthrough opener must exist. |
 | Hour 26 | Slice 7 started | Stop 5b wherever it is and start 7 now. |
 | **Hour 30** | **Anything** | **Stop coding. Rehearse.** |
 | — | Slice 3's search predicate cannot be made green over `ExtractedField` and the FTS index | **Full-text search comes out of the role-switch route entirely.** A search box that leaks a redacted name is worse than no search box. |
@@ -190,13 +190,13 @@ Two known limits worth writing down rather than discovering at 3am:
 Non-negotiable, and the reason the hard stop exists.
 
 1. **Two full clean-machine runs on the demo machine**, from `git clone` forward, not
-   from a warm Docker cache. Every failure you will have at the finale shows up on the
+   from a warm Docker cache. Every failure you will have on the day shows up on the
    second clean run.
-2. `docker compose up` **pulls**, and the Dockerfiles install packages. If the venue
+2. `docker compose up` **pulls**, and the Dockerfiles install packages. If the site
    network is unreliable, produce a `docker save` bundle with a checksum manifest and
    carry it. Sneakernet is the actual transfer mechanism; plan for it before you need it.
 3. Module briefs in `docs/modules/NN-name.md` for whatever landed: what it does, why this
-   design, the two questions a judge will ask and the answers.
+   design, the two questions a reviewer will ask and the answers.
 4. Rehearse the opening sixty seconds — role-switch privacy demo — until it needs no
    narration.
 
@@ -205,9 +205,9 @@ Non-negotiable, and the reason the hard stop exists.
 ## Open questions
 
 1. **Statutory citations.** Slice 10 is cut, so nothing in this build cites a section
-   number. If any statutory reference enters the UI, fixtures or deck, it needs a source
+   number. If any statutory reference enters the UI, fixtures or documentation, it needs a source
    per CLAUDE.md. Flagging now so it is not improvised at the deadline.
-2. **The 1,631-case finding.** Cited in BOOTSTRAP slice 7 and carried into the pitch.
+2. **The 1,631-case finding.** Cited in BOOTSTRAP slice 7 and carried into the walkthrough.
    Citation pending from the builder. Until supplied it appears nowhere — no bare number,
    per the no-fabricated-statistics rule.
 3. **Idempotency key derivation.** Decides several security properties at once and will

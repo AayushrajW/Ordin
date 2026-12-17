@@ -8,7 +8,7 @@ it as your first message. That is the whole first step.
 ```
 Read CLAUDE.md. Enter plan mode.
 
-I'm building Ordin for the Smart India Hackathon, problem statement 26190.
+I'm building Ordin, a case-centric evidence system for Indian agencies.
 I have a few days and I'm working with you rather than a team, so scope
 accordingly. Produce two documents and no code yet.
 
@@ -173,18 +173,18 @@ content, then rasterize; derivative is a first-class version with
 `derived_from_version_id` and `redaction_manifest_hash`. One document, three
 roles, one URL: full, redacted, expiring external grant. *Acceptance:* extract
 text from the derivative and assert the victim name is absent. **This is the
-single highest-value slice after the spine** — it is the demo that opens your
-pitch and it maps straight onto the 1,631-case finding.
+single highest-value slice after the spine** — it is the demo that opens every
+walkthrough and it maps straight onto the 1,631-case finding.
 
 **8. Ordin Sentinel.** Six scenarios minimum: unauthorized access,
 cross-organization read, sealed record, tampering, duplicate processing,
 redaction leakage. Each records id, invariant, setup, expected, actual, severity,
 timestamp, pass/fail. One dashboard page. Cheap, and it converts every security
-claim from an assertion into a green tick a judge can watch turn red.
+claim from an assertion into a green tick a reviewer can watch turn red.
 
 **9. Prompt-injection suite.** A document whose OCR text contains
 instruction-shaped content; assert it cannot trigger a tool call, change workflow
-state or influence an authz decision. Two hours, and near-zero competing teams
+state or influence an authz decision. Two hours, and few comparable systems
 will have it.
 
 **10. Completeness engine.** YAML rule packs against case state, each rule
@@ -206,18 +206,18 @@ droppable without apology.
 ## Module briefs — for the other five
 
 As each slice lands, write `docs/modules/NN-name.md`: one page, what it does, why
-this design, the two questions a judge will ask and the answers. Six briefs by
+this design, the two questions a reviewer will ask and the answers. Six briefs by
 the end. That is what makes the system teachable in an evening rather than
 resident only in your head.
 
 ---
 
-## Finale shape
+## Delivery shape
 
-**There is no separate 36-hour on-site event.** The build is ~34 usable hours, solo,
-across three to four days, and it ends at a submission rather than at a bench where
-evaluators visit repeatedly. Plan accordingly: there is no "ship a visible increment
-between visits" rhythm to exploit, and no second chance to correct a first impression.
+The build is ~34 usable hours, solo, across three to four days, and it ends at a
+single hand-over rather than a series of reviews. Plan accordingly: there is no "ship
+a visible increment between reviews" rhythm to exploit, and no second chance to
+correct a first impression.
 
 **Coding stops at hour 30.** See `docs/PLAN.md` for the build order and the decision
 gates leading up to it. A slice that is eighty percent done at hour 30 is worth zero;

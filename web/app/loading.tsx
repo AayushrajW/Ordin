@@ -20,12 +20,12 @@ function Bar({ className = "" }: { className?: string }) {
 
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-paper" aria-busy="true">
+    <div className="min-h-screen bg-paper-100" aria-busy="true">
       <span role="status" className="sr-only">
         Loading
       </span>
 
-      <div className="border-b border-paper-200 bg-white px-6 py-6 lg:px-10">
+      <div className="border-b border-paper-300 bg-white px-6 py-6 lg:px-10">
         <div className="mx-auto max-w-[88rem] space-y-3">
           <Bar className="h-3 w-24" />
           <Bar className="h-7 w-72" />
@@ -33,7 +33,7 @@ export default function Loading() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="space-y-4">
             <div className="surface space-y-3 px-5 py-5">

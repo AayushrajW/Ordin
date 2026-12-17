@@ -42,12 +42,12 @@ export function StateRail({ state, compact = false }: { state: string; compact?:
           <li key={s.key} className="flex items-center gap-1.5" aria-current={here ? "step" : undefined}>
             <span
               className={`block rounded-full transition ${compact ? "h-1.5 w-5" : "h-1.5 w-8"} ${
-                here ? "bg-brass-400" : done ? "bg-ink-700" : "bg-paper-300"
+                here ? "bg-accent-600" : done ? "bg-ink-600" : "bg-paper-300"
               }`}
             />
             {!compact && (
               <span
-                className={`hidden text-[0.65rem] font-semibold sm:inline ${
+                className={`hidden text-[0.72rem] font-semibold sm:inline ${
                   here ? "text-ink-900" : done ? "text-ink-600" : "text-ink-400"
                 }`}
               >
@@ -89,18 +89,18 @@ export function when(iso: string): string {
 
 export function Stat({
   label, value, hint, tone = "ink",
-}: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; tone?: "ink" | "brass" | "caution" | "verified" }) {
+}: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; tone?: "ink" | "accent" | "caution" | "verified" }) {
   const accent = {
     ink: "text-ink-900",
-    brass: "text-brass-600",
+    accent: "text-accent-600",
     caution: "text-caution-600",
     verified: "text-verified-600",
   }[tone];
   return (
-    <div className="surface px-4 py-4 sm:px-5">
+    <div className="surface px-5 py-4">
       <p className="eyebrow">{label}</p>
       <p className={`num mt-2 font-display text-[1.6rem] font-semibold leading-none tracking-tight sm:text-[1.9rem] ${accent}`}>{value}</p>
-      {hint && <p className="mt-2 text-[0.6875rem] leading-snug text-ink-500 sm:text-xs">{hint}</p>}
+      {hint && <p className="mt-2 text-[0.75rem] leading-snug text-ink-500">{hint}</p>}
     </div>
   );
 }
@@ -147,10 +147,10 @@ export function TechnicalDetails({
 }: { summary?: string; children: React.ReactNode }) {
   return (
     <details className="surface-quiet px-4 py-3">
-      <summary className="cursor-pointer text-[0.75rem] font-semibold text-ink-700">
+      <summary className="cursor-pointer text-[0.8125rem] font-semibold text-ink-700">
         {summary}
       </summary>
-      <div className="mt-2 text-[0.7rem] leading-relaxed text-ink-500">{children}</div>
+      <div className="mt-2 text-[0.8125rem] leading-relaxed text-ink-600">{children}</div>
     </details>
   );
 }
@@ -202,16 +202,16 @@ export function Empty({ title, icon, children }: { title: string; icon?: React.R
 /** A thin confidence bar. Tone follows the threshold the consistency engine uses. */
 export function Confidence({ value, label = "OCR" }: { value: number | null; label?: string }) {
   if (value === null) {
-    return <span className="text-[0.6875rem] text-ink-400">{label} n/a</span>;
+    return <span className="text-[0.75rem] text-ink-500">{label} n/a</span>;
   }
   const pct = Math.round(value * 100);
-  const tone = value >= 0.9 ? "bg-verified-500" : value >= 0.8 ? "bg-brass-400" : "bg-danger-500";
+  const tone = value >= 0.9 ? "bg-verified-500" : value >= 0.8 ? "bg-caution-400" : "bg-danger-500";
   return (
     <span className="inline-flex items-center gap-2" title={`${label} confidence ${pct}%`}>
       <span className="h-1 w-14 overflow-hidden rounded-full bg-paper-200">
         <span className={`block h-full ${tone}`} style={{ width: `${pct}%` }} />
       </span>
-      <span className="num text-[0.6875rem] text-ink-500">{label} {pct}%</span>
+      <span className="num text-[0.75rem] text-ink-500">{label} {pct}%</span>
     </span>
   );
 }

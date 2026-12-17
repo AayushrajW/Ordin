@@ -41,29 +41,29 @@ export default async function SignupPage({
       <div className="tricolor" aria-hidden />
       <div className="mx-auto flex w-full max-w-md flex-col justify-center px-5 py-16">
       <div className="mb-8 flex items-center gap-3">
-        <Seal className="h-10 w-10 text-brass-500" />
+        <Seal className="h-10 w-10 text-accent-500" />
         <div>
-          <p className="font-serif text-xl font-semibold tracking-tight text-ink-900">Ordin</p>
-          <p className="text-[0.7rem] uppercase tracking-[0.18em] text-ink-500">
+          <p className="font-display text-xl font-semibold tracking-tight text-ink-900">Ordin</p>
+          <p className="eyebrow">
             Evidence registry
           </p>
           {lang !== "en" && <p lang="hi" className="hi text-sm text-ink-500">साक्ष्य अभिलेख</p>}
         </div>
       </div>
 
-      <div className="surface px-6 py-7">
-        <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink-900">
+      <div className="surface px-7 py-7">
+        <h1 className="page-title text-2xl">
           Request an account
         </h1>
         {lang !== "en" && <p lang="hi" className="hi mt-1 text-sm text-ink-500">खाता अनुरोध</p>}
-        <p className="mt-1.5 text-xs leading-relaxed text-ink-500">
+        <p className="mt-2 text-[0.875rem] leading-relaxed text-ink-600">
           This creates an account and nothing else. It holds no post, so it can open no
           case until an administrator places it. You cannot choose your own organization
           or clearance here — that is the point.
         </p>
 
         {error && (
-          <p className="mt-5 rounded-lg bg-danger-50 px-3.5 py-2.5 text-xs leading-relaxed text-danger-700 ring-1 ring-inset ring-danger-100">
+          <p className="mt-5 rounded-lg bg-danger-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-danger-700 ring-1 ring-inset ring-danger-100">
             {MESSAGES[error] ?? MESSAGES.rejected}
           </p>
         )}
@@ -71,7 +71,7 @@ export default async function SignupPage({
         <form method="post" action="/actions/auth" className="mt-6 space-y-4">
           <input type="hidden" name="mode" value="signup" />
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+            <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
               Name
             </span>
             <input
@@ -84,7 +84,7 @@ export default async function SignupPage({
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+            <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
               Email
             </span>
             <input
@@ -100,14 +100,14 @@ export default async function SignupPage({
             minLength={MIN_PASSWORD}
             hint={`At least ${MIN_PASSWORD} characters. Length is the only rule — required symbols and capitals are known to produce predictable passwords.`}
           />
-          <button type="submit" className="btn-primary w-full justify-center">
+          <button type="submit" className="btn-primary w-full justify-center py-2.5">
             Request an account
           </button>
         </form>
 
-        <p className="mt-5 text-xs text-ink-500">
+        <p className="mt-6 border-t border-paper-300 pt-5 text-[0.8125rem] text-ink-500">
           Already have one?{" "}
-          <Link href="/login" className="font-semibold text-ink-900 underline underline-offset-2">
+          <Link href="/login" className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700">
             Sign in
           </Link>
         </p>

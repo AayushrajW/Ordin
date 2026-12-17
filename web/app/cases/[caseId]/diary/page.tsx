@@ -81,7 +81,7 @@ export default async function DiaryPage({ params, searchParams }: {
     return (
       <Shell subject={subject} returnTo={here} active="cases">
         <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
-        <div className="mx-auto max-w-4xl px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-4xl px-6 py-6 lg:px-10">
           <Empty title="There is no diary here for this identity">
             The case does not exist, or its diary is not open to you. This screen cannot tell you which.
           </Empty>
@@ -102,14 +102,14 @@ export default async function DiaryPage({ params, searchParams }: {
         title={t("Case diary", "केस डायरी")}
         meta={<span className="font-mono">{record.reference} · {LEVELS[diary.level][lang === "hi" ? "hi" : "en"]}</span>}
       />
-      <div className="mx-auto max-w-4xl space-y-6 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-4xl space-y-6 px-6 py-6 lg:px-10">
         {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
         {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
 
         {diary.masked && (
           <section className="panel px-6 py-6" aria-labelledby="masked-heading">
-            <h2 id="masked-heading" className="flex items-center gap-2 font-serif text-xl tracking-tight text-ink-900">
-              <IconLock className="h-5 w-5 text-brass-500" /> {t("This diary protects an identity", "इस डायरी में संरक्षित पहचान है")}
+            <h2 id="masked-heading" className="flex items-center gap-2 section-title text-xl">
+              <IconLock className="h-5 w-5 text-accent-500" /> {t("This diary protects an identity", "इस डायरी में संरक्षित पहचान है")}
             </h2>
             <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
               {t("You can see who wrote and when. The text opens with a written reason.", "लेखक और समय दिखते हैं। पाठ लिखित कारण देने पर खुलता है।")}
@@ -144,7 +144,7 @@ export default async function DiaryPage({ params, searchParams }: {
             {entry.versions.map((v, i) => (
               <section key={v.version_id} className={`px-6 py-5 ${i ? "border-t border-paper-200 bg-paper-50" : ""}`}>
                 <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className={i ? "text-xs font-semibold text-ink-500" : "font-serif text-lg tracking-tight text-ink-900"}>
+                  <h2 className={i ? "text-xs font-semibold text-ink-500" : "section-title text-lg"}>
                     {entry.entry_no ? `${t("Entry", "प्रविष्टि")} ${entry.entry_no}` : t("Your entry", "आपकी प्रविष्टि")} · {v.entry_date}
                     {v.version_no > 1 || i ? <span className="ml-2 font-mono text-xs text-ink-400">v{v.version_no}</span> : null}
                   </h2>
@@ -154,7 +154,7 @@ export default async function DiaryPage({ params, searchParams }: {
                     {v.integrity === "MISMATCH" && <span className="chip-danger">MISMATCH</span>}
                   </span>
                 </header>
-                <p className="mt-1 text-[0.6875rem] text-ink-500">
+                <p className="mt-1 text-[0.75rem] text-ink-500">
                   {v.author}, {v.author_post}
                   {v.locked_at ? ` · ${t("locked by", "लॉक")} ${v.locked_by}, ${when(v.locked_at)}` : v.submitted_at ? ` · ${t("submitted", "प्रस्तुत")} ${when(v.submitted_at)}` : ""}
                 </p>
@@ -201,7 +201,7 @@ export default async function DiaryPage({ params, searchParams }: {
                     <summary className="cursor-pointer text-xs font-semibold text-ink-700">
                       {i ? t("Take over the unfinished correction above", "ऊपर का अधूरा संशोधन स्वयं लें") : t("Correct this entry", "इस प्रविष्टि को संशोधित करें")}
                     </summary>
-                    <p className="my-3 text-[0.6875rem] text-ink-500">
+                    <p className="my-3 text-[0.75rem] text-ink-500">
                       {t("This text is locked and stays. Your correction is a further version that the station house officer locks in turn.", "यह पाठ लॉक है और यथावत रहेगा। आपका संशोधन एक नया संस्करण होगा।")}
                     </p>
                     <DiaryEditor intent="correct" caseId={caseId} versionId={v.version_id} today={today} date={v.entry_date} body={v.body ?? ""} label={t("Save correction as draft", "संशोधन प्रारूप सहेजें")} submitLabel={submit} />

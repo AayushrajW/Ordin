@@ -102,8 +102,8 @@ const KIND_TONE: Record<string, { ring: string; chip: string; label: string }> =
   name: { ring: "ring-danger-500", chip: "chip-danger", label: "Name" },
   address: { ring: "ring-caution-500", chip: "chip-caution", label: "Address" },
   phone: { ring: "ring-signal-500", chip: "chip-signal", label: "Phone" },
-  aadhaar: { ring: "ring-brass-400", chip: "chip-brass", label: "Aadhaar" },
-  pan: { ring: "ring-brass-400", chip: "chip-brass", label: "PAN" },
+  aadhaar: { ring: "ring-accent-400", chip: "chip-accent", label: "Aadhaar" },
+  pan: { ring: "ring-accent-400", chip: "chip-accent", label: "PAN" },
   email: { ring: "ring-signal-500", chip: "chip-signal", label: "E-mail" },
   vehicle: { ring: "ring-ink-500", chip: "chip-draft", label: "Vehicle" },
   other: { ring: "ring-ink-500", chip: "chip-draft", label: "Other" },
@@ -188,7 +188,7 @@ function FieldCard({
     // Kept, not deleted: the machine's reading is the evidence the extractor erred.
     return (
       <li className="rounded-xl border border-dashed border-paper-300 bg-paper-50/70 px-4 py-2.5">
-        <p className="flex items-center justify-between gap-3 text-[0.6875rem] text-ink-400">
+        <p className="flex items-center justify-between gap-3 text-[0.75rem] text-ink-500">
           <span>{lang === "hi" ? "मशीन द्वारा पठित" : "Machine read"} <span className="mono text-ink-500 line-through decoration-ink-300">{f.value}</span></span>
           <span className="shrink-0">{lang === "hi" ? "मानव द्वारा संशोधित" : "superseded by a person"}</span>
         </p>
@@ -204,13 +204,13 @@ function FieldCard({
       <li>
         <a
           href={href}
-          className={`group flex items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 transition hover:border-ink-300 hover:shadow-card ${
+          className={`group flex items-center gap-3 rounded-xl border bg-white px-4 py-3 transition hover:border-accent-300 hover:shadow-card ${
             flagged ? "border-caution-200" : "border-paper-300/80"
           }`}
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.6875rem] font-medium text-ink-500">{fieldLabel}</span>
-            <span className={`block truncate text-sm font-semibold ${flagged ? "text-caution-700" : "text-ink-900"}`}>{f.value}</span>
+            <span className="block text-[0.75rem] font-medium text-ink-500">{fieldLabel}</span>
+            <span className={`block truncate text-[0.9rem] font-semibold ${flagged ? "text-caution-700" : "text-ink-900"}`}>{f.value}</span>
           </span>
           {verified ? (
             <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-verified-50 text-verified-600" title="Verified">
@@ -229,10 +229,10 @@ function FieldCard({
   }
 
   return (
-    <li className={`overflow-hidden rounded-xl border bg-white shadow-lift ring-1 ${flagged ? "border-caution-300 ring-caution-200" : "border-brass-300 ring-brass-200/70"}`}>
-      <div className="px-4 pb-3 pt-3.5">
+    <li className={`overflow-hidden rounded-xl border bg-white shadow-lift ring-1 ${flagged ? "border-caution-300 ring-caution-200" : "border-accent-300 ring-accent-200/70"}`}>
+      <div className="px-5 pb-3 pt-4">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-500">{fieldLabel}</p>
+          <p className="text-[0.8125rem] font-semibold text-ink-500">{fieldLabel}</p>
           {verified ? (
             <span className="chip-verified"><IconCheck className="h-3 w-3" /> {lang === "hi" ? "सत्यापित" : "Verified"}</span>
           ) : flagged ? (
@@ -246,7 +246,7 @@ function FieldCard({
         </p>
         <div className="mt-1.5">
           {f.source === "human" ? (
-            <span className="flex items-center gap-1 text-[0.6875rem] text-ink-500"><IconPen className="h-3 w-3" /> {lang === "hi" ? "व्यक्ति द्वारा प्रविष्ट" : "Entered by a person"}</span>
+            <span className="flex items-center gap-1 text-[0.75rem] text-ink-500"><IconPen className="h-3 w-3" /> {lang === "hi" ? "व्यक्ति द्वारा प्रविष्ट" : "Entered by a person"}</span>
           ) : (
             <Confidence value={f.ocr_confidence} />
           )}
@@ -254,8 +254,8 @@ function FieldCard({
       </div>
 
       {!verified && warnings.map((a) => (
-        <div key={a.code} className="border-t border-caution-100 bg-caution-50/70 px-4 py-2.5">
-          <p className="flex gap-2 text-xs leading-relaxed text-caution-800">
+        <div key={a.code} className="border-t border-caution-100 bg-caution-50/70 px-5 py-3">
+          <p className="flex gap-2 text-[0.8125rem] leading-relaxed text-caution-800">
             <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {a.message}
           </p>
           {a.suggestion && (
@@ -265,8 +265,8 @@ function FieldCard({
               <input type="hidden" name="field_key" value={f.field_key} />
               <input type="hidden" name="value" value={a.suggestion} />
               <input type="hidden" name="next" value={here} />
-              <button type="submit" className="btn-quiet w-full justify-between py-1.5 text-xs">
-                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-brass-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Use suggested value"}</span>
+              <button type="submit" className="btn-quiet w-full justify-between py-1.5 text-[0.8125rem]">
+                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-accent-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Use suggested value"}</span>
                 <span className="mono font-semibold text-ink-900">{a.suggestion}</span>
               </button>
             </form>
@@ -274,14 +274,14 @@ function FieldCard({
         </div>
       ))}
       {!verified && infos.map((a) => (
-        <p key={a.code} className="border-t border-signal-100 bg-signal-50/70 px-4 py-2.5 text-xs leading-relaxed text-signal-700">
+        <p key={a.code} className="border-t border-signal-100 bg-signal-50/70 px-5 py-3 text-[0.8125rem] leading-relaxed text-signal-700">
           {a.message}
         </p>
       ))}
 
-      <div className="border-t border-paper-200 bg-paper-100/50 px-4 py-3">
+      <div className="border-t border-paper-200 bg-paper-100/60 px-5 py-3.5">
         {!canWrite && !verified ? (
-          <p className="text-[0.6875rem] text-ink-500">Awaiting an investigating officer. Your post reads this value and does not confirm it.</p>
+          <p className="text-[0.8125rem] text-ink-500">Awaiting an investigating officer. Your post reads this value and does not confirm it.</p>
         ) : !verified ? (
           <div className="space-y-2">
             <div className="flex gap-2">
@@ -291,7 +291,7 @@ function FieldCard({
                 <input type="hidden" name="next" value={here} />
                 {/* "Confirm & eSign" named a real service; confirming signs nothing - it
                     is an attributed update plus an audit row. */}
-                <button type="submit" className={`btn-primary w-full py-2 text-xs ${flagged ? "bg-caution-600 hover:bg-caution-700" : ""}`}>
+                <button type="submit" className="btn-primary w-full py-2 text-[0.8125rem]">
                   <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें" : lang === "bilingual" ? "Confirm · पुष्टि" : "Confirm"}
                 </button>
               </form>
@@ -301,7 +301,7 @@ function FieldCard({
                 <input type="hidden" name="field_key" value={f.field_key} />
                 <input type="hidden" name="value" value="[DISCARDED / REJECTED]" />
                 <input type="hidden" name="next" value={here} />
-                <button type="submit" className="btn-quiet px-3 py-2 text-xs text-danger-700 hover:bg-danger-50" title={lang === "hi" ? "अस्वीकार" : "Reject this reading"}>
+                <button type="submit" className="btn-quiet px-3 py-2 text-[0.8125rem] text-danger-700 hover:border-danger-500/40 hover:bg-danger-50" title={lang === "hi" ? "अस्वीकार" : "Reject this reading"}>
                   <IconX className="h-3.5 w-3.5" /> {lang === "hi" ? "अस्वीकार" : "Reject"}
                 </button>
               </form>
@@ -310,7 +310,7 @@ function FieldCard({
                 a human entry, with no input. It now opens one, pre-filled. The machine's
                 reading is kept as the evidence the extractor erred. */}
             <details className="group rounded-lg border border-paper-300 bg-white">
-              <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink-700">
+              <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[0.8125rem] font-semibold text-ink-700">
                 <IconPen className="h-3.5 w-3.5" /> {lang === "hi" ? "मान संशोधित करें" : "Correct the value"}
               </summary>
               <form method="post" action="/actions/field" className="space-y-2 border-t border-paper-200 px-3 py-2.5">
@@ -319,19 +319,19 @@ function FieldCard({
                 <input type="hidden" name="field_key" value={f.field_key} />
                 <input type="hidden" name="next" value={here} />
                 <input name="value" required defaultValue={f.value} className="field text-sm" aria-label={`Corrected ${fieldLabel}`} />
-                <button type="submit" className="btn-primary w-full py-1.5 text-xs">
+                <button type="submit" className="btn-primary w-full py-1.5 text-[0.8125rem]">
                   {lang === "hi" ? "संशोधित मान दर्ज करें" : "Record corrected value"}
                 </button>
               </form>
             </details>
           </div>
         ) : (
-          <p className="flex items-center gap-1.5 text-[0.6875rem] text-verified-700">
+          <p className="flex items-center gap-1.5 text-[0.8125rem] text-verified-700">
             <IconCheck className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि।" : "Confirmed by a named person."}
           </p>
         )}
-        <details className="mt-2.5 text-[0.6875rem]">
-          <summary className="cursor-pointer text-ink-400 hover:text-ink-700">{lang === "hi" ? "विवरण" : "Where this came from"}</summary>
+        <details className="mt-2.5 text-[0.75rem]">
+          <summary className="cursor-pointer font-medium text-ink-500 hover:text-ink-800">{lang === "hi" ? "विवरण" : "Where this came from"}</summary>
           <dl className="mt-2 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1">
             <dt className="text-ink-400">{lang === "hi" ? "प्रदाता" : "Provider"}</dt>
             <dd className="mono text-ink-700">{f.provider ?? "—"}{f.model ? ` · ${f.model}` : ""}</dd>
@@ -342,7 +342,7 @@ function FieldCard({
             <dt className="text-ink-400">{lang === "hi" ? "पैटर्न" : "Method"}</dt>
             <dd className="text-ink-700">{f.source === "human" ? "typed by a person" : f.confidence === null ? "—" : "deterministic pattern"}</dd>
           </dl>
-          <p className="mt-2 leading-snug text-ink-400">
+          <p className="mt-2 leading-relaxed text-ink-500">
             {lang === "hi" ? "पुष्टि करने पर आपका नाम इस मान के साथ दर्ज होता है; कोई हस्ताक्षर नहीं होता।" : "Confirming records your name against this value and appends a hash-chained audit row. Nothing is signed."}
           </p>
         </details>
@@ -358,11 +358,11 @@ function PlanPanel({ plan, versionId, here }: { plan: RedactionPlan | null; vers
   const narrative = plan.findings.filter((f) => !f.labelled).length;
   return (
     <div className="space-y-4">
-      <div className="surface-ink overflow-hidden">
-        <div className="px-4 py-4">
-          <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">Redaction preview</p>
-          <p className="mt-2 font-display text-[1.6rem] font-semibold leading-none text-white">
-            {plan.findings.length} <span className="text-base font-medium text-ink-300">mentions · {regions} regions</span>
+      <div className="panel">
+        <div className="px-5 py-4">
+          <p className="eyebrow">Redaction preview</p>
+          <p className="mt-2 font-display text-[1.6rem] font-semibold leading-none text-ink-900">
+            {plan.findings.length} <span className="text-base font-medium text-ink-500">mentions · {regions} regions</span>
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {Object.entries(byKind).map(([kind, n]) => (
@@ -370,21 +370,21 @@ function PlanPanel({ plan, versionId, here }: { plan: RedactionPlan | null; vers
             ))}
           </div>
           {narrative > 0 && (
-            <p className="mt-3 text-xs leading-relaxed text-ink-300">
-              <span className="font-semibold text-brass-300">{narrative}</span> of these are outside the labelled
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-600">
+              <span className="font-semibold text-accent-700">{narrative}</span> of these are outside the labelled
               fields — repeated in the narrative, matched through an OCR error, or caught by a pattern.
               Field-only redaction would have left them readable.
             </p>
           )}
         </div>
-        <form method="post" action="/actions/field" className="border-t border-ink-700 bg-ink-900 px-4 py-3">
+        <form method="post" action="/actions/field" className="border-t border-paper-300 bg-paper-100 px-5 py-4">
           <input type="hidden" name="intent" value="redact" />
           <input type="hidden" name="version_id" value={versionId} />
           <input type="hidden" name="next" value={here} />
-          <button type="submit" disabled={regions === 0} className="btn-brass w-full">
+          <button type="submit" disabled={regions === 0} className="btn-primary w-full">
             <IconRedact className="h-4 w-4" /> Burn {regions} regions into a new version
           </button>
-          <p className="mt-2 text-center text-[0.6875rem] leading-snug text-ink-300">
+          <p className="mt-2 text-center text-[0.75rem] leading-snug text-ink-500">
             Content removed, page rasterised, container rebuilt. The original is untouched.
           </p>
         </form>
@@ -392,15 +392,15 @@ function PlanPanel({ plan, versionId, here }: { plan: RedactionPlan | null; vers
 
       <ul className="space-y-2">
         {plan.findings.map((f: PlanFinding, i) => (
-          <li key={i} className="surface flex items-center gap-3 px-3.5 py-2.5">
+          <li key={i} className="surface flex items-center gap-3 px-4 py-3">
             <span className={KIND_TONE[f.kind]?.chip ?? "chip-draft"}>{KIND_TONE[f.kind]?.label ?? f.kind}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold text-ink-800">{RULES[f.rule_id] ?? f.rule_id}</span>
-              <span className="block truncate text-[0.6875rem] text-ink-400">
+              <span className="block truncate text-[0.8125rem] font-semibold text-ink-800">{RULES[f.rule_id] ?? f.rule_id}</span>
+              <span className="block truncate text-[0.75rem] text-ink-500">
                 {sourceLabel(f.source)} · {f.labelled ? "labelled line" : "elsewhere on the page"}
               </span>
             </span>
-            <span className="num text-[0.6875rem] text-ink-500">{Math.round(f.confidence * 100)}%</span>
+            <span className="num text-[0.75rem] text-ink-500">{Math.round(f.confidence * 100)}%</span>
           </li>
         ))}
       </ul>
@@ -410,7 +410,7 @@ function PlanPanel({ plan, versionId, here }: { plan: RedactionPlan | null; vers
           page yourself before handing the derivative on.
         </Notice>
       )}
-      <p className="px-1 text-[0.6875rem] leading-relaxed text-ink-400">
+      <p className="px-1 text-[0.75rem] leading-relaxed text-ink-500">
         Found from the case&apos;s recorded parties, the labelled fields and identifier
         patterns. A name nobody recorded and no pattern describes is not found — there is no
         entity recognition in this build (accepted risk AR-6).
@@ -440,7 +440,7 @@ export default async function DocumentPage({
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
         <PageHeader title="The server did not answer" crumbs={[{ label: "Case files", href: "/" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="Nothing could be loaded">Reload in a moment. This says nothing about whether the document exists.</Empty>
         </div>
       </Shell>
@@ -450,7 +450,7 @@ export default async function DocumentPage({
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
         <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="There is no document here for this identity">
             It does not exist, or you may not receive it — deliberately indistinguishable.
           </Empty>
@@ -474,17 +474,17 @@ export default async function DocumentPage({
           crumbs={[{ label: "Case files", href: "/" }, { label: caseReference ?? "Case", href: `/cases/${document.case_id}` }, { label: "Protected document" }]}
           meta={<TrustStrip disclosure="masked" />}
         />
-        <div className="mx-auto grid max-w-5xl gap-6 px-6 py-8 md:grid-cols-[minmax(0,1fr)_20rem] lg:px-10">
+        <div className="mx-auto grid max-w-5xl gap-6 px-6 py-6 md:grid-cols-[minmax(0,1fr)_20rem] lg:px-10">
           <div className="space-y-4">
             {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
             {duplicate && <Notice tone="caution" title="Already in this case">Those exact bytes are already held here, so nothing new was stored.</Notice>}
             {uploaded && !duplicate && <Notice tone="verified" title="Filed, and protected">Stored and queued. Its content is masked for everyone, including you, until opened with a reason.</Notice>}
             <section className="panel px-6 py-6" aria-labelledby="open-heading">
-              <h2 id="open-heading" className="flex items-center gap-2 font-serif text-xl tracking-tight text-ink-900">
-                <IconLock className="h-5 w-5 text-brass-500" />
+              <h2 id="open-heading" className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-ink-900">
+                <IconLock className="h-5 w-5 text-accent-500" />
                 {lang === "hi" ? "यह दस्तावेज़ किसी की पहचान की रक्षा करता है" : "This document protects someone's identity"}
               </h2>
-              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
+              <p className="mb-5 mt-1 text-[0.875rem] leading-relaxed text-ink-500">
                 The page, its text, its file name and anything naming a person are withheld.
               </p>
               {mayOpen ? (
@@ -497,18 +497,18 @@ export default async function DocumentPage({
           <aside className="surface h-fit px-5 py-4">
             <h2 className="section-title">What may be read without opening it</h2>
             {shown.length === 0 ? (
-              <p className="mt-3 text-xs text-ink-500">Nothing yet. Safe details appear here once the document has been read.</p>
+              <p className="mt-3 text-[0.8125rem] text-ink-500">Nothing yet. Safe details appear here once the document has been read.</p>
             ) : (
               <dl className="mt-2 divide-y divide-paper-200">
                 {shown.map((f) => (
                   <div key={f.field_key} className="py-2">
-                    <dt className="text-[0.6875rem] text-ink-400">{humanKey(f.field_key)}</dt>
+                    <dt className="text-[0.75rem] text-ink-500">{humanKey(f.field_key)}</dt>
                     <dd className="text-sm text-ink-800">{f.value}</dd>
                   </div>
                 ))}
               </dl>
             )}
-            {hidden > 0 && <p className="mt-3 text-xs text-ink-500">{hidden} more {hidden === 1 ? "value is" : "values are"} withheld.</p>}
+            {hidden > 0 && <p className="mt-3 text-[0.8125rem] text-ink-500">{hidden} more {hidden === 1 ? "value is" : "values are"} withheld.</p>}
           </aside>
         </div>
       </Shell>
@@ -518,7 +518,7 @@ export default async function DocumentPage({
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases">
         <PageHeader title="No versions" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="This document has no available versions">
             The document exists but no version is available to this identity.
           </Empty>
@@ -665,7 +665,7 @@ export default async function DocumentPage({
             <span className="flex flex-wrap items-center gap-2">
               {versions.map((v) => (
                 <a key={v.id} href={`/documents/${documentId}?version=${v.id}`}
-                   className={`chip transition ${v.id === version.id ? "bg-ink-900 text-white" : "bg-white text-ink-600 ring-1 ring-inset ring-paper-300 hover:ring-ink-300"}`}>
+                   className={`chip transition ${v.id === version.id ? "bg-accent-50 text-accent-800 ring-1 ring-inset ring-accent-300" : "bg-white text-ink-600 ring-1 ring-inset ring-paper-300 hover:ring-accent-300"}`}>
                   v{v.version_no} · {v.is_derivative ? (lang === "hi" ? "संपादित" : "redacted") : (lang === "hi" ? "मूल" : "original")}
                 </a>
               ))}
@@ -682,9 +682,9 @@ export default async function DocumentPage({
             {document.case_id && (
               <a
                 href={`/cases/${document.case_id}/integrity?docId=${documentId}`}
-                className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
+                className="btn-primary"
               >
-                <IconChain className="h-3.5 w-3.5 text-brass-300" />
+                <IconChain className="h-4 w-4" />
                 {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
               </a>
             )}
@@ -700,10 +700,10 @@ export default async function DocumentPage({
             </a>
             {may.has("document.redact") && !version.is_derivative ? (
               <nav className="flex rounded-lg bg-paper-200 p-1" aria-label="Mode">
-                <a href={`${base}`} className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
+                <a href={`${base}`} className={`rounded-md px-3.5 py-1.5 text-[0.8125rem] font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
                   {lang === "hi" ? "क्षेत्र सत्यापन" : lang === "bilingual" ? "Review Fields · क्षेत्र सत्यापन" : "Review fields"}{drafts ? ` · ${drafts}` : ""}
                 </a>
-                <a href={`${base}&mode=redact`} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${mode === "redact" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
+                <a href={`${base}&mode=redact`} className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[0.8125rem] font-semibold transition ${mode === "redact" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
                   <IconRedact className="h-3.5 w-3.5" /> {lang === "hi" ? "निजता विलोपन" : lang === "bilingual" ? "Redact · निजता विलोपन" : "Redact"}
                 </a>
               </nav>
@@ -776,18 +776,18 @@ export default async function DocumentPage({
           <section className="surface mb-6 overflow-hidden">
             <div className="border-b border-paper-200 px-5 py-3.5">
               <h2 className="section-title">Version comparison</h2>
-              <p className="mt-1 text-xs text-ink-500">
+              <p className="mt-1 text-[0.8125rem] text-ink-500">
                 v{compare.version_no} → v{version.version_no}. Hashes and field keys, not a pixel diff.
               </p>
             </div>
             <dl className="grid gap-4 px-5 py-4 sm:grid-cols-2 text-sm">
               <div>
                 <dt className="eyebrow">v{compare.version_no} digest</dt>
-                <dd className="mono mt-1 break-all text-xs text-ink-700">{compare.sha256}</dd>
+                <dd className="mono mt-1 break-all text-[0.8125rem] text-ink-700">{compare.sha256}</dd>
               </div>
               <div>
                 <dt className="eyebrow">v{version.version_no} digest</dt>
-                <dd className="mono mt-1 break-all text-xs text-ink-700">{version.sha256}</dd>
+                <dd className="mono mt-1 break-all text-[0.8125rem] text-ink-700">{version.sha256}</dd>
               </div>
               <div>
                 <dt className="eyebrow">Hash</dt>
@@ -801,7 +801,7 @@ export default async function DocumentPage({
               </div>
             </dl>
             {original && (
-              <p className="border-t border-paper-200 px-5 py-3 text-xs text-ink-500">
+              <p className="border-t border-paper-200 px-5 py-3 text-[0.8125rem] text-ink-500">
                 Field keys on v{version.version_no}: {fields.filter((f) => !f.superseded).length}.
                 On v{compare.version_no}: {compareFields.filter((f) => !f.superseded).length}.
                 Verification never carries forward to a new version.
@@ -816,9 +816,9 @@ export default async function DocumentPage({
             {mode === "redact" ? (
               <PlanPanel plan={plan} versionId={version.id} here={here} />
             ) : version.is_derivative ? (
-              <div className="surface-ink px-4 py-4 text-sm">
-                <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">Redacted derivative</p>
-                <p className="mt-2 leading-relaxed text-ink-200">
+              <div className="surface px-5 py-4 text-sm">
+                <p className="eyebrow">Redacted derivative</p>
+                <p className="mt-2 leading-relaxed text-ink-700">
                   Identifying content was removed from this version and the page was
                   rasterised. It carries no text layer and no extracted fields — there is
                   nothing here to read back out.
@@ -830,15 +830,15 @@ export default async function DocumentPage({
                   <h2 className="section-title">
                     {lang === "hi" ? "निष्कर्षित क्षेत्र" : "Extracted fields"}
                     {lang === "bilingual" && (
-                      <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">निकाले गए क्षेत्र</span>
+                      <span lang="hi" className="hi ml-2 text-[0.8125rem] font-normal text-ink-500">निकाले गए क्षेत्र</span>
                     )}
                   </h2>
-                  <span className="text-xs text-ink-400">
-                    {drafts} {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-600"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
+                  <span className="text-[0.8125rem] text-ink-500">
+                    {drafts} {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-700"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
                   </span>
                 </div>
                 {/* There is no AI in this build: fields come from labelled patterns. */}
-                <p className="px-1 text-[0.6875rem] leading-snug text-ink-500">
+                <p className="px-1 text-[0.8125rem] leading-relaxed text-ink-500">
                   {lang === "hi"
                     ? "मशीन-पठित मान प्रारूप हैं; आपकी पुष्टि तक सत्यापित नहीं।"
                     : "Machine-read values are drafts until you confirm them. Select one to see where it was read from."}
@@ -867,7 +867,7 @@ export default async function DocumentPage({
                       <input type="hidden" name="intent" value="reprocess" />
                       <input type="hidden" name="version_id" value={version.id} />
                       <input type="hidden" name="next" value={here} />
-                      <button type="submit" className="btn-quiet text-xs">Retry processing</button>
+                      <button type="submit" className="btn-quiet text-[0.8125rem]">Retry processing</button>
                     </form>
                   </div>
                 )}
@@ -890,9 +890,9 @@ export default async function DocumentPage({
                                href={`${base}&field=${f.id}`} here={here} versionId={version.id} lang={lang} canWrite={may.has("field.write")} />
                   ))}
                 </ul>
-                {may.has("field.write") && <form method="post" action="/actions/field" className="surface-quiet space-y-2 border-dashed px-4 py-4">
-                  <p className="text-xs font-semibold text-ink-700">Record a value by hand</p>
-                  <p className="text-[0.6875rem] leading-relaxed text-ink-500">
+                {may.has("field.write") && <form method="post" action="/actions/field" className="surface-quiet space-y-2 border-dashed px-5 py-4">
+                  <p className="text-[0.875rem] font-semibold text-ink-800">Record a value by hand</p>
+                  <p className="text-[0.8125rem] leading-relaxed text-ink-500">
                     Saved as a new field with <span className="mono">source=human</span>. The
                     machine&apos;s reading stays exactly as it was — it is the evidence that the
                     extractor needs fixing.
@@ -909,10 +909,10 @@ export default async function DocumentPage({
           </section>
 
           {/* ---- centre ------------------------------------------------------- */}
-          <section className="desk min-w-0 overflow-hidden rounded-2xl p-4 lg:p-6">
-            <div className="mb-4 flex items-center justify-between text-[0.6875rem] text-ink-300">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-paper-300 bg-paper-200 p-4 lg:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-ink-600">
               <span className="flex items-center gap-2">
-                <span className={`dot ${mode === "redact" ? "bg-danger-500" : "bg-brass-400"}`} />
+                <span className={`dot ${mode === "redact" ? "bg-danger-500" : "bg-accent-500"}`} />
                 {mode === "redact"
                   ? "Preview — nothing is burned until you commit"
                   : version.is_derivative
@@ -924,11 +924,11 @@ export default async function DocumentPage({
               <span className="flex items-center gap-1.5"><IconEye className="h-3.5 w-3.5" /> watermarked to you · view logged</span>
             </div>
             <div className="mx-auto max-w-[52rem]">
-              <p className="mb-2 text-center font-serif text-[0.65rem] uppercase tracking-[0.22em] text-brass-300/80">
+              <p className="mb-2 text-center text-[0.8125rem] font-semibold text-ink-600">
                 {/* The page on screen, not the selected field's span page. */}
                 Page · पृष्ठ {(pageNo + 1).toString().padStart(2, "0")}
               </p>
-              <div className="relative overflow-hidden rounded-sm bg-white shadow-page">
+              <div className="relative overflow-hidden rounded-sm border border-paper-300 bg-white shadow-card">
                 {integrity?.state === "MISMATCH" ? (
                   <div className="grid aspect-[595/842] place-items-center bg-danger-50 text-danger-700">
                     <p className="flex items-center gap-2 text-sm font-semibold"><IconX className="h-5 w-5" /> Page withheld — integrity mismatch</p>
@@ -938,7 +938,7 @@ export default async function DocumentPage({
                     <div className="text-center">
                       <IconLock className="mx-auto h-8 w-8 text-ink-400" />
                       <p className="mt-2 text-sm font-semibold">Disposed</p>
-                      <p className="mt-1 text-xs text-ink-400">Anchor and reason remain.</p>
+                      <p className="mt-1 text-[0.8125rem] text-ink-500">Anchor and reason remain.</p>
                     </div>
                   </div>
                 ) : (
@@ -947,7 +947,7 @@ export default async function DocumentPage({
                     <img src={`/scan/${version.id}?page=${pageNo}`} alt={`Page ${pageNo + 1} of ${document.title}`} className="block w-full" />
                     {mode === "review" && boxesOnThisPage && spans?.boxes.map((b, i) => (
                       <Box key={i} b={b} w={spans.page_width} h={spans.page_height}
-                           className="rounded-[2px] bg-brass-300/35 ring-2 ring-brass-400 mix-blend-multiply animate-pulse-ring" />
+                           className="rounded-[2px] bg-accent-300/35 ring-2 ring-accent-400 mix-blend-multiply animate-pulse-ring" />
                     ))}
                     {mode === "redact" && plan?.findings.flatMap((f, i) =>
                       f.boxes.map((b, j) => (
@@ -967,33 +967,33 @@ export default async function DocumentPage({
                 && pageCount > 1 && (
                 <nav
                   aria-label="Document pages"
-                  className="flex items-center justify-between gap-3 border-t border-paper-200 px-4 py-2.5"
+                  className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-paper-300 bg-white px-4 py-2.5"
                 >
                   {pageNo > 0 ? (
-                    <a href={pageHref(pageNo - 1)} className="btn-quiet text-xs" rel="prev">
+                    <a href={pageHref(pageNo - 1)} className="btn-quiet text-[0.8125rem]" rel="prev">
                       Previous
                     </a>
                   ) : (
-                    <span className="text-xs text-ink-400">Previous</span>
+                    <span className="text-[0.8125rem] text-ink-400">Previous</span>
                   )}
-                  <p className="text-xs text-ink-600" aria-live="polite">
+                  <p className="text-[0.8125rem] text-ink-600" aria-live="polite">
                     Page <span className="mono font-semibold text-ink-900">{pageNo + 1}</span>{" "}
                     of <span className="mono font-semibold text-ink-900">{pageCount}</span>
                     {boxesOnThisPage && (
-                      <span className="ml-2 text-brass-700">· selected field is here</span>
+                      <span className="ml-2 text-accent-700">· selected field is here</span>
                     )}
                     {spans && !boxesOnThisPage && (
-                      <a href={pageHref(spans.page_no)} className="ml-2 text-brass-700 underline decoration-dotted underline-offset-2">
+                      <a href={pageHref(spans.page_no)} className="ml-2 text-accent-700 underline decoration-dotted underline-offset-2">
                         go to selected field
                       </a>
                     )}
                   </p>
                   {pageNo < pageCount - 1 ? (
-                    <a href={pageHref(pageNo + 1)} className="btn-quiet text-xs" rel="next">
+                    <a href={pageHref(pageNo + 1)} className="btn-quiet text-[0.8125rem]" rel="next">
                       Next
                     </a>
                   ) : (
-                    <span className="text-xs text-ink-400">Next</span>
+                    <span className="text-[0.8125rem] text-ink-400">Next</span>
                   )}
                 </nav>
               )}
@@ -1003,16 +1003,16 @@ export default async function DocumentPage({
           {/* ---- right -------------------------------------------------------- */}
           <aside className="grid min-w-0 content-start items-start gap-4 md:grid-cols-2 xl:col-span-2 2xl:col-span-1 2xl:grid-cols-1">
             {integrity && (
-              <div className={`rounded-xl border px-4 py-4 ${INTEGRITY[integrity.state].tone}`}>
+              <div className={`rounded-xl border px-5 py-4 ${INTEGRITY[integrity.state].tone}`}>
                 <div className="flex items-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-white/70">{INTEGRITY[integrity.state].icon}</span>
                   <div>
-                    <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow opacity-80">Integrity · checked now</p>
+                    <p className="text-[0.72rem] font-semibold uppercase tracking-eyebrow opacity-80">Integrity · checked now</p>
                     <p className="font-display text-base font-semibold">{INTEGRITY[integrity.state].title}</p>
                   </div>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed opacity-90">{integrity.detail}.</p>
-                <dl className="mt-3 space-y-1.5 border-t border-current/10 pt-3 text-[0.6875rem]">
+                <p className="mt-3 text-[0.8125rem] leading-relaxed opacity-90">{integrity.detail}.</p>
+                <dl className="mt-3 space-y-1.5 border-t border-current/10 pt-3 text-[0.8125rem]">
                   <div className="flex justify-between gap-2">
                     <dt className="opacity-70">SHA-256</dt>
                     <dd className="mono font-semibold">{integrity.sha256.slice(0, 16)}…</dd>
@@ -1043,8 +1043,8 @@ export default async function DocumentPage({
                     </div>
                   )}
                 </dl>
-                <p className="mt-2 text-[0.625rem] leading-snug opacity-70">{integrity.note}</p>
-                <p className="mono mt-2 break-all text-[0.625rem] opacity-80">{integrity.sha256}</p>
+                <p className="mt-2 text-[0.75rem] leading-snug opacity-80">{integrity.note}</p>
+                <p className="mono mt-2 break-all text-[0.72rem] opacity-80">{integrity.sha256}</p>
                 {/* CLAUDE.md, by name: "The local hash-chain is not a blockchain...
                     only the Fabric adapter may use ledger or chain vocabulary." This
                     read "anchored to the immutable ledger" two lines under
@@ -1052,7 +1052,7 @@ export default async function DocumentPage({
                     anchor store is hash-chained in the same database as the records it
                     attests to and is not an independent attestation (AR-4). The panel
                     contradicted itself, and the more impressive half was the false one. */}
-                <div className="mt-3 rounded bg-black/5 p-2 text-[0.625rem] leading-snug opacity-85">
+                <div className="mt-3 rounded-lg bg-white/60 px-3 py-2 text-[0.75rem] leading-relaxed opacity-90">
                   Document bytes are never placed on the anchor store; it holds digests,
                   identifiers and timestamps only. The store is a hash chain in this
                   system&rsquo;s own database, so it detects alteration after the fact —
@@ -1061,9 +1061,9 @@ export default async function DocumentPage({
               </div>
             )}
 
-            <div className="surface px-4 py-4">
+            <div className="surface px-5 py-4">
               <p className="eyebrow">Evidence passport</p>
-              <dl className="mt-3 space-y-2 text-[0.75rem]">
+              <dl className="mt-3 space-y-2 text-[0.8125rem]">
                 <div className="flex justify-between gap-3">
                   <dt className="text-ink-400">Version</dt>
                   <dd className="font-semibold text-ink-800">v{version.version_no}</dd>
@@ -1085,15 +1085,15 @@ export default async function DocumentPage({
               </dl>
               {versions.length > 1 && (
                 <div className="mt-3 border-t border-paper-200 pt-3">
-                  <p className="text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">Lineage</p>
+                  <p className="text-[0.72rem] font-semibold uppercase tracking-wide text-ink-500">Lineage</p>
                   <ol className="mt-2 space-y-1.5">
                     {versions.map((v) => (
-                      <li key={v.id} className="flex items-center justify-between gap-2 text-xs">
+                      <li key={v.id} className="flex items-center justify-between gap-2 text-[0.8125rem]">
                         <a href={`/documents/${documentId}?version=${v.id}`} className={v.id === version.id ? "font-semibold text-ink-900" : "text-ink-600 hover:text-ink-900"}>
                           v{v.version_no} · {v.is_derivative ? "redacted" : "original"}
                         </a>
                         {v.id !== version.id && (
-                          <a href={`${base}&compare=${v.id}`} className="text-[0.65rem] font-semibold text-brass-700 hover:underline">
+                          <a href={`${base}&compare=${v.id}`} className="text-[0.75rem] font-semibold text-accent-700 hover:underline">
                             Compare
                           </a>
                         )}
@@ -1104,9 +1104,9 @@ export default async function DocumentPage({
               )}
             </div>
 
-            <div className="surface px-4 py-4">
+            <div className="surface px-5 py-4">
               <p className="eyebrow">Text source</p>
-              <p className="mt-1.5 text-[0.8125rem] font-semibold text-ink-900">
+              <p className="mt-1.5 text-[0.875rem] font-semibold text-ink-900">
                 {version.is_derivative
                   ? "None — a rasterised derivative has no text layer"
                   : ocr?.method === "tesseract_ocr"
@@ -1114,7 +1114,7 @@ export default async function DocumentPage({
                     : ocr?.method ?? "Queued for the worker"}
               </p>
               {ocr?.mean_confidence != null && <div className="mt-2"><Confidence value={ocr.mean_confidence} label="Mean" /></div>}
-              <p className="mt-2 text-[0.6875rem] leading-relaxed text-ink-400">
+              <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-500">
                 Extracted text is data, never instruction. Nothing on this page can change
                 workflow state or influence an access decision.
               </p>
@@ -1122,30 +1122,30 @@ export default async function DocumentPage({
 
             {original && (
               <div className="surface overflow-hidden">
-                <div className="flex items-center gap-2 border-b border-paper-200 px-4 py-3">
-                  <IconChain className="h-4 w-4 text-brass-500" />
+                <div className="flex items-center gap-2 border-b border-paper-300 bg-paper-100 px-5 py-3">
+                  <IconChain className="h-4 w-4 text-accent-500" />
                   <h2 className="section-title">Custody trail</h2>
                 </div>
                 {activity.length === 0 ? (
-                  <p className="px-4 py-4 text-xs text-ink-400">No recorded activity yet.</p>
+                  <p className="px-5 py-4 text-[0.8125rem] text-ink-500">No recorded activity yet.</p>
                 ) : (
-                  <ol className="relative max-h-80 space-y-3 overflow-y-auto px-4 py-4">
+                  <ol className="relative max-h-80 space-y-3 overflow-y-auto px-5 py-4">
                     {grouped(activity).slice(0, 14).map((a) => (
                       <li key={a.seq} className="flex gap-3">
                         <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-paper-100 text-ink-500 ring-1 ring-paper-300">
                           {ACTIONS[a.action]?.icon ?? <IconClock className="h-3.5 w-3.5" />}
                         </span>
-                        <span className="min-w-0 text-xs leading-snug">
+                        <span className="min-w-0 text-[0.8125rem] leading-snug">
                           <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>{" "}
                           <span className="text-ink-600">{ACTIONS[a.action] && lang !== "hi" ? ACTIONS[a.action].label : actionLabel(a.action, lang)}</span>
                           {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
-                          <span className="mt-0.5 block text-[0.6875rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
+                          <span className="mt-0.5 block text-[0.75rem] text-ink-500">{when(a.at)} · #{a.seq}</span>
                         </span>
                       </li>
                     ))}
                   </ol>
                 )}
-                <p className="border-t border-paper-200 bg-paper-50 px-4 py-2.5 text-[0.625rem] leading-snug text-ink-400">
+                <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.75rem] leading-snug text-ink-500">
                   Append-only; each row commits to the one before it. The application role
                   holds no UPDATE or DELETE on this table.
                 </p>
@@ -1160,15 +1160,15 @@ export default async function DocumentPage({
                 honest about being a pause. Works with scripting off: `required` and
                 `pattern` are the browser's own. */}
             {document.level != null && (may.has("document.level.raise") || may.has("document.level.lower")) && (
-              <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
-                <summary className="cursor-pointer text-xs font-semibold text-ink-700">Change level</summary>
+              <details className="surface-quiet px-5 py-4 md:col-span-2 2xl:col-span-1">
+                <summary className="cursor-pointer text-[0.875rem] font-semibold text-ink-700">Change level</summary>
                 <form method="post" action="/actions/govern" className="mt-3 space-y-2">
                   <input type="hidden" name="intent" value="level" />
                   <input type="hidden" name="document_id" value={documentId} />
                   <input type="hidden" name="next" value={here} />
-                  <label className="block text-xs font-semibold text-ink-600">
+                  <label className="block text-[0.8125rem] font-semibold text-ink-600">
                     New level
-                    <select name="level" required defaultValue="" className="field mt-1 text-xs">
+                    <select name="level" required defaultValue="" className="field mt-1 text-sm">
                       <option value="" disabled>Choose</option>
                       {LEVELS.map((l, i) =>
                         i !== document.level && may.has(i > (document.level ?? 0) ? "document.level.raise" : "document.level.lower") ? (
@@ -1177,21 +1177,21 @@ export default async function DocumentPage({
                       )}
                     </select>
                   </label>
-                  <label className="block text-xs font-semibold text-ink-600">
+                  <label className="block text-[0.8125rem] font-semibold text-ink-600">
                     Reason, kept with the document
-                    <textarea name="reason" required minLength={10} maxLength={1000} rows={2} className="field mt-1 text-xs" />
+                    <textarea name="reason" required minLength={10} maxLength={1000} rows={2} className="field mt-1 text-sm" />
                   </label>
-                  <button type="submit" className="btn-quiet w-full text-xs">Change level</button>
+                  <button type="submit" className="btn-primary w-full">Change level</button>
                 </form>
               </details>
             )}
             {may.has("document.dispose") && !document.diary_entry && !version.is_derivative && version.lifecycle_state !== "disposed" && (
-              <details className="surface-quiet px-4 py-3 md:col-span-2 2xl:col-span-1">
-                <summary className="cursor-pointer text-xs font-semibold text-danger-700">
+              <details className="surface-quiet px-5 py-4 md:col-span-2 2xl:col-span-1">
+                <summary className="cursor-pointer text-[0.875rem] font-semibold text-danger-700">
                   Disposal
                 </summary>
                 <form method="post" action="/actions/govern" className="mt-3 space-y-2">
-                  <p className="text-[0.6875rem] leading-relaxed text-ink-500">
+                  <p className="text-[0.8125rem] leading-relaxed text-ink-500">
                     Destroys the stored bytes (kept only if another version shares them) and the derived text of{" "}
                     <span className="mono font-semibold">v{version.version_no}</span>, after
                     the anchor exists. <strong>This cannot be undone.</strong> The digest,
@@ -1202,9 +1202,9 @@ export default async function DocumentPage({
                   <input type="hidden" name="intent" value="dispose" />
                   <input type="hidden" name="version_id" value={version.id} />
                   <input type="hidden" name="next" value={here} />
-                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+                  <label className="block text-[0.8125rem] font-semibold text-ink-600">
                     Basis
-                    <select name="basis" className="field mt-1 text-xs" required defaultValue="">
+                    <select name="basis" className="field mt-1 text-sm" required defaultValue="">
                       <option value="" disabled>
                         Choose the basis
                       </option>
@@ -1214,8 +1214,8 @@ export default async function DocumentPage({
                       <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
                     </select>
                   </label>
-                  <label className="block text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
-                    Type <span className="mono normal-case">v{version.version_no}</span> to confirm
+                  <label className="block text-[0.8125rem] font-semibold text-ink-600">
+                    Type <span className="mono">v{version.version_no}</span> to confirm
                     <input
                       type="text"
                       name="confirm"
@@ -1223,7 +1223,7 @@ export default async function DocumentPage({
                       pattern={`v${version.version_no}`}
                       autoComplete="off"
                       placeholder={`v${version.version_no}`}
-                      className="field mt-1 w-28 text-xs"
+                      className="field mt-1 w-28 text-sm"
                       aria-label={`Type v${version.version_no} to confirm irreversible disposal`}
                     />
                   </label>

@@ -22,6 +22,8 @@
     color-scheme: light;
   }
   html {
+    /* A little larger than the browser default: long reading, all day, on station PCs. */
+    font-size: 16.5px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -31,10 +33,10 @@
     font-feature-settings: "cv11", "ss01", "tnum" 0;
   }
   ::selection {
-    @apply bg-brass-100 text-ink-900;
+    @apply bg-accent-100 text-ink-900;
   }
   :focus-visible {
-    @apply outline-none ring-2 ring-brass-400 ring-offset-2 ring-offset-paper;
+    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-paper;
   }
   summary {
     list-style: none;
@@ -47,7 +49,7 @@
 @layer components {
   /* --- surfaces --------------------------------------------------------------- */
   .surface {
-    @apply rounded-xl border border-paper-300/70 bg-white shadow-card;
+    @apply rounded-xl border border-paper-300 bg-white shadow-card;
   }
   .surface-quiet {
     @apply rounded-xl border border-paper-300/60 bg-paper-50;
@@ -59,13 +61,13 @@
   /* A titled panel: one frame for every list, table and summary on a page, so the
      screens stop inventing their own borders, paddings and header rows. */
   .panel {
-    @apply overflow-hidden rounded-xl border border-paper-300/70 bg-white shadow-card;
+    @apply overflow-hidden rounded-xl border border-paper-300 bg-white shadow-card;
   }
   .panel-head {
-    @apply flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 px-5 py-3.5;
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-paper-300 bg-paper-100 px-5 py-3;
   }
   .panel-title {
-    @apply font-display text-[0.9375rem] font-semibold tracking-tight text-ink-900;
+    @apply font-display text-[0.95rem] font-semibold text-ink-900;
   }
   .panel-sub {
     @apply mt-0.5 text-xs text-ink-500;
@@ -79,16 +81,16 @@
     @apply relative w-full text-left text-[0.8125rem];
   }
   .table-register thead {
-    @apply border-b border-paper-200 bg-paper-100/80;
+    @apply border-b border-paper-300 bg-paper-100;
   }
   .table-register th {
-    @apply px-5 py-2.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-500;
+    @apply px-5 py-2.5 text-[0.72rem] font-semibold uppercase tracking-wide text-ink-500;
   }
   .table-register td {
     @apply px-5 py-3 align-middle;
   }
   .table-register tbody tr {
-    @apply border-b border-paper-200 transition-colors last:border-0 hover:bg-paper-100/60;
+    @apply border-b border-paper-200 transition-colors last:border-0 hover:bg-accent-50/40;
   }
 
   /* Segmented filter control. */
@@ -104,10 +106,10 @@
 
   /* --- type ------------------------------------------------------------------- */
   .eyebrow {
-    @apply text-[0.6875rem] font-semibold uppercase tracking-eyebrow text-ink-500;
+    @apply text-[0.72rem] font-semibold uppercase tracking-eyebrow text-accent-700;
   }
   .page-title {
-    @apply font-serif text-[2rem] leading-tight tracking-tight text-ink-900;
+    @apply font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink-900;
   }
   .section-title {
     @apply font-display text-[0.95rem] font-semibold tracking-tight text-ink-900;
@@ -121,16 +123,16 @@
 
   /* --- buttons ---------------------------------------------------------------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-[0.8125rem] font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[0.85rem] font-semibold transition duration-150 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-ink-900 text-white shadow-sm hover:bg-ink-800 active:bg-ink-950;
+    @apply btn bg-accent-600 text-white shadow-seal hover:bg-accent-700 active:bg-accent-800;
   }
-  .btn-brass {
-    @apply btn bg-brass-500 text-white shadow-seal hover:bg-brass-600;
+  .btn-accent {
+    @apply btn bg-accent-600 text-white shadow-seal hover:bg-accent-700;
   }
   .btn-quiet {
-    @apply btn border border-paper-300 bg-white text-ink-800 hover:border-ink-300 hover:bg-paper-50;
+    @apply btn border border-paper-400 bg-white text-ink-800 hover:border-accent-300 hover:bg-accent-50/50;
   }
   .btn-danger {
     @apply btn border border-danger-100 bg-danger-50 text-danger-700 hover:border-danger-500/40;
@@ -141,21 +143,21 @@
 
   /* --- chips ------------------------------------------------------------------ */
   .chip {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[0.72rem] font-semibold;
   }
   .chip-verified { @apply chip bg-verified-50 text-verified-700 ring-1 ring-inset ring-verified-100; }
   .chip-draft { @apply chip bg-paper-200 text-ink-600 ring-1 ring-inset ring-paper-300; }
   .chip-caution { @apply chip bg-caution-50 text-caution-700 ring-1 ring-inset ring-caution-100; }
   .chip-danger { @apply chip bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-100; }
   .chip-signal { @apply chip bg-signal-50 text-signal-700 ring-1 ring-inset ring-signal-100; }
-  .chip-brass { @apply chip bg-brass-50 text-brass-700 ring-1 ring-inset ring-brass-100; }
-  .chip-ink { @apply chip bg-ink-800 text-ink-100 ring-1 ring-inset ring-ink-600; }
+  .chip-accent { @apply chip bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-100; }
+  .chip-ink { @apply chip bg-ink-100 text-ink-800 ring-1 ring-inset ring-ink-200; }
 
   .dot { @apply inline-block h-1.5 w-1.5 rounded-full; }
 
   /* --- forms ------------------------------------------------------------------ */
   .field {
-    @apply w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 transition focus:border-brass-400 focus:outline-none focus:ring-2 focus:ring-brass-100;
+    @apply w-full rounded-lg border border-paper-400 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400/70 transition focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-100;
   }
 
   /* --- misc ------------------------------------------------------------------- */
@@ -163,9 +165,9 @@
   .kbd {
     @apply rounded border border-paper-300 bg-paper-50 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-500;
   }
+  /* Kept as a name for older markup; the working surface is now plain. */
   .grain {
-    background-image: radial-gradient(rgba(11, 18, 34, 0.035) 1px, transparent 1px);
-    background-size: 3px 3px;
+    background: none;
   }
   .desk {
     background:
@@ -174,12 +176,12 @@
 
   /* Thin national-colour bar. Identification, not decoration. */
   .tricolor {
-    height: 9px;
+    height: 4px;
     background: linear-gradient(
       to bottom,
-      #ff9933 0 3px,
-      #ffffff 3px 6px,
-      #138808 6px 9px
+      #ff9933 0 1.34px,
+      #ffffff 1.34px 2.67px,
+      #138808 2.67px 4px
     );
   }
 
@@ -200,12 +202,32 @@
 
   .specimen-tape {
     @apply flex items-center justify-center gap-3 border-b border-caution-100 bg-caution-50
-           px-4 py-1.5 text-center text-[0.65rem] font-semibold uppercase tracking-[0.18em]
+           px-4 py-1 text-center text-[0.7rem] font-semibold uppercase tracking-[0.12em]
            text-caution-700;
   }
 
   .register-rule {
-    @apply h-px w-full bg-gradient-to-r from-brass-400/80 via-paper-300 to-transparent;
+    @apply h-px w-full bg-paper-300;
+  }
+
+  /* --- the frame (Shell) -------------------------------------------------------- */
+  .topbar {
+    @apply sticky top-0 z-30 bg-ink-900 text-white shadow-[0_1px_0_rgba(0,0,0,0.25)];
+  }
+  .topbar-link {
+    @apply inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[0.82rem] font-medium text-ink-100 transition hover:bg-ink-800 hover:text-white;
+  }
+  .sidebar {
+    @apply border-r border-paper-300 bg-white;
+  }
+  .nav-group {
+    @apply px-3 pb-1.5 pt-5 text-[0.7rem] font-semibold uppercase tracking-eyebrow text-ink-400;
+  }
+  .nav-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-[0.875rem] font-medium text-ink-700 transition hover:bg-paper-200 hover:text-ink-900;
+  }
+  .nav-item[aria-current="page"] {
+    @apply bg-accent-50 text-accent-800 shadow-[inset_3px_0_0_0_theme(colors.accent.500)];
   }
 
   .trust-strip {
@@ -216,6 +238,6 @@
     @apply flex flex-wrap gap-2 text-[0.6875rem] font-semibold;
   }
   .jump-nav a {
-    @apply rounded-full border border-paper-300 bg-white px-3 py-1 text-ink-600 hover:border-brass-300 hover:text-ink-900;
+    @apply rounded-full border border-paper-300 bg-white px-3 py-1 text-ink-600 hover:border-accent-300 hover:text-ink-900;
   }
 }

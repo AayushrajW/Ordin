@@ -158,7 +158,7 @@ export default async function CasePage({
       return (
         <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
           <PageHeader title="The server did not answer" crumbs={[{ label: "Case files", href: "/" }]} />
-          <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+          <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
             <Empty title="Nothing could be loaded">Reload in a moment. This says nothing about whether the case exists.</Empty>
           </div>
         </Shell>
@@ -167,7 +167,7 @@ export default async function CasePage({
     return (
       <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
         <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
-        <div className="mx-auto max-w-[88rem] space-y-4 px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] space-y-4 px-6 py-6 lg:px-10">
           {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
           <Empty title="There is no case here for this identity">
             It does not exist, or you may not open it — and this screen deliberately cannot
@@ -212,7 +212,7 @@ export default async function CasePage({
                   aria-label="Written justification for breaking a seal"
                 />
                 <div className="flex items-center gap-3">
-                  <label className="text-[0.65rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+                  <label className="text-[0.75rem] font-semibold text-ink-600">
                     Minutes
                     <input type="number" name="minutes" defaultValue={60} min={5} max={480} className="field mt-1 w-24" />
                   </label>
@@ -332,9 +332,9 @@ export default async function CasePage({
             {record.access_class === "sealed" ? <SealedTag /> : null}
             <a
               href={`/cases/${caseId}/integrity`}
-              className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold shadow-sm"
+              className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-[0.8125rem] font-semibold"
             >
-              <IconChain className="h-3.5 w-3.5 text-brass-300" />
+              <IconChain className="h-3.5 w-3.5 text-white/80" />
               {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
             </a>
             {original && (
@@ -351,7 +351,7 @@ export default async function CasePage({
         }
       />
 
-      <div className="mx-auto max-w-[88rem] space-y-4 px-6 pt-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] space-y-4 px-6 pt-6 lg:px-10">
         {/* Four measured figures. The tiles that named the deciding policy and the
             caller's authority repeated "Why you can see this" beside it, so they live
             there alone now. **This strip once read "Cryptographic Integrity · 100% ·
@@ -493,8 +493,8 @@ export default async function CasePage({
                                 <IconDoc className="h-4 w-4" />
                               </span>
                               <span className="min-w-0">
-                                <span className="block max-w-[14rem] truncate font-semibold text-ink-900 group-hover:text-brass-600 2xl:max-w-[24rem]" title={d.title}>{d.title}</span>
-                                <span className="flex items-center gap-2 whitespace-nowrap text-[0.6875rem] text-ink-500">
+                                <span className="block max-w-[14rem] truncate font-semibold text-ink-900 group-hover:text-accent-600 2xl:max-w-[24rem]" title={d.title}>{d.title}</span>
+                                <span className="flex items-center gap-2 whitespace-nowrap text-[0.75rem] text-ink-500">
                                   {typeLabel}
                                   {d.level != null && (
                                     <span className={d.level >= 3 ? "chip-danger" : d.level === 2 ? "chip-caution" : "chip-draft"} title={LEVELS[d.level].en}>L{d.level}</span>
@@ -535,7 +535,7 @@ export default async function CasePage({
                           </td>
                           <td>
                             <span className="num block font-mono font-semibold text-ink-800">{latestVersion ? `v${latestVersion.version_no}` : "—"}</span>
-                            <span className="block text-[0.6875rem] text-ink-400">
+                            <span className="block text-[0.75rem] text-ink-400">
                               {d.masked
                                 ? (lang === "hi" ? "मूल छिपा है" : "original masked")
                                 : `${originals} ${lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}`}
@@ -576,7 +576,7 @@ export default async function CasePage({
           {original && (
             <div id="custody" className="surface overflow-hidden scroll-mt-6">
               <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-                <IconChain className="h-4 w-4 text-brass-500" />
+                <IconChain className="h-4 w-4 text-accent-500" />
                 <h2 className="section-title">
                   {lang === "hi" ? "साक्ष्य अभिरक्षा शृंखला" : "Recent custody"}
                   {lang === "bilingual" && (
@@ -604,12 +604,12 @@ export default async function CasePage({
                         <span className="text-ink-600"> {actionLabel(a.action, lang)}</span>
                         {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                       </span>
-                      <span className="shrink-0 text-[0.6875rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
+                      <span className="shrink-0 text-[0.75rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
                     </li>
                   ))}
                 </ol>
               )}
-              <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.625rem] text-ink-400">
+              <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.75rem] text-ink-400">
                 {lang === "hi"
                   ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री कभी नहीं।"
                   : "Append-only hash chain. Actions and identifiers only — never document text."}
@@ -633,14 +633,14 @@ export default async function CasePage({
                       <li key={o.user_id} className="flex items-center justify-between gap-2 text-xs">
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-ink-800">{o.display_name}</span>
-                          <span className="text-[0.6875rem] text-ink-500">{o.title}</span>
+                          <span className="text-[0.75rem] text-ink-500">{o.title}</span>
                         </span>
                         <form method="post" action="/actions/govern">
                           <input type="hidden" name="intent" value="unassign" />
                           <input type="hidden" name="case_id" value={caseId} />
                           <input type="hidden" name="user_id" value={o.user_id} />
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
-                          <button type="submit" className="btn-quiet px-2 py-1 text-[0.6875rem]" aria-label={`Take ${o.display_name} off this case`}>
+                          <button type="submit" className="btn-quiet px-2 py-1 text-[0.75rem]" aria-label={`Take ${o.display_name} off this case`}>
                             {lang === "hi" ? "हटाएँ" : "Take off"}
                           </button>
                         </form>
@@ -649,7 +649,7 @@ export default async function CasePage({
                   </ul>
                 )}
                 {officers.requires && (
-                  <p className="border-t border-paper-200 pt-3 text-[0.6875rem] leading-snug text-ink-500">
+                  <p className="border-t border-paper-200 pt-3 text-[0.75rem] leading-snug text-ink-500">
                     This case is investigated by an officer of {officers.requires.rank} rank or above
                     ({officers.requires.source}); only they are offered here.
                   </p>
@@ -671,7 +671,7 @@ export default async function CasePage({
                     <button type="submit" className="btn-primary w-full text-xs">{lang === "hi" ? "नामित करें" : "Assign"}</button>
                   </form>
                 ) : (
-                  <p className="border-t border-paper-200 pt-3 text-[0.6875rem] text-ink-500">
+                  <p className="border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
                     {officers.requires
                       ? (lang === "hi" ? "इस थाने में आवश्यक पद का कोई अन्य अधिकारी नहीं।" : `No other officer of ${officers.requires.rank} rank or above is posted at this station.`)
                       : (lang === "hi" ? "इस थाने में कोई अन्य विवेचक नहीं।" : "No other investigating officer is posted at this station.")}
@@ -685,7 +685,7 @@ export default async function CasePage({
             <section id="stage" className="panel scroll-mt-6" aria-labelledby="stage-heading">
               <div className="panel-head">
                 <h2 id="stage-heading" className="panel-title">{lang === "hi" ? "मुक़दमे का चरण" : "Case stage"}</h2>
-                <span className="chip-brass">{stateLabel(stageMoves.current, lang)}</span>
+                <span className="chip-accent">{stateLabel(stageMoves.current, lang)}</span>
               </div>
               <div className="space-y-3 px-5 py-4">
                 {stageMoves.moves.length === 0 ? (
@@ -700,7 +700,7 @@ export default async function CasePage({
                           <input type="hidden" name="case_id" value={caseId} />
                           <input type="hidden" name="state" value="closed" />
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
-                          <label className="flex items-start gap-2 text-[0.6875rem] leading-snug text-ink-600">
+                          <label className="flex items-start gap-2 text-[0.75rem] leading-snug text-ink-600">
                             <input type="checkbox" name="confirm" value="closed" required className="mt-0.5" />
                             {lang === "hi"
                               ? "बंद करना स्थायी है: बंद मुक़दमा पुनः खोला या आगे बढ़ाया नहीं जा सकता। उसके अभिलेख पढ़े जा सकते हैं।"
@@ -715,7 +715,7 @@ export default async function CasePage({
                           {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`}
                           <span className="chip-caution">{lang === "hi" ? "अवरुद्ध" : "blocked"}</span>
                         </p>
-                        <ul className="mt-1.5 space-y-0.5 text-[0.6875rem] text-caution-700">
+                        <ul className="mt-1.5 space-y-0.5 text-[0.75rem] text-caution-700">
                           {m.missing.map((x) => (
                             <li key={x.class}>
                               {x.label}: {x.present} {lang === "hi" ? "/" : "of"} {x.required} {lang === "hi" ? "उपस्थित" : "present"}
@@ -743,7 +743,7 @@ export default async function CasePage({
                   if (open.length === 0 || stageMoves.moves.length === 0) return null;
                   const rejected = open.filter((d) => d.review_state === "rejected").length;
                   return (
-                    <p className={`rounded-lg px-3 py-2 text-[0.6875rem] leading-snug ${rejected ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-800"}`}>
+                    <p className={`rounded-lg px-3 py-2 text-[0.75rem] leading-snug ${rejected ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-800"}`}>
                       {lang === "hi"
                         ? `${open.length} दस्तावेज़ों की प्रामाणिकता समीक्षा पूरी नहीं।`
                         : `${open.length} ${open.length === 1 ? "document has" : "documents have"} not been accepted in authenticity review${rejected ? ` (${rejected} rejected)` : ""}. You can still move the case.`}{" "}
@@ -753,7 +753,7 @@ export default async function CasePage({
                 })()}
                 {/* The checklist is a versioned policy file in this repository, not a
                     statute; stage names are placeholders pending a source (ADR 0008). */}
-                <p className="text-[0.625rem] leading-snug text-ink-400">
+                <p className="text-[0.75rem] leading-snug text-ink-400">
                   Each move is checked against <span className="mono">{stageMoves.policy}</span> and
                   recorded on the audit chain. Stage names are generic placeholders, not statutory ones.
                 </p>
@@ -764,7 +764,7 @@ export default async function CasePage({
           {completeness && (
             <div id="completeness" className="surface overflow-hidden scroll-mt-6 rounded-xl border border-paper-300">
               <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-                <IconChecklist className="h-4 w-4 text-brass-500" />
+                <IconChecklist className="h-4 w-4 text-accent-500" />
                 <h2 className="section-title">
                   {/* "आरोप पत्र" is "charge sheet", a statutory document this checklist
                       is not; and the hi branch printed that same title twice. */}
@@ -778,12 +778,12 @@ export default async function CasePage({
               </div>
               <div className="px-5 py-4">
                 {completeness.deadlines.length > 0 && (
-                  <div className="mb-4 rounded-lg border border-brass-300/80 bg-brass-50/60 p-3 text-xs">
-                    <p className="font-semibold text-brass-900">
+                  <div className="mb-4 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-[0.8125rem]">
+                    <p className="font-semibold text-accent-900">
                       {completeness.deadlines.length} configured deadline
                       {completeness.deadlines.length === 1 ? "" : "s"}
                     </p>
-                    <p className="mt-1 text-[0.6875rem] leading-relaxed text-brass-700">
+                    <p className="mt-1 text-[0.75rem] leading-relaxed text-accent-700">
                       Each carries a citation in the policy file; none is asserted here
                       without one.
                     </p>
@@ -849,7 +849,7 @@ export default async function CasePage({
                       <>{lang === "hi" ? "इस अवस्था के लिए कोई जाँच सूची नहीं" : "No checklist is configured for this state"}</>
                     )}
                   </p>
-                  <p className="mt-1 text-[0.6875rem] leading-snug text-ink-600">
+                  <p className="mt-1 text-[0.75rem] leading-snug text-ink-600">
                     {/* Was presented as a statutory benchmark under a named section.
                         The checklist is a versioned YAML policy file in this repo, which
                         is a design decision of ours and not a provision of law. */}
@@ -859,7 +859,7 @@ export default async function CasePage({
                   </p>
                 </div>
 
-                <p className="mt-4 text-[0.65rem] font-semibold uppercase tracking-wider text-ink-500">
+                <p className="mt-4 text-[0.8125rem] font-semibold text-ink-700">
                   {lang === "hi" ? "मदवार स्थिति" : lang === "bilingual" ? "Item status · मदवार स्थिति" : "Item status"}
                 </p>
                 <ul className="mt-2 space-y-2">
@@ -884,7 +884,7 @@ export default async function CasePage({
                           {s.blocking ? (lang === "hi" ? "अपेक्षित: " : "Expected: ") : (lang === "hi" ? "वैकल्पिक: " : "Optional: ")}
                           {s.label} {lang === "hi" ? "अनुपस्थित" : "missing"}
                         </span>
-                        <span className="block text-[0.6875rem] text-ink-500">
+                        <span className="block text-[0.75rem] text-ink-500">
                           {/* "mandatory" read as a legal mandate; the flag is the policy
                               file's `blocking`, and that is all it means. */}
                           {s.present} of {s.required} {lang === "hi" ? "उपस्थित" : "present"} · {s.blocking ? (lang === "hi" ? "अवरोधक" : "blocking") : (lang === "hi" ? "परामर्शक" : "advisory")}
@@ -897,7 +897,7 @@ export default async function CasePage({
                 {/* A "6 Days to Filing" chip sat here: a constant, on every case,
                     under a `deadlines` array the API keeps empty because no deadline in
                     this build has a citation behind it. */}
-                <div className="mt-4 border-t border-paper-200 pt-3 text-[0.7rem] text-ink-500">
+                <div className="mt-4 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
                   <span>{lang === "hi" ? "नीति:" : "Policy:"} <span className="mono font-semibold text-ink-700">{completeness.policy}</span></span>
                 </div>
               </div>
@@ -915,7 +915,7 @@ export default async function CasePage({
 
           <div id="access" className="surface overflow-hidden scroll-mt-6">
             <div className="flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-              <IconLock className="h-4 w-4 text-brass-500" />
+              <IconLock className="h-4 w-4 text-accent-500" />
               <h2 className="section-title">
                 {lang === "hi" ? "पहुँच का आधार" : "Why you can see this"}
                 {lang === "bilingual" && (
@@ -937,7 +937,7 @@ export default async function CasePage({
                 ) : summary?.route === "station" ? (
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "थाने का पद" : "Your station post"}</span>
                 ) : summary?.route === "supervision" ? (
-                  <span className="chip-brass">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
+                  <span className="chip-accent">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
                 ) : summary?.route === "assist" ? (
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "अन्य थाने से सहायता" : "Assisting from another station"}</span>
                 ) : summary?.route === "prosecution" ? (
@@ -968,10 +968,10 @@ export default async function CasePage({
               </Row>
               <Row label={lang === "hi" ? "निर्णय नीति" : "Decided by"}>
                 <span className="mono text-[0.75rem] text-ink-600">{summary?.policy}</span>
-                <span className="block mono text-[0.6875rem] font-normal text-ink-400">rule {summary?.rule}</span>
+                <span className="block mono text-[0.75rem] font-normal text-ink-400">rule {summary?.rule}</span>
               </Row>
             </dl>
-            <p className="border-t border-paper-200 bg-paper-50 px-5 py-3 text-[0.6875rem] leading-relaxed text-ink-500">
+            <p className="border-t border-paper-200 bg-paper-50 px-5 py-3 text-[0.75rem] leading-relaxed text-ink-500">
               {lang === "hi"
                 ? "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।"
                 : "Re-evaluated on every request. A transfer, or a lapsed grant, clearance or designation, takes effect immediately — not at the end of a session."}
@@ -1001,7 +1001,7 @@ export default async function CasePage({
           {may.has("document.level.raise") && untagged.length > 0 && (
             <details className="surface px-5 py-3.5">
               <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमे में क्या संलिप्त है" : "Mark what this case involves"}</summary>
-              <form method="post" action="/actions/govern" className="mt-3 space-y-2 text-[0.6875rem] text-ink-600">
+              <form method="post" action="/actions/govern" className="mt-3 space-y-2 text-[0.75rem] text-ink-600">
                 <input type="hidden" name="intent" value="tag" />
                 <input type="hidden" name="case_id" value={caseId} />
                 <input type="hidden" name="next" value={`/cases/${caseId}`} />

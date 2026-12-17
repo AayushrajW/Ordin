@@ -45,8 +45,8 @@ FORBIDDEN: dict[str, str] = {
     "ICJS": "invariant 11 forbids external network calls; nothing is integrated",
     "SCRB": "invariant 11 forbids external network calls; nothing is synchronised",
     "CDAC": "no hardware token exists; the signer is SimulatedESignProvider",
-    "Government of India": "this is a student prototype, not a government system",
-    "Ministry of Home": "this is a student prototype, not a government system",
+    "Government of India": "this build is not a government system",
+    "Ministry of Home": "this build is not a government system",
     # Claims about outcomes and compliance. CLAUDE.md: standards are "aligned to",
     # never "certified"; the product never decides outcomes.
     "admissib": "admissibility is a court's finding, never a system's output",
@@ -66,7 +66,7 @@ FORBIDDEN: dict[str, str] = {
     "eSign 3.0": "the signer is SimulatedESignProvider, a soft HMAC",
     "Digital Signature Certificate": "the signer is SimulatedESignProvider, a soft HMAC",
     # Hindi. The sweep's first pass fixed English ternary branches and missed these,
-    # which is the more dangerous half: a judge reading English never sees them.
+    # which is the more dangerous half: a reviewer reading English never sees them.
     "सीसीटीएनएस": "invariant 11 forbids external network calls; nothing is integrated",
     "अपरिवर्तनीय": "append-only, not immutable - say केवल-वर्धित",
     "धारा 63": "a guessed statutory citation (ADR 0032)",

@@ -1,7 +1,7 @@
 # Ordin
 
-Case-centric evidence intelligence for Indian legal & investigation agencies.
-SIH 2026, Problem Statement 26190 (MHA / NCRB Women Safety Division). Team Valora.
+Case-centric evidence intelligence for Indian police, prosecution, forensic
+laboratories and courts.
 
 **The product is the case record, not the document store.** A document only has
 meaning as evidence that a statutory transition in a case legitimately occurred.
@@ -16,24 +16,6 @@ not give legal advice; does not decide guilt, liability or outcomes; never lets 
 LLM make a final statutory, access, retention or completeness decision; never puts
 document contents or PII on a public ledger; and **never implements custom
 cryptography** — use established libraries only.
-
----
-
-## Cost and hardware constraints — hard limits
-
-Built by students for a hackathon. These are not preferences.
-
-- **Everything is free.** No paid APIs, no cloud accounts, no trial credits, no
-  expiring licence. If it needs a credit card, it is out.
-- **Everything runs offline** on one 8 GB laptop from `docker compose up`.
-  Budget: four containers.
-- **No component may need a multi-gigabyte model or signature download** to
-  function. Anything that does goes behind an interface with a maturity-declaring
-  stub.
-- Licences must permit public source and hackathon submission — prefer
-  Apache-2.0, MIT, BSD; flag anything AGPL or source-available before adding it.
-- Between elegant-and-heavy and plain-and-light, take plain. A component that
-  will not start on a judge's machine has negative value.
 
 ---
 
@@ -72,7 +54,7 @@ Built by students for a hackathon. These are not preferences.
    transitions a field to `verified`. No pipeline stage may write `verified`.
 10. **Audit rows are append-only and hash-chained** (`prev_row_hash`); the app DB
     role has no UPDATE or DELETE grant on audit tables, enforced in the migration.
-11. **No external network calls on the demo path** — the pipeline runs with
+11. **No external network calls by default** — the pipeline runs with
     networking disabled.
 12. **Never log** document content, victim/witness identifiers, keys or raw OCR
     text. Log IDs and decisions only.
@@ -145,7 +127,7 @@ version; `disposed` verifies anchor and disposition record only, returning
 
 ---
 
-## Honesty rules — these carry from the pitch deck
+## Honesty rules
 
 - **Never name a stand-in after the real thing.** The soft PKCS#11 signer is
   `SimulatedESignProvider`, not `ESignService`.
@@ -172,17 +154,16 @@ explain at 3am.
 - **Policy is declarative data evaluated in-process** — versioned YAML policy
   files, a small pure evaluator, `pytest` over policies with no app running, and
   every decision persisted with the policy ID that decided it. Declares
-  `maturity: mvp`, `production_adapter: OPA`. This is a deliberate downgrade
-  from OPA for a days-long build: the invariant is that policy is versioned
-  testable data, and that survives. Rego debugging at 2am does not.
+  `maturity: mvp`, `production_adapter: OPA`. The invariant is that policy is
+  versioned, testable data; which engine evaluates it is replaceable.
 - **Blob storage is the local filesystem** behind a `BlobStore` interface.
 - **OCR is Tesseract 5 with Hindi and English**, passed as `eng+hin` so English is
   the primary model (`hin+eng` misread the Latin digit 1; ADR 0033). Three
   preprocessing steps only: deskew, Sauvola binarize, DPI normalise. No engine
   comparison, no tuning rabbit hole.
 - **Redaction is PyMuPDF** `add_redact_annot` + `apply_redactions`, which removes
-  the underlying content rather than covering it, then rasterize. AGPL — fine for
-  a public hackathon submission; note it in the dependency ADR.
+  the underlying content rather than covering it, then rasterize. AGPL — its
+  terms apply to distribution; see the dependency ADR.
 - **Interfaces with local implementations first:** `BlobStore`, `KeyProvider`,
   `LedgerAdapter` (`LocalAnchorStore` / `FabricLedger` stub), `SignatureProvider`
   (`SimulatedESignProvider`), `MalwareScanner` (stub).
@@ -211,9 +192,8 @@ explain at 3am.
 
 - Build **the golden thread** first, end to end and ugly:
   `upload -> OCR -> extract -> human verify -> sign -> hash -> anchor -> verify`.
-- **The base is the platform, not the deliverable.** It is what every competing
-  team also builds. Time budgeted for the differentiating slices is protected —
-  never spent polishing the base or building administration screens.
+- **The base is the platform, not the deliverable.** Time for the slices that make
+  Ordin what it is comes before polishing the base.
 - Deterministic extraction over ML, ML over LLM. The LLM is last, for the
   unstructured residue only.
 - If a task needs more than one session, stop and write a plan file first.

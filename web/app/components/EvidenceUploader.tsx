@@ -269,20 +269,20 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 p-5"
+        className="space-y-5 px-5 py-5"
       >
         <input type="hidden" name="case_id" value={caseId} />
         <input type="hidden" name="next" value={`/cases/${caseId}`} />
 
         {uploadError && (
-          <div className="flex items-start gap-2.5 rounded-lg bg-danger-50 px-4 py-3 text-xs text-danger-800 ring-1 ring-inset ring-danger-200 animate-rise">
+          <div className="flex items-start gap-2.5 rounded-lg bg-danger-50 px-4 py-3 text-[0.875rem] text-danger-800 ring-1 ring-inset ring-danger-200 animate-rise">
             <IconAlert className="h-4 w-4 shrink-0 text-danger-600 mt-0.5" />
             <div className="flex-1 font-medium">{uploadError}</div>
           </div>
         )}
 
         {uploadSuccess && (
-          <div className="flex items-start gap-2.5 rounded-lg bg-verified-50 px-4 py-3 text-xs text-verified-800 ring-1 ring-inset ring-verified-200 animate-rise">
+          <div className="flex items-start gap-2.5 rounded-lg bg-verified-50 px-4 py-3 text-[0.875rem] text-verified-800 ring-1 ring-inset ring-verified-200 animate-rise">
             <IconCheck className="h-4 w-4 shrink-0 text-verified-600 mt-0.5" />
             <div className="flex-1 font-medium">{uploadSuccess}</div>
           </div>
@@ -292,14 +292,14 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           {/* Document Classification */}
           <div>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+              <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
                 {isHi ? "दस्तावेज़ प्रकार" : isBi ? "Document class · दस्तावेज़ प्रकार" : "Document class"}
               </span>
               <select
                 value={classIndex}
                 onChange={(e) => setClassIndex(Number(e.target.value))}
                 disabled={uploading}
-                className="field w-full text-xs font-medium"
+                className="field w-full font-medium"
               >
                 {LEGAL_DOC_CLASSES.map((c, idx) => (
                   <option key={`${c.value}-${idx}`} value={idx}>
@@ -308,7 +308,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                 ))}
               </select>
             </label>
-            <p className="mt-1.5 text-[0.6875rem] text-ink-400">
+            <p className="mt-1.5 text-[0.75rem] text-ink-500">
               {countsToward
                 ? isHi
                   ? `जाँच सूची में "${countsToward.hi}" मद में गिना जाता है (इस भंडार की नीति संचिका)।`
@@ -323,17 +323,17 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               files below the floor its class and case give it, whatever is chosen here. */}
           <div>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+              <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
                 {isHi ? "गोपनीयता स्तर" : isBi ? "Level · गोपनीयता स्तर" : "Level"}
               </span>
-              <select value={level} onChange={(e) => setLevel(e.target.value)} disabled={uploading} className="field w-full text-xs font-medium">
+              <select value={level} onChange={(e) => setLevel(e.target.value)} disabled={uploading} className="field w-full font-medium">
                 <option value="">{isHi ? "प्रकार के अनुसार स्वतः" : "Automatic, from the class and the case"}</option>
                 {LEVELS.map((l, i) => (
                   <option key={l.en} value={i}>{isHi ? l.hi : `${l.en} - ${l.hint}`}</option>
                 ))}
               </select>
             </label>
-            <p className="mt-1.5 text-[0.6875rem] text-ink-400">
+            <p className="mt-1.5 text-[0.75rem] text-ink-500">
               {isHi
                 ? "बयान, केस डायरी व कॉल विवरण कम से कम L2; संरक्षित पहचान वाले मुक़दमे में सब L3।"
                 : "Statements, the case diary and call records are L2 at least; in a protected-identity case everything is L3. Changing it later needs a written reason."}
@@ -352,12 +352,12 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           }}
           className={`relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-7 text-center transition cursor-pointer ${
             dragActive
-              ? "border-brass-500 bg-brass-50/50 scale-[1.005]"
+              ? "border-accent-500 bg-accent-50"
               : selectedFile
               ? "border-verified-400 bg-verified-50/30"
               : uploadError
               ? "border-danger-300 bg-paper-50/60 hover:bg-paper-100/60"
-              : "border-paper-300 bg-paper-100/50 hover:bg-paper-100 hover:border-ink-300"
+              : "border-paper-400 bg-paper-100 hover:bg-accent-50/40 hover:border-accent-300"
           }`}
         >
           {/* Note: no 'required' on hidden input to prevent Chrome uncompressible focus abort */}
@@ -371,7 +371,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           />
 
           <span className={`grid h-12 w-12 place-items-center rounded-full shadow-sm ring-1 ring-paper-300 mb-3 ${
-            selectedFile ? "bg-verified-100 text-verified-700" : "bg-white text-brass-600"
+            selectedFile ? "bg-verified-100 text-verified-700" : "bg-white text-accent-600"
           }`}>
             {selectedFile ? <IconCheck className="h-6 w-6 text-verified-600" /> : <IconDoc className="h-6 w-6" />}
           </span>
@@ -381,18 +381,18 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               <p className="font-semibold text-sm text-ink-900 break-all max-w-lg mx-auto">
                 {selectedFile.name}
               </p>
-              <p className="text-xs text-ink-500">
+              <p className="text-[0.8125rem] text-ink-500">
                 {selectedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB` : `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`} · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for sanitising and hashing"}
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
-                <span className="inline-flex items-center gap-1 rounded-full bg-verified-100 px-2.5 py-0.5 text-[0.6875rem] font-semibold text-verified-800">
+                <span className="chip-verified">
                   <IconCheck className="h-3 w-3" /> {isHi ? "दस्तावेज़ चयनित" : "Ready"}
                 </span>
                 {!uploading && (
                   <button
                     type="button"
                     onClick={clearSelectedFile}
-                    className="text-xs font-medium text-danger-700 hover:text-danger-900 hover:underline"
+                    className="text-[0.8125rem] font-medium text-danger-700 hover:text-danger-900 hover:underline"
                   >
                     {isHi ? "फ़ाइल बदलें" : "Change file"}
                   </button>
@@ -404,7 +404,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               <p className="font-semibold text-sm text-ink-800">
                 {isHi ? "फ़ाइल यहाँ छोड़ें, या चुनें" : "Drop a file here, or browse"}
               </p>
-              <p className="mt-1 text-xs text-ink-500">
+              <p className="mt-1 text-[0.8125rem] text-ink-500">
                 {isHi
                   ? "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो"
                   : "PDF, photo or scan, text file, or Word .docx"}
@@ -416,13 +416,13 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="btn-quiet py-1.5 px-3.5 text-xs font-medium text-ink-700 shadow-xs hover:border-ink-400"
+                  className="btn-quiet px-3.5 py-1.5 text-[0.8125rem]"
                 >
-                  <IconUpload className="h-3.5 w-3.5 mr-1 text-brass-600 inline" />
+                  <IconUpload className="h-3.5 w-3.5 text-accent-600" />
                   {isHi ? "फ़ाइल चुनें" : "Choose file"}
                 </button>
               </div>
-              <p className="mt-2 text-[0.6875rem] text-ink-400">
+              <p className="mt-2 text-[0.75rem] text-ink-500">
                 {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं मेटाडेटा हटाया जाता है" : "Up to 25 MB · active content and metadata are removed"}
               </p>
             </div>
@@ -431,17 +431,17 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
 
         {/* Uploading progress bar */}
         {uploading && (
-          <div className="surface rounded-lg border border-brass-300 bg-brass-50/30 p-4 space-y-2 animate-rise">
-            <div className="flex items-center justify-between text-xs">
+          <div className="space-y-2 rounded-lg border border-accent-200 bg-accent-50 px-5 py-4 animate-rise">
+            <div className="flex items-center justify-between text-[0.8125rem]">
               <span className="font-semibold text-ink-900 flex items-center gap-1.5">
-                <IconClock className="h-3.5 w-3.5 text-brass-600 animate-spin" />
+                <IconClock className="h-3.5 w-3.5 text-accent-600 animate-spin" />
                 {uploadStage}
               </span>
             </div>
             {/* Full only once the server has answered; until then, a pulse - no number. */}
             <div className="h-2 w-full overflow-hidden rounded-full bg-paper-300">
               <div
-                className={`h-full rounded-full bg-brass-600 transition-all duration-300 ease-out ${
+                className={`h-full rounded-full bg-accent-600 transition-all duration-300 ease-out ${
                   uploadProgress === 100 ? "" : "animate-pulse"
                 }`}
                 style={{ width: "100%", opacity: uploadProgress === 100 ? 1 : 0.35 }}
@@ -454,7 +454,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
             on the upload page. They were numbered rather than ticked because ticks
             before anything is uploaded claim work that has not happened. */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-paper-200">
-          <p className="text-[0.6875rem] text-ink-400">
+          <p className="text-[0.8125rem] text-ink-500">
             {isHi
               ? "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं एंकरिंग हेतु पंक्तिबद्ध होगा।"
               : "After upload the worker reads the text, proposes fields and anchors the digest."}
@@ -462,7 +462,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           <button
             type="submit"
             disabled={uploading}
-            className="btn-primary py-2 px-5 text-xs font-semibold shadow-sm disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+            className="btn-primary px-5 py-2"
           >
             <IconUpload className="h-4 w-4" />
             {uploading

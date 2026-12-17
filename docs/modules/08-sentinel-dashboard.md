@@ -38,7 +38,7 @@ sequence, so a scenario that failed for want of a fixture would report the syste
 when it is not. They push their own document through the real pipeline — which is also
 why one of them creating a second version would show up immediately.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"Can any of these actually fail?"**
 

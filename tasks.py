@@ -596,11 +596,11 @@ def cmd_counts() -> int:
 
 
 def cmd_package() -> int:
-    """Build the submission archive from git, never from the working directory.
+    """Build the release archive from git, never from the working directory.
 
     A directory copy ships `.env` — real credentials, correctly gitignored and then
     included anyway — plus `.venv`, `.git`, `node_modules`, `.next`, `var/` and every
-    `__pycache__`. That is how a 5 MB submission becomes 477 MB with secrets in it.
+    `__pycache__`. That is how a 5 MB archive becomes 477 MB with secrets in it.
 
     `git archive` emits exactly what is committed, which is exactly what a reviewer
     should receive.
@@ -705,11 +705,11 @@ class _ComposeNotUp(RuntimeError):
 
 
 def cmd_verify_compose() -> int:
-    """The demo path. Brings all four containers up, checks them, tears down.
+    """The default deployment path. Brings all four containers up, checks them, tears down.
 
     Run this before slice 3 and again at the hour-30 hard stop (ADR 0006). The
     dev loop never exercises the containers, so without this the compose path
-    rots silently and is discovered broken in front of a judge.
+    rots silently and is discovered broken on the machine it is deployed to.
     """
     import json as _json
     import urllib.error

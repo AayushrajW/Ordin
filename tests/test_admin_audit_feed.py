@@ -10,7 +10,7 @@ whose whole purpose is to show that administrative actions are being recorded.
 That is the failure mode invariant 2 is about from the other direction: a control that
 reports nothing looks exactly like a control with nothing to report. The hash chain was
 being written correctly the whole time; only the window onto it was broken, which is
-the kind of bug a demo survives and a judge does not.
+the kind of bug a demo survives and an audit does not.
 
 Asserted against a real request through the app, not by reading the SQL, because the
 point is that the endpoint answers - a renamed column would leave the string "audit_event"

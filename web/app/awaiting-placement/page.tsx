@@ -22,29 +22,30 @@ export default async function AwaitingPlacementPage() {
   if (!status?.authenticated) redirect("/login");
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-16">
+    <main className="min-h-screen bg-paper-100">
+      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-16">
       <div className="mb-8 flex items-center gap-3">
-        <Seal className="h-10 w-10 text-brass-500" />
+        <Seal className="h-10 w-10 text-accent-500" />
         <div>
-          <p className="font-serif text-xl font-semibold tracking-tight text-ink-900">Ordin</p>
-          <p className="text-[0.7rem] uppercase tracking-[0.18em] text-ink-400">
+          <p className="font-display text-xl font-semibold tracking-tight text-ink-900">Ordin</p>
+          <p className="eyebrow">
             Evidence registry
           </p>
         </div>
       </div>
 
-      <div className="surface px-6 py-7">
-        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-caution-700">
+      <div className="surface px-7 py-7">
+        <p className="chip-caution">
           Awaiting placement
         </p>
-        <h1 className="mt-2 font-serif text-2xl font-semibold tracking-tight text-ink-900">
+        <h1 className="page-title mt-3 text-2xl">
           You are signed in{status.display_name ? `, ${status.display_name}` : ""}.
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-ink-600">
+        <p className="mt-3 text-[0.9rem] leading-relaxed text-ink-700">
           Your account holds no post yet, so it has no organization, no jurisdiction and
           no clearance. Until an administrator places it, there is no case it can open.
         </p>
-        <p className="mt-3 text-xs leading-relaxed text-ink-500">
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-500">
           This is not a delay in the system finding your records. Access here comes from
           the office you hold, and nobody — including you — can assign that from a signup
           form. It is the same reason a warrant card is issued rather than printed.
@@ -56,6 +57,7 @@ export default async function AwaitingPlacementPage() {
             Sign out
           </button>
         </form>
+      </div>
       </div>
     </main>
   );

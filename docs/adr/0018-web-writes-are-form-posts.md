@@ -31,7 +31,7 @@ Three things follow:
   what the browser typed; on this machine that turned `127.0.0.1` into `localhost` and
   the session cookie — set for the host that was asked for — was not sent back. RFC 7231
   permits a relative Location, and the app then behaves identically at `127.0.0.1`, at
-  `localhost`, and at a LAN address a judge types.
+  `localhost`, and at a LAN address a user types.
 
 ## Consequences
 - The CSRF protection Server Actions provided is replaced by the cookie's own

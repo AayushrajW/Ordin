@@ -22,17 +22,17 @@ cannot remove underlying content and would reduce redaction to drawing rectangle
 i.e. exactly the presentational masking invariant 8 forbids. Production replacement:
 unchanged; PyMuPDF is production-grade here.
 
-**Licence: AGPL-3.0.** Acceptable for this submission because Ordin's source is
+**Licence: AGPL-3.0.** Acceptable while Ordin's source is
 public. It is the only AGPL component in the tree and it is worth knowing why that
 matters: AGPL obligations attach to *network use*, so if Ordin were ever deployed as
 a hosted service without publishing source, this dependency would have to be replaced
-or licensed commercially. That is a deployment decision, not a hackathon one, and it
+or licensed commercially. That is a deployment decision, not a build-time one, and it
 is recorded here so it is not discovered later.
 
 **Noto Sans Devanagari, vendored** at `fixtures/fonts/NotoSansDevanagari.ttf` (642 KB)
 with its `OFL.txt`. Licence: SIL Open Font License 1.1, which permits redistribution
 inside this repository. It travels with the checkout, so Hindi fixtures render
-identically on Windows, in the container, and on any machine a judge uses.
+identically on Windows, in the container, and on any machine it is deployed to.
 
 ## Consequences
 - The AGPL note now exists, as CLAUDE.md requires. It is the one licence in the tree

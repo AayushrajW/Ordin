@@ -12,7 +12,7 @@ and every test would pass.
 It would also be a fabricated metric. Slice 11a measures OCR character error rate
 against the sidecar's pre-render text. If the "OCR" stage returns the text layer, it is
 comparing a string to itself: CER would be approximately zero, the number would be
-presented to judges, and it would mean nothing. CLAUDE.md forbids fabricated
+presented as a result, and it would mean nothing. CLAUDE.md forbids fabricated
 statistics, and a metric that measures the wrong thing is the most persuasive kind.
 
 ## Decision

@@ -45,13 +45,13 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
         {error && <Notice tone="danger" title="Not disposed of">{ERRORS[error] ?? ERRORS.refused}</Notice>}
         {done && <Notice tone="verified" title="Disposed of">The version now verifies as disposed, with its basis recorded.</Notice>}
         <form method="get" action="/admin/disposal" className="flex flex-wrap items-end gap-2">
-          <label className="text-xs font-semibold text-ink-700">Case
-            <select name="case" required defaultValue={caseId ?? ""} className="field mt-1 text-xs">
+          <label className="text-[0.75rem] font-semibold text-ink-600">Case
+            <select name="case" required defaultValue={caseId ?? ""} className="field mt-1 min-w-[16rem]">
               <option value="" disabled>Choose a case</option>
               {cases.map((c) => <option key={c.case_id} value={c.case_id}>{c.reference}</option>)}
             </select>
           </label>
-          <button type="submit" className="btn-primary text-xs">Show its versions</button>
+          <button type="submit" className="btn-primary">Show its versions</button>
         </form>
         {chosen && (chosen.versions.length === 0 ? <Empty title="No document">This case holds no document.</Empty> : (
           <ul className="space-y-3">
@@ -59,7 +59,7 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
               const label = `v${v.version_no}`;
               const disposable = v.lifecycle_state !== "disposed" && v.anchored && !v.locked_diary_entry;
               return (
-                <li key={v.version_id} className="surface space-y-2 px-5 py-4 text-xs">
+                <li key={v.version_id} className="surface space-y-2 px-5 py-4 text-[0.875rem]">
                   <p className="font-semibold text-ink-900">
                     {docClassLabel({ doc_class: v.doc_class })} · {label}{v.redacted ? " · redacted copy" : ""} · L{v.level}
                   </p>
@@ -73,15 +73,15 @@ export default async function AdminDisposal({ searchParams }: { searchParams: Pr
                       <input type="hidden" name="version_id" value={v.version_id} />
                       <input type="hidden" name="case_id" value={caseId} />
                       <input type="hidden" name="label" value={label} />
-                      <select name="basis" required defaultValue="" className="field text-xs">
+                      <select name="basis" required defaultValue="" className="field w-auto">
                         <option value="" disabled>Choose the basis</option>
                         <option value="erroneous_upload">Erroneous upload</option>
                         <option value="superseded_original">Superseded original</option>
                         <option value="court_order">Court order</option>
                         <option value="retention_expiry">Retention expiry (no retention schedule is configured in this build)</option>
                       </select>
-                      <input name="confirm" required pattern={label} placeholder={`Type ${label} to confirm`} className="field text-xs" />
-                      <button type="submit" className="btn-danger text-xs">Dispose of it</button>
+                      <input name="confirm" required pattern={label} placeholder={`Type ${label} to confirm`} className="field w-auto" />
+                      <button type="submit" className="btn-danger">Dispose of it</button>
                     </form>
                   )}
                 </li>

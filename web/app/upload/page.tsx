@@ -87,7 +87,7 @@ export default async function UploadPage({
         </div>
       )}
 
-      <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
         {/* **Three false claims sat in a KPI tile here** - a "100%" integrity figure
             nothing computed, a "Merkle ledger" that is a hash chain in our own
             Postgres, and a statutory compliance claim in the Hindi only. The strip is

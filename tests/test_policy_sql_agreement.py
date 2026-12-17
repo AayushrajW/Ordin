@@ -8,7 +8,7 @@ The obvious design is a YAML policy describing the rules and a hand-written SQL
 fragment implementing them. Two encodings of one intent, drifting silently - and
 because CLAUDE.md requires the policy tests to run with no application and no
 database, those tests stay green while the SQL does something else entirely. The
-policy file becomes decorative and nobody finds out until a judge types three letters
+policy file becomes decorative and nobody finds out until a user types three letters
 into a search box.
 
 Here both halves key off one registry of predicate names, the policy loader rejects a

@@ -36,7 +36,7 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
     return (
       <Shell subject={subject} returnTo="/malkhana" active="malkhana">
         <PageHeader title="Malkhana" crumbs={[{ label: "Malkhana" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="Not for this post">The Malkhana register is kept by the station&apos;s Malkhana in-charge.</Empty>
         </div>
       </Shell>
@@ -62,22 +62,22 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
         {register.exploring && (
           <form method="get" action="/malkhana" className="flex flex-wrap items-end gap-2">
             <Notice tone="caution" title="Exploring: any station's register">Development only; a deployment refuses explore mode.</Notice>
-            <select name="station" defaultValue={register.station_id} className="field text-xs">
+            <select name="station" defaultValue={register.station_id} className="field w-auto">
               {register.stations.map((s) => <option key={s.jurisdiction_id} value={s.jurisdiction_id}>{s.name}</option>)}
             </select>
-            <button type="submit" className="btn-quiet text-xs">Show</button>
+            <button type="submit" className="btn-quiet">Show</button>
           </form>
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["awaiting", "in_custody", "out", "released"] as const).map((s) => (
-            <div key={s} className="surface px-4 py-3">
-              <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">{STATE_LABEL[s].en}</p>
-              <p className="mt-1 text-2xl font-semibold text-ink-900">{s === "released" ? count("released") + count("destroyed") : count(s)}</p>
+            <div key={s} className="surface px-5 py-4">
+              <p className="text-[0.75rem] font-semibold text-ink-500">{STATE_LABEL[s].en}</p>
+              <p className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-ink-900">{s === "released" ? count("released") + count("destroyed") : count(s)}</p>
             </div>
           ))}
         </div>
-        <div className="flex justify-end text-xs">
-          <a href={closed ? "/malkhana" : "/malkhana?show=all"} className="btn-quiet text-xs">
+        <div className="flex justify-end">
+          <a href={closed ? "/malkhana" : "/malkhana?show=all"} className="btn-quiet">
             {closed ? "Hide released and destroyed" : "Show released and destroyed"}
           </a>
         </div>
@@ -89,15 +89,15 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
               <li key={item.item_id} id={`item-${item.item_id}`} className="surface scroll-mt-6 space-y-2 px-5 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink-900">{item.description}</p>
-                    <p className="mono mt-0.5 text-[0.6875rem] text-ink-500">
+                    <p className="section-title">{item.description}</p>
+                    <p className="mono mt-0.5 text-ink-500">
                       {item.case_reference}
                       {item.register_no ? ` · register ${item.register_no}` : ""}
                       {item.seal_no ? ` · seal ${item.seal_no}` : ""}
                       {item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
                     </p>
                   </div>
-                  <span className={`${STATE_LABEL[item.state].tone} text-[0.6875rem]`}>{STATE_LABEL[item.state].en}</span>
+                  <span className={`${STATE_LABEL[item.state].tone}`}>{STATE_LABEL[item.state].en}</span>
                 </div>
                 <Movements item={item} />
                 <NextMovement item={item} destinations={destinations} />

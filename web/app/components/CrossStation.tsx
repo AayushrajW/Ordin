@@ -52,13 +52,13 @@ export function TransferPanel({ caseId, transfer }: { caseId: string; transfer: 
                         placeholder="At least 20 characters. The receiving SHO reads this before deciding." />
             </label>
             <button type="submit" className="btn-primary w-full text-xs">Ask them to take it <IconArrowRight className="h-3.5 w-3.5" /></button>
-            <p className="text-[0.6875rem] leading-snug text-ink-500">
+            <p className="text-[0.75rem] leading-snug text-ink-500">
               Their SHO accepts or declines. Once accepted the case is theirs: this station's designations end.
             </p>
           </form>
         )}
         {transfer.history.length > 0 && (
-          <ul className="space-y-1 border-t border-paper-200 pt-3 text-[0.6875rem] text-ink-500">
+          <ul className="space-y-1 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
             {transfer.history.map((h, i) => (
               <li key={i}>{h.from} to {h.to}: <strong>{h.state}</strong>, {when(h.at)}{h.remark ? ` - ${h.remark}` : ""}</li>
             ))}
@@ -89,8 +89,8 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
               <strong className="text-ink-800">{a.display_name}</strong>
               <span className={a.mode === "assist" ? "chip-verified" : "chip-signal"}>{a.mode === "assist" ? "Assisting" : "Read only"}</span>
             </p>
-            <p className="text-[0.6875rem] text-ink-500">{a.title}{a.station ? `, ${a.station}` : ""} · until {when(a.until)}</p>
-            <p className="mt-1 text-[0.6875rem] text-ink-600">{a.purpose}</p>
+            <p className="text-[0.75rem] text-ink-500">{a.title}{a.station ? `, ${a.station}` : ""} · until {when(a.until)}</p>
+            <p className="mt-1 text-[0.75rem] text-ink-600">{a.purpose}</p>
             {access.may.includes(a.mode) && (
               <form method="post" action="/actions/govern" className="mt-1">
                 <input type="hidden" name="intent" value="access-end" />
@@ -98,7 +98,7 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
                 <input type="hidden" name="mode" value={a.mode} />
                 <input type="hidden" name="record_id" value={a.id} />
                 <input type="hidden" name="next" value={next} />
-                <button type="submit" className="text-[0.6875rem] font-semibold text-danger-700 underline">End now</button>
+                <button type="submit" className="text-[0.75rem] font-semibold text-danger-700 underline">End now</button>
               </form>
             )}
           </div>
@@ -106,12 +106,12 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
 
         <div className="border-t border-paper-200 pt-3">
           {both && (
-            <nav className="mb-2 flex gap-1 text-[0.6875rem]" aria-label="Kind of access">
+            <nav className="mb-2 flex gap-1 text-[0.75rem]" aria-label="Kind of access">
               <a href={`${next}?give=assist#outside`} className={mode === "assist" ? "chip-verified" : "chip-draft"}>Bring in to work it</a>
               <a href={`${next}?give=read#outside`} className={mode === "read" ? "chip-signal" : "chip-draft"}>Read-only view</a>
             </nav>
           )}
-          <p className="mb-2 text-[0.6875rem] leading-snug text-ink-500">
+          <p className="mb-2 text-[0.75rem] leading-snug text-ink-500">
             {mode === "assist"
               ? `An officer of another station works the case with full rights, for up to ${access.limits.assist} days.`
               : `Anyone in the police sees redacted copies only, for up to ${access.limits.read} days. Prosecutors, courts and laboratories need an administrator's grant.`}
@@ -122,7 +122,7 @@ export function AccessPanel({ caseId, access, candidates, mode, query }: {
             <button type="submit" className="btn-quiet text-xs">Find</button>
           </form>
           {candidates.length === 0 ? (
-            <p className="text-[0.6875rem] text-ink-500">Nobody matches.</p>
+            <p className="text-[0.75rem] text-ink-500">Nobody matches.</p>
           ) : (
             <form method="post" action="/actions/govern" className="space-y-2">
               <input type="hidden" name="intent" value="access-give" />

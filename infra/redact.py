@@ -28,7 +28,7 @@ What this does not do, and the threat model says so plainly: it removes what it 
 boxes - there is no NER and no LLM - so a handwritten name, a name in a photographed
 ID card, or a letterhead is never located and therefore never covered (VIC-05,
 accepted risk AR-6). The derivative is then signed and anchored, which means the
-integrity machinery certifies whatever leaked. That belongs in the pitch.
+integrity machinery certifies whatever leaked. Every description of the product must say so.
 """
 import hashlib
 import json

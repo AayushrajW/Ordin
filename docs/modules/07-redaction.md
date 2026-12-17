@@ -1,6 +1,6 @@
 # 07 — Destructive redaction and the role switch
 
-> Status: complete (`aa3a9b1`). This is the slice the pitch opens with.
+> Status: complete (`aa3a9b1`). This is the slice the walkthrough opens with.
 
 ## What it does
 
@@ -37,7 +37,7 @@ removed name from the text endpoint instead of the PDF. `infra/disclosure.py` cl
 asserting the redacted role cannot reach them — otherwise the control could pass
 because the data was absent rather than withheld.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"How do I know the name is really gone and not just hidden?"**
 

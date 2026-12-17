@@ -40,7 +40,7 @@ recorded rectangle, and asserts the extracted text contains the value the sideca
 claims. A box in the wrong place would let slice 7's redaction test go green while the
 name stayed legible.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"What happens if the pipeline runs twice?"**
 

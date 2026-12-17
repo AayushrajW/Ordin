@@ -1,7 +1,7 @@
 """Run Sentinel from the command line: `python tasks.py sentinel`.
 
 The dashboard page is slice 8. This is the same scenarios, printed - which is what
-makes them useful now rather than at hour 28, and what lets a judge watch one go red
+makes them useful now rather than at the end, and what lets anyone watch one go red
 by breaking something on purpose.
 """
 import asyncio

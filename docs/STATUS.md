@@ -18,6 +18,12 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Interface redesign, and the hackathon framing removed** (`docs/PLAN-REDESIGN.md`).
+2026-12-17: a calm institutional look - navy top bar with search, alerts, language and the
+account; a light sectioned sidebar; white cards on cool grey; one accent (`accent`, formerly
+`brass`); one sans family. Every SIH / hackathon reference is gone from code, docs and
+screens; CLAUDE.md's hackathon-era hard limits are dropped at the builder's request.
+
 **The administrator as a demonstration tool** (ADR 0043, migration 0028,
 `policies/capabilities.v7.yaml`, `tests/test_admin_demo.py`, Sentinel VIEWAS-01). 2026-12-17:
 
@@ -261,7 +267,7 @@ cannot reset an officer's password either); no email; no lost-passkey recovery c
   database holds the administrator, the pipeline account and the structure only.
 - Verified: 808 tests, Sentinel 28/28.
 
-**2026-12-12 — deployment readiness, slice 12** (builder: deploying, not SIH):
+**2026-12-12 — deployment readiness, slice 12** (builder: deploying for real use):
 
 - File types measured end to end on the live stack: PDF, PNG, JPEG, BMP, TIFF, GIF,
   and now TXT, XML, CSV, JSON, HTML and Word .docx (typeset into a PDF; the original's
@@ -305,7 +311,7 @@ and what was done about each.
 re-resolved all seven dimensions from the database on every request and trusted the token
 for nothing but *who*. Verifying a password and issuing that same token left the policy
 evaluator, the SQL filter, the disclosure class and every Sentinel scenario untouched —
-**no authorization test needed changing.** Worth saying out loud in the deck.
+**no authorization test needed changing.** Worth saying out loud in any walkthrough.
 
 **The specimen switcher survives at `/specimen`, under `ORDIN_ENV=dev` only.** The API
 404s its endpoints outside dev. Hiding it from the UI is not a control: this repository
@@ -495,7 +501,7 @@ worker gained real work; it was 206 MiB when the worker only beat).
   0.34% headline was true of ten clean renders and is not a claim about real intake.
   Re-measured 2026-09-21 after every specimen gained a date line: the corpus changed,
   so the figures changed, and stale numbers here would be the exact drift the
-  deck-vs-build audit criticised.
+  docs-vs-build audit criticised.
 - **Hindi is roughly six times worse than English** and was ten times worse on the clean
   corpus. Any bilingual claim carries that number.
 - **Tesseract misreads digits on clean pages.** On the specimen complaint it reads the
@@ -554,7 +560,7 @@ third-party filter driver). It survived a reboot, a full wipe of all three Docke
 directories and `wsl --unregister docker-desktop`.
 
 What cleared it was the builder resetting Docker Desktop manually from its own dialog.
-**Reinstall Docker Desktop before the event** — `docker compose up` is the demo path.
+**Reinstall Docker Desktop before deploying** — `docker compose up` is the deployment path.
 
 ## Rehearsal record, 2026-09-20
 
@@ -633,9 +639,9 @@ untouched; deleting it is the builder's call.
    derived from redacted content. Currently it is not, by omission rather than decision.
 3. **Case state names are placeholders.** `registered / under_investigation / filed /
    in_trial / closed` are generic procedural stages, not confirmed Indian statutory ones
-   (ADR 0008). Check against a source before they appear in the deck.
+   (ADR 0008). Check against a source before they appear in public copy.
 4. **The 1,631-case finding** cited in BOOTSTRAP slice 7 — citation still pending. It
-   appears in no document, deck or fixture until supplied.
+   appears in no document, screen or fixture until supplied.
 5. **Statutory citations.** ~~Nothing in this build cites a section number, and no
    extractor pattern matches one.~~ **Answered in part:**
    `domain/extraction.STATUTORY_REFERENCE` matches BNS / BNSS / BSA section numbers and
@@ -645,7 +651,6 @@ untouched; deleting it is the builder's call.
    `load_completeness_policy` refuses a deadline entry with no `source:` field. Do not
    let a UI put a period on the screen without one — a fabricated "6 days remaining"
    was removed from the case page on 2026-09-25 for exactly that reason.
-6. Team ID for the SIH submission still unknown.
 
 ## Surprising, and worth not rediscovering
 

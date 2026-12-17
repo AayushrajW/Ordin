@@ -36,6 +36,6 @@ Three consequences follow from that, all deliberate:
 - The dev-environment restriction is a guard, not a security claim. Anyone with a
   session in a dev deployment can trigger it. It is not an authorization boundary and is
   not presented as one.
-- Because the run is live, a judge can break something on purpose — comment out the
+- Because the run is live, anyone can break something on purpose — comment out the
   disclosure check — reload, and watch a critical row go red. That is the point of the
   page, and it does not work against a stored report.

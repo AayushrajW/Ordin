@@ -60,7 +60,7 @@ export default function PasswordField({
             className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2.5 py-1
                        text-[0.7rem] font-semibold uppercase tracking-[0.08em]
                        text-ink-400 transition hover:bg-paper-200 hover:text-ink-700
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-brass-400"
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
           >
             {revealed ? "Hide" : "Show"}
           </button>

@@ -12,7 +12,7 @@ Two of those three were accurate. This plan closes all of them.
 |---|---|
 | cannot upload files or images | **Present but unusable.** The multipart route, the API and the worker path all worked and were covered by tests; the control was styled `file:hidden`, which hides `::file-selector-button`, so there was no visible way to open the picker. Fixed first, in `web/app/cases/[caseId]/page.tsx`. |
 | cannot search the database | **Accurate in effect.** `GET /cases/search` and an authorization-joined `GET /cases/parties/suggest` exist in the API; there is no search UI anywhere, and no full-text search over document content. |
-| cannot login/signup | **Accurate and deliberate.** ADR 0002: a signed specimen switcher, named "not an identity provider". Defensible for a hackathon, not for a deployment. |
+| cannot login/signup | **Accurate and deliberate.** ADR 0002: a signed specimen switcher, named "not an identity provider". Defensible for a demonstration, not for a deployment. |
 
 ## The decisions taken
 
@@ -31,7 +31,7 @@ then issues the same token. The policy evaluator, the SQL filter, the disclosure
 and every Sentinel scenario are untouched.
 
 That is the whole reason this is a tractable change rather than a rewrite, and it is
-worth saying out loud in the deck: the system was built so that identity is resolved
+worth saying out loud in any walkthrough: the system was built so that identity is resolved
 server-side from a signature, so swapping the thing that produces the signature is a
 boundary change.
 

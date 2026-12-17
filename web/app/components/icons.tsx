@@ -1,6 +1,6 @@
 /**
  * Icons, drawn inline. No icon font and no package: an icon library is a dependency
- * shipped into the judge's browser (threat SUP-04) for twenty shapes.
+ * shipped into every reader's browser (threat SUP-04) for twenty shapes.
  * Stroke-based, 1.6px, on a 20px grid, so they sit on the text baseline.
  */
 type P = { className?: string };
@@ -96,22 +96,14 @@ export const IconMic = (p: P) => (
 export function Seal({ className = "h-9 w-9" }: P) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden className={className}>
-      <defs>
-        <linearGradient id="seal-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#E4C487" />
-          <stop offset="0.55" stopColor="#B08236" />
-          <stop offset="1" stopColor="#7A5820" />
-        </linearGradient>
-      </defs>
-      <circle cx="20" cy="20" r="19" fill="url(#seal-g)" />
-      <circle cx="20" cy="20" r="15.2" fill="none" stroke="#0B1222" strokeOpacity="0.35" strokeWidth="0.8" strokeDasharray="1.4 1.6" />
+      <circle cx="20" cy="20" r="15.2" fill="none" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="0.8" strokeDasharray="1.4 1.6" />
       {/* **An "O" monogram, not a shield.** The seal was a shield with a tick, on every
           page and on the sign-in screen - the one image AR-12 rules out, because a
           shield over evidence reads as "this file is safe". Ordin attests only that
           bytes are the bytes that arrived. */}
-      <circle cx="20" cy="20" r="11" fill="#0B1222" />
-      <circle cx="20" cy="20" r="6.2" fill="none" stroke="#E4C487" strokeWidth="2.4" />
-      <path d="M20 11.6v3.2M20 25.2v3.2" stroke="#E4C487" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="20" cy="20" r="11" fill="#0E2340" />
+      <circle cx="20" cy="20" r="6.2" fill="none" stroke="#D0E6F0" strokeWidth="2.4" />
+      <path d="M20 11.6v3.2M20 25.2v3.2" stroke="#D0E6F0" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }

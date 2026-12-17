@@ -28,7 +28,7 @@ export function ChangePasswordForm({ next, temporary = false }: { next: string; 
       <button type="submit" className="btn-primary w-full justify-center py-2.5">
         {temporary ? "Set my password" : "Change password"}
       </button>
-      <p className="text-[0.6875rem] leading-snug text-ink-500">
+      <p className="text-[0.75rem] leading-snug text-ink-500">
         Changing it signs out every other device using this account.
       </p>
     </form>
@@ -52,15 +52,15 @@ export function ResetPasswordForm({ token }: { token: string }) {
 export function AuthFrame({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
   return (
     <main className="grid min-h-screen place-items-center bg-paper-100 px-6 py-12">
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         <a href="/login" className="mb-6 flex items-center gap-3">
           <Seal className="h-10 w-10" />
-          <span className="font-serif text-2xl text-ink-900">Ordin</span>
+          <span className="font-display text-2xl font-semibold text-ink-900">Ordin</span>
         </a>
-        <section className="panel space-y-4 p-6">
+        <section className="panel space-y-5 px-7 py-7">
           <div>
-            <p className="eyebrow text-brass-600">{eyebrow}</p>
-            <h1 className="mt-1 font-serif text-2xl text-ink-900">{title}</h1>
+            <p className="eyebrow">{eyebrow}</p>
+            <h1 className="page-title mt-1 text-2xl">{title}</h1>
           </div>
           {children}
         </section>

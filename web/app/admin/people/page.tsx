@@ -40,8 +40,8 @@ export default async function People({ searchParams }: { searchParams: Promise<{
 
         {subject.exploring && (
           <section className="surface space-y-3 px-5 py-4">
-            <h2 className="text-sm font-semibold text-ink-900">View as someone</h2>
-            <p className="text-xs text-ink-600">
+            <h2 className="section-title">View as someone</h2>
+            <p className="text-[0.875rem] leading-relaxed text-ink-600">
               See Ordin exactly as this person does - their cases, menus and limits - to show what each role can do.
               Read-only: nothing can be changed while viewing, and every page opened is recorded against you, not them.
               Development only.
@@ -49,7 +49,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
             {viewable.length === 0 ? <Empty title="Nobody placed yet">Give someone a role first.</Empty> : (
               <form method="post" action="/actions/view-as" className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="intent" value="start" />
-                <select name="user_id" required defaultValue="" className="field min-w-[20rem] text-xs">
+                <select name="user_id" required defaultValue="" className="field w-auto min-w-[20rem]">
                   <option value="" disabled>Choose a person</option>
                   {viewable.map((a) => (
                     <option key={a.user_id} value={a.user_id}>
@@ -57,38 +57,38 @@ export default async function People({ searchParams }: { searchParams: Promise<{
                     </option>
                   ))}
                 </select>
-                <button type="submit" className="btn-primary text-xs">View as</button>
+                <button type="submit" className="btn-primary">View as</button>
               </form>
             )}
           </section>
         )}
 
         {officers.length === 0 ? <Empty title="No ranked officer">Officers appear here once they hold a police post.</Empty> : (
-          <div className="surface overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-paper-200 text-ink-500">
-                <tr><th className="px-4 py-2">Officer</th><th className="px-4 py-2">Post</th><th className="px-4 py-2">Place</th>
-                    <th className="px-4 py-2">Rank</th></tr>
+          <div className="panel overflow-x-auto">
+            <table className="table-register">
+              <thead>
+                <tr><th>Officer</th><th>Post</th><th>Place</th>
+                    <th>Rank</th></tr>
               </thead>
-              <tbody className="divide-y divide-paper-200">
+              <tbody>
                 {officers.map((o) => (
                   <tr key={o.user_id} className={o.active ? "" : "text-ink-400"}>
-                    <td className="px-4 py-2 font-semibold">{o.display_name}{o.active ? "" : " (suspended)"}</td>
-                    <td className="px-4 py-2">{o.post}</td>
-                    <td className="px-4 py-2">{o.place}{o.parent ? ` - ${o.parent}` : ""}</td>
-                    <td className="px-4 py-2">
+                    <td className="font-semibold">{o.display_name}{o.active ? "" : " (suspended)"}</td>
+                    <td>{o.post}</td>
+                    <td>{o.place}{o.parent ? ` - ${o.parent}` : ""}</td>
+                    <td>
                       <form method="post" action="/actions/admin" className="flex items-center gap-2">
                         <input type="hidden" name="action" value="rank" />
                         <input type="hidden" name="user_id" value={o.user_id} />
                         <input type="hidden" name="back" value="/admin/people" />
-                        <select name="rank" defaultValue={o.rank ?? ""} required className="field text-xs">
+                        <select name="rank" defaultValue={o.rank ?? ""} required className="field w-auto py-1.5">
                           {!o.rank && <option value="" disabled>Not recorded</option>}
                           {o.rank && !o.ranks.includes(o.rank) && (
                             <option value={o.rank} disabled>{o.rank_label ?? o.rank} (not one this post carries)</option>
                           )}
                           {o.ranks.map((r) => <option key={r} value={r}>{o.rank_labels[r]}</option>)}
                         </select>
-                        <button type="submit" className="btn-quiet text-xs">Save</button>
+                        <button type="submit" className="btn-quiet py-1.5">Save</button>
                       </form>
                     </td>
                   </tr>

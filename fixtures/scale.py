@@ -133,7 +133,7 @@ def _render_skewed(doc: Doc, out_dir: Path) -> Path:
 
 def scale_corpus(
     out_dir: Path | str = DEFAULT_OUT, *, count: int = 48, degraded_share: float = 0.25,
-    seed: int = 26190,
+    seed: int = 2026,
 ) -> dict:
     """Generate `count` documents, a share of them degraded. Deterministic for a seed.
 

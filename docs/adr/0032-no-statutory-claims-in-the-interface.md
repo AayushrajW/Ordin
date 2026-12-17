@@ -38,7 +38,7 @@ UI copy, generated PDF content and fixture text state only what the code does.
 2. **No integration claim.** Named government systems (CCTNS, ICJS, SCRB, NIC, CDAC)
    appear nowhere as something this build talks to.
 3. **No statute as masthead or authority**, and no government body named as the
-   operator of a student prototype.
+   operator of this system.
 4. **Document class names carry no section numbers.** "First Information Report" and
    "Charge Sheet" are what officers call these and need no citation. CLAUDE.md requires
    a statutory reference to cite a source and never to be guessed; with no legal
@@ -56,7 +56,7 @@ form number or section — and its route moved from `/certificate` to `/integrit
 
 ## Consequences
 
-The screens are plainer, and a judge reading them learns what is actually built: that
+The screens are plainer, and anyone reading them learns what is actually built: that
 verification returns one of five states, that access is re-decided per request by a
 named policy, that the signer is an HMAC. The honest version is the more persuasive one;
 the fabricated lines were discrediting the controls that are real.

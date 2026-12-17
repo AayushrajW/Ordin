@@ -87,8 +87,8 @@ function AttentionRow({ tone, title, detail, action }: {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
       <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-ink-900">{title}</span>
-        {detail && <span className="block text-xs text-ink-500">{detail}</span>}
+        <span className="block text-[0.875rem] font-medium text-ink-900">{title}</span>
+        {detail && <span className="block text-[0.8125rem] text-ink-500">{detail}</span>}
       </span>
       {action}
     </li>
@@ -102,7 +102,7 @@ function PostButton({ action, fields, label, danger = false }: {
     <form method="post" action="/actions/admin">
       <input type="hidden" name="action" value={action} />
       {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button type="submit" className={`btn-quiet px-3 py-1 text-xs ${danger ? "text-danger-700 hover:bg-danger-50" : ""}`}>{label}</button>
+      <button type="submit" className={`${danger ? "btn-danger" : "btn-quiet"} px-3 py-1.5`}>{label}</button>
     </form>
   );
 }
@@ -122,7 +122,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
       <AttentionRow key={`u-${c.case_id}`} tone="danger"
         title={<>Nobody is designated on <span className="font-mono">{c.reference}</span></>}
         detail={`${stateLabel(c.state)} · nobody is investigating it yet`}
-        action={<a href="#designate" className="btn-quiet px-3 py-1 text-xs">Designate <IconArrowRight className="h-3 w-3" /></a>} />,
+        action={<a href="#designate" className="btn-quiet px-3 py-1.5">Designate <IconArrowRight className="h-3 w-3" /></a>} />,
     );
   }
   for (const u of o.suspended_with_designations) {
@@ -130,7 +130,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
       <AttentionRow key={`s-${u.user_id}`} tone="caution"
         title={<>{u.display_name} is suspended but still designated on {u.case_count} {u.case_count === 1 ? "case" : "cases"}</>}
         detail="Their designations admit nothing while suspended; end them or restore the account"
-        action={<a href="#access" className="btn-quiet px-3 py-1 text-xs">Review <IconArrowRight className="h-3 w-3" /></a>} />,
+        action={<a href="#access" className="btn-quiet px-3 py-1.5">Review <IconArrowRight className="h-3 w-3" /></a>} />,
     );
   }
   for (const u of o.locked_accounts) {
@@ -167,7 +167,7 @@ function NeedsAttention({ o }: { o: Oversight }) {
     items.push(
       <AttentionRow key="await" tone="signal"
         title={`${o.awaiting_placement} ${o.awaiting_placement === 1 ? "account is" : "accounts are"} waiting to be placed`}
-        action={<a href="#awaiting" className="btn-quiet px-3 py-1 text-xs">Place <IconArrowRight className="h-3 w-3" /></a>} />,
+        action={<a href="#awaiting" className="btn-quiet px-3 py-1.5">Place <IconArrowRight className="h-3 w-3" /></a>} />,
     );
   }
   if (o.stalled_documents > 0) {
@@ -227,10 +227,10 @@ function NeedsAttention({ o }: { o: Oversight }) {
               <tbody>
                 {stations.map((j) => (
                   <tr key={j}>
-                    <td className="whitespace-nowrap text-xs font-medium text-ink-800">{j}</td>
+                    <td className="whitespace-nowrap font-medium text-ink-800">{j}</td>
                     {STATES.map((st) => {
                       const n = count(j, st.key);
-                      return <td key={st.key} className={`num !px-2 text-right text-xs ${n ? "font-semibold text-ink-900" : "text-ink-300"}`}>{n}</td>;
+                      return <td key={st.key} className={`num !px-2 text-right ${n ? "font-semibold text-ink-900" : "text-ink-400"}`}>{n}</td>;
                     })}
                   </tr>
                 ))}
@@ -273,7 +273,7 @@ export default async function AdminPage({
     return (
       <Shell subject={subject} returnTo="/admin" active="admin">
         <PageHeader crumbs={[{ label: "Administration" }]} title="Not available" />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="There is no administration here for this identity">
             It does not exist, or you may not reach it — deliberately indistinguishable.
           </Empty>
@@ -304,23 +304,23 @@ export default async function AdminPage({
         meta="Placing accounts, designating officers and issuing grants. Nothing here reads a case: an administrator decides who may look, and does not look."
         actions={
           <div className="flex flex-wrap gap-2">
-            <a href="/admin/people" className="btn-quiet text-xs">{subject.exploring ? "Officers, ranks and view as" : "Officers and ranks"}</a>
-            <a href="/admin/disposal" className="btn-quiet text-xs">Dispose of a document</a>
+            <a href="/admin/people" className="btn-quiet">{subject.exploring ? "Officers, ranks and view as" : "Officers and ranks"}</a>
+            <a href="/admin/disposal" className="btn-quiet">Dispose of a document</a>
           </div>
         }
       />
 
-      <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
       {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
       {/* Slice 13. Held for two minutes in an httpOnly cookie scoped to /admin, never in
           the URL, so it reaches no history, log or referrer. */}
       {issuedTemp && (
         <div className="mt-4 rounded-xl border border-caution-200 bg-caution-50 px-5 py-4">
-          <p className="text-sm font-semibold text-caution-900">
+          <p className="section-title text-caution-900">
             Temporary password for {accounts.find((x) => x.user_id === issuedTemp.user_id)?.display_name ?? "the account"}
           </p>
           <p className="mt-2 select-all font-mono text-lg tracking-wider text-ink-900">{issuedTemp.password}</p>
-          <p className="mt-2 text-xs leading-snug text-caution-800">
+          <p className="mt-2 text-[0.8125rem] leading-snug text-caution-800">
             Give it to them in person or over the phone - not by e-mail or chat. It works once: they must choose
             their own password the moment they sign in. Their other sessions have already been signed out.
             This box disappears in two minutes.
@@ -361,20 +361,20 @@ export default async function AdminPage({
       {/* Case Docket Registration */}
       <section id="register" className="scroll-mt-6 mt-8">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
-            <IconCases className="h-5 w-5 text-brass-600" />
+          <h2 className="flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">
+            <IconCases className="h-5 w-5 text-accent-600" />
             Register a case
           </h2>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+        <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Register a case record in Ordin, bound to a station jurisdiction, and optionally designate an initial Investigating Officer.
         </p>
 
-        <form method="post" action="/actions/admin" className="surface mt-4 p-5">
+        <form method="post" action="/actions/admin" className="surface mt-4 px-5 py-4">
           <input type="hidden" name="action" value="create_case" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Case Reference
               </span>
               <input
@@ -382,14 +382,14 @@ export default async function AdminPage({
                 name="reference"
                 required
                 placeholder="C.R. 145/2026"
-                className="field w-full text-xs font-mono"
+                className="field w-full font-mono"
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Jurisdiction / Station
               </span>
-              <select name="jurisdiction_id" required className="field w-full text-xs">
+              <select name="jurisdiction_id" required className="field w-full">
                 {(jurisdictions ?? []).filter((j) => j.level === "station").map((j) => (
                   <option key={j.jurisdiction_id} value={j.jurisdiction_id}>
                     {j.name} ({j.code})
@@ -398,19 +398,19 @@ export default async function AdminPage({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Classification & Seal
               </span>
-              <select name="access_class" className="field w-full text-xs">
+              <select name="access_class" className="field w-full">
                 <option value="normal">Normal (Standard Case Record)</option>
                 <option value="sealed">Sealed (designation or grant, plus clearance 3 or a declared break-glass)</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Investigating Officer
               </span>
-              <select name="assigned_user_id" className="field w-full text-xs">
+              <select name="assigned_user_id" className="field w-full">
                 <option value="">— Assign Later —</option>
                 {/* The API refuses self-designation (cannot_designate_yourself), so it is not offered. */}
                 {placed.filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_be_designated).map((a) => (
@@ -433,19 +433,19 @@ export default async function AdminPage({
       {/* 1. The queue. */}
       <section id="awaiting" className="scroll-mt-6 mt-10">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-xl tracking-tight text-ink-900">Awaiting placement</h2>
-          <span className="text-xs text-ink-500">
+          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Awaiting placement</h2>
+          <span className="text-[0.8125rem] text-ink-500">
             {waiting.length === 0 ? "nobody" : `${waiting.length} waiting`}
           </span>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+        <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           These accounts exist and hold no post, so they have no organization, no
           jurisdiction and no clearance, and can open nothing at all. Give each one a role
           and the place they hold it; what the role opens is shown as you choose.
         </p>
 
         {waiting.length === 0 ? (
-          <div className="surface-quiet mt-4 px-5 py-6 text-sm text-ink-500">
+          <div className="surface-quiet mt-4 px-5 py-6 text-[0.875rem] text-ink-500">
             Nobody is waiting. Accounts appear here when somebody requests one at{" "}
             <span className="kbd">/signup</span>.
           </div>
@@ -460,12 +460,12 @@ export default async function AdminPage({
               >
                 <input type="hidden" name="action" value="place" />
                 <input type="hidden" name="user_id" value={a.user_id} />
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-ink-700 to-ink-900 text-xs font-semibold text-white ring-2 ring-paper-200">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-50 text-[0.8125rem] font-semibold text-accent-700 ring-1 ring-accent-100">
                   {initials(a.display_name)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.9rem] font-semibold text-ink-900">{a.display_name}</p>
-                  <p className="truncate text-xs text-ink-500">{a.email}</p>
+                  <p className="truncate text-[0.8125rem] text-ink-500">{a.email}</p>
                 </div>
                 <RoleFields roles={roles ?? []} />
                 <button type="submit" className="btn-primary">
@@ -479,37 +479,37 @@ export default async function AdminPage({
 
       {/* 2. Everyone. */}
       <section id="accounts" className="scroll-mt-6 mt-10">
-        <h2 className="font-serif text-xl tracking-tight text-ink-900">Accounts</h2>
-        <div className="surface mt-4 overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-paper-200 bg-paper-100 text-[0.65rem] uppercase tracking-[0.12em] text-ink-400">
+        <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Accounts</h2>
+        <div className="panel mt-4 overflow-x-auto">
+          <table className="table-register">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Person</th>
-                <th className="px-4 py-2.5 font-semibold">Post</th>
-                <th className="px-4 py-2.5 font-semibold">Clearance</th>
-                <th className="px-4 py-2.5 font-semibold">Live access</th>
-                <th className="px-4 py-2.5 font-semibold">Last seen</th>
-                <th className="px-4 py-2.5 font-semibold" />
+                <th>Person</th>
+                <th>Post</th>
+                <th>Clearance</th>
+                <th>Live access</th>
+                <th>Last seen</th>
+                <th />
               </tr>
             </thead>
-            <tbody className="divide-y divide-paper-200">
+            <tbody>
               {placed.map((a) => (
                 <tr key={a.user_id} className={a.is_active ? "" : "opacity-55"}>
-                  <td className="px-4 py-3">
+                  <td className="align-top">
                     <p className="font-semibold text-ink-900">{a.display_name}</p>
-                    <p className="text-xs text-ink-500">{a.email ?? "no email on file"}</p>
+                    <p className="text-[0.8125rem] text-ink-500">{a.email ?? "no email on file"}</p>
                   </td>
-                  <td className="px-4 py-3 text-xs text-ink-600">
+                  <td className="align-top text-ink-600">
                     {a.post_title}
                     <span className="block text-ink-400">{[a.jurisdiction, a.organization].filter(Boolean).join(" · ")}</span>
                     {a.is_administrative && (
-                      <span className="chip-brass mt-1 inline-flex">
+                      <span className="chip-accent mt-1 inline-flex">
                         <IconLock className="h-3 w-3" /> administrative
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-ink-600">{a.clearance_level}</td>
-                  <td className="px-4 py-3 text-xs text-ink-600">
+                  <td className="align-top text-ink-600">{a.clearance_level}</td>
+                  <td className="align-top text-ink-600">
                     {(() => {
                       // Matched on user_id. Matching on display_name merged two officers who
                       // share a name and showed each of them the other's access.
@@ -524,10 +524,10 @@ export default async function AdminPage({
                       );
                     })()}
                   </td>
-                  <td className="px-4 py-3 text-xs text-ink-500">
+                  <td className="align-top text-ink-500">
                     {a.last_login_at ? relative(a.last_login_at) : "never"}
                     {(a.passkeys ?? 0) > 0 && (
-                      <span className="mt-1 block text-[0.6875rem] text-ink-500">
+                      <span className="mt-1 block text-[0.75rem] text-ink-500">
                         {a.passkeys} passkey{a.passkeys === 1 ? "" : "s"}
                         {a.second_factor_required ? " · fingerprint required" : ""}
                       </span>
@@ -544,18 +544,18 @@ export default async function AdminPage({
                       The same control clears a lockout, which also had no button -
                       eight wrong guesses by anybody held a named officer out for
                       fifteen minutes, renewably, and the badge below just said so. */}
-                  <td className="space-y-1 px-4 py-3 text-right">
+                  <td className="space-y-1.5 text-right align-top">
                     {a.email && a.user_id !== subject.user_id && (
                       <details className="text-left">
-                        <summary className="btn-quiet inline-flex cursor-pointer list-none text-xs">Change role</summary>
-                        <form method="post" action="/actions/admin" className="mt-2 flex w-64 flex-col gap-2 rounded-lg border border-paper-300 bg-white p-3">
+                        <summary className="btn-quiet inline-flex cursor-pointer list-none px-3 py-1.5">Change role</summary>
+                        <form method="post" action="/actions/admin" className="mt-2 flex w-72 flex-col gap-3 rounded-lg border border-paper-300 bg-paper-100 p-4">
                           <input type="hidden" name="action" value="place" />
                           <input type="hidden" name="user_id" value={a.user_id} />
                           <RoleFields roles={roles ?? []} clearance={a.clearance_level} keepRank />
-                          <p className="text-[0.6875rem] leading-snug text-ink-500">
+                          <p className="text-[0.75rem] leading-snug text-ink-500">
                             Ends what their present post opens, on their next request.{a.is_active ? "" : " Also restores this account."}
                           </p>
-                          <button type="submit" className="btn-primary justify-center text-xs">Change role</button>
+                          <button type="submit" className="btn-primary justify-center">Change role</button>
                         </form>
                       </details>
                     )}
@@ -566,7 +566,7 @@ export default async function AdminPage({
                         <input type="hidden" name="action" value="second_factor" />
                         <input type="hidden" name="user_id" value={a.user_id} />
                         <input type="hidden" name="required" value={a.second_factor_required ? "false" : "true"} />
-                        <button type="submit" className="btn-quiet text-xs">
+                        <button type="submit" className="btn-quiet px-3 py-1.5">
                           {a.second_factor_required ? "Stop requiring fingerprint" : "Require fingerprint"}
                         </button>
                       </form>
@@ -575,14 +575,14 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="temp_password" />
                         <input type="hidden" name="user_id" value={a.user_id} />
-                        <button type="submit" className="btn-quiet text-xs">Temporary password</button>
+                        <button type="submit" className="btn-quiet px-3 py-1.5">Temporary password</button>
                       </form>
                     )}
                     {a.is_active && a.user_id !== subject.user_id && (
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="suspend" />
                         <input type="hidden" name="user_id" value={a.user_id} />
-                        <button type="submit" className="btn-quiet text-xs">
+                        <button type="submit" className="btn-danger px-3 py-1.5">
                           Suspend
                         </button>
                       </form>
@@ -592,7 +592,7 @@ export default async function AdminPage({
                         <input type="hidden" name="action" value="restore" />
                         <input type="hidden" name="user_id" value={a.user_id} />
                         <span className="chip-draft">suspended</span>
-                        <button type="submit" className="btn-quiet block w-full text-xs">
+                        <button type="submit" className="btn-quiet w-full px-3 py-1.5">
                           Restore
                         </button>
                       </form>
@@ -601,7 +601,7 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="restore" />
                         <input type="hidden" name="user_id" value={a.user_id} />
-                        <button type="submit" className="btn-quiet text-xs">
+                        <button type="submit" className="btn-quiet px-3 py-1.5">
                           Clear lockout
                         </button>
                       </form>
@@ -617,18 +617,18 @@ export default async function AdminPage({
       {/* 3. Designations and grants. */}
       <section id="designate" className="scroll-mt-6 mt-10 grid gap-6 lg:grid-cols-2">
         <div>
-          <h2 className="font-serif text-xl tracking-tight text-ink-900">Designate on a case</h2>
-          <p className="mt-1 text-xs leading-relaxed text-ink-500">
+          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Designate on a case</h2>
+          <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
             A designation is decisive and bounded: the officer must also be in the case&apos;s
             organization and jurisdiction, or the rule does not hold.
           </p>
           <form method="post" action="/actions/admin" className="surface mt-4 space-y-3 px-5 py-4">
             <input type="hidden" name="action" value="assign" />
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Officer
               </span>
-              <select name="user_id" required className="field w-full text-xs">
+              <select name="user_id" required className="field w-full">
                 {placed
                   .filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_be_designated)
                   .map((a) => (
@@ -639,10 +639,10 @@ export default async function AdminPage({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Case
               </span>
-              <select name="case_id" required className="field w-full text-xs">
+              <select name="case_id" required className="field w-full">
                 {(cases ?? []).map((c) => (
                   <option key={c.case_id} value={c.case_id}>
                     {c.reference}
@@ -658,18 +658,18 @@ export default async function AdminPage({
         </div>
 
         <div>
-          <h2 className="font-serif text-xl tracking-tight text-ink-900">Issue a grant</h2>
-          <p className="mt-1 text-xs leading-relaxed text-ink-500">
+          <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Issue a grant</h2>
+          <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
             The only route across an organization boundary. Purpose-limited, expiring, and
             never to yourself — refused here as well as by the policy at read time.
           </p>
           <form method="post" action="/actions/admin" className="surface mt-4 space-y-3 px-5 py-4">
             <input type="hidden" name="action" value="grant" />
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Grantee
               </span>
-              <select name="user_id" required className="field w-full text-xs">
+              <select name="user_id" required className="field w-full">
                 {placed
                   .filter((a) => a.is_active && a.user_id !== subject.user_id && a.may_hold_grant)
                   .map((a) => (
@@ -680,10 +680,10 @@ export default async function AdminPage({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+              <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                 Case
               </span>
-              <select name="case_id" required className="field w-full text-xs">
+              <select name="case_id" required className="field w-full">
                 {(cases ?? []).map((c) => (
                   <option key={c.case_id} value={c.case_id}>
                     {c.reference}
@@ -693,7 +693,7 @@ export default async function AdminPage({
             </label>
             <div className="grid grid-cols-[1fr_7rem] gap-3">
               <label className="block">
-                <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                   Purpose
                 </span>
                 <input
@@ -702,11 +702,11 @@ export default async function AdminPage({
                   minLength={3}
                   maxLength={200}
                   placeholder="charge-sheet preparation"
-                  className="field w-full text-xs"
+                  className="field w-full"
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                <span className="mb-1 block text-[0.75rem] font-semibold text-ink-600">
                   Days
                 </span>
                 <input
@@ -715,7 +715,7 @@ export default async function AdminPage({
                   defaultValue={30}
                   min={1}
                   max={365}
-                  className="field w-full text-xs"
+                  className="field w-full"
                 />
               </label>
             </div>
@@ -728,26 +728,26 @@ export default async function AdminPage({
 
       {/* Who currently holds access — AR-14. */}
       <section id="access" className="scroll-mt-6 mt-10">
-        <h2 className="font-serif text-xl tracking-tight text-ink-900">Who holds access now</h2>
-        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+        <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">Who holds access now</h2>
+        <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Both routes, live. The threat model recorded the absence of this answer as an
           accepted risk; it is answerable here.
         </p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="surface px-5 py-4">
-            <div className="flex items-center justify-between">
-              <p className="eyebrow text-ink-400">Designations (station officers, and help from other stations)</p>
-              <span className="chip-verified text-[0.65rem]">Full Document Access</span>
+            <div className="flex items-center justify-between gap-3">
+              <p className="section-title">Designations (station officers, and help from other stations)</p>
+              <span className="chip-verified">Full Document Access</span>
             </div>
             {(access?.designations.length ?? 0) === 0 ? (
-              <p className="mt-2 text-sm text-ink-500">None in force.</p>
+              <p className="mt-2 text-[0.875rem] text-ink-500">None in force.</p>
             ) : (
               <ul className="mt-3 space-y-2">
                 {access!.designations.map((d) => (
-                  <li key={`${d.case_id}-${d.user_id}`} className="flex items-center justify-between gap-3 text-sm">
+                  <li key={`${d.case_id}-${d.user_id}`} className="flex items-center justify-between gap-3 text-[0.875rem]">
                     <span className="min-w-0">
                       <span className="block font-semibold text-ink-900">{d.display_name}</span>
-                      <span className="font-mono text-xs text-ink-500">{d.reference}</span>
+                      <span className="font-mono text-[0.8125rem] text-ink-500">{d.reference}</span>
                     </span>
                     {/* **There was no way to end a designation from this screen**: the
                         action existed and nothing rendered it. Ending keeps the row with
@@ -756,7 +756,7 @@ export default async function AdminPage({
                       <input type="hidden" name="action" value="unassign" />
                       <input type="hidden" name="user_id" value={d.user_id} />
                       <input type="hidden" name="case_id" value={d.case_id} />
-                      <button type="submit" className="btn-quiet text-xs">End</button>
+                      <button type="submit" className="btn-quiet px-3 py-1.5">End</button>
                     </form>
                   </li>
                 ))}
@@ -764,19 +764,19 @@ export default async function AdminPage({
             )}
           </div>
           <div className="surface px-5 py-4">
-            <div className="flex items-center justify-between">
-              <p className="eyebrow text-ink-400">Grants (read-only, redacted)</p>
-              <span className="chip-brass text-[0.65rem]">Derivative Access Only</span>
+            <div className="flex items-center justify-between gap-3">
+              <p className="section-title">Grants (read-only, redacted)</p>
+              <span className="chip-accent">Derivative Access Only</span>
             </div>
             {(access?.grants.length ?? 0) === 0 ? (
-              <p className="mt-2 text-sm text-ink-500">None in force.</p>
+              <p className="mt-2 text-[0.875rem] text-ink-500">None in force.</p>
             ) : (
               <ul className="mt-3 space-y-2.5">
                 {access!.grants.map((g) => (
                   <li key={g.grant_id} className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink-900">{g.display_name}</p>
-                      <p className="text-xs text-ink-500">
+                      <p className="text-[0.875rem] font-semibold text-ink-900">{g.display_name}</p>
+                      <p className="text-[0.8125rem] text-ink-500">
                         <span className="font-mono font-medium text-ink-700">{g.reference}</span> · {g.purpose} ·
                         expires {relative(g.expires_at)}
                       </p>
@@ -784,7 +784,7 @@ export default async function AdminPage({
                     <form method="post" action="/actions/admin">
                       <input type="hidden" name="action" value="revoke" />
                       <input type="hidden" name="grant_id" value={g.grant_id} />
-                      <button type="submit" className="btn-quiet text-xs">
+                      <button type="submit" className="btn-danger px-3 py-1.5">
                         Revoke
                       </button>
                     </form>
@@ -799,13 +799,13 @@ export default async function AdminPage({
       {/* 4. Administrative audit trail */}
       <section id="audit" className="scroll-mt-6 mt-10">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-xl tracking-tight text-ink-900 flex items-center gap-2">
+          <h2 className="flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight text-ink-900">
             <IconPulse className="h-5 w-5 text-verified-600" />
             Administrative Audit Trail
           </h2>
-          <span className="text-xs text-ink-500">Hash-chained events</span>
+          <span className="text-[0.8125rem] text-ink-500">Hash-chained events</span>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-ink-500">
+        <p className="mt-1 max-w-3xl text-[0.875rem] leading-relaxed text-ink-500">
           Case registration, designations and grants are each appended as a row that
           commits to the row before it. Placing, suspending and restoring an account are
           not on the chain; they are recorded only in the application log. The
@@ -815,33 +815,33 @@ export default async function AdminPage({
           not shown here: an administrator is not designated on the case.
         </p>
 
-        <div className="surface mt-4 overflow-hidden">
-          <div className="max-h-80 overflow-y-auto divide-y divide-paper-200">
+        <div className="panel mt-4">
+          <div className="max-h-96 overflow-y-auto divide-y divide-paper-200">
             {(auditFeed?.entries ?? []).length === 0 ? (
-              <p className="p-4 text-xs text-ink-500">No audit entries returned.</p>
+              <p className="px-5 py-4 text-[0.875rem] text-ink-500">No audit entries returned.</p>
             ) : (
               (auditFeed?.entries ?? []).map((entry) => (
-                <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-paper-50 transition">
+                <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[0.8125rem] transition hover:bg-accent-50/40">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="h-2 w-2 rounded-full bg-verified-500 shrink-0" />
-                    <span className="font-mono font-semibold text-ink-800 uppercase tracking-wider text-[0.7rem] bg-paper-100 px-1.5 py-0.5 rounded border border-paper-300">
+                    <span className="rounded border border-paper-300 bg-paper-100 px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold text-ink-800">
                       {entry.action.replace(/_/g, " ")}
                     </span>
                     <span className="text-ink-600 truncate">
                       by <strong className="text-ink-900">{entry.actor_name || "System"}</strong>
                     </span>
                     {entry.case_reference && (
-                      <span className="font-mono text-[0.7rem] text-brass-700 bg-brass-50 px-1.5 py-0.5 rounded border border-brass-200">
+                      <span className="rounded border border-accent-200 bg-accent-50 px-1.5 py-0.5 font-mono text-[0.75rem] text-accent-700">
                         {entry.case_reference}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-ink-400 text-[0.7rem] shrink-0">
+                  <div className="flex shrink-0 items-center gap-3 text-[0.75rem] text-ink-500">
                     <span>{entry.timestamp ? relative(entry.timestamp) : "recent"}</span>
                     {/* Was a green "Anchored" on every row: audit events are never
                         anchored - LocalAnchorStore anchors document versions only. The
                         entry's position on the chain is what it actually carries. */}
-                    <span className="font-mono text-[0.6rem] text-ink-500">#{entry.id}</span>
+                    <span className="font-mono text-[0.72rem] text-ink-500">#{entry.id}</span>
                   </div>
                 </div>
               ))
@@ -850,7 +850,7 @@ export default async function AdminPage({
         </div>
       </section>
 
-      <p className="mt-10 text-xs leading-relaxed text-ink-400">
+      <p className="mt-10 max-w-4xl text-[0.8125rem] leading-relaxed text-ink-500">
         This screen lists case <em>references</em> so that a case can be picked. That is
         metadata about cases this account cannot open, and it is a real disclosure — recorded
         as AR-19 rather than left implicit. It shows no document, no extracted field, no party

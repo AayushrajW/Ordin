@@ -1,7 +1,7 @@
 # Ordin
 
-Case-centric evidence intelligence for Indian legal and investigation agencies.
-SIH 2026, problem statement 26190 (MHA / NCRB Women Safety Division). Team Valora.
+Case-centric evidence intelligence for Indian police, prosecution, forensic
+laboratories and courts.
 
 **The product is the case record, not the document store.** A document only has
 meaning as evidence that a statutory transition in a case legitimately occurred.
@@ -181,4 +181,4 @@ in this repository.
 | `docs/adr/` | 31 decisions, each with its consequences |
 | `docs/DEPLOYMENT.md` | how to deploy it, and what deploying it does not cover |
 | `docs/PLAN-PRODUCT.md` | the work from demo to deployable, and what was actually true |
-| `docs/modules/` | one page per landed slice, with the questions a judge will ask |
+| `docs/modules/` | one page per landed slice: what it does, why this design, and the obvious questions |

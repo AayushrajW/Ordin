@@ -62,7 +62,7 @@ export default async function ReviewDocumentPage({
     return (
       <Shell subject={subject} returnTo="/review" active="review">
         <PageHeader crumbs={[{ label: "Review", href: "/review" }, { label: "Unavailable" }]} title="Not available" />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="There is no document here for you to review">
             It does not exist, or it is not open to you for review - deliberately indistinguishable.
           </Empty>
@@ -87,7 +87,7 @@ export default async function ReviewDocumentPage({
             <span className={INTEGRITY_TONE[detail.integrity.state] ?? "chip-draft"}>
               <IconChain className="h-3 w-3" /> {detail.integrity.state}
             </span>
-            <span className="text-xs text-ink-500">
+            <span className="text-[0.8125rem] text-ink-500">
               via {detail.route === "designation" ? "your designation on the case" : "your reviewer post"}
             </span>
           </span>
@@ -96,9 +96,9 @@ export default async function ReviewDocumentPage({
 
       <div className="mx-auto grid max-w-[96rem] gap-6 px-6 py-6 lg:px-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
         {/* ---- the page ---- */}
-        <section className="desk min-w-0 overflow-hidden rounded-2xl p-4 lg:p-6">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-paper-300 bg-paper-200 p-4 lg:p-6">
           <div className="mx-auto max-w-[52rem]">
-            <div className="relative overflow-hidden rounded-sm bg-white shadow-page">
+            <div className="relative overflow-hidden rounded-sm border border-paper-300 bg-white shadow-card">
               {blocked ? (
                 <div className="grid aspect-[595/842] place-items-center bg-danger-50 text-danger-700">
                   <p className="flex items-center gap-2 text-sm font-semibold">
@@ -111,10 +111,10 @@ export default async function ReviewDocumentPage({
               )}
             </div>
             {detail.page_count > 1 && (
-              <nav className="mt-3 flex items-center justify-between text-xs text-ink-300" aria-label="Pages">
-                {pageNo > 0 ? <a href={`?page=${pageNo - 1}`} className="btn-ghost-ink px-3 py-1 text-xs">Previous</a> : <span />}
+              <nav className="mt-3 flex items-center justify-between text-[0.8125rem] text-ink-600" aria-label="Pages">
+                {pageNo > 0 ? <a href={`?page=${pageNo - 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">Previous</a> : <span />}
                 <span>Page {pageNo + 1} of {detail.page_count}</span>
-                {pageNo < detail.page_count - 1 ? <a href={`?page=${pageNo + 1}`} className="btn-ghost-ink px-3 py-1 text-xs">Next</a> : <span />}
+                {pageNo < detail.page_count - 1 ? <a href={`?page=${pageNo + 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">Next</a> : <span />}
               </nav>
             )}
           </div>
@@ -126,13 +126,13 @@ export default async function ReviewDocumentPage({
 
           <section className="panel">
             <div className="panel-head"><h2 className="panel-title">Provenance</h2></div>
-            <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 px-5 py-4 text-xs">
+            <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 px-5 py-4 text-[0.8125rem]">
               <dt className="text-ink-500">Case</dt><dd className="font-mono text-ink-900">{detail.case_reference}</dd>
               <dt className="text-ink-500">Filed by</dt><dd className="text-ink-900">{detail.uploaded_by.join(", ") || "-"}</dd>
               <dt className="text-ink-500">Filed</dt><dd className="text-ink-900">{when(detail.uploaded_at)} ({relative(detail.uploaded_at)})</dd>
-              <dt className="text-ink-500">SHA-256</dt><dd className="break-all font-mono text-[0.6875rem] text-ink-700">{detail.sha256}</dd>
+              <dt className="text-ink-500">SHA-256</dt><dd className="break-all font-mono text-[0.75rem] text-ink-700">{detail.sha256}</dd>
               <dt className="text-ink-500">SHA3-512</dt>
-              <dd className="break-all font-mono text-[0.6875rem] text-ink-700">{detail.sha3_512 ?? "not recorded (filed before it was)"}</dd>
+              <dd className="break-all font-mono text-[0.75rem] text-ink-700">{detail.sha3_512 ?? "not recorded (filed before it was)"}</dd>
               <dt className="text-ink-500">Integrity</dt><dd className="text-ink-900">{detail.integrity.detail}</dd>
               <dt className="text-ink-500">Signature</dt>
               <dd className="text-ink-900">{detail.signature ? `${detail.signature} (this deployment's key)` : "not yet signed"}</dd>
@@ -144,35 +144,35 @@ export default async function ReviewDocumentPage({
               <div className="panel-head"><h2 className="panel-title">Your decision</h2></div>
               <input type="hidden" name="version_id" value={versionId} />
               <fieldset className="space-y-2 px-5 pt-4">
-                <legend className="mb-1 text-xs font-semibold text-ink-700">Checklist</legend>
+                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">Checklist</legend>
                 {Object.entries(detail.checklist).map(([key, label]) => (
-                  <label key={key} className="flex items-start gap-2 text-xs text-ink-700">
+                  <label key={key} className="flex items-start gap-2 text-[0.8125rem] text-ink-700">
                     <input type="checkbox" name={`check_${key}`} className="mt-0.5" />
                     {label}
                   </label>
                 ))}
               </fieldset>
               <fieldset className="grid grid-cols-3 gap-2 px-5 pt-4">
-                <legend className="mb-1 text-xs font-semibold text-ink-700">Decision</legend>
+                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">Decision</legend>
                 {[
                   { v: "accepted", l: "Accept", icon: <IconCheck className="h-3.5 w-3.5" /> },
                   { v: "doubtful", l: "Doubtful", icon: <IconAlert className="h-3.5 w-3.5" /> },
                   { v: "rejected", l: "Reject", icon: <IconX className="h-3.5 w-3.5" /> },
                 ].map((d) => (
-                  <label key={d.v} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-paper-300 px-2 py-2 text-xs font-semibold text-ink-700 has-[:checked]:border-ink-900 has-[:checked]:bg-ink-900 has-[:checked]:text-white">
+                  <label key={d.v} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-paper-300 px-2 py-2 text-[0.8125rem] font-semibold text-ink-700 hover:border-accent-300 has-[:checked]:border-accent-600 has-[:checked]:bg-accent-50 has-[:checked]:text-accent-800 has-[:checked]:ring-1 has-[:checked]:ring-accent-600">
                     <input type="radio" name="decision" value={d.v} required className="sr-only" />
                     {d.icon} {d.l}
                   </label>
                 ))}
               </fieldset>
-              <label className="block px-5 pt-4 text-xs font-semibold text-ink-700">
+              <label className="block px-5 pt-4 text-[0.8125rem] font-semibold text-ink-700">
                 Reason <span className="font-normal text-ink-500">(required for doubtful or rejected)</span>
                 <textarea name="reason" rows={3} maxLength={2000} className="field mt-1 text-sm"
                           placeholder="What you saw, and what would settle it" />
               </label>
               <div className="px-5 pb-4 pt-3">
                 <button type="submit" className="btn-primary w-full">Record decision</button>
-                <p className="mt-2 text-[0.6875rem] leading-snug text-ink-500">
+                <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-500">
                   Recorded under your name on the review history and the case&rsquo;s audit chain. It cannot be
                   edited; a later review can supersede it.
                 </p>
@@ -187,14 +187,14 @@ export default async function ReviewDocumentPage({
           <section className="panel">
             <div className="panel-head">
               <h2 className="panel-title">History</h2>
-              <span className="text-xs text-ink-500">{detail.history.length} {detail.history.length === 1 ? "decision" : "decisions"}</span>
+              <span className="text-[0.8125rem] text-ink-500">{detail.history.length} {detail.history.length === 1 ? "decision" : "decisions"}</span>
             </div>
             {detail.history.length === 0 ? (
-              <p className="px-5 py-4 text-xs text-ink-500">No one has reviewed this document yet.</p>
+              <p className="px-5 py-4 text-[0.8125rem] text-ink-500">No one has reviewed this document yet.</p>
             ) : (
               <ol className="divide-y divide-paper-200">
                 {detail.history.map((h, i) => (
-                  <li key={i} className="px-5 py-3 text-xs">
+                  <li key={i} className="px-5 py-3 text-[0.8125rem]">
                     <p className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink-900">{h.reviewer}</span>
                       <span className={STATE[h.decision]?.tone ?? "chip-draft"}>{STATE[h.decision]?.label ?? h.decision}</span>
@@ -207,7 +207,7 @@ export default async function ReviewDocumentPage({
             )}
           </section>
 
-          <p className="flex items-start gap-2 px-1 text-[0.6875rem] leading-snug text-ink-500">
+          <p className="flex items-start gap-2 px-1 text-[0.75rem] leading-relaxed text-ink-500">
             <IconLock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             You see this page through review only. Each view is watermarked with your name and recorded.
           </p>

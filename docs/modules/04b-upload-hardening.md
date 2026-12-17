@@ -46,7 +46,7 @@ different digest, and — because storage is content-addressed — a second vers
 re-upload. Slice 4b broke slice 5a's acceptance criterion, and only the row counts showed
 it.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"Show me it actually strips something."**
 

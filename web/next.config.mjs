@@ -16,8 +16,8 @@
  * setting that silently regresses.
  *
  * The font helper is simply never imported — see app/layout.tsx, which uses a
- * system font stack. At an air-gapped venue either one fails visibly, in front of
- * a judge, at the worst possible moment.
+ * system font stack. On an air-gapped network either one fails visibly, at the
+ * worst possible moment.
  *
  * `output: "standalone"` is what lets the container run `next start` on a ~150 MB
  * footprint instead of `next dev` on ~800 MB (ADR 0006).

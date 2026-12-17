@@ -36,10 +36,10 @@ failure appears only when somebody clicks. What replaced it is simpler, works in
 browser, and survives being reached by IP address.
 
 **The provenance tuple is on the screen.** Source, provider, model, confidence and the
-character span are rendered beside each field. A judge asking "where did this come from?"
+character span are rendered beside each field. A reviewer asking "where did this come from?"
 should not need a database client.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"Could the system have marked that verified by itself?"**
 

@@ -44,7 +44,7 @@ a chain of conditionals, so they can be reviewed and replaced. The state names a
 generic placeholders and the code says so: confirming the real Indian statutory stages
 is an open question, and CLAUDE.md forbids guessing them.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"How do I know that audit log hasn't been edited?"**
 

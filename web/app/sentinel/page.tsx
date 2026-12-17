@@ -61,19 +61,19 @@ function Ring({ passing, total }: { passing: number; total: number }) {
   return (
     <div className="relative h-36 w-36">
       <svg viewBox="0 0 120 120" className="h-36 w-36 -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#1E2A47" strokeWidth="9" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#DFE5EC" strokeWidth="9" />
         <circle
           cx="60" cy="60" r={r} fill="none"
-          stroke={clean ? "#C89C4B" : "#C2412F"} strokeWidth="9" strokeLinecap="round"
+          stroke={clean ? "#1F8A63" : "#C2412F"} strokeWidth="9" strokeLinecap="round"
           strokeDasharray={`${c * share} ${c}`}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <p className="num font-display text-[2.1rem] font-semibold leading-none text-white">
-            {passing}<span className="text-lg text-ink-400">/{total}</span>
+          <p className="num font-display text-[2.1rem] font-semibold leading-none text-ink-900">
+            {passing}<span className="text-lg text-ink-500">/{total}</span>
           </p>
-          <p className="mt-1 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-400">holding</p>
+          <p className="mt-1 text-[0.75rem] font-semibold text-ink-500">holding</p>
         </div>
       </div>
     </div>
@@ -142,7 +142,7 @@ export default async function SentinelPage() {
         }
       />
 
-      <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-6 lg:px-10">
         {!subject || !run ? (
           <Notice tone="signal" title="Authenticate as an officer first">
             Sentinel exercises authorization boundaries, so it is not reachable without an active session.
@@ -167,12 +167,12 @@ export default async function SentinelPage() {
                 <ul className="divide-y divide-paper-200">
                   {rows.map((c) => (
                     <li key={c.id} className="grid gap-x-6 gap-y-1 px-5 py-3.5 text-[0.8125rem] md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_5rem]">
-                      <span className="font-mono text-xs font-semibold text-ink-700">{c.id}</span>
+                      <span className="font-mono text-[0.8125rem] font-semibold text-ink-700">{c.id}</span>
                       <span>
                         <span className="block font-medium text-ink-900">{c.invariant}</span>
-                        <span className="mt-0.5 block text-xs text-ink-500">{c.setup}</span>
+                        <span className="mt-0.5 block text-[0.8125rem] text-ink-500">{c.setup}</span>
                       </span>
-                      <span className="text-xs text-ink-600">
+                      <span className="text-[0.8125rem] text-ink-600">
                         <span className="font-semibold text-ink-700">Expected: </span>
                         {c.expected}
                       </span>
@@ -193,12 +193,11 @@ export default async function SentinelPage() {
           </Notice>
         ) : (
           <>
-            <section className="surface-ink relative overflow-hidden">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_120%_at_100%_0%,rgba(200,156,75,0.14),transparent_60%)]" />
-              <div className="relative flex flex-wrap items-center gap-8 px-8 py-7">
+            <section className="panel">
+              <div className="flex flex-wrap items-center gap-8 px-6 py-6">
                 <Ring passing={run.data.passing} total={run.data.total} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
+                  <p className={`text-[0.8125rem] font-semibold ${failing.length === 0 ? "text-verified-700" : refuted.length ? "text-danger-700" : "text-caution-700"}`}>
                     {failing.length === 0
                       ? "All claims holding"
                       : [
@@ -206,33 +205,33 @@ export default async function SentinelPage() {
                           broken.length ? `${broken.length} scenario${broken.length === 1 ? "" : "s"} could not run` : null,
                         ].filter(Boolean).join(" · ")}
                   </p>
-                  <p className="mt-2 font-serif text-[1.9rem] leading-tight text-white">
+                  <p className="mt-2 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink-900">
                     {failing.length === 0
                       ? "Every security claim held against the running system."
                       : refuted.length
                         ? "Something this system promises is not currently true."
                         : "Some claims went untested: their scenarios broke before deciding anything."}
                   </p>
-                  <p className="mt-3 text-sm text-ink-300">
+                  <p className="mt-3 text-[0.875rem] text-ink-500">
                     Ran {new Date(run.data.ran_at).toLocaleTimeString("en-IN", { hour12: false })} ·{" "}
                     {critical} critical scenarios · nothing stored, nothing cached
                   </p>
                 </div>
               </div>
-              <dl className="relative grid gap-3 border-t border-ink-700/70 px-8 py-6 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="grid gap-3 border-t border-paper-300 bg-paper-100 px-6 py-5 sm:grid-cols-2 lg:grid-cols-4">
                   {families.map(([family, rows]) => {
                     const ok = rows.filter((r) => r.outcome === "pass").length;
                     return (
-                      <div key={family} className="rounded-xl border border-ink-700/60 bg-ink-900/60 p-3.5 backdrop-blur-sm transition-all hover:border-ink-600 hover:bg-ink-900/90">
+                      <div key={family} className="rounded-lg border border-paper-300 bg-white px-4 py-3">
                         <div className="flex items-center justify-between">
-                          <dt className="text-[0.6875rem] font-medium tracking-wider text-ink-300 uppercase">
+                          <dt className="text-[0.8125rem] font-semibold text-ink-700">
                             {FAMILY[family] ?? family}
                           </dt>
-                          <span className={`inline-block h-2 w-2 rounded-full ${ok === rows.length ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)]"}`} />
+                          <span className={`inline-block h-2 w-2 rounded-full ${ok === rows.length ? "bg-verified-500" : "bg-danger-500"}`} />
                         </div>
-                        <dd className="num mt-2 font-mono text-xl font-bold text-white flex items-baseline gap-1">
-                          <span className={ok === rows.length ? "text-emerald-400" : "text-rose-400"}>{ok}</span>
-                          <span className="text-xs text-ink-500">/ {rows.length}</span>
+                        <dd className="num mt-2 font-display text-xl font-semibold text-ink-900 flex items-baseline gap-1">
+                          <span className={ok === rows.length ? "text-verified-700" : "text-danger-700"}>{ok}</span>
+                          <span className="text-[0.8125rem] font-normal text-ink-500">/ {rows.length}</span>
                         </dd>
                       </div>
                     );
@@ -244,15 +243,15 @@ export default async function SentinelPage() {
               <section key={family}>
                 <div className="mb-3 flex items-baseline justify-between">
                   <h2 className="section-title">{FAMILY[family] ?? family}</h2>
-                  <p className="text-xs text-ink-400">
+                  <p className="text-[0.8125rem] text-ink-500">
                     {rows.filter((r) => r.outcome === "pass").length} of {rows.length} holding
                   </p>
                 </div>
-                <ul className="surface divide-y divide-paper-200 overflow-hidden">
+                <ul className="panel divide-y divide-paper-200">
                   {rows.map((r) => (
                     <li key={r.id}>
                       <details className="group" open={r.outcome !== "pass"}>
-                        <summary className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition hover:bg-paper-50">
+                        <summary className="flex cursor-pointer items-center gap-4 px-5 py-3.5 transition hover:bg-accent-50/40">
                           <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${
                             r.outcome === "pass" ? "bg-verified-50 text-verified-600 ring-1 ring-verified-100"
                               : r.outcome === "fail" ? "bg-danger-50 text-danger-600 ring-1 ring-danger-100"
@@ -260,31 +259,31 @@ export default async function SentinelPage() {
                             {r.outcome === "pass" ? <IconCheck className="h-3.5 w-3.5" /> : r.outcome === "fail" ? <IconX className="h-3.5 w-3.5" /> : <IconAlert className="h-3.5 w-3.5" />}
                           </span>
                           <span className="mono w-24 shrink-0 font-semibold text-ink-800">{r.id}</span>
-                          <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-700">{r.invariant}</span>
+                          <span className="min-w-0 flex-1 truncate text-[0.875rem] text-ink-700">{r.invariant}</span>
                           <span className={SEVERITY[r.severity]}>{r.severity}</span>
-                          <IconChevron className="h-4 w-4 text-ink-300 transition group-open:rotate-90" />
+                          <IconChevron className="h-4 w-4 text-ink-400 transition group-open:rotate-90" />
                         </summary>
-                        <div className="grid gap-4 border-t border-paper-200 bg-paper-50/60 px-5 py-4 md:grid-cols-4">
+                        <div className="grid gap-4 border-t border-paper-200 bg-paper-100 px-5 py-4 md:grid-cols-4">
                           <div>
-                            <p className="eyebrow">Setup · attack</p>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">Setup · attack</p>
                             <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-700">{r.setup}</p>
                           </div>
                           <div>
-                            <p className="eyebrow">Expected</p>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">Expected</p>
                             <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-700">{r.expected}</p>
                           </div>
                           <div>
-                            <p className="eyebrow flex items-center gap-1">Actual <IconArrowRight className="h-3 w-3" /></p>
+                            <p className="flex items-center gap-1 text-[0.75rem] font-semibold text-ink-500">Actual <IconArrowRight className="h-3 w-3" /></p>
                             <p className={`mt-1 text-[0.8125rem] font-medium leading-relaxed ${r.outcome === "pass" ? "text-verified-700" : "text-danger-700"}`}>
                               {r.actual}
                             </p>
                           </div>
                           <div>
-                            <p className="eyebrow">Verdict</p>
-                            <p className={`mt-1 text-sm font-semibold uppercase tracking-wide ${r.outcome === "pass" ? "text-verified-700" : r.outcome === "fail" ? "text-danger-700" : "text-caution-700"}`}>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">Verdict</p>
+                            <p className={`mt-1 text-[0.875rem] font-semibold capitalize ${r.outcome === "pass" ? "text-verified-700" : r.outcome === "fail" ? "text-danger-700" : "text-caution-700"}`}>
                               {r.outcome}
                             </p>
-                            <p className="mt-1 text-[0.6875rem] text-ink-500">Live against this process. Nothing cached.</p>
+                            <p className="mt-1 text-[0.75rem] text-ink-500">Live against this process. Nothing cached.</p>
                           </div>
                         </div>
                       </details>
@@ -294,7 +293,7 @@ export default async function SentinelPage() {
               </section>
             ))}
 
-            <p className="text-xs text-ink-400">
+            <p className="text-[0.8125rem] text-ink-500">
               An error row means the scenario itself broke and proved nothing; it is never
               counted as a pass. Green means these specific claims held just now — not that
               the system is secure. The accepted risks in the threat model are not covered here.

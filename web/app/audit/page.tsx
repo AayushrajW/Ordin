@@ -40,7 +40,7 @@ export default async function AuditPage({ searchParams }: {
     return (
       <Shell subject={subject} returnTo="/audit" active="audit">
         <PageHeader title="Access logs" crumbs={[{ label: "Audit" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="Not for this post">The access logs are read by an auditor&apos;s post.</Empty>
         </div>
       </Shell>
@@ -68,41 +68,41 @@ export default async function AuditPage({ searchParams }: {
             A signed checkpoint no longer matches the chain. Report this; it means rows were changed after they were written.
           </Notice>
         ) : (
-          <p className="text-xs text-ink-500">
+          <p className="text-[0.8125rem] text-ink-500">
             Chain: {log.chain === "intact" ? "every signed checkpoint verifies" : "no signing key on this machine, so checkpoints are not signed"}.
           </p>
         )}
         <form method="get" action="/audit" className="flex flex-wrap items-end gap-2">
-          <label className="text-xs font-semibold text-ink-700">Case number
-            <input name="case" defaultValue={caseRef ?? ""} maxLength={60} className="field mt-1 text-xs" placeholder="MUM-COL/2026/0145" />
+          <label className="text-[0.75rem] font-semibold text-ink-600">Case number
+            <input name="case" defaultValue={caseRef ?? ""} maxLength={60} className="field mt-1" placeholder="MUM-COL/2026/0145" />
           </label>
-          <label className="text-xs font-semibold text-ink-700">Action
-            <input name="action" defaultValue={action ?? ""} maxLength={60} className="field mt-1 text-xs" placeholder="document_viewed" />
+          <label className="text-[0.75rem] font-semibold text-ink-600">Action
+            <input name="action" defaultValue={action ?? ""} maxLength={60} className="field mt-1" placeholder="document_viewed" />
           </label>
           {decisions && <input type="hidden" name="view" value="decisions" />}
-          <button type="submit" className="btn-primary text-xs">Filter</button>
-          <a href="/audit" className="btn-quiet text-xs">Clear</a>
+          <button type="submit" className="btn-primary">Filter</button>
+          <a href="/audit" className="btn-quiet">Clear</a>
         </form>
-        <div className="flex gap-2 text-xs">
-          <a href={link({})} className={decisions ? "btn-quiet text-xs" : "btn-primary text-xs"}>What people did ({log.total_events})</a>
-          <a href={link({ view: "decisions" })} className={decisions ? "btn-primary text-xs" : "btn-quiet text-xs"}>Access decisions ({log.total_decisions})</a>
+        <div className="segmented">
+          <a href={link({})} className={decisions ? "btn py-1.5 text-ink-600 hover:bg-white hover:text-ink-900" : "btn bg-white py-1.5 text-ink-900 shadow-card"}>What people did ({log.total_events})</a>
+          <a href={link({ view: "decisions" })} className={decisions ? "btn bg-white py-1.5 text-ink-900 shadow-card" : "btn py-1.5 text-ink-600 hover:bg-white hover:text-ink-900"}>Access decisions ({log.total_decisions})</a>
         </div>
         {!decisions ? (
           log.events.length === 0 ? <Empty title="Nothing recorded">No activity matches.</Empty> : (
-            <div className="surface overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-paper-200 text-ink-500">
-                  <tr><th className="px-4 py-2">#</th><th className="px-4 py-2">When</th><th className="px-4 py-2">Who</th>
-                      <th className="px-4 py-2">Did</th><th className="px-4 py-2">Case</th></tr>
+            <div className="panel overflow-x-auto">
+              <table className="table-register">
+                <thead>
+                  <tr><th>#</th><th>When</th><th>Who</th>
+                      <th>Did</th><th>Case</th></tr>
                 </thead>
-                <tbody className="divide-y divide-paper-200">
+                <tbody>
                   {log.events.map((e) => (
                     <tr key={e.seq}>
-                      <td className="mono px-4 py-2 text-ink-400">{e.seq}</td>
-                      <td className="px-4 py-2 whitespace-nowrap">{when(e.at)}</td>
-                      <td className="px-4 py-2">{e.actor ?? "System"}<span className="text-ink-500">{e.post ? `, ${e.post}` : ""}</span></td>
-                      <td className="px-4 py-2">{actionLabel(e.action)}</td>
-                      <td className="mono px-4 py-2">{e.case_reference}</td>
+                      <td className="mono text-ink-400">{e.seq}</td>
+                      <td className="whitespace-nowrap">{when(e.at)}</td>
+                      <td>{e.actor ?? "System"}<span className="text-ink-500">{e.post ? `, ${e.post}` : ""}</span></td>
+                      <td>{actionLabel(e.action)}</td>
+                      <td className="mono">{e.case_reference}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -111,23 +111,23 @@ export default async function AuditPage({ searchParams }: {
           )
         ) : (
           log.decisions.length === 0 ? <Empty title="No decisions">No access decision matches.</Empty> : (
-            <div className="surface overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-paper-200 text-ink-500">
-                  <tr><th className="px-4 py-2">When</th><th className="px-4 py-2">Who</th><th className="px-4 py-2">Asked</th>
-                      <th className="px-4 py-2">Case</th><th className="px-4 py-2">Answer</th><th className="px-4 py-2">Decided by</th></tr>
+            <div className="panel overflow-x-auto">
+              <table className="table-register">
+                <thead>
+                  <tr><th>When</th><th>Who</th><th>Asked</th>
+                      <th>Case</th><th>Answer</th><th>Decided by</th></tr>
                 </thead>
-                <tbody className="divide-y divide-paper-200">
+                <tbody>
                   {log.decisions.map((d) => (
                     <tr key={d.seq}>
-                      <td className="px-4 py-2 whitespace-nowrap">{when(d.at)}</td>
-                      <td className="px-4 py-2">{d.actor ?? "-"}<span className="text-ink-500">{d.post ? `, ${d.post}` : ""}</span></td>
-                      <td className="mono px-4 py-2">{d.action}</td>
-                      <td className="mono px-4 py-2">{d.case_reference}</td>
-                      <td className="px-4 py-2">
+                      <td className="whitespace-nowrap">{when(d.at)}</td>
+                      <td>{d.actor ?? "-"}<span className="text-ink-500">{d.post ? `, ${d.post}` : ""}</span></td>
+                      <td className="mono">{d.action}</td>
+                      <td className="mono">{d.case_reference}</td>
+                      <td>
                         <span className={d.effect === "deny" ? "chip-danger" : "chip-verified"}>{d.effect === "deny" ? "refused" : "allowed"}</span>
                       </td>
-                      <td className="mono px-4 py-2 text-ink-600">{d.policy} · {d.rule}</td>
+                      <td className="mono text-ink-600">{d.policy} · {d.rule}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -136,10 +136,10 @@ export default async function AuditPage({ searchParams }: {
           )
         )}
         {(decisions ? log.total_decisions : log.total_events) > PAGE && (
-          <div className="flex justify-between text-xs">
-            {n > 0 ? <a href={link({ page: String(n - 1), ...(decisions ? { view: "decisions" } : {}) })} className="btn-quiet text-xs">Newer</a> : <span />}
+          <div className="flex justify-between">
+            {n > 0 ? <a href={link({ page: String(n - 1), ...(decisions ? { view: "decisions" } : {}) })} className="btn-quiet">Newer</a> : <span />}
             {(n + 1) * PAGE < (decisions ? log.total_decisions : log.total_events) && (
-              <a href={link({ page: String(n + 1), ...(decisions ? { view: "decisions" } : {}) })} className="btn-quiet text-xs">Older</a>
+              <a href={link({ page: String(n + 1), ...(decisions ? { view: "decisions" } : {}) })} className="btn-quiet">Older</a>
             )}
           </div>
         )}

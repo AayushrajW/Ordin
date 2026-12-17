@@ -64,40 +64,40 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           </form>
         ) : undefined}
       />
-      <div className="mx-auto max-w-4xl space-y-8 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-4xl space-y-8 px-6 py-6 lg:px-10">
         {result && <Notice tone={result.tone} title={result.text} />}
         {incoming && incoming.length > 0 && (
           <section aria-labelledby="incoming-heading">
-            <h2 id="incoming-heading" className="mb-3 font-serif text-xl tracking-tight text-ink-900">
+            <h2 id="incoming-heading" className="section-title mb-3 text-lg">
               {t("Cases offered to your station", "आपके थाने को भेजे गए मुक़दमे")}
             </h2>
             <ul className="space-y-3">
               {incoming.map((x) => (
                 <li key={x.transfer_id} className="panel px-5 py-4">
-                  <p className="text-sm text-ink-800">
+                  <p className="text-[0.9375rem] text-ink-800">
                     <span className="font-mono font-semibold">{x.reference}</span> from <strong>{x.from_station}</strong>
                     {x.sealed && <span className="chip-caution ml-2">sealed</span>}
                   </p>
-                  <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-500">
                     {x.requested_by}{x.requester_post ? `, ${x.requester_post}` : ""} · {when(x.requested_at)} · {x.documents} {x.documents === 1 ? "document" : "documents"} · {x.case_state.replace(/_/g, " ")}
                   </p>
-                  <p className="mt-2 rounded-lg bg-paper-100 px-3 py-2 text-xs text-ink-700">{x.reason}</p>
+                  <p className="mt-2 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.8125rem] text-ink-700">{x.reason}</p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <form method="post" action="/actions/govern">
                       <input type="hidden" name="intent" value="transfer-accept" />
                       <input type="hidden" name="transfer_id" value={x.transfer_id} />
                       <input type="hidden" name="next" value="/alerts" />
-                      <button type="submit" className="btn-primary text-xs">{t("Accept the case", "मुक़दमा स्वीकार करें")}</button>
+                      <button type="submit" className="btn-primary">{t("Accept the case", "मुक़दमा स्वीकार करें")}</button>
                     </form>
                     <form method="post" action="/actions/govern" className="flex flex-1 flex-wrap items-end gap-2">
                       <input type="hidden" name="intent" value="transfer-decline" />
                       <input type="hidden" name="transfer_id" value={x.transfer_id} />
                       <input type="hidden" name="next" value="/alerts" />
-                      <input name="remark" maxLength={500} placeholder={t("Why not (optional)", "कारण (वैकल्पिक)")} className="field min-w-[12rem] flex-1 text-xs" aria-label="Why the case is declined" />
-                      <button type="submit" className="btn-quiet text-xs">{t("Decline", "अस्वीकार")}</button>
+                      <input name="remark" maxLength={500} placeholder={t("Why not (optional)", "कारण (वैकल्पिक)")} className="field min-w-[12rem] flex-1" aria-label="Why the case is declined" />
+                      <button type="submit" className="btn-quiet">{t("Decline", "अस्वीकार")}</button>
                     </form>
                   </div>
-                  <p className="mt-2 text-[0.6875rem] text-ink-500">{t("Accepting makes it your station's case. You can open it then, not before.", "स्वीकार करने पर ही मुक़दमा खुलेगा।")}</p>
+                  <p className="mt-2 text-[0.8125rem] text-ink-500">{t("Accepting makes it your station's case. You can open it then, not before.", "स्वीकार करने पर ही मुक़दमा खुलेगा।")}</p>
                 </li>
               ))}
             </ul>
@@ -119,25 +119,25 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                     {n.kind === "identity_unmasked" ? <IconLock className="h-4 w-4" /> : what.serious ? <IconAlert className="h-4 w-4" /> : <IconPen className="h-4 w-4" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm text-ink-800">
+                    <p className="text-[0.9375rem] text-ink-800">
                       <strong>{n.actor}</strong>{n.post ? `, ${n.post},` : ""} {what[lang === "hi" ? "hi" : "en"]}
                       {n.document_class ? ` (${docClassLabel({ doc_class: n.document_class }, lang)})` : ""}
                       {!n.seen && <span className="chip-caution ml-2">{t("new", "नया")}</span>}
                     </p>
-                    <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+                    <p className="mt-0.5 text-[0.8125rem] text-ink-500">
                       {when(n.at)} · {n.station}{n.case_reference ? <> · <span className="font-mono">{n.case_reference}</span></> : null}
                       {n.until ? ` · ${t("open until", "समाप्ति")} ${when(n.until)}` : ""}
                     </p>
-                    {n.reason && <p className="mt-2 rounded-lg bg-paper-100 px-3 py-2 text-xs text-ink-700">{n.reason}</p>}
+                    {n.reason && <p className="mt-2 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.8125rem] text-ink-700">{n.reason}</p>}
                     {!n.case_id && n.kind === "transfer_requested" && (
-                      <p className="mt-2 text-xs text-ink-500">{t("Shown under Cases offered to your station, while it waits.", "ऊपर देखें।")}</p>
+                      <p className="mt-2 text-[0.8125rem] text-ink-500">{t("Shown under Cases offered to your station, while it waits.", "ऊपर देखें।")}</p>
                     )}
                     {!n.case_id && n.kind !== "transfer_requested" && (
-                      <p className="mt-2 text-xs text-ink-500">{t("Your post does not open this case, so its reference and the reason are not shown.", "आपका पद यह मुक़दमा नहीं खोलता।")}</p>
+                      <p className="mt-2 text-[0.8125rem] text-ink-500">{t("Your post does not open this case, so its reference and the reason are not shown.", "आपका पद यह मुक़दमा नहीं खोलता।")}</p>
                     )}
                   </div>
                   {n.case_id && (
-                    <a href={n.kind.startsWith("diary") ? `/cases/${n.case_id}/diary` : `/cases/${n.case_id}`} className="btn-quiet self-start px-3 py-1 text-xs">
+                    <a href={n.kind.startsWith("diary") ? `/cases/${n.case_id}/diary` : `/cases/${n.case_id}`} className="btn-quiet self-start px-3 py-1.5 text-[0.8125rem]">
                       {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                     </a>
                   )}

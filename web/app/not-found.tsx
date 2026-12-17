@@ -12,11 +12,11 @@
  */
 export default function NotFound() {
   return (
-    <div className="grid min-h-screen place-items-center bg-paper px-6">
-      <div className="surface mx-auto w-full max-w-lg px-6 py-8 text-center">
+    <div className="grid min-h-screen place-items-center bg-paper-100 px-6">
+      <div className="surface mx-auto w-full max-w-lg px-8 py-10 text-center">
         <p className="eyebrow">Unknown address</p>
-        <h1 className="section-title mt-2">There is nothing at this address</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-500">
+        <h1 className="page-title mt-2 text-2xl">There is nothing at this address</h1>
+        <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-600">
           The link may be mistyped or out of date. This says nothing about whether any
           particular record exists — screens inside Ordin answer that, and they answer it
           the same way whether a record is missing or simply not yours.

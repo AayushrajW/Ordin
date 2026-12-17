@@ -24,7 +24,7 @@
  *
  * **4. Speech output is on-device; speech input is not, and it says so.** The browser's
  * `speechSynthesis` uses the operating system's voices and makes no network call, so
- * reading aloud is safe on the air-gapped demo path. `SpeechRecognition`, in the
+ * reading aloud is safe on the air-gapped deployment. `SpeechRecognition`, in the
  * browsers that have it, streams audio to the vendor's servers — which would break
  * invariant 11. Listening is therefore **off by default**, behind a switch that says
  * plainly what turning it on does. The honest provider name is on the panel:
@@ -243,52 +243,52 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
   return (
     <div className="fixed bottom-5 right-5 z-50 print:hidden">
       {open && (
-        <div className="mb-3 w-[22rem] overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 text-ink-100 shadow-lift animate-rise">
-          <div className="flex items-center justify-between border-b border-ink-800 px-4 py-3">
+        <div className="mb-3 w-[23rem] overflow-hidden rounded-xl border border-paper-300 bg-white text-ink-900 shadow-lift animate-rise">
+          <div className="flex items-center justify-between border-b border-paper-300 bg-paper-100 px-5 py-3">
             <div>
-              <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300">
+              <p className="eyebrow">
                 Voice assistant
               </p>
-              <p className="text-sm font-semibold text-white">Reads and navigates</p>
+              <p className="panel-title">Reads and navigates</p>
             </div>
             <button onClick={() => setOpen(false)} aria-label="Close voice assistant"
-                    className="btn-ghost-ink px-2 py-1">
+                    className="btn px-2 py-1 text-ink-500 hover:bg-paper-200 hover:text-ink-900">
               <IconX className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="space-y-3 px-4 py-3">
-            <button onClick={() => say(briefing)} disabled={!canSpeak} className="btn-brass w-full">
+          <div className="space-y-3 px-5 py-4">
+            <button onClick={() => say(briefing)} disabled={!canSpeak} className="btn-primary w-full">
               <IconEye className="h-4 w-4" /> Read this screen
             </button>
             {canSpeak && voices.length === 0 && (
-              <p className="flex gap-2 rounded-lg border border-caution-500/30 bg-caution-500/10 px-3 py-2 text-[0.6875rem] leading-snug text-caution-100">
+              <p className="flex gap-2 rounded-lg border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 No speech voices are installed for this browser, so nothing will be heard.
                 On Windows: Settings › Time &amp; language › Speech › Manage voices.
               </p>
             )}
 
-            <div className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2.5">
+            <div className="rounded-lg border border-paper-300 bg-paper-100 px-3 py-2.5">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-white">Listen for commands</span>
+                <span className="text-[0.8125rem] font-semibold text-ink-900">Listen for commands</span>
                 <button
                   onClick={() => (listening ? stop() : start())}
                   disabled={!canListen}
                   aria-pressed={listening}
-                  className={`rounded-full px-3 py-1 text-[0.6875rem] font-semibold transition ${
-                    listening ? "bg-danger-500 text-white" : "bg-ink-700 text-ink-100 hover:bg-ink-600"
+                  className={`rounded-full px-3 py-1 text-[0.75rem] font-semibold transition ${
+                    listening ? "bg-danger-500 text-white" : "border border-paper-400 bg-white text-ink-800 hover:border-accent-300 hover:bg-accent-50"
                   } disabled:opacity-40`}
                 >
                   {listening ? "Stop" : "Start"}
                 </button>
               </div>
-              <p className="mt-2 flex gap-2 text-[0.6875rem] leading-snug text-caution-100/80">
-                <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caution-100" />
+              <p className="mt-2 flex gap-2 text-[0.75rem] leading-snug text-caution-800">
+                <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caution-600" />
                 {canListen ? (
                   <span>
                     <span className="font-semibold">Off by default:</span> the browser&apos;s
-                    recogniser streams audio to its vendor, which the offline demo path
+                    recogniser streams audio to its vendor, which the offline deployment
                     forbids. Reading aloud is on-device and makes no network call.
                   </span>
                 ) : (
@@ -297,32 +297,32 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 text-[0.6875rem]">
-              <span className={`dot ${status.tone === "ok" ? "bg-verified-500 animate-pulse-ring" : status.tone === "warn" ? "bg-caution-500" : "bg-ink-600"}`} />
-              <span className={status.tone === "warn" ? "text-caution-100" : "text-ink-300"}>{status.text}</span>
-              {heard && <span className="ml-auto truncate text-ink-500">heard: {heard}</span>}
+            <div className="flex items-center gap-2 text-[0.75rem]">
+              <span className={`dot ${status.tone === "ok" ? "bg-verified-500 animate-pulse-ring" : status.tone === "warn" ? "bg-caution-500" : "bg-ink-300"}`} />
+              <span className={status.tone === "warn" ? "text-caution-700" : "text-ink-600"}>{status.text}</span>
+              {heard && <span className="ml-auto truncate text-ink-400">heard: {heard}</span>}
             </div>
 
             <div>
-              <p className="text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+              <p className="text-[0.75rem] font-semibold text-ink-600">
                 Say
               </p>
               <ul className="mt-1.5 space-y-1">
                 {commands.map((c) => (
-                  <li key={c.phrase} className="flex items-baseline justify-between gap-3 text-[0.6875rem]">
-                    <button onClick={() => run(c.phrase)} className="text-left font-mono text-brass-300 hover:underline">
+                  <li key={c.phrase} className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
+                    <button onClick={() => run(c.phrase)} className="text-left font-mono text-accent-700 hover:underline">
                       “{c.phrase}”
                     </button>
-                    <span className="truncate text-ink-300">{c.label}</span>
+                    <span className="truncate text-ink-500">{c.label}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <p className="border-t border-ink-800 pt-2.5 text-[0.625rem] leading-snug text-ink-500">
+            <p className="border-t border-paper-300 pt-2.5 text-[0.72rem] leading-snug text-ink-500">
               It never speaks names, numbers or addresses aloud, and it cannot commit a
               value or burn a redaction — those write evidence, and a misheard word must
-              not. <span className="text-ink-300">BrowserSpeechRecognition · maturity mvp ·
+              not. <span className="text-ink-400">BrowserSpeechRecognition · maturity mvp ·
               production adapter: an on-device recogniser.</span>
             </p>
           </div>
@@ -332,7 +332,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Voice assistant"
-        className={`grid h-12 w-12 place-items-center rounded-full border border-brass-400/40 bg-ink-900 text-brass-300 shadow-lift transition hover:scale-105 ${
+        className={`grid h-12 w-12 place-items-center rounded-full border border-accent-700 bg-accent-600 text-white shadow-lift transition hover:scale-105 ${
           listening ? "animate-pulse-ring" : ""
         }`}
       >

@@ -36,8 +36,8 @@ const EIGHT_HOURS = 8 * 60 * 60;
  * cookie — set for the host that was asked for — was not sent to the host that was
  * redirected to, so signing in silently did nothing. RFC 7231 permits a relative
  * Location and every browser resolves it against the request, which is the behaviour
- * wanted here: the demo works the same at 127.0.0.1, at localhost, and at a LAN
- * address a judge types.
+ * wanted here: it works the same at 127.0.0.1, at localhost, and at a LAN
+ * address someone types.
  */
 function seeOther(path: string): Response {
   return new Response(null, { status: 303, headers: { location: path } });

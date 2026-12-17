@@ -10,7 +10,7 @@ SEAL-01 is the one worth watching. Break-glass is the kind of feature that looks
 responsible in a demo and is catastrophic if the predicate is read by the wrong rule:
 a written excuse that opens any sealed case in the system. The scenario writes a live
 declaration for a subject with **no designation** and asserts they are still refused,
-so the claim "it removes an obstacle, it is never a route in" is something a judge can
+so the claim "it removes an obstacle, it is never a route in" is something anyone can
 watch fail rather than something the README asserts.
 """
 import uuid

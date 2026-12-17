@@ -18,5 +18,5 @@ Close out this session. Do not skip steps, and tell me plainly if one fails.
 4. If a real decision was made, write `docs/adr/NNNN-title.md` (~15 lines:
    context, decision, consequences).
 5. If a slice completed, write its `docs/modules/NN-name.md` brief: what it does,
-   why this design, and the two questions a judge will ask with answers.
+   why this design, and the two questions a reviewer will ask with answers.
 6. Report what you wrote in three lines.

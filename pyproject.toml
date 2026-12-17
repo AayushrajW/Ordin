@@ -22,9 +22,9 @@ dependencies = [
     # Policy files. CLAUDE.md decides "versioned YAML policy files"; this reads them.
     "PyYAML>=6.0,<7.0",
     # httpx. Runtime, not dev-only, because the Sentinel dashboard (slice 8) runs the
-    # scenarios against the live app through an ASGI transport, and the demo path is
+    # scenarios against the live app through an ASGI transport, and the default path is
     # `docker compose up` - so the api image needs it or /sentinel is dead in the one
-    # place a judge will look.
+    # place anyone will look.
     #   purpose     : in-process ASGI client for the scenario runner
     #   licence     : BSD-3-Clause
     #   RAM         : negligible; it was already installed for the test suite

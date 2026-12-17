@@ -51,7 +51,7 @@ export function CourtBundlePanel({ caseId, bundles, documents }: {
             </fieldset>
             <input name="note" maxLength={500} placeholder="Note to the court (optional)" className="field text-xs" />
             <button type="submit" className="btn-primary w-full text-xs">Send this bundle</button>
-            <p className="text-[0.6875rem] leading-snug text-ink-500">
+            <p className="text-[0.75rem] leading-snug text-ink-500">
               The court reads exactly these, frozen as they are now. Protected identities stay withheld.
             </p>
           </form>
@@ -65,7 +65,7 @@ export function CourtBundlePanel({ caseId, bundles, documents }: {
           </p>
         )}
         {bundles.bundles.length > 0 && (
-          <ul className="space-y-2 border-t border-paper-200 pt-3 text-[0.6875rem] text-ink-600">
+          <ul className="space-y-2 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-600">
             {bundles.bundles.map((b) => (
               <li key={b.bundle_id} className="flex items-start justify-between gap-2">
                 <span>

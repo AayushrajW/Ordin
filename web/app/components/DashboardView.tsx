@@ -33,10 +33,10 @@ type TabKey = "all" | "investigation" | "filed" | "restricted";
 
 // Bar colour per class, in the order the bar and the legend draw them.
 const SEGMENTS: { key: ExhibitClass; bar: string }[] = [
-  { key: "fir", bar: "bg-brass-500" },
+  { key: "fir", bar: "bg-accent-500" },
   { key: "statement", bar: "bg-signal-500" },
   { key: "forensic_report", bar: "bg-verified-500" },
-  { key: "charge_sheet", bar: "bg-brass-300" },
+  { key: "charge_sheet", bar: "bg-accent-300" },
   { key: "court_order", bar: "bg-signal-300" },
   { key: "case_diary", bar: "bg-verified-300" },
   { key: "cdr", bar: "bg-caution-300" },
@@ -139,10 +139,10 @@ export default function DashboardView({
       <section aria-labelledby="cases-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="cases-heading" className="font-serif text-xl tracking-tight text-ink-900">
+            <h2 id="cases-heading" className="section-title text-xl">
               {t("Your cases", "आपके मुक़दमे")}
             </h2>
-            <p className="mt-0.5 text-xs text-ink-500">
+            <p className="mt-0.5 text-sm text-ink-500">
               {t(
                 "The cases your post, a designation or an unexpired grant opens to you.",
                 "वे मुक़दमे जो आपके पद, नामांकन या वैध स्वीकृति से खुलते हैं।",
@@ -239,12 +239,12 @@ export default function DashboardView({
 
               return (
                 <li key={c.id} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
-                  <article className="docket group flex h-full flex-col">
+                  <article className="surface group flex h-full flex-col overflow-hidden transition hover:border-paper-400 hover:shadow-lift">
                     <a href={`/cases/${c.id}`} className="block px-5 pb-4 pt-5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="eyebrow">{stateLabel(c.state)}</p>
-                          <p className="mt-1 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-brass-600">
+                          <p className="mt-1 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-accent-600">
                             {c.reference}
                           </p>
                           {route && <p className="mt-0.5 truncate text-xs text-ink-500">{route}</p>}
@@ -263,7 +263,7 @@ export default function DashboardView({
                           law) - not the charge sheet's completeness. */}
                       {comp && comp.percent !== null && (
                         <div className="mt-4">
-                          <div className="mb-1.5 flex items-center justify-between text-[0.6875rem]">
+                          <div className="mb-1.5 flex items-center justify-between text-[0.75rem]">
                             <span className="text-ink-500">{t("Filing checklist", "दाखिल सूची")}</span>
                             <span className="num font-semibold text-ink-800">{comp.percent}%</span>
                           </div>
@@ -285,7 +285,7 @@ export default function DashboardView({
                           <li key={d.id}>
                             <a
                               href={`/documents/${d.id}`}
-                              className="flex items-center justify-between gap-3 px-3 py-2 text-xs transition hover:bg-paper-100"
+                              className="flex items-center justify-between gap-3 px-3 py-2 text-[0.8125rem] transition hover:bg-paper-100"
                             >
                               <span className="flex min-w-0 items-center gap-2">
                                 <IconDoc className="h-3.5 w-3.5 shrink-0 text-ink-400" />
@@ -293,16 +293,16 @@ export default function DashboardView({
                               </span>
                               <span className="flex shrink-0 items-center gap-2">
                                 {(d.drafts_awaiting ?? 0) > 0 && (
-                                  <span className="chip-caution py-0 text-[0.625rem]">{d.drafts_awaiting} {t("to review", "शेष")}</span>
+                                  <span className="chip-caution py-0">{d.drafts_awaiting} {t("to review", "शेष")}</span>
                                 )}
-                                <span className="num font-mono text-[0.6875rem] text-ink-400">{d.versions.length ? `v${d.versions.at(-1)!.version_no}` : "L3"}</span>
+                                <span className="num font-mono text-[0.75rem] text-ink-400">{d.versions.length ? `v${d.versions.at(-1)!.version_no}` : "L3"}</span>
                               </span>
                             </a>
                           </li>
                         ))}
                         {docs.length > 3 && (
                           <li>
-                            <a href={`/cases/${c.id}`} className="block px-3 py-1.5 text-[0.6875rem] font-medium text-ink-500 hover:text-ink-900">
+                            <a href={`/cases/${c.id}`} className="block px-3 py-1.5 text-[0.75rem] font-medium text-ink-500 hover:text-ink-900">
                               {t(`+ ${docs.length - 3} more`, `+ ${docs.length - 3} और`)}
                             </a>
                           </li>
@@ -400,7 +400,7 @@ export default function DashboardView({
                 ) : null,
               )}
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-500">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.75rem] text-ink-500">
               {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key, bar }) => (
                 <span key={key} className="flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${bar}`} />
@@ -458,13 +458,13 @@ export default function DashboardView({
                             <IconDoc className="h-4 w-4" />
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate font-semibold text-ink-900 hover:text-brass-600">{doc.title}</span>
-                            <span className="block text-[0.6875rem] text-ink-500">{CLASS_LABEL[docClass][isHi ? "hi" : "en"]}</span>
+                            <span className="block truncate font-semibold text-ink-900 hover:text-accent-600">{doc.title}</span>
+                            <span className="block text-[0.75rem] text-ink-500">{CLASS_LABEL[docClass][isHi ? "hi" : "en"]}</span>
                           </span>
                         </a>
                       </td>
                       <td>
-                        <a href={`/cases/${c.id}`} className="font-mono text-xs font-semibold text-ink-700 hover:text-brass-600">
+                        <a href={`/cases/${c.id}`} className="font-mono text-xs font-semibold text-ink-700 hover:text-accent-600">
                           {c.reference}
                         </a>
                       </td>
@@ -472,12 +472,12 @@ export default function DashboardView({
                         {/* The recorded digest and a link to the page that checks it -
                             this table computes no integrity verdict of its own. */}
                         <span className="flex items-center gap-2">
-                          <code className="rounded bg-paper-100 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-600 ring-1 ring-inset ring-paper-300">
+                          <code className="rounded bg-paper-100 px-1.5 py-0.5 font-mono text-[0.75rem] text-ink-600 ring-1 ring-inset ring-paper-300">
                             {latest?.sha256 ? `${latest.sha256.slice(0, 12)}…` : "—"}
                           </code>
                           <a
                             href={`/cases/${c.id}/integrity?docId=${doc.id}`}
-                            className="text-[0.6875rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
+                            className="text-[0.75rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
                           >
                             {t("Check", "जाँचें")}
                           </a>
@@ -500,7 +500,7 @@ export default function DashboardView({
                       <td className="text-right">
                         <a
                           href={`/documents/${doc.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700 hover:text-brass-600"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700 hover:text-accent-600"
                         >
                           {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
                         </a>
@@ -534,8 +534,8 @@ export default function DashboardView({
           </div>
           <ol className="divide-y divide-paper-200">
             {activities.slice(0, 6).map((act) => (
-              <li key={`${act.caseRef}-${act.seq}`} className="flex items-center gap-4 px-5 py-2.5 text-[0.8125rem]">
-                <span className="w-36 shrink-0 truncate font-mono text-[0.6875rem] text-ink-500">{act.caseRef}</span>
+              <li key={`${act.caseRef}-${act.seq}`} className="flex items-center gap-4 px-5 py-3 text-[0.875rem]">
+                <span className="w-36 shrink-0 truncate font-mono text-[0.75rem] text-ink-500">{act.caseRef}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium text-ink-900">{actionLabel(act.action, lang)}</span>
                   <span className="text-ink-500">

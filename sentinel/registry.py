@@ -2,9 +2,9 @@
 
 `docs/PLAN.md` R7 changed Sentinel from a late slice into a registry opened early,
 with each slice contributing its own scenarios as it lands. The reasoning: Sentinel is
-the thing that converts a security claim from an assertion into a green tick a judge
+the thing that converts a security claim from an assertion into a green tick anyone
 can watch turn red, and a late slice is the one that does not get built. Contributing
-one scenario per slice costs minutes; building eight at hour 28 does not happen.
+one scenario per slice costs minutes; building eight at the end does not happen.
 
 **A scenario is not a unit test.** A unit test asks "does this function behave?" A
 scenario asks "is this invariant still true of the running system?", names the

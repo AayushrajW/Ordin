@@ -26,8 +26,8 @@ export default function RouteError({
   reset: () => void;
 }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-paper px-6">
-      <div className="surface mx-auto w-full max-w-lg px-6 py-8 text-center">
+    <div className="grid min-h-screen place-items-center bg-paper-100 px-6">
+      <div className="surface mx-auto w-full max-w-lg px-8 py-10 text-center">
         <div
           aria-hidden
           className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full border border-danger-200 bg-danger-50 text-danger-600"
@@ -37,13 +37,13 @@ export default function RouteError({
             <circle cx="12" cy="12" r="9" />
           </svg>
         </div>
-        <h1 className="section-title">This screen could not be built</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-500">
+        <h1 className="page-title text-2xl">This screen could not be built</h1>
+        <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-600">
           Something failed while assembling the page. Nothing was written, and no record
           was changed. The cause is in the server log; the reference below identifies it.
         </p>
         {error.digest && (
-          <p className="mono mt-4 rounded-lg bg-paper-100 px-3 py-2 text-[0.6875rem] text-ink-500">
+          <p className="mono mt-4 rounded-lg border border-paper-300 bg-paper-100 px-3 py-2 text-[0.75rem] text-ink-500">
             reference {error.digest}
           </p>
         )}

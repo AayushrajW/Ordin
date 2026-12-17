@@ -30,7 +30,7 @@ transient condition in the system shared a state with an incident.
 match the anchor. That is the shape of an insider edit that updates the version record
 and leaves the anchor alone, hoping only the bytes get compared.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"Is this a blockchain?"**
 
@@ -42,7 +42,7 @@ under questioning — the digest is unkeyed so whoever can write the table can r
 it; truncating the tail leaves a valid prefix and is undetectable; and the anchor sits
 in the same database under the same administrator as the artefact it anchors, so it is
 **not an independent attestation**. That is accepted risk AR-4, and it belongs in the
-pitch before a judge raises it.
+description before a reviewer raises it.
 
 **"What does `verify()` actually compare?"**
 

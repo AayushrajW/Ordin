@@ -1,7 +1,7 @@
 """Slice 7's contribution to Sentinel.
 
-These are the claims the pitch opens with, expressed as things that can visibly go
-red. The first is the one a judge watches; the third is the one that would actually
+These are the claims Ordin opens with, expressed as things that can visibly go
+red. The first is the one a reviewer watches; the third is the one that would actually
 have been true if nobody had read the threat model.
 """
 import json

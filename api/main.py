@@ -146,7 +146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # written justification on a malformed break-glass, and the text of an extracted
     # field on a bad manual entry. Invariant 12 forbids returning document content or
     # credentials to a caller, and a value echoed in a response body also lands in
-    # proxy logs, browser history and a judge's network tab.
+    # proxy logs, browser history and any browser's network tab.
     #
     # Registered once, for every route, rather than per-model: the leak is a property
     # of the default error shape, so anything added later inherits the fix instead of

@@ -1,9 +1,9 @@
 # 0028 — Envelope encryption at rest, without breaking content addressing
 
 ## Context
-The deck said documents stay encrypted off-chain. They did not. `LocalBlobStore` wrote
+The design said documents stay encrypted off-chain. They did not. `LocalBlobStore` wrote
 plaintext, so a victim's name sat readable in `var/blobs` for anybody with a shell on
-the host, a copy of a backup, or a stolen disk. The deck-vs-build audit listed this as
+the host, a copy of a backup, or a stolen disk. The claims-vs-build audit listed this as
 one of three claims with **nothing behind them**.
 
 The obvious implementation breaks two things quietly. Encryption is non-deterministic —

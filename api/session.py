@@ -72,7 +72,7 @@ class SwitchRequest(BaseModel):
 async def demo_subjects(request: Request):
     """The seeded identities the switcher offers.
 
-    Deliberately labelled. A judge looking at this screen should be able to tell it
+    Deliberately labelled. Anyone looking at this screen should be able to tell it
     is a specimen switcher and not an authentication system.
     """
     _dev_only(request)

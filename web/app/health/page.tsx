@@ -50,11 +50,11 @@ export default async function HealthPage() {
         hindi="प्रणाली स्वास्थ्य"
         meta="Four containers on one machine, no network egress. This page renders health only and enforces nothing."
       />
-      <div className="mx-auto max-w-3xl space-y-6 px-6 py-8 lg:px-10">
-        <section className={`relative overflow-hidden rounded-2xl border px-7 py-6 ${
-          healthy ? "border-verified-100 bg-gradient-to-br from-verified-50 to-white" : "border-danger-100 bg-gradient-to-br from-danger-50 to-white"}`}>
+      <div className="mx-auto max-w-3xl space-y-6 px-6 py-6 lg:px-10">
+        <section className={`rounded-xl border px-6 py-5 shadow-card ${
+          healthy ? "border-verified-100 bg-verified-50" : "border-danger-100 bg-danger-50"}`}>
           <div className="flex items-center gap-4">
-            <span className={`grid h-12 w-12 place-items-center rounded-full ${healthy ? "bg-verified-500 text-white animate-pulse-ring" : "bg-danger-500 text-white"}`}>
+            <span className={`grid h-12 w-12 place-items-center rounded-full ${healthy ? "bg-verified-600 text-white" : "bg-danger-600 text-white"}`}>
               {healthy ? <IconCheck className="h-6 w-6" /> : <IconX className="h-6 w-6" />}
             </span>
             <div>
@@ -77,12 +77,12 @@ export default async function HealthPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="mono font-semibold text-ink-900">{check.name}</p>
-                  <p className="text-xs text-ink-500">{DESCRIBE[check.name] ?? ""}</p>
+                  <p className="text-[0.8125rem] text-ink-500">{DESCRIBE[check.name] ?? ""}</p>
                 </div>
                 {check.status === "up" && check.latency_ms !== null && (
-                  <span className="num text-xs text-ink-400">{check.latency_ms} ms</span>
+                  <span className="num text-[0.8125rem] text-ink-500">{check.latency_ms} ms</span>
                 )}
-                {check.reason && <span className="text-xs text-danger-600">{check.reason}</span>}
+                {check.reason && <span className="text-[0.8125rem] text-danger-700">{check.reason}</span>}
                 <span className={check.status === "up" ? "chip-verified" : "chip-danger"}>
                   <span className={`dot ${check.status === "up" ? "bg-verified-500" : "bg-danger-500"}`} />
                   {check.status}
@@ -95,13 +95,13 @@ export default async function HealthPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="mono font-semibold text-ink-900">e-mail alerts</p>
-                <p className="text-xs text-ink-500">
+                <p className="text-[0.8125rem] text-ink-500">
                   {report.mail === "configured"
                     ? "A mail server is set: alerts are also e-mailed, saying nothing of the case."
                     : "No mail server is set: alerts stay inside Ordin and nothing leaves this machine."}
                 </p>
               </div>
-              <span className="chip">{report.mail === "configured" ? "configured" : "off"}</span>
+              <span className="chip-draft">{report.mail === "configured" ? "configured" : "off"}</span>
             </li>
           </ul>
         )}

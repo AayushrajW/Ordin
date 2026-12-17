@@ -32,7 +32,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 // **The sign-in page was the least honest screen in the build**, which is the worst
-// place for it: it is the first thing a judge reads and nothing on it had been
+// place for it: it is the first thing anyone reads and nothing on it had been
 // through a code path. "Direct interoperability with CCTNS & ICJS" and "Full
 // statutory compliance under the BNSS" were both untrue - nothing in this build
 // calls an external system (invariant 11), so there is no interoperability with anything -
@@ -65,8 +65,8 @@ const ASSURANCES = [
   },
   {
     icon: <IconEye className="h-4 w-4" />,
-    title: "Runs entirely offline",
-    body: "No external network calls on the demo path, no cloud account and no paid API. Four containers on one laptop.",
+    title: "Works offline",
+    body: "No external network calls by default, no cloud account and no paid API. Four containers on one machine.",
   },
 ];
 
@@ -88,19 +88,18 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.08fr_1fr]">
-      <section className="relative overflow-hidden bg-ink-900 text-ink-100">
+      <section className="relative overflow-hidden border-b border-paper-300 bg-white text-ink-700 lg:border-b-0 lg:border-r">
         <div className="tricolor" aria-hidden />
-        <div className="pointer-events-none absolute inset-0 top-[9px] bg-[radial-gradient(90%_70%_at_10%_0%,rgba(200,156,75,0.16),transparent_60%),radial-gradient(70%_60%_at_100%_100%,rgba(68,89,214,0.14),transparent_60%)]" />
         <div className="relative flex h-full max-w-xl flex-col px-8 py-12 lg:px-14 lg:py-16">
           <div className="flex items-center gap-3">
             <Seal className="h-11 w-11" />
             <div>
-              <p className="font-serif text-2xl leading-none text-white">Ordin</p>
-              <p className="mt-1 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300/90">
+              <p className="font-display text-2xl font-semibold leading-none text-ink-900">Ordin</p>
+              <p className="eyebrow mt-1">
                 Evidence registry
               </p>
               {lang !== "en" && (
-                <p lang="hi" className="hi mt-0.5 text-[0.8rem] text-ink-300">
+                <p lang="hi" className="hi mt-0.5 text-[0.8rem] text-ink-500">
                   डिजिटल साक्ष्य अभिलेखागार
                 </p>
               )}
@@ -110,21 +109,21 @@ export default async function LoginPage({
           {/* This chip read "Government of India · Ministry of Home Affairs · CCTNS
               Integrated" — a government masthead over a student prototype, which is
               impersonation whatever the intent, and an integration claim besides. */}
-          <p className="mt-10 inline-flex w-fit items-center gap-2 rounded-full border border-brass-500/30 bg-brass-500/10 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-eyebrow text-brass-300">
+          <p className="chip-accent mt-10 w-fit px-3 py-1">
             Prototype · Specimen data · Not a government system
           </p>
 
-          <h1 className="mt-6 font-serif text-[2.55rem] leading-[1.08] tracking-tight text-white">
+          <h1 className="mt-6 font-display text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-ink-900">
             The case record,
             <br />
-            <span className="text-brass-300">and whether it still verifies.</span>
+            <span className="text-accent-700">and whether it still verifies.</span>
           </h1>
           {lang !== "en" && (
-            <p lang="hi" className="hi mt-3 text-lg text-ink-300">
+            <p lang="hi" className="hi mt-3 text-lg text-ink-600">
               मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।
             </p>
           )}
-          <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
+          <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-ink-600">
             A case record that keeps each document's digest, re-decides who may see it on
             every request, and reports what still matches — or plainly what does not.
           </p>
@@ -132,16 +131,16 @@ export default async function LoginPage({
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
             {ASSURANCES.map((a) => (
               <li key={a.title} className="animate-rise">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink-800 text-brass-300 ring-1 ring-ink-700">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-100">
                   {a.icon}
                 </span>
-                <p className="mt-3 text-[0.8125rem] font-semibold text-white">{a.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-300">{a.body}</p>
+                <p className="mt-3 text-[0.9rem] font-semibold text-ink-900">{a.title}</p>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-600">{a.body}</p>
               </li>
             ))}
           </ul>
 
-          <p className="mt-auto pt-12 text-[0.6875rem] text-ink-500">
+          <p className="mt-auto pt-12 text-[0.75rem] leading-relaxed text-ink-500">
             Every stand-in in this build declares its own maturity. The signer is a soft
             HMAC, and the anchor store is a hash chain in this system's own database.
           </p>
@@ -149,9 +148,9 @@ export default async function LoginPage({
       </section>
 
       <section className="flex items-center bg-paper-100 px-6 py-12 lg:px-14">
-        <div className="mx-auto w-full max-w-sm">
-          <p className="eyebrow text-brass-600">Officer access</p>
-          <h2 className="mt-2 font-serif text-3xl tracking-tight text-ink-900">
+        <div className="surface mx-auto w-full max-w-md px-7 py-8">
+          <p className="eyebrow">Officer access</p>
+          <h2 className="page-title mt-2">
             Officer sign-in
           </h2>
           {lang !== "en" && (
@@ -164,20 +163,20 @@ export default async function LoginPage({
           </p>
 
           {created && (
-            <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
+            <p className="mt-6 rounded-lg bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
               Account created. An administrator has to place it before it can open
               anything — sign in now to check its status.
             </p>
           )}
           {reset && (
-            <p className="mt-6 rounded-lg bg-verified-50 px-3.5 py-2.5 text-xs leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
+            <p className="mt-6 rounded-lg bg-verified-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-verified-700 ring-1 ring-inset ring-verified-100">
               Password changed. Sign in with the new one.
             </p>
           )}
           {error && (
             <p
               role="alert"
-              className="mt-6 rounded-lg bg-danger-50 px-3.5 py-2.5 text-xs leading-relaxed text-danger-700 ring-1 ring-inset ring-danger-100"
+              className="mt-6 rounded-lg bg-danger-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-danger-700 ring-1 ring-inset ring-danger-100"
             >
               {MESSAGES[error] ?? MESSAGES.refused}
             </p>
@@ -186,7 +185,7 @@ export default async function LoginPage({
           <form method="post" action="/actions/auth" className="mt-4 space-y-4">
             <input type="hidden" name="mode" value="login" />
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-700">
+              <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
                 Departmental email
               </span>
               <input
@@ -200,7 +199,7 @@ export default async function LoginPage({
             </label>
 
             <PasswordField autoComplete="current-password" />
-            <p className="-mt-2 text-right text-xs">
+            <p className="-mt-2 text-right text-[0.8125rem]">
               <a href="/forgot" className="text-ink-500 underline underline-offset-2 hover:text-ink-900">Forgot password?</a>
             </p>
 
@@ -210,16 +209,16 @@ export default async function LoginPage({
           </form>
 
           {/* ADR 0036: the device checks the fingerprint; Ordin never sees it. */}
-          <div className="mt-4 flex items-center gap-3 text-[0.6875rem] text-ink-400">
+          <div className="mt-4 flex items-center gap-3 text-[0.75rem] text-ink-500">
             <span className="h-px flex-1 bg-paper-300" /> or <span className="h-px flex-1 bg-paper-300" />
           </div>
           <PasskeySignIn />
 
-          <p className="mt-6 border-t border-paper-300 pt-5 text-xs text-ink-500">
+          <p className="mt-6 border-t border-paper-300 pt-5 text-[0.8125rem] text-ink-500">
             No account?{" "}
             <Link
               href="/signup"
-              className="font-semibold text-ink-900 underline underline-offset-2 hover:text-brass-600"
+              className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700"
             >
               Request departmental access
             </Link>

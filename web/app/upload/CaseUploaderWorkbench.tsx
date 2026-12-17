@@ -63,7 +63,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         <p className="text-sm font-semibold text-ink-800">
           {canUpload ? t("No case to upload to", "कोई मुक़दमा उपलब्ध नहीं") : t("Your post does not file documents", "आपका पद दस्तावेज़ दाखिल नहीं करता")}
         </p>
-        <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
+        <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">
           {canUpload
             ? t(
                 "A document is always filed into a case. Register one in your station, or ask your station house officer to put you on an existing case.",
@@ -88,11 +88,11 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         <section className="panel" aria-labelledby="step-case">
           <div className="panel-head">
             <div className="flex items-center gap-3">
-              <span className="num grid h-6 w-6 place-items-center rounded-full bg-ink-900 text-[0.6875rem] font-semibold text-white">1</span>
+              <span className="num grid h-6 w-6 place-items-center rounded-full bg-accent-600 text-[0.75rem] font-semibold text-white">1</span>
               <h2 id="step-case" className="panel-title">{t("Choose the case", "मुक़दमा चुनें")}</h2>
             </div>
             {selectedCase && (
-              <a href={`/cases/${selectedCase.id}`} className="text-xs font-medium text-ink-500 hover:text-ink-900">
+              <a href={`/cases/${selectedCase.id}`} className="text-[0.8125rem] font-medium text-accent-700 hover:text-accent-800">
                 {t("Open case", "मुक़दमा खोलें")} <IconArrowRight className="inline h-3 w-3" />
               </a>
             )}
@@ -110,19 +110,19 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
                   onClick={() => setSelectedCaseId(c.id)}
                   className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-left transition ${
                     isSelected
-                      ? "border-ink-900 bg-white ring-1 ring-ink-900"
-                      : "border-paper-300 bg-white hover:border-ink-300"
+                      ? "border-accent-600 bg-accent-50 ring-1 ring-accent-600"
+                      : "border-paper-300 bg-white hover:border-accent-300"
                   }`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-mono text-sm font-semibold text-ink-900">{c.reference}</span>
-                    <span className="mt-0.5 block text-xs text-ink-500">
+                    <span className="mt-0.5 block text-[0.8125rem] text-ink-500">
                       {stateLabel(c.state)} · {docCount} {t(docCount === 1 ? "document" : "documents", "दस्तावेज़")}
                     </span>
                   </span>
                   <span
                     className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-                      isSelected ? "border-ink-900 bg-ink-900 text-white" : "border-paper-400"
+                      isSelected ? "border-accent-600 bg-accent-600 text-white" : "border-paper-400"
                     }`}
                   >
                     {isSelected && <IconCheck className="h-2.5 w-2.5" />}
@@ -137,7 +137,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
         {selectedCase && (
           <section aria-labelledby="step-file" className="space-y-3">
             <div className="flex items-center gap-3 px-1">
-              <span className="num grid h-6 w-6 place-items-center rounded-full bg-ink-900 text-[0.6875rem] font-semibold text-white">2</span>
+              <span className="num grid h-6 w-6 place-items-center rounded-full bg-accent-600 text-[0.75rem] font-semibold text-white">2</span>
               <h2 id="step-file" className="panel-title">
                 {t("Add the document", "दस्तावेज़ जोड़ें")}
                 <span className="ml-2 font-mono text-xs font-normal text-ink-500">{selectedCase.reference}</span>
@@ -158,12 +158,12 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
               const [title, body] = isHi ? step.hi : step.en;
               return (
                 <li key={title} className="flex gap-3">
-                  <span className="num mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper-200 text-[0.625rem] font-semibold text-ink-600">
+                  <span className="num mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper-200 text-[0.72rem] font-semibold text-ink-600">
                     {i + 1}
                   </span>
                   <span>
-                    <span className="block text-xs font-semibold text-ink-900">{title}</span>
-                    <span className="mt-0.5 block text-[0.6875rem] leading-relaxed text-ink-500">{body}</span>
+                    <span className="block text-[0.875rem] font-semibold text-ink-900">{title}</span>
+                    <span className="mt-0.5 block text-[0.8125rem] leading-relaxed text-ink-500">{body}</span>
                   </span>
                 </li>
               );
@@ -171,7 +171,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
           </ol>
           {/* 25 MB is MAX_BYTES in infra/intake.py, chosen to fit 8 GB of RAM. No
               statute says it. */}
-          <p className="border-t border-paper-200 bg-paper-100/60 px-5 py-2.5 text-[0.6875rem] text-ink-500">
+          <p className="border-t border-paper-200 bg-paper-100/60 px-5 py-3 text-[0.8125rem] text-ink-500">
             {t("PDF, image, text file or Word .docx, up to 25 MB.", "पीडीएफ़, चित्र, टेक्स्ट या Word .docx, अधिकतम 25 एमबी।")}
           </p>
         </section>
@@ -185,18 +185,18 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
               </h2>
             </div>
             {caseDocs.length === 0 ? (
-              <p className="px-5 py-4 text-xs text-ink-500">{t("Nothing filed yet.", "अभी कुछ दाखिल नहीं।")}</p>
+              <p className="px-5 py-4 text-sm text-ink-500">{t("Nothing filed yet.", "अभी कुछ दाखिल नहीं।")}</p>
             ) : (
               <ul className="divide-y divide-paper-200">
                 {caseDocs.slice(0, 8).map((doc) => {
                   const latest = doc.versions.at(-1);
                   return (
                     <li key={doc.id}>
-                      <a href={`/documents/${doc.id}`} className="flex items-center gap-3 px-5 py-2.5 transition hover:bg-paper-100/60">
+                      <a href={`/documents/${doc.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-paper-100/60">
                         <IconDoc className="h-4 w-4 shrink-0 text-ink-400" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium text-ink-900">{doc.title}</span>
-                          <span className="block text-[0.6875rem] text-ink-500">
+                          <span className="block truncate text-[0.875rem] font-medium text-ink-900">{doc.title}</span>
+                          <span className="block text-[0.75rem] text-ink-500">
                             {docClassLabel(doc, lang, true)} · {doc.masked ? t("protected identity", "संरक्षित पहचान") : latest ? `v${latest.version_no}` : "—"}
                             {latest?.lifecycle_state === "disposed" ? ` · ${t("disposed", "निस्तारित")}` : ""}
                           </span>

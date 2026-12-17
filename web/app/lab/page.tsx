@@ -33,7 +33,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
     return (
       <Shell subject={subject} returnTo="/lab" active="lab">
         <PageHeader title="Laboratory" crumbs={[{ label: "Laboratory" }]} />
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <Empty title="Not for this post">This page is for a forensic laboratory&apos;s examiner.</Empty>
         </div>
       </Shell>
@@ -62,13 +62,13 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
               <li key={item.item_id} className="surface space-y-3 px-5 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-ink-900">{item.description}</p>
-                    <p className="mono text-[0.6875rem] text-ink-500">
+                    <p className="section-title">{item.description}</p>
+                    <p className="mono mt-0.5 text-ink-500">
                       {item.case_reference}{item.register_no ? ` · register ${item.register_no}` : ""}
                       {item.seal_no ? ` · seal ${item.seal_no}` : ""}
                     </p>
                   </div>
-                  <span className={`${STATE_LABEL[item.state].tone} text-[0.6875rem]`}>
+                  <span className={`${STATE_LABEL[item.state].tone}`}>
                     {acknowledged ? "With you" : "Sent to you"}
                   </span>
                 </div>
@@ -79,39 +79,39 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                     <input type="hidden" name="item_id" value={item.item_id} />
                     <input type="hidden" name="kind" value="lab_received" />
                     <input type="hidden" name="next" value="/lab" />
-                    <select name="seal_intact" required defaultValue="" className="field text-xs">
+                    <select name="seal_intact" required defaultValue="" className="field w-auto">
                       <option value="" disabled>Seal on arrival?</option>
                       <option value="true">Seal intact</option>
                       <option value="false">Seal NOT intact</option>
                     </select>
-                    <input name="remark" maxLength={500} placeholder="Remark (optional)" className="field text-xs" />
-                    <button type="submit" className="btn-primary text-xs">Record receipt</button>
+                    <input name="remark" maxLength={500} placeholder="Remark (optional)" className="field w-auto min-w-[14rem]" />
+                    <button type="submit" className="btn-primary">Record receipt</button>
                   </form>
                 )}
                 <form method="post" action="/actions/lab-report" encType="multipart/form-data"
                       className="flex flex-wrap items-center gap-2 border-t border-paper-200 pt-3">
                   <input type="hidden" name="item_id" value={item.item_id} />
-                  <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-xs" />
-                  <button type="submit" className="btn-quiet text-xs">File the report into the case</button>
+                  <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-[0.8125rem] text-ink-700" />
+                  <button type="submit" className="btn-quiet">File the report into the case</button>
                 </form>
               </li>
             );
           })}
         </ul>
         {past.length > 0 && (
-          <details className="surface px-5 py-3">
-            <summary className="cursor-pointer text-xs font-semibold text-ink-800">Sent here before ({past.length})</summary>
+          <details className="surface px-5 py-4">
+            <summary className="cursor-pointer section-title">Sent here before ({past.length})</summary>
             <ul className="mt-3 space-y-3">
               {past.map((item) => (
                 <li key={item.item_id} className="space-y-1">
-                  <p className="text-xs font-semibold text-ink-900">{item.description} <span className="mono font-normal text-ink-500">{item.case_reference}</span></p>
+                  <p className="text-[0.875rem] font-semibold text-ink-900">{item.description} <span className="mono font-normal text-ink-500">{item.case_reference}</span></p>
                   <Movements item={item} />
                   {item.may_report && (
                     <form method="post" action="/actions/lab-report" encType="multipart/form-data"
                           className="flex flex-wrap items-center gap-2 pt-1">
                       <input type="hidden" name="item_id" value={item.item_id} />
-                      <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-xs" />
-                      <button type="submit" className="btn-quiet text-xs">File the report (within 30 days of return)</button>
+                      <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-[0.8125rem] text-ink-700" />
+                      <button type="submit" className="btn-quiet">File the report (within 30 days of return)</button>
                     </form>
                   )}
                 </li>

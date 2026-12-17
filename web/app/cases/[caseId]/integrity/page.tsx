@@ -141,7 +141,7 @@ export default async function IntegrityRecordPage({
         }
       />
 
-      <div className="mx-auto max-w-[70rem] space-y-4 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[70rem] space-y-4 px-6 py-6 lg:px-10">
         {/* What this is, said before anything else, so it cannot be mistaken for
             something it is not. The page it replaced asserted the opposite. */}
         <div className="surface-quiet px-5 py-4 text-xs leading-relaxed text-ink-600">
@@ -163,13 +163,13 @@ export default async function IntegrityRecordPage({
         <div className="surface overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-200 px-5 py-3.5">
             <h2 className="section-title flex items-center gap-2">
-              <IconDoc className="h-4 w-4 text-brass-500" />
+              <IconDoc className="h-4 w-4 text-accent-500" />
               {isHi ? "दस्तावेज़" : "Documents"}
               <span className="text-xs font-normal text-ink-500">
                 ({checked.length} · {allVersions.length} {isHi ? "संस्करण" : allVersions.length === 1 ? "version" : "versions"})
               </span>
             </h2>
-            <p className="mono text-[0.6875rem] text-ink-500">{generatedAt}</p>
+            <p className="mono text-[0.75rem] text-ink-500">{generatedAt}</p>
           </div>
 
           {checked.length === 0 ? (
@@ -201,7 +201,7 @@ export default async function IntegrityRecordPage({
                         return (
                           <li key={version.id}>
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <span className="mono text-[0.6875rem] text-ink-600">
+                              <span className="mono text-[0.75rem] text-ink-600">
                                 v{version.version_no}
                                 {version.is_derivative
                                   ? isHi ? " · संपादित प्रति" : " · redacted derivative"
@@ -218,11 +218,11 @@ export default async function IntegrityRecordPage({
                                   : isHi ? "जाँच का परिणाम नहीं मिला" : "No verdict was returned"}
                               </span>
                             </div>
-                            <p className="mono mt-1 break-all text-[0.6875rem] text-ink-500">
+                            <p className="mono mt-1 break-all text-[0.75rem] text-ink-500">
                               {version.sha256}
                             </p>
                             {integrity?.detail && (
-                              <p className="mt-0.5 text-[0.6875rem] text-ink-500">{integrity.detail}</p>
+                              <p className="mt-0.5 text-[0.75rem] text-ink-500">{integrity.detail}</p>
                             )}
                           </li>
                         );
@@ -254,7 +254,7 @@ export default async function IntegrityRecordPage({
         {activity && activity.length > 0 && (
           <div className="surface overflow-hidden">
             <h2 className="section-title flex items-center gap-2 border-b border-paper-200 px-5 py-3.5">
-              <IconChain className="h-4 w-4 text-brass-500" />
+              <IconChain className="h-4 w-4 text-accent-500" />
               {isHi ? "अभिरक्षा" : "Custody"}
             </h2>
             <ol className="divide-y divide-paper-200">
@@ -267,11 +267,11 @@ export default async function IntegrityRecordPage({
                     <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
                     <span className="text-ink-600"> {a.action.replace(/_/g, " ")}</span>
                   </span>
-                  <span className="mono shrink-0 text-[0.6875rem] text-ink-500">#{a.seq}</span>
+                  <span className="mono shrink-0 text-[0.75rem] text-ink-500">#{a.seq}</span>
                 </li>
               ))}
             </ol>
-            <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.625rem] text-ink-500">
+            <p className="border-t border-paper-200 bg-paper-50 px-5 py-2.5 text-[0.75rem] text-ink-500">
               {isHi
                 ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही एवं पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।"
                 : "Append-only hash chain. Actions and identifiers only — never document text."}
@@ -279,7 +279,7 @@ export default async function IntegrityRecordPage({
           </div>
         )}
 
-        <p className="px-1 text-[0.6875rem] leading-relaxed text-ink-500">
+        <p className="px-1 text-[0.75rem] leading-relaxed text-ink-500">
           {/* "द्वारा तैयार" said "prepared by" - attributing authorship of a record the
               system computed. "के लिए" is "for", which is what the English says. */}
           {isHi ? "इनके लिए तैयार:" : "Generated for"}{" "}

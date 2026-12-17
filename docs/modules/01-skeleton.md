@@ -56,7 +56,7 @@ from one 8 GB machine being both the build and demo machine — though see ADR 0
 postscript: the four-container path measures 203 MiB at idle, so the capacity argument
 for the hybrid loop did not survive measurement. The ergonomics argument did.
 
-## The two questions a judge will ask
+## The two questions a reviewer will ask
 
 **"Your audit log is hash-chained — doesn't that just mean you can detect tampering
 after the fact, not prevent it?"**
@@ -67,7 +67,7 @@ write produces no audit row at all. What slice 1 adds is the part most projects 
 the application cannot own its own audit tables, so the REVOKE that makes rows
 append-only actually binds. Against a database administrator it still does not, and
 that is written down as accepted risk AR-3 rather than claimed away. The honest fix is
-an externally witnessed chain head, which needs infrastructure outside a hackathon
+an externally witnessed chain head, which needs infrastructure outside this build's
 scope (AR-4).
 
 **"Why is a health endpoint worth a slice?"**

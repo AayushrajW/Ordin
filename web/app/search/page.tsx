@@ -33,10 +33,10 @@ export const dynamic = "force-dynamic";
 function Snippet({ text }: { text: string }) {
   const parts = text.split(/<<|>>/);
   return (
-    <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+    <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-ink-600">
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          <mark key={i} className="rounded bg-brass-100 px-0.5 text-ink-900">
+          <mark key={i} className="rounded bg-accent-100 px-0.5 text-ink-900">
             {part}
           </mark>
         ) : (
@@ -100,8 +100,8 @@ export default async function SearchPage({
         meta="Case references and document text. What you cannot open is not in the results, the counts or the snippets."
       />
 
-      <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
-        <form method="get" action="/search" className="surface flex items-center gap-3 px-4 py-3.5 ring-1 ring-inset ring-paper-200">
+      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
+        <form method="get" action="/search" className="surface flex items-center gap-3 px-5 py-3.5">
           <IconSearch className="h-4 w-4 shrink-0 text-ink-400" />
           <input
             type="search"
@@ -112,7 +112,7 @@ export default async function SearchPage({
             maxLength={128}
             placeholder="A case reference, or a word from a document"
             aria-label="Search cases and documents"
-            className="w-full bg-transparent text-sm text-ink-900 outline-none placeholder:text-ink-400"
+            className="w-full bg-transparent text-[0.9375rem] text-ink-900 outline-none placeholder:text-ink-400"
           />
           <button type="submit" className="btn-primary shrink-0">
             Search
@@ -120,8 +120,8 @@ export default async function SearchPage({
         </form>
 
         {/* Operational query suggestions */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[0.7rem] font-semibold uppercase tracking-wider text-ink-400">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
+          <span className="text-[0.8125rem] font-semibold text-ink-500">
             Suggested searches:
           </span>
           {SAMPLE_QUERIES.map((sq) => (
@@ -131,7 +131,7 @@ export default async function SearchPage({
               className={`rounded-md border px-2 py-0.5 font-mono text-[0.75rem] transition ${
                 term.toLowerCase() === sq.label.toLowerCase()
                   ? "border-signal-600 bg-signal-50 font-semibold text-ink-800"
-                  : "border-paper-300 bg-paper-50 text-ink-600 hover:border-brass-400 hover:bg-brass-50/50"
+                  : "border-paper-300 bg-white text-ink-600 hover:border-accent-400 hover:bg-accent-50/50"
               }`}
               title={sq.desc}
             >
@@ -173,7 +173,7 @@ export default async function SearchPage({
               <h2 className="section-title">
                 Cases · {results!.cases.length}
               </h2>
-              <span className="text-xs text-ink-400">Reachable under caller&apos;s authorization</span>
+              <span className="text-[0.8125rem] text-ink-500">Reachable under caller&apos;s authorization</span>
             </div>
             <ul className="mt-3 space-y-2">
               {results!.cases.map((c) => {
@@ -184,7 +184,7 @@ export default async function SearchPage({
                   <li key={c.case_id}>
                     <Link
                       href={`/cases/${c.case_id}`}
-                      className="surface group flex items-center justify-between gap-4 px-5 py-3.5 transition hover:-translate-y-px hover:border-brass-300 hover:shadow-lift"
+                      className="surface group flex items-center justify-between gap-4 px-5 py-3.5 transition hover:-translate-y-px hover:border-accent-300 hover:shadow-lift"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -204,7 +204,7 @@ export default async function SearchPage({
                           {c.is_sealed && <SealedTag />}
                         </div>
                       </div>
-                      <IconArrowRight className="h-4 w-4 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brass-500" />
+                      <IconArrowRight className="h-4 w-4 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-accent-500" />
                     </Link>
                   </li>
                 );
@@ -218,11 +218,11 @@ export default async function SearchPage({
             <div className="flex items-baseline justify-between border-b border-paper-200 pb-2">
               <div>
                 <h2 className="section-title">Documents · {results!.documents.length}</h2>
-                <p className="mt-0.5 text-xs text-ink-500">
+                <p className="mt-0.5 text-[0.8125rem] text-ink-500">
                   Matched in the OCR text of an original you are designated on.
                 </p>
               </div>
-              <span className="chip-verified text-[0.65rem]">
+              <span className="chip-verified">
                 Original Reader • Full OCR Search
               </span>
             </div>
@@ -231,17 +231,17 @@ export default async function SearchPage({
                 <li key={d.version_id}>
                   <Link
                     href={`/documents/${d.document_id}?version=${d.version_id}`}
-                    className="surface group block px-5 py-3.5 transition hover:-translate-y-px hover:border-brass-300 hover:shadow-lift"
+                    className="surface group block px-5 py-3.5 transition hover:-translate-y-px hover:border-accent-300 hover:shadow-lift"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-3">
                         <IconDoc className="h-4 w-4 shrink-0 text-ink-700" />
                         <p className="text-[0.9rem] font-semibold text-ink-900">{d.title}</p>
-                        <span className="font-mono text-xs text-ink-500">
+                        <span className="font-mono text-[0.8125rem] text-ink-500">
                           {d.case_reference}
                         </span>
                       </div>
-                      <span className="rounded bg-paper-100 px-2 py-0.5 text-[0.7rem] text-ink-600 ring-1 ring-inset ring-paper-200">
+                      <span className="rounded bg-paper-100 px-2 py-0.5 text-[0.75rem] text-ink-600 ring-1 ring-inset ring-paper-200">
                         Version {d.version_id.slice(0, 8)}
                       </span>
                     </div>
@@ -254,7 +254,7 @@ export default async function SearchPage({
         )}
 
         <TechnicalDetails summary="How search is authorised (Invariant 1 & Threat VIC-01)">
-          <div className="space-y-2 text-xs leading-relaxed text-ink-600">
+          <div className="space-y-2 text-[0.8125rem] leading-relaxed text-ink-600">
             <p>
               <strong>Invariant 1:</strong> The authorization predicate is compiled directly into the SQL WHERE clause before query execution, never filtered in memory afterwards. Result counts and pagination cannot leak the existence of unauthorized records.
             </p>

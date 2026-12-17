@@ -189,7 +189,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                     no case no way to find out how to start. */}
                 {may.has("document.upload") && (
                   <a href="/upload" className="btn-primary px-3 py-1.5 text-xs">
-                    <IconUpload className="h-3.5 w-3.5 text-brass-300" />
+                    <IconUpload className="h-3.5 w-3.5 text-accent-100" />
                     {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
                   </a>
                 )}
@@ -200,7 +200,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       />
 
       {subject.exploring && (
-        <div className="mx-auto max-w-[88rem] px-6 pt-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 pt-6 lg:px-10">
           <Notice tone="caution" title="Exploring: this administrator has every post's access">
             Set by ORDIN_ADMIN_EXPLORE on this development machine so the whole product can be seen
             from one account. What you open and change is recorded against your name. A deployment
@@ -212,12 +212,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         // **An administrator decides who may look, and does not look** (ADR 0025).
         // This screen showed them an officer's dashboard of zeros, called them a
         // "grantee", and said "redacted derivatives only" - all wrong for the role.
-        <div className="mx-auto max-w-[88rem] px-6 py-8 lg:px-10">
+        <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
           <section className="panel">
             <div className="grid gap-8 px-6 py-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
               <div>
                 <p className="eyebrow">{isHi ? "प्रशासक" : "Administrator"}</p>
-                <h2 className="mt-2 font-serif text-2xl tracking-tight text-ink-900">
+                <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-ink-900">
                   {isHi ? "आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।" : "You decide who may look. You do not look."}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
@@ -227,7 +227,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 </p>
               </div>
               <a href="/admin" className="btn-primary self-start px-4 py-2 text-sm md:self-center">
-                <IconLock className="h-4 w-4 text-brass-300" />
+                <IconLock className="h-4 w-4 text-accent-100" />
                 {isHi ? "प्रशासन खोलें" : "Open Administration"}
                 <IconArrowRight className="h-3.5 w-3.5" />
               </a>
@@ -235,7 +235,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </section>
         </div>
       ) : (
-      <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-8 lg:px-10">
+      <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-6 lg:px-10">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Stat
             label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
@@ -259,10 +259,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed with a grant")
             }
           />
-          <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-brass-300 hover:shadow-lift">
+          <a href="/sentinel" className="surface group flex flex-col justify-between px-5 py-4 transition hover:border-accent-300 hover:shadow-lift">
             <p className="eyebrow">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
             <p className="mt-2 flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink-900">
-              <IconPulse className="h-5 w-5 text-brass-400" /> {isHi ? "सुरक्षा दावे" : "Security claims"}
+              <IconPulse className="h-5 w-5 text-accent-400" /> {isHi ? "सुरक्षा दावे" : "Security claims"}
             </p>
             {/* Not "runs live against this system": on a system holding real records
                 the scenarios run in the separate test database (ADR 0015). */}
@@ -327,8 +327,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         ) : cases.length === 0 ? (
           may.has("case.create") ? (
             <section className="panel mx-auto max-w-lg px-6 py-8">
-              <h2 className="font-serif text-xl tracking-tight text-ink-900">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
-              <p className="mb-5 mt-1 text-xs leading-relaxed text-ink-500">
+              <h2 className="section-title text-xl">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
+              <p className="mb-5 mt-1 text-sm leading-relaxed text-ink-500">
                 {isHi
                   ? "अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।"
                   : may.has("case.assign")

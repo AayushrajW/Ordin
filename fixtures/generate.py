@@ -6,8 +6,8 @@ Produces 8-12 fictional documents as PDFs, each with a ground-truth sidecar. Run
 **Everything here is visibly synthetic**, per CLAUDE.md: fictional names, fictional
 station codes, and `SPECIMEN - NOT A REAL RECORD` stamped on every page. Nothing here
 cites a statutory section, because CLAUDE.md forbids guessing them and a fixture is
-exactly where an invented section number would quietly become "the one we showed the
-judge".
+exactly where an invented section number would quietly become "the one we showed
+everyone".
 
 ## Why a sidecar
 

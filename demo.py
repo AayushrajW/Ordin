@@ -4,7 +4,7 @@
 grants. That is what the authorization tests need and it is not a demo: the case list
 is real and every case is empty.
 
-This ingests documents through the **real pipeline**, so what a judge opens is a
+This ingests documents through the **real pipeline**, so what anyone opens is a
 version produced by the same code path as any other, with real OCR text, real spans
 and real draft fields awaiting a human. Nothing here writes a row the application
 could not have written.

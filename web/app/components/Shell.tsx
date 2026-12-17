@@ -1,6 +1,7 @@
 /**
- * The application frame: an ink sidebar carrying the seal, navigation and the current
- * identity, and a warm paper working surface.
+ * The application frame: a navy top bar for what is needed everywhere - the brand,
+ * search, alerts, language and the account - and a light sidebar for the sections a post
+ * works in. On a phone the sidebar folds into the top bar's menu.
  *
  * Everything here renders on the server and works with scripting disabled. The identity
  * switcher is a native `<details>` disclosure holding plain form posts — no hydration
@@ -49,7 +50,7 @@ export function ClearancePips({ level, dark = false }: { level: number; dark?: b
         <span
           key={n}
           className={`h-1.5 w-3 rounded-sm ${
-            n <= level ? "bg-brass-400" : dark ? "bg-ink-700" : "bg-paper-300"
+            n <= level ? (dark ? "bg-accent-300" : "bg-accent-500") : dark ? "bg-ink-700" : "bg-paper-300"
           }`}
         />
       ))}
@@ -62,22 +63,12 @@ function NavLink({
 }: { href: string; label: string; hindi?: string; icon: React.ReactNode; active: boolean; lang?: Language }) {
   const showSub = lang === "bilingual" && Boolean(hindi);
   return (
-    <a
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] font-medium transition ${
-        active
-          ? "bg-ink-800 text-white shadow-[inset_2px_0_0_0_#C89C4B]"
-          : "text-ink-300 hover:bg-ink-850 hover:text-white"
-      }`}
-    >
-      <span className={active ? "text-brass-300" : "text-ink-300 group-hover:text-ink-200"}>
-        {icon}
-      </span>
+    <a href={href} aria-current={active ? "page" : undefined} className="nav-item group">
+      <span className={active ? "text-accent-600" : "text-ink-400 group-hover:text-ink-600"}>{icon}</span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate">{label}</span>
         {showSub && (
-          <span lang="hi" className="hi block truncate text-[0.65rem] font-normal text-ink-300 group-hover:text-ink-100">
+          <span lang="hi" className="hi block truncate text-[0.7rem] font-normal text-ink-400">
             {hindi}
           </span>
         )}
@@ -96,7 +87,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
 
   return (
     <>
-      <p className="px-3 pb-2 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+      <p className="nav-group pt-1">
         {isHi ? "कार्यक्षेत्र" : isBi ? "Workspace · कार्यक्षेत्र" : "Workspace"}
       </p>
       {keeper && (
@@ -175,7 +166,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         active={active === "alerts"}
         lang={lang}
       />
-      <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+      <p className="nav-group">
         {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
       </p>
       <NavLink
@@ -204,7 +195,7 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
           lang={lang}
         />
       )}
-      <p className="px-3 pb-2 pt-4 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-ink-500">
+      <p className="nav-group">
         {isHi ? "विन्यास एवं वरीयताएँ" : isBi ? "Preferences · वरीयताएँ" : "Preferences"}
       </p>
       <NavLink
@@ -237,164 +228,150 @@ export default async function Shell({
   const lang = (jar.get("ordin_lang")?.value as Language) || "en";
   const unseen = subject ? (await get<{ unseen: number }>("/notices/count"))?.unseen ?? 0 : 0;
 
-  return (
-    <div className="min-h-screen md:grid md:grid-cols-[16.25rem_minmax(0,1fr)]">
-      <aside className="relative flex flex-col overflow-y-auto bg-ink-900 text-ink-100 md:sticky md:top-0 md:h-screen">
-        <div className="tricolor relative z-10" aria-hidden />
-        <div className="pointer-events-none absolute inset-0 top-[9px] bg-[radial-gradient(120%_60%_at_0%_0%,rgba(200,156,75,0.10),transparent_60%)]" />
+  // Search is offered to posts that read cases; the others would only ever find nothing.
+  const reads = Boolean(subject) && !subject?.is_reviewer && !(
+    (subject?.capabilities?.includes("custody.keep") || subject?.capabilities?.includes("custody.examine")
+     || subject?.capabilities?.includes("case.bundle.read") || subject?.capabilities?.includes("audit.read"))
+    && !subject?.exploring) && !(subject?.is_administrative && !subject?.exploring);
+  const languageLabel = lang === "hi" ? "हिन्दी" : lang === "bilingual" ? "द्विभाषी" : "English";
 
-        <div className="relative flex items-center justify-between gap-3 px-5 pb-5 pt-5">
-          <a href="/" className="flex items-center gap-3">
-            <Seal className="h-10 w-10" />
-            <span>
-              <span className="block font-serif text-[1.4rem] leading-none tracking-tight text-white">Ordin</span>
-              <span className="mt-1 block text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300/90">
-                {lang === "hi" ? "डिजिटल साक्ष्य अभिलेख" : "Evidence registry"}
-              </span>
-              {lang !== "en" && (
-                <span lang="hi" className="hi mt-0.5 block text-[0.7rem] text-ink-300">
-                  {lang === "hi" ? "साक्ष्य अभिरक्षा शृंखला" : "साक्ष्य अभिलेख"}
-                </span>
-              )}
-            </span>
-          </a>
-          <details className="md:hidden">
-            <summary className="btn-ghost-ink px-2 py-1 text-xs">Menu</summary>
-            <nav className="absolute left-3 right-3 z-20 mt-2 space-y-0.5 rounded-xl border border-ink-700 bg-ink-850 p-2" aria-label="Primary">
+  return (
+    <div className="min-h-screen bg-paper">
+      <header className="topbar" role="banner">
+        <div className="tricolor" aria-hidden />
+        <div className="flex h-14 items-center gap-3 px-4 lg:px-6">
+          {/* On a phone the sections live behind this menu. */}
+          <details className="relative md:hidden">
+            <summary className="topbar-link cursor-pointer" aria-label="Menu">
+              <span aria-hidden className="text-lg leading-none">☰</span>
+            </summary>
+            <nav className="absolute left-0 z-40 mt-2 w-72 space-y-0.5 rounded-xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift" aria-label="Primary">
               <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
-              {/* On a phone the account card would sit above every page; it lives here. */}
               {subject ? (
-                <div className="mt-2 border-t border-ink-700 px-3 pt-2 text-[0.75rem]">
-                  <p className="font-semibold text-white">{subject.display_name}</p>
-                  <p className="text-ink-400">{subject.title}</p>
-                  <form method="post" action="/actions/session" className="mt-1">
-                    <input type="hidden" name="end" value="1" />
-                    <input type="hidden" name="next" value="/login" />
-                    <button type="submit" className="flex items-center gap-1.5 py-1 text-danger-300">
-                      <IconLogout className="h-3.5 w-3.5" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
-                    </button>
-                  </form>
-                </div>
+                <form method="post" action="/actions/session" className="mt-2 border-t border-paper-300 px-3 pt-2">
+                  <input type="hidden" name="end" value="1" />
+                  <input type="hidden" name="next" value="/login" />
+                  <button type="submit" className="flex items-center gap-1.5 py-1 text-[0.85rem] text-danger-700">
+                    <IconLogout className="h-4 w-4" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
+                  </button>
+                </form>
               ) : (
-                <a href="/login" className="mt-2 block px-3 py-1 text-[0.75rem] text-white">Sign in</a>
+                <a href="/login" className="nav-item">Sign in</a>
               )}
             </nav>
           </details>
-        </div>
 
-        <nav className="relative hidden space-y-0.5 px-3 md:block" aria-label="Primary">
-          <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
-        </nav>
+          <a href="/" className="flex shrink-0 items-center gap-2.5">
+            <Seal className="h-8 w-8" />
+            <span className="leading-none">
+              <span className="block font-display text-[1.15rem] font-semibold tracking-tight text-white">Ordin</span>
+              <span className="mt-0.5 hidden text-[0.68rem] font-medium text-ink-300 sm:block">
+                {lang === "hi" ? "डिजिटल साक्ष्य अभिलेख" : "Evidence registry"}
+              </span>
+            </span>
+          </a>
 
-        <div className="relative mt-2 hidden border-t border-ink-800 p-2 md:mt-auto md:block md:p-3">
-          {subject ? (
-            <details className="group">
-              <summary className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-ink-850">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-semibold text-white ring-1 ring-brass-500/40">
-                  {initials(subject.display_name)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.8125rem] font-semibold text-white">
-                    {subject.display_name}
-                  </span>
-                  <span className="flex items-center gap-2 text-[0.6875rem] text-ink-300">
-                    <span className="truncate">{subject.title}</span>
-                    <ClearancePips level={subject.clearance_level} dark />
-                  </span>
-                </span>
-                <IconChevron className="h-4 w-4 -rotate-90 text-ink-500 transition group-open:rotate-90" />
-              </summary>
-
-              <div className="mt-2 space-y-2 rounded-xl border border-ink-700 bg-ink-850 p-2.5 shadow-lift">
-                <div className="border-b border-ink-800 pb-2 px-1">
-                  <p className="text-[0.7rem] font-medium text-white">{subject.display_name}</p>
-                  <p className="text-[0.65rem] text-ink-400">{subject.title}</p>
-                  <div className="mt-1 flex items-center justify-between text-[0.625rem] text-ink-400">
-                    <span>{lang === "hi" ? `सुरक्षा स्तर ${subject.clearance_level}` : `Clearance level ${subject.clearance_level}`}</span>
-                    <span className="chip-verified py-0 text-[0.6rem]">{lang === "hi" ? "सत्र सक्रिय" : "Signed in"}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-0.5">
-                  <a
-                    href="/settings"
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-ink-200 transition hover:bg-ink-800 hover:text-white"
-                  >
-                    <IconSettings className="h-3.5 w-3.5 text-ink-400" />
-                    <span>{lang === "hi" ? "सेटिंग्स और भाषा" : "Settings and language"}</span>
-                  </a>
-                  {subject.is_administrative && (
-                    <a
-                      href="/admin"
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[0.75rem] text-brass-300 transition hover:bg-ink-800"
-                    >
-                      <IconLock className="h-3.5 w-3.5 text-brass-400" />
-                      <span>{lang === "hi" ? "प्रशासन" : "Administration"}</span>
-                    </a>
-                  )}
-                </div>
-
-                <form method="post" action="/actions/session" className="border-t border-ink-800 pt-1">
-                  <input type="hidden" name="end" value="1" />
-                  <input type="hidden" name="next" value="/login" />
-                  <button type="submit" className="btn-ghost-ink w-full justify-start px-2 py-1.5 text-[0.75rem] text-danger-300 hover:text-danger-200">
-                    <IconLogout className="h-3.5 w-3.5" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
-                  </button>
-                </form>
-              </div>
-            </details>
+          {reads ? (
+            <form method="get" action="/search" role="search" className="ml-2 hidden max-w-xl flex-1 md:block">
+              <label className="relative block">
+                <span className="sr-only">{lang === "hi" ? "खोजें" : "Search"}</span>
+                <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
+                <input
+                  name="q" type="search" maxLength={120}
+                  placeholder={lang === "hi" ? "मुक़दमे और दस्तावेज़ खोजें" : "Search cases and documents"}
+                  className="w-full rounded-lg border border-ink-700 bg-ink-850 py-2 pl-9 pr-3 text-[0.85rem] text-white placeholder:text-ink-300 focus:border-accent-300 focus:outline-none focus:ring-2 focus:ring-accent-400/40"
+                />
+              </label>
+            </form>
           ) : (
-            <a
-              href="/login"
-              className="flex items-center justify-center gap-2 rounded-lg bg-ink-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-ink-700"
-            >
-              Sign in to continue
-            </a>
+            <div className="flex-1" />
           )}
-        </div>
-      </aside>
 
-      <main className="min-w-0">
-        <ViewAsBanner subject={subject} />
-        <div className="flex items-center justify-between border-b border-ink-800 bg-ink-950 px-6 py-1.5 text-[0.6875rem] text-ink-300" role="banner">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-verified-400" />
-            {/* **The banner on every page made three false claims in one line.**
-                "CCTNS INTEGRATED EVIDENCE VAULT" asserted a live integration with a
-                real MHA system - no code in this build calls CCTNS, and invariant
-                11 forbids external calls on the demo path - and "BSA § 63 COMPLIANT"
-                asserted a compliance finding no system can make about itself, where
-                CLAUDE.md allows only "aligned to". The third was naming a statute as
-                a masthead, which reads as endorsement by it.
-
-                What belongs in a banner that a judge will look at is what this build
-                actually is. */}
-            <span className="font-semibold text-white tracking-wider uppercase">
-              {lang === "hi"
-                ? "ऑर्डिन · साक्ष्य अभिलेख"
-                : lang === "bilingual"
-                ? "ORDIN EVIDENCE REGISTER · साक्ष्य अभिलेख"
-                : "ORDIN EVIDENCE REGISTER"}
-            </span>
-            <span className="text-ink-500">·</span>
-            <span className="text-brass-300">
-              {lang === "hi"
-                ? "नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं"
-                : "SPECIMEN DATA — NOT A REAL RECORD"}
-            </span>
-          </div>
-          <div className="hidden sm:flex items-center gap-3 text-ink-400">
-            <span>
-              {lang === "hi" ? "प्रोटोटाइप" : "PROTOTYPE"}
-            </span>
-            <a href="/settings" className="flex items-center gap-1.5 rounded border border-ink-800 bg-ink-900 px-2 py-0.5 text-[0.65rem] transition hover:text-brass-300">
-              <IconSettings className="h-3 w-3" />
-              {lang === "hi" ? "भाषा: हिन्दी" : lang === "bilingual" ? "भाषा: द्विभाषी" : "Language: English"}
+          <div className="ml-auto flex items-center gap-1">
+            {subject && (
+              <a href="/alerts" className="topbar-link relative" aria-label={`${lang === "hi" ? "सूचनाएँ" : "Alerts"}${unseen ? `, ${unseen} new` : ""}`}>
+                <IconClock className="h-[1.1rem] w-[1.1rem]" />
+                <span className="hidden lg:inline">{lang === "hi" ? "सूचनाएँ" : "Alerts"}</span>
+                {unseen > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-full bg-danger-500 px-1 text-[0.65rem] font-bold text-white">
+                    {unseen > 99 ? "99+" : unseen}
+                  </span>
+                )}
+              </a>
+            )}
+            <a href="/settings" className="topbar-link hidden sm:inline-flex" title={lang === "hi" ? "भाषा" : "Language"}>
+              <IconSettings className="h-[1.05rem] w-[1.05rem]" />
+              <span className="hidden lg:inline">{languageLabel}</span>
             </a>
+            {subject ? (
+              <details className="group relative">
+                <summary className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition hover:bg-ink-800">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-500 text-[0.75rem] font-semibold text-white">
+                    {initials(subject.display_name)}
+                  </span>
+                  <span className="hidden min-w-0 text-left leading-tight lg:block">
+                    <span className="block max-w-[11rem] truncate text-[0.82rem] font-semibold text-white">{subject.display_name}</span>
+                    <span className="block max-w-[11rem] truncate text-[0.7rem] text-ink-300">{subject.title}</span>
+                  </span>
+                  <IconChevron className="hidden h-4 w-4 rotate-90 text-ink-300 transition group-open:-rotate-90 lg:block" />
+                </summary>
+                <div className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-xl border border-paper-300 bg-white text-ink-900 shadow-lift">
+                  <div className="border-b border-paper-300 bg-paper-100 px-4 py-3">
+                    <p className="text-[0.9rem] font-semibold">{subject.display_name}</p>
+                    <p className="text-[0.78rem] text-ink-500">{subject.title}</p>
+                    <div className="mt-2 flex items-center justify-between text-[0.72rem] text-ink-500">
+                      <span className="flex items-center gap-2">
+                        {lang === "hi" ? `सुरक्षा स्तर ${subject.clearance_level}` : `Clearance level ${subject.clearance_level}`}
+                        <ClearancePips level={subject.clearance_level} />
+                      </span>
+                      <span className="chip-verified">{lang === "hi" ? "सत्र सक्रिय" : "Signed in"}</span>
+                    </div>
+                  </div>
+                  <div className="p-1.5">
+                    <a href="/settings" className="nav-item">
+                      <IconSettings className="h-4 w-4 text-ink-400" />
+                      <span>{lang === "hi" ? "सेटिंग्स और भाषा" : "Settings and language"}</span>
+                    </a>
+                    {subject.is_administrative && (
+                      <a href="/admin" className="nav-item">
+                        <IconLock className="h-4 w-4 text-ink-400" />
+                        <span>{lang === "hi" ? "प्रशासन" : "Administration"}</span>
+                      </a>
+                    )}
+                  </div>
+                  <form method="post" action="/actions/session" className="border-t border-paper-300 p-1.5">
+                    <input type="hidden" name="end" value="1" />
+                    <input type="hidden" name="next" value="/login" />
+                    <button type="submit" className="nav-item w-full text-danger-700 hover:bg-danger-50 hover:text-danger-700">
+                      <IconLogout className="h-4 w-4" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
+                    </button>
+                  </form>
+                </div>
+              </details>
+            ) : (
+              <a href="/login" className="btn-accent ml-1 px-3 py-1.5 text-[0.8rem]">{lang === "hi" ? "साइन इन" : "Sign in"}</a>
+            )}
           </div>
         </div>
-        <div className="grain min-h-[calc(100vh-2.25rem)]">{children}</div>
-      </main>
+        {/* What this build actually is, said once on every page: no claimed integration,
+            compliance or endorsement (ADR 0032). */}
+        <div className="specimen-tape">
+          {lang === "hi" ? "नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं" : "Specimen data — not a real record"}
+          <span className="hidden sm:inline">· {lang === "hi" ? "प्रोटोटाइप" : "Prototype"}</span>
+        </div>
+      </header>
+
+      <div className="md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
+        <aside className="sidebar hidden md:block">
+          <nav className="sticky top-[5.6rem] max-h-[calc(100vh-5.6rem)] space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Primary">
+            <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
+          </nav>
+        </aside>
+        <main className="min-w-0">
+          <ViewAsBanner subject={subject} />
+          <div className="min-h-[calc(100vh-5.6rem)] pb-16">{children}</div>
+        </main>
+      </div>
 
       <VoiceAssistant
         briefing={
@@ -413,7 +390,7 @@ export default async function Shell({
   );
 }
 
-/** Page header: eyebrow, serif title, optional meta line and right-hand actions. */
+/** Page header: breadcrumb, eyebrow, title, optional meta line and right-hand actions. */
 export async function PageHeader({
   eyebrow, title, hindi, meta, actions, crumbs, lang: explicitLang,
 }: {
@@ -430,14 +407,14 @@ export async function PageHeader({
   const showHindi = lang === "hi" || (lang === "bilingual" && Boolean(hindi));
 
   return (
-    <header className="border-b border-paper-300/80 bg-paper-50/90">
-      <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
+    <header className="border-b border-paper-300 bg-white">
+      <div className="mx-auto max-w-[88rem] px-6 py-5 lg:px-10">
         {crumbs && (
-          <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-xs text-ink-500">
+          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[0.8rem] text-ink-500">
             {crumbs.map((c, i) => (
               <span key={i} className="flex items-center gap-1.5">
                 {c.href ? (
-                  <a href={c.href} className="hover:text-ink-800">{c.label}</a>
+                  <a href={c.href} className="text-accent-700 hover:underline">{c.label}</a>
                 ) : (
                   <span className="text-ink-700">{c.label}</span>
                 )}
@@ -455,12 +432,11 @@ export async function PageHeader({
                 {hindi}
               </p>
             )}
-            {meta && <div className="mt-2 text-sm text-ink-500">{meta}</div>}
+            {meta && <div className="mt-1.5 max-w-3xl text-[0.9rem] leading-relaxed text-ink-500">{meta}</div>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       </div>
-      <div className="register-rule" />
     </header>
   );
 }

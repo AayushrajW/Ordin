@@ -4,10 +4,10 @@ Two targets, because they answer different questions.
 
 **On-premise** is the real one. A police or prosecution deployment does not put case
 evidence on somebody else's computer, and every design decision in this project — no
-external network on the demo path, OCR that runs locally, an anchor store rather than a
+external network calls by default, OCR that runs locally, an anchor store rather than a
 ledger — assumes a machine the agency controls.
 
-**A cloud host** exists so there is a link a judge can open. Its limits are stated
+**A cloud host** exists so there is a link anyone can open. Its limits are stated
 below rather than discovered.
 
 ---
@@ -243,7 +243,7 @@ know.
 
 **Free web services sleep.** After inactivity the instance spins down, and the next
 request waits for a cold start. On an image carrying Tesseract and its language data
-that is tens of seconds. For a judge clicking a link at an unknown moment, that is the
+that is tens of seconds. For someone clicking a link at an unknown moment, that is the
 difference between a working demo and a blank tab.
 
 **The image is large.** Tesseract with `hin+eng` plus PyMuPDF is several hundred

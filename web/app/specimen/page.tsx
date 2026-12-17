@@ -42,25 +42,24 @@ async function Switcher() {
   const subjects = directory?.subjects ?? [];
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative overflow-hidden bg-ink-900 px-8 py-12 text-ink-100 lg:px-14 lg:py-16">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_10%_0%,rgba(200,156,75,0.16),transparent_60%),radial-gradient(70%_60%_at_100%_100%,rgba(68,89,214,0.18),transparent_60%)]" />
+      <section className="relative overflow-hidden border-b border-paper-300 bg-white px-8 py-12 text-ink-700 lg:border-b-0 lg:border-r lg:px-14 lg:py-16">
         <div className="relative flex h-full max-w-xl flex-col">
           <div className="flex items-center gap-3">
             <Seal className="h-11 w-11" />
             <div>
-              <p className="font-serif text-2xl leading-none text-white">Ordin</p>
-              <p className="mt-1 text-[0.625rem] font-semibold uppercase tracking-eyebrow text-brass-300/80">
+              <p className="font-display text-2xl font-semibold leading-none text-ink-900">Ordin</p>
+              <p className="eyebrow mt-1">
                 Evidence registry
               </p>
             </div>
           </div>
 
-          <h1 className="mt-14 font-serif text-[2.6rem] leading-[1.08] tracking-tight text-white lg:mt-20">
+          <h1 className="mt-14 font-display text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-ink-900 lg:mt-20">
             The case record,
             <br />
-            <span className="text-brass-300">not the document store.</span>
+            <span className="text-accent-700">not the document store.</span>
           </h1>
-          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-ink-300">
+          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed text-ink-600">
             Case-centric evidence intelligence for investigation and prosecution. A document
             here exists as the record that a step in a case took place — and every screen
             shows only what the person looking is entitled to see.
@@ -69,27 +68,26 @@ async function Switcher() {
           <ul className="mt-10 grid gap-5 sm:grid-cols-2">
             {PROMISES.map((p) => (
               <li key={p.title} className="animate-rise">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink-800 text-brass-300 ring-1 ring-ink-700">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent-50 text-accent-700 ring-1 ring-inset ring-accent-100">
                   {p.icon}
                 </span>
-                <p className="mt-3 text-[0.8125rem] font-semibold text-white">{p.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-300">{p.body}</p>
+                <p className="mt-3 text-[0.9rem] font-semibold text-ink-900">{p.title}</p>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-600">{p.body}</p>
               </li>
             ))}
           </ul>
 
-          <p className="mt-auto pt-12 text-[0.6875rem] text-ink-500">
-            SIH 2026 · Problem Statement 26190 · Team Valora · specimen environment — every
-            record is synthetic.
+          <p className="mt-auto pt-12 text-[0.75rem] text-ink-500">
+            Specimen environment — every record is synthetic.
           </p>
         </div>
       </section>
 
-      <section className="flex items-center px-6 py-12 lg:px-14">
+      <section className="flex items-center bg-paper-100 px-6 py-12 lg:px-14">
         <div className="mx-auto w-full max-w-md">
-          <p className="eyebrow text-brass-600">Specimen switcher — not a login</p>
-          <h2 className="mt-2 font-serif text-3xl tracking-tight text-ink-900">Choose who you are</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-500">
+          <p className="eyebrow">Specimen switcher — not a login</p>
+          <h2 className="page-title mt-2">Choose who you are</h2>
+          <p className="mt-2 text-[0.875rem] leading-relaxed text-ink-600">
             No credential is checked. The server signs the identity you pick, and every
             decision after that — designation, grant, clearance, purpose, expiry — is made
             from that token on the server, never from anything this page sends.
@@ -103,16 +101,16 @@ async function Switcher() {
                 <button
                   type="submit"
                   aria-label={`${s.display_name}, ${s.title}`}
-                  className="surface group flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:-translate-y-px hover:border-brass-300 hover:shadow-lift"
+                  className="surface group flex w-full items-center gap-4 px-5 py-4 text-left transition hover:border-accent-300 hover:shadow-lift"
                 >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-ink-700 to-ink-900 text-sm font-semibold text-white ring-2 ring-paper-200">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink-800 text-sm font-semibold text-white ring-2 ring-paper-200">
                     {initials(s.display_name)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[0.9rem] font-semibold text-ink-900">{s.display_name}</span>
-                    <span className="block text-xs text-ink-500">{s.title}</span>
+                    <span className="block text-[0.8125rem] text-ink-500">{s.title}</span>
                   </span>
-                  <IconArrowRight className="h-4 w-4 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brass-500" />
+                  <IconArrowRight className="h-4 w-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-accent-600" />
                 </button>
               </form>
             ))}

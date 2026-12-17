@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import type { AdminRole } from "../lib/api";
 
-const caption = "mb-1 block text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-400";
+const caption = "mb-1 block text-[0.75rem] font-semibold text-ink-600";
 
 export default function RoleFields({ roles, clearance = 1, keepRank = false }: { roles: AdminRole[]; clearance?: number; keepRank?: boolean }) {
   const [kind, setKind] = useState("");
@@ -25,7 +25,7 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
     <>
       <label className="block">
         <span className={caption}>Role</span>
-        <select name="kind" required value={kind} onChange={(e) => setKind(e.target.value)} className="field min-w-[14rem] text-xs">
+        <select name="kind" required value={kind} onChange={(e) => setKind(e.target.value)} className="field min-w-[14rem]">
           <option value="" disabled>Choose a role</option>
           {roles.map((r) => <option key={r.kind} value={r.kind}>{r.title}</option>)}
         </select>
@@ -33,14 +33,14 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
       <label className="block">
         <span className={caption}>Where</span>
         {/* Keyed by role, so a place left over from another role is never submitted. */}
-        <select key={kind} name="jurisdiction_id" required disabled={!usable} className="field min-w-[12rem] text-xs">
+        <select key={kind} name="jurisdiction_id" required disabled={!usable} className="field min-w-[12rem]">
           {places.map((p) => <option key={p.jurisdiction_id} value={p.jurisdiction_id}>{p.name}{p.parent ? ` - ${p.parent}` : ""} ({p.level})</option>)}
         </select>
       </label>
       {role && role.organizations.length > 1 && (
         <label className="block">
           <span className={caption}>Organization</span>
-          <select name="organization_id" required className="field text-xs">
+          <select name="organization_id" required className="field">
             {role.organizations.map((o) => <option key={o.organization_id} value={o.organization_id}>{o.name}</option>)}
           </select>
         </label>
@@ -49,7 +49,7 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
         <label className="block">
           <span className={caption}>Rank</span>
           {/* The ranks this post may carry (policies/capabilities), its default chosen. */}
-          <select key={kind} name="rank" defaultValue={keepRank ? "" : role.default_rank ?? ""} className="field text-xs">
+          <select key={kind} name="rank" defaultValue={keepRank ? "" : role.default_rank ?? ""} className="field">
             {/* Changing someone's role or clearance keeps their rank unless one is chosen. */}
             {keepRank && <option value="">Keep current rank</option>}
             {(role.ranks ?? []).map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
@@ -58,14 +58,14 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
       )}
       <label className="block">
         <span className={caption}>Clearance</span>
-        <select name="clearance_level" defaultValue={String(clearance)} className="field text-xs">
+        <select name="clearance_level" defaultValue={String(clearance)} className="field">
           <option value="1">1 - ordinary</option>
           <option value="2">2 - elevated</option>
           <option value="3">3 - sealed records</option>
         </select>
       </label>
       {role && (
-        <p className="w-full basis-full text-xs leading-relaxed text-ink-600" aria-live="polite">
+        <p className="w-full basis-full text-[0.8125rem] leading-relaxed text-ink-600" aria-live="polite">
           {role.about} {role.can_upload ? "Uploads documents." : "Does not upload."}
           {!usable && (
             <strong className="block text-danger-700">

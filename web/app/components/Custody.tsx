@@ -27,10 +27,10 @@ const KIND_LABEL: Record<string, string> = {
 
 export function Movements({ item }: { item: CustodyItem }) {
   if (item.movements.length === 0) {
-    return <p className="text-[0.6875rem] text-ink-500">Recorded by {item.recorded_by}, {when(item.recorded_at)}. Not yet received.</p>;
+    return <p className="text-[0.75rem] text-ink-500">Recorded by {item.recorded_by}, {when(item.recorded_at)}. Not yet received.</p>;
   }
   return (
-    <ol className="space-y-1 border-l-2 border-paper-200 pl-3 text-[0.6875rem] text-ink-600">
+    <ol className="space-y-1 border-l-2 border-paper-200 pl-3 text-[0.75rem] text-ink-600">
       <li>Recorded by {item.recorded_by}, {when(item.recorded_at)}</li>
       {item.movements.map((m, i) => (
         <li key={i}>
@@ -53,7 +53,7 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
     <section id="custody" className="panel scroll-mt-6" aria-labelledby="custody-heading">
       <div className="panel-head">
         <h2 id="custody-heading" className="panel-title">Seized property</h2>
-        <span className="text-[0.6875rem] text-ink-500">{items.length}</span>
+        <span className="text-[0.75rem] text-ink-500">{items.length}</span>
       </div>
       <div className="space-y-3 px-5 py-4">
         {items.length === 0 && <p className="text-xs text-ink-500">Nothing seized in this case has been recorded.</p>}
@@ -61,9 +61,9 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
           <div key={item.item_id} className="space-y-1.5 rounded-lg border border-paper-200 px-3 py-2.5">
             <div className="flex items-start justify-between gap-2">
               <p className="text-xs font-semibold text-ink-900">{item.description}</p>
-              <span className={`${STATE_LABEL[item.state].tone} shrink-0 text-[0.625rem]`}>{STATE_LABEL[item.state].en}</span>
+              <span className={`${STATE_LABEL[item.state].tone} shrink-0 text-[0.75rem]`}>{STATE_LABEL[item.state].en}</span>
             </div>
-            <p className="mono text-[0.6875rem] text-ink-500">
+            <p className="mono text-[0.75rem] text-ink-500">
               {item.register_no ? `Register ${item.register_no}` : "No register number yet"}
               {item.seal_no ? ` · seal ${item.seal_no}` : ""}{item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
             </p>
@@ -99,7 +99,7 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
                 <input type="date" name="seized_on" required max={today} defaultValue={today} className={field} />
               </label>
               <button type="submit" className="btn-primary w-full text-xs">Record it for the Malkhana</button>
-              <p className="text-[0.6875rem] leading-snug text-ink-500">
+              <p className="text-[0.75rem] leading-snug text-ink-500">
                 The station&apos;s Malkhana in-charge is told, and receives it under a register number.
               </p>
             </form>

@@ -3,7 +3,7 @@ import "./globals.css";
 
 /**
  * No `next/font/google`. That helper fetches from Google's CDN at build time and
- * would break the air-gapped demo path (security invariant 11). A system font
+ * would break the air-gapped deployment (security invariant 11). A system font
  * stack costs nothing and ships with the machine.
  */
 export const metadata: Metadata = {
