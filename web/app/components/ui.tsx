@@ -2,7 +2,7 @@
  * Small presentational pieces shared by the screens. Server components, no state.
  */
 import { IconAlert, IconCheck, IconClock, IconDoc, IconLock, IconX } from "./icons";
-import type { Language } from "../lib/i18n";
+import { isRegionalOnly, regional, type Language } from "../lib/i18n";
 
 /** Generic procedural stages — placeholders pending a statutory citation (ADR 0008). */
 export const STATES = [
@@ -15,16 +15,16 @@ export const STATES = [
 
 // Plain Hindi for the same generic placeholder stages - ordinary words, not statutory
 // terms, because the stages themselves are placeholders (ADR 0008).
-const STATE_HI: Record<string, string> = {
-  registered: "पंजीकृत",
-  under_investigation: "विवेचना",
-  filed: "दाखिल",
-  in_trial: "विचारण",
-  closed: "बंद",
+// Marathi likewise, ordinary words (ADR 0045; docs/I18N-REVIEW.md).
+const STATE_REGIONAL: Record<"hi" | "mr", Record<string, string>> = {
+  hi: { registered: "पंजीकृत", under_investigation: "विवेचना", filed: "दाखिल", in_trial: "विचारण", closed: "बंद" },
+  mr: { registered: "नोंदवलेले", under_investigation: "तपास", filed: "दाखल", in_trial: "खटला", closed: "बंद" },
 };
 
-export function stateLabel(key: string, lang: Language | string = "en"): string {
-  if (lang === "hi" && STATE_HI[key]) return STATE_HI[key];
+/** The stage in the reader's language: regional only where they chose a regional language alone. */
+export function stateLabel(key: string, lang: Language = "en"): string {
+  const r = regional(lang);
+  if (r && isRegionalOnly(lang) && STATE_REGIONAL[r][key]) return STATE_REGIONAL[r][key];
   return STATES.find((s) => s.key === key)?.label ?? key.replace(/_/g, " ");
 }
 
@@ -160,15 +160,20 @@ export function Notice({
   );
 }
 
-/** English primary, Hindi secondary — honors the chosen language mode. */
-export function Bi({ en, hi, lang = "en", className = "" }: { en: string; hi: string; lang?: Language; className?: string }) {
-  if (lang === "en") return <span className={className}>{en}</span>;
-  if (lang === "hi") return <span lang="hi" className={`hi ${className}`}>{hi}</span>;
+/**
+ * One label in the reader's language (ADR 0045): English, Hindi, Marathi, or English with
+ * either beneath it. Every use passes all three; tests/test_i18n_marathi.py checks.
+ */
+export function Bi({ en, hi, mr, lang = "en", className = "" }: { en: string; hi: string; mr: string; lang?: Language; className?: string }) {
+  const r = regional(lang);
+  if (!r) return <span className={className}>{en}</span>;
+  const text = r === "mr" ? mr : hi;
+  if (isRegionalOnly(lang)) return <span lang={r} className={`hi ${className}`}>{text}</span>;
   return (
     <span className={`inline-flex flex-col ${className}`}>
       <span>{en}</span>
-      <span lang="hi" className="hi mt-0.5 text-[0.72em] font-normal normal-case tracking-normal opacity-80">
-        {hi}
+      <span lang={r} className="hi mt-0.5 text-[0.72em] font-normal normal-case tracking-normal opacity-80">
+        {text}
       </span>
     </span>
   );

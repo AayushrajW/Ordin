@@ -21,7 +21,7 @@ import NewCase from "./components/NewCase";
 import { CASE_REGISTRATION_ERRORS } from "./lib/caseErrors";
 import { IconArrowRight, IconCases, IconChain, IconDoc, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
 import { Empty, Notice, TechnicalDetails, Bi, STATES, stateLabel } from "./components/ui";
-import { getDictionaryTerm, type Language } from "./lib/i18n";
+import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional } from "./lib/i18n";
 import {
   authStatus,
   currentSubject,
@@ -113,9 +113,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   if (subject.capabilities?.includes("audit.read") && !subject.exploring) redirect("/audit");
 
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
-  const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  // `r` is set only for a reader who chose Hindi or Marathi alone; `tr` picks which.
+  const r = isRegionalOnly(lang) ? regional(lang) : null;
+  const tr = (hi: string, mr: string) => (r === "mr" ? mr : hi);
+  const pairedWith = isPaired(lang) ? regional(lang) : null;
 
   // **null is a failure, [] is an answer.** `get` returns null on any error, and
   // this used to coalesce it to [] - so an unreachable API told the user they held
@@ -201,19 +203,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <div className="min-w-0 max-w-3xl">
                 <p className="font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-accent-300">
                   {getDictionaryTerm("nav_cases", lang)}
-                  {isBi ? <span lang="hi" className="hi ml-2 normal-case tracking-normal text-ink-200">मामला पंजिका</span> : null}
-                  {isHi ? <span className="ml-2 normal-case tracking-normal text-ink-200">· मुक़दमा पंजिका एवं अन्वेषण संचिका</span> : null}
+                  {pairedWith ? <span lang={pairedWith} className="hi ml-2 normal-case tracking-normal text-ink-200">{pairedWith === "mr" ? "प्रकरण नोंदवही" : "मामला पंजिका"}</span> : null}
+                  {r ? <span className="ml-2 normal-case tracking-normal text-ink-200">{tr("· मुक़दमा पंजिका एवं अन्वेषण संचिका", "· प्रकरण नोंदवही व तपास फाइल")}</span> : null}
                 </p>
                 <h1 id="home-greeting" className="mt-3 font-display text-[2rem] font-semibold leading-[1.1] tracking-[-0.02em] text-white sm:text-[2.6rem]">
-                  {isHi ? "नमस्ते, " : `${greeting}, `}
+                  {r ? tr("नमस्ते, ", "नमस्कार, ") : `${greeting}, `}
                   <span className="font-display font-medium italic text-accent-300">{subject.display_name}</span>
                 </h1>
                 <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9rem] text-ink-200">
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 font-medium text-white">
-                    {isHi ? `पद: ${subject.title}` : subject.title}
+                    {r ? tr(`पद: ${subject.title}`, `पद: ${subject.title}`) : subject.title}
                   </span>
                   <span className="inline-flex items-center gap-2">
-                    {isHi ? "सुरक्षा स्तर" : "Clearance"} <ClearancePips level={subject.clearance_level} dark />
+                    {r ? tr("सुरक्षा स्तर", "सुरक्षा स्तर") : "Clearance"} <ClearancePips level={subject.clearance_level} dark />
                   </span>
                 </p>
               </div>
@@ -221,7 +223,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                 {subject.is_administrative && (
                   <a href="/admin" className="btn border border-white/15 bg-white/[0.08] px-3.5 py-2 text-xs text-white hover:bg-white/[0.14]">
                     <IconLock className="h-3.5 w-3.5 text-ink-200" />
-                    {isHi ? "प्रशासन" : "Administration"}
+                    {r ? tr("प्रशासन", "प्रशासन") : "Administration"}
                   </a>
                 )}
                 {/* An administrator reads no case, so search and upload can do nothing
@@ -230,7 +232,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                   <>
                     <a href="/search" className="btn border border-white/15 bg-white/[0.08] px-3.5 py-2 text-xs text-white hover:bg-white/[0.14]">
                       <IconSearch className="h-3.5 w-3.5 text-ink-200" />
-                      {isHi ? "खोज" : "Search"}
+                      {r ? tr("खोज", "शोधा") : "Search"}
                     </a>
                     {/* For every post that files documents, with or without a case yet: the
                         upload screen offers to register one. Hiding it left an officer with
@@ -238,7 +240,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                     {may.has("document.upload") && (
                       <a href="/upload" className="btn-primary px-4 py-2 text-xs">
                         <IconUpload className="h-3.5 w-3.5 text-accent-100" />
-                        {isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
+                        {r ? tr("साक्ष्य अपलोड", "पुरावा अपलोड करा") : "Upload evidence"}
                       </a>
                     )}
                   </>
@@ -250,16 +252,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             {!adminOnly && (
               <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-3xl">
                 <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
-                  <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "खुले मुक़दमे" : "Cases open to you"}</dt>
+                  <dt className="text-[0.75rem] font-medium text-ink-200">{r ? tr("खुले मुक़दमे", "तुमच्यासाठी खुली प्रकरणे") : "Cases open to you"}</dt>
                   <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-white">{counted?.count ?? cases.length}</dd>
                 </div>
                 <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
-                  <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "दस्तावेज़" : "Documents"}</dt>
+                  <dt className="text-[0.75rem] font-medium text-ink-200">{r ? tr("दस्तावेज़", "दस्तऐवज") : "Documents"}</dt>
                   <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-white">{documents}</dd>
                 </div>
                 {originalReader && (
                   <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 backdrop-blur">
-                    <dt className="text-[0.75rem] font-medium text-ink-200">{isHi ? "समीक्षा शेष" : "Awaiting a person"}</dt>
+                    <dt className="text-[0.75rem] font-medium text-ink-200">{r ? tr("समीक्षा शेष", "व्यक्तीच्या पडताळणीची प्रतीक्षा") : "Awaiting a person"}</dt>
                     <dd className="num mt-1 font-display text-[1.75rem] font-semibold leading-none text-accent-300">{drafts}</dd>
                   </div>
                 )}
@@ -287,19 +289,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
             <div className="grid gap-8 px-6 py-8 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
               <span className="tile-audit h-14 w-14 rounded-2xl"><IconLock className="h-6 w-6" /></span>
               <div>
-                <p className="eyebrow">{isHi ? "प्रशासक" : "Administrator"}</p>
+                <p className="eyebrow">{r ? tr("प्रशासक", "प्रशासक") : "Administrator"}</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-ink-900">
-                  {isHi ? "आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।" : <>You decide who may look. You do <span className="em">not</span> look.</>}
+                  {r ? tr("आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।", "कोण पाहू शकेल हे तुम्ही ठरवता — तुम्ही स्वतः पाहत नाही.") : <>You decide who may look. You do <span className="em">not</span> look.</>}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
-                  {isHi
-                    ? "प्रशासनिक पद किसी मुक़दमे तक नहीं पहुँचता। खाते स्थापित करें, मुक़दमे पंजीबद्ध करें और अधिकारी नामित करें।"
+                  {r
+                    ? tr("प्रशासनिक पद किसी मुक़दमे तक नहीं पहुँचता। खाते स्थापित करें, मुक़दमे पंजीबद्ध करें और अधिकारी नामित करें।", "प्रशासकीय पद कोणतेही प्रकरण उघडत नाही — येथे किंवा इतरत्र. प्रकरण यादी, शोध आणि प्रत्येक दस्तऐवज तुम्हाला नाकारणारे तेच धोरण ठरवते. प्रशासन विभागातून खाती नेमा, प्रकरणे नोंदवा आणि अधिकारी नियुक्त करा.")
                     : "An administrative post opens no case record, here or anywhere: the case list, search and every document are decided by the same policy that refuses you. Place accounts, register cases and designate officers from Administration."}
                 </p>
               </div>
               <a href="/admin" className="btn-primary self-start px-4 py-2 text-sm md:self-center">
                 <IconLock className="h-4 w-4 text-accent-100" />
-                {isHi ? "प्रशासन खोलें" : "Open Administration"}
+                {r ? tr("प्रशासन खोलें", "प्रशासन उघडा") : "Open Administration"}
                 <IconArrowRight className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -311,44 +313,44 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <StatCard
             tile="tile-cases"
             icon={<IconCases className="h-5 w-5" />}
-            label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} lang={lang} />}
+            label={<Bi en={getDictionaryTerm("stat_cases", "en")} hi={getDictionaryTerm("stat_cases", "hi")} mr={getDictionaryTerm("stat_cases", "mr")} lang={lang} />}
             value={counted?.count ?? cases.length}
-            hint={isHi ? "नीति द्वारा क्वेरी के भीतर निर्धारित" : "Decided by policy inside the query"}
+            hint={r ? tr("नीति द्वारा क्वेरी के भीतर निर्धारित", "क्वेरीच्या आतच धोरणाद्वारे ठरवलेले") : "Decided by policy inside the query"}
           />
           <StatCard
             tile="tile-documents"
             icon={<IconDoc className="h-5 w-5" />}
-            label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} lang={lang} />}
+            label={<Bi en={getDictionaryTerm("stat_documents", "en")} hi={getDictionaryTerm("stat_documents", "hi")} mr={getDictionaryTerm("stat_documents", "mr")} lang={lang} />}
             value={documents}
-            hint={originalReader ? (isHi ? "मूल साक्ष्य एवं विलोपित प्रतियाँ" : "Originals and their derivatives") : cases.length === 0 ? (isHi ? "अभी कोई मुक़दमा नहीं" : "No case yet") : (isHi ? "केवल विलोपित (रिडैक्टेड) प्रतियाँ" : "Redacted derivatives only")}
+            hint={originalReader ? (r ? tr("मूल साक्ष्य एवं विलोपित प्रतियाँ", "मूळ दस्तऐवज व त्यांच्या काळेकरण केलेल्या प्रती") : "Originals and their derivatives") : cases.length === 0 ? (r ? tr("अभी कोई मुक़दमा नहीं", "अद्याप कोणतेही प्रकरण नाही") : "No case yet") : (r ? tr("केवल विलोपित (रिडैक्टेड) प्रतियाँ", "केवळ काळेकरण केलेल्या प्रती") : "Redacted derivatives only")}
           />
           <StatCard
             tile="tile-review"
             icon={<IconPen className="h-5 w-5" />}
-            label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} lang={lang} />}
+            label={<Bi en={getDictionaryTerm("stat_awaiting", "en")} hi={getDictionaryTerm("stat_awaiting", "hi")} mr={getDictionaryTerm("stat_awaiting", "mr")} lang={lang} />}
             value={originalReader ? drafts : cases.length ? "—" : 0}
             caution={Boolean(drafts)}
             hint={
               originalReader
-                ? (isHi ? "मशीन द्वारा निकाले गए क्षेत्र, मानव पुष्टि की प्रतीक्षा में" : "Machine-read fields awaiting a person")
+                ? (r ? tr("मशीन द्वारा निकाले गए क्षेत्र, मानव पुष्टि की प्रतीक्षा में", "यंत्राने वाचलेल्या नोंदी, व्यक्तीच्या खात्रीच्या प्रतीक्षेत") : "Machine-read fields awaiting a person")
                 : cases.length === 0
-                ? (isHi ? "अभी कोई मुक़दमा नहीं" : "No case yet")
-                : (isHi ? "स्वीकृति-धारक को प्रकट नहीं" : "Not disclosed with a grant")
+                ? (r ? tr("अभी कोई मुक़दमा नहीं", "अद्याप कोणतेही प्रकरण नाही") : "No case yet")
+                : (r ? tr("स्वीकृति-धारक को प्रकट नहीं", "परवानगीधारकाला दाखवले जात नाही") : "Not disclosed with a grant")
             }
           />
           <a href="/sentinel" className="surface group relative flex flex-col justify-between overflow-hidden px-5 py-5 transition hover:-translate-y-0.5 hover:border-ink-200 hover:shadow-lift">
             <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-slate-200/50 blur-2xl" />
             <div className="relative flex items-start justify-between gap-3">
-              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{isHi ? "प्रहरी सुरक्षा सत्यापन" : isBi ? "Sentinel · प्रहरी" : "Sentinel"}</p>
+              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{r ? tr("प्रहरी सुरक्षा सत्यापन", "प्रहरी सुरक्षा पडताळणी") : pairedWith ? "Sentinel · प्रहरी" : "Sentinel"}</p>
               <span className="tile-assurance h-10 w-10"><IconPulse className="h-5 w-5" /></span>
             </div>
             <p className="relative mt-2 font-display text-[1.2rem] font-semibold text-ink-900">
-              {isHi ? "सुरक्षा दावे" : "Security claims"}
+              {r ? tr("सुरक्षा दावे", "सुरक्षा दावे") : "Security claims"}
             </p>
             {/* Not "runs live against this system": on a system holding real records
                 the scenarios run in the separate test database (ADR 0015). */}
             <p className="relative mt-2 flex items-center gap-1 text-xs text-ink-500 group-hover:text-ink-800">
-              {isHi ? "प्रत्येक दावा और उसका परीक्षण" : "Each claim and the test behind it"}
+              {r ? tr("प्रत्येक दावा और उसका परीक्षण", "प्रत्येक दावा आणि त्यामागील चाचणी") : "Each claim and the test behind it"}
               <IconArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" />
             </p>
           </a>
@@ -360,12 +362,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <section className="panel" aria-labelledby="journey-heading">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">{isHi ? "मुक़दमे की यात्रा" : "Case journey"}</p>
+                <p className="eyebrow">{r ? tr("मुक़दमे की यात्रा", "प्रकरणाचा प्रवास") : "Case journey"}</p>
                 <h2 id="journey-heading" className="panel-title mt-1">
-                  {isHi ? "प्रत्येक चरण पर आपके मुक़दमे" : <>Where your cases <span className="em">stand</span></>}
+                  {r ? tr("प्रत्येक चरण पर आपके मुक़दमे", "तुमची प्रकरणे कोणत्या टप्प्यावर आहेत") : <>Where your cases <span className="em">stand</span></>}
                 </h2>
               </div>
-              <span className="text-[0.75rem] text-ink-500">{isHi ? "सामान्य चरण" : "Generic procedural stages"}</span>
+              <span className="text-[0.75rem] text-ink-500">{r ? tr("सामान्य चरण", "सर्वसाधारण प्रक्रियात्मक टप्पे") : "Generic procedural stages"}</span>
             </div>
             <ol className="grid grid-cols-2 gap-3 px-5 py-5 sm:grid-cols-3 lg:grid-cols-5">
               {STATES.map((s, i) => {
@@ -381,7 +383,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                     </div>
                     <p className={`mt-3 text-[0.8125rem] font-semibold ${tone.text}`}>{stateLabel(s.key, lang)}</p>
                     <p className="num mt-1 font-display text-[1.6rem] font-semibold leading-none text-ink-900">{n}</p>
-                    <p className="mt-1 text-[0.72rem] text-ink-500">{isHi ? "मुक़दमे" : n === 1 ? "case" : "cases"}</p>
+                    <p className="mt-1 text-[0.72rem] text-ink-500">{r ? tr("मुक़दमे", "प्रकरणे") : n === 1 ? "case" : "cases"}</p>
                   </li>
                 );
               })}
@@ -401,10 +403,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                     ? `${incoming[0].from_station} has asked your station to take ${incoming[0].reference}.`
                     : `${incoming.length} cases are waiting for your station to accept or decline.`}
                 </span>{" "}
-                {isHi ? "स्वीकार करने तक मुक़दमा नहीं खुलेगा।" : "It stays with them until you accept."}
+                {r ? tr("स्वीकार करने तक मुक़दमा नहीं खुलेगा।", "तुम्ही स्वीकारेपर्यंत प्रकरण त्यांच्याकडेच राहते.") : "It stays with them until you accept."}
               </span>
             </p>
-            <a href="/alerts" className="btn-quiet px-3 py-1.5 text-xs">{isHi ? "देखें" : "Review"} <IconArrowRight className="h-3 w-3" /></a>
+            <a href="/alerts" className="btn-quiet px-3 py-1.5 text-xs">{r ? tr("देखें", "पाहा") : "Review"} <IconArrowRight className="h-3 w-3" /></a>
           </section>
         )}
 
@@ -418,10 +420,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
                   is ever signed: committing one is an attributed status update. */}
               <span>
                 <span className="font-semibold">
-                  {isHi ? `${drafts} क्षेत्र समीक्षा हेतु` : `${drafts} ${drafts === 1 ? "field needs" : "fields need"} review.`}
+                  {r ? tr(`${drafts} क्षेत्र समीक्षा हेतु`, `${drafts} नोंदींची पडताळणी बाकी आहे.`) : `${drafts} ${drafts === 1 ? "field needs" : "fields need"} review.`}
                 </span>{" "}
-                {isHi
-                  ? "पुष्टि होने तक वे प्रारूप हैं।"
+                {r
+                  ? tr("पुष्टि होने तक वे प्रारूप हैं।", "नामनिर्दिष्ट व्यक्ती खात्री करेपर्यंत यंत्राने वाचलेली मूल्ये मसुदा राहतात.")
                   : "Machine-read values stay drafts until a named person confirms them."}
               </span>
             </p>
@@ -433,7 +435,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               })()}
               className="btn-primary px-3.5 py-1.5 text-xs"
             >
-              {isHi ? "समीक्षा करें" : "Review fields"} <IconArrowRight className="h-3 w-3" />
+              {r ? tr("समीक्षा करें", "नोंदी पडताळा") : "Review fields"} <IconArrowRight className="h-3 w-3" />
             </a>
           </section>
         )}
@@ -444,10 +446,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         ) : cases.length === 0 ? (
           may.has("case.create") ? (
             <section className="panel mx-auto max-w-lg px-6 py-8">
-              <h2 className="section-title text-xl">{isHi ? "पहला मुक़दमा पंजीबद्ध करें" : "Register your first case"}</h2>
+              <h2 className="section-title text-xl">{r ? tr("पहला मुक़दमा पंजीबद्ध करें", "तुमचे पहिले प्रकरण नोंदवा") : "Register your first case"}</h2>
               <p className="mb-5 mt-1 text-sm leading-relaxed text-ink-500">
-                {isHi
-                  ? "अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।"
+                {r
+                  ? tr("अभी कोई मुक़दमा आपके लिए खुला नहीं है। दस्तावेज़ मुक़दमे में ही दाखिल होते हैं, इसलिए पहले एक पंजीबद्ध करें, या अपने थाना प्रभारी से नामांकन लें।", "अद्याप कोणतेही प्रकरण तुमच्यासाठी खुले नाही. दस्तऐवज प्रकरणातच दाखल होतात, म्हणून आधी एक प्रकरण नोंदवा, किंवा ठाणे प्रभारी अधिकाऱ्यांना तुम्हाला विद्यमान प्रकरणावर नियुक्त करण्यास सांगा.")
                   : may.has("case.assign")
                   ? "No case is open to you yet. Documents are filed into a case, so start with one, or accept one another station offers yours."
                   : "No case is open to you yet. Documents are filed into a case, so start with one, or ask your station house officer to put you on an existing case."}
@@ -455,7 +457,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <NewCase lang={lang} />
             </section>
           ) : (
-            <Empty title={isHi ? "कोई मुक़दमा आपकी पहुँच में नहीं" : "No case is open to you"}>
+            <Empty title={r ? tr("कोई मुक़दमा आपकी पहुँच में नहीं", "कोणतेही प्रकरण तुमच्यासाठी खुले नाही") : "No case is open to you"}>
               {supervision
                 ? "Your post sees the counts above. A single case opens only through a grant made to you for it."
                 : "Your post opens no case by itself. One opens here when a purpose-limited grant is made to you."}
@@ -476,19 +478,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         {supervision && (
           <details className="panel" open={cases.length === 0}>
             <summary className="panel-head cursor-pointer list-none">
-              <h2 id="supervision-heading" className="panel-title">{isHi ? "अधीनस्थ थाने" : "Stations beneath your office"}</h2>
-              <span className="chip-draft">{isHi ? "केवल गणना" : `Counts only · ${supervision.totals.cases} cases`}</span>
+              <h2 id="supervision-heading" className="panel-title">{r ? tr("अधीनस्थ थाने", "तुमच्या कार्यालयाखालील पोलीस ठाणी") : "Stations beneath your office"}</h2>
+              <span className="chip-draft">{r ? tr("केवल गणना", "केवळ संख्या") : `Counts only · ${supervision.totals.cases} cases`}</span>
             </summary>
             <div className="overflow-x-auto">
               <table className="table-register">
                 <thead>
                   <tr>
-                    <th>{isHi ? "थाना" : "Station"}</th>
-                    <th className="text-right">{isHi ? "मुक़दमे" : "Cases"}</th>
-                    <th className="text-right">{isHi ? "पंजीबद्ध" : "Registered"}</th>
-                    <th className="text-right">{isHi ? "प्रगति में" : "In progress"}</th>
-                    <th className="text-right">{isHi ? "बंद" : "Closed"}</th>
-                    <th className="text-right">{isHi ? "अधिकारी नहीं" : "No officer"}</th>
+                    <th>{r ? tr("थाना", "पोलीस ठाणे") : "Station"}</th>
+                    <th className="text-right">{r ? tr("मुक़दमे", "प्रकरणे") : "Cases"}</th>
+                    <th className="text-right">{r ? tr("पंजीबद्ध", "नोंदवलेली") : "Registered"}</th>
+                    <th className="text-right">{r ? tr("प्रगति में", "प्रगतीपथावर") : "In progress"}</th>
+                    <th className="text-right">{r ? tr("बंद", "बंद") : "Closed"}</th>
+                    <th className="text-right">{r ? tr("अधिकारी नहीं", "अधिकारी नाही") : "No officer"}</th>
                   </tr>
                 </thead>
                 <tbody>

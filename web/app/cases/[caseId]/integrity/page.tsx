@@ -43,7 +43,7 @@ import {
   type Integrity,
   type Version,
 } from "../../../lib/api";
-import { type Language } from "../../../lib/i18n";
+import { isRegionalOnly, parseLanguage, regional } from "../../../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -52,21 +52,21 @@ export const dynamic = "force-dynamic";
  * DISPOSED_ANCHOR_ONLY says a disposal was *recorded*, not that it was lawful: a
  * disposal here is one officer choosing a basis, which the system records and cannot
  * judge. Lawfulness is the same kind of finding as admissibility. */
-const VERDICT: Record<Integrity["state"], { en: string; hi: string; tone: string }> = {
-  VERIFIED: { en: "Matches its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल खाता है", tone: "text-verified-700" },
-  MISMATCH: { en: "DOES NOT match its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल नहीं खाता", tone: "text-danger-700" },
-  PENDING: { en: "Not yet anchored", hi: "अभी एंकर नहीं हुआ", tone: "text-signal-700" },
-  DISPOSED_ANCHOR_ONLY: { en: "Disposed (disposal recorded); anchor retained", hi: "निपटान दर्ज; एंकर सुरक्षित", tone: "text-ink-600" },
-  UNAVAILABLE: { en: "Stored bytes could not be read", hi: "संग्रहीत बाइट पढ़े नहीं जा सके", tone: "text-caution-700" },
+const VERDICT: Record<Integrity["state"], { en: string; hi: string; mr: string; tone: string }> = {
+  VERIFIED: { en: "Matches its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल खाता है", mr: "अँकर केलेल्या डायजेस्टशी जुळते", tone: "text-verified-700" },
+  MISMATCH: { en: "DOES NOT match its anchored digest", hi: "एंकर किए गए डाइजेस्ट से मेल नहीं खाता", mr: "अँकर केलेल्या डायजेस्टशी जुळत नाही", tone: "text-danger-700" },
+  PENDING: { en: "Not yet anchored", hi: "अभी एंकर नहीं हुआ", mr: "अद्याप अँकर झालेले नाही", tone: "text-signal-700" },
+  DISPOSED_ANCHOR_ONLY: { en: "Disposed (disposal recorded); anchor retained", hi: "निपटान दर्ज; एंकर सुरक्षित", mr: "विल्हेवाट नोंदवली; अँकर जतन", tone: "text-ink-600" },
+  UNAVAILABLE: { en: "Stored bytes could not be read", hi: "संग्रहीत बाइट पढ़े नहीं जा सके", mr: "साठवलेले बाइट वाचता आले नाहीत", tone: "text-caution-700" },
 };
 
 /** How each state looks: the card, the chip and the edge of a version row. Presentation only. */
-const LOOK: Record<Integrity["state"], { word: string; hi: string; card: string; chip: string; edge: string }> = {
-  VERIFIED: { word: "Verified", hi: "सत्यापित", card: "from-verified-700 via-verified-800 to-verified-900", chip: "chip-verified", edge: "border-l-verified-400" },
-  MISMATCH: { word: "Mismatch", hi: "बेमेल", card: "from-danger-600 via-danger-700 to-danger-900", chip: "chip-danger", edge: "border-l-danger-500" },
-  PENDING: { word: "Pending", hi: "लंबित", card: "from-signal-600 via-signal-700 to-signal-900", chip: "chip-signal", edge: "border-l-signal-400" },
-  DISPOSED_ANCHOR_ONLY: { word: "Disposed", hi: "निस्तारित", card: "from-slate-600 via-slate-700 to-slate-900", chip: "chip-draft", edge: "border-l-slate-400" },
-  UNAVAILABLE: { word: "Unavailable", hi: "अनुपलब्ध", card: "from-caution-700 via-caution-800 to-caution-900", chip: "chip-caution", edge: "border-l-caution-400" },
+const LOOK: Record<Integrity["state"], { word: string; hi: string; mr: string; card: string; chip: string; edge: string }> = {
+  VERIFIED: { word: "Verified", hi: "सत्यापित", mr: "पडताळलेले", card: "from-verified-700 via-verified-800 to-verified-900", chip: "chip-verified", edge: "border-l-verified-400" },
+  MISMATCH: { word: "Mismatch", hi: "बेमेल", mr: "जुळत नाही", card: "from-danger-600 via-danger-700 to-danger-900", chip: "chip-danger", edge: "border-l-danger-500" },
+  PENDING: { word: "Pending", hi: "लंबित", mr: "प्रलंबित", card: "from-signal-600 via-signal-700 to-signal-900", chip: "chip-signal", edge: "border-l-signal-400" },
+  DISPOSED_ANCHOR_ONLY: { word: "Disposed", hi: "निस्तारित", mr: "विल्हेवाट लावलेले", card: "from-slate-600 via-slate-700 to-slate-900", chip: "chip-draft", edge: "border-l-slate-400" },
+  UNAVAILABLE: { word: "Unavailable", hi: "अनुपलब्ध", mr: "अनुपलब्ध", card: "from-caution-700 via-caution-800 to-caution-900", chip: "chip-caution", edge: "border-l-caution-400" },
 };
 
 const STATE_ICON: Record<Integrity["state"], React.ReactNode> = {
@@ -96,8 +96,13 @@ export default async function IntegrityRecordPage({
   if (!subject) redirect("/login");
 
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
-  const isHi = lang === "hi";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  // Regional text replaces English only for a reader who chose the regional language
+  // alone; English + regional readers keep the English here, as before.
+  const r = isRegionalOnly(lang) ? regional(lang) : null;
+  const regionalOnly = r !== null;
+  const t = (en: string, hi: string, mr: string) => (r === "mr" ? mr : r === "hi" ? hi : en);
+  const rt = (x: { hi: string; mr: string }) => (r === "mr" ? x.mr : x.hi);
 
   const [record, summary, documents, activity] = await Promise.all([
     get<CaseRecord>(`/cases/${caseId}`),
@@ -159,9 +164,9 @@ export default async function IntegrityRecordPage({
         crumbs={[
           { label: "Case files", href: "/" },
           { label: record.reference, href: `/cases/${caseId}` },
-          { label: isHi ? "अखंडता अभिलेख" : "Integrity record" },
+          { label: t("Integrity record", "अखंडता अभिलेख", "अखंडता अभिलेख") },
         ]}
-        eyebrow={isHi ? "अखंडता अभिलेख" : "Evidence integrity record"}
+        eyebrow={t("Evidence integrity record", "अखंडता अभिलेख", "पुरावा अखंडता अभिलेख")}
         title={
           <span className="flex flex-wrap items-center gap-3.5">
             <span aria-hidden className="tile-audit h-12 w-12 rounded-2xl shadow-card ring-1 ring-emerald-200/70"><IconChain className="h-6 w-6" /></span>
@@ -169,15 +174,17 @@ export default async function IntegrityRecordPage({
           </span>
         }
         meta={
-          <p className="text-xs text-ink-600">
-            {isHi
-              ? "आपको उपलब्ध प्रत्येक संस्करण, इस पृष्ठ के बनते समय जाँचा गया।"
-              : "Every version available to you, checked at the moment this page was built."}
+          <p className="text-xs text-ink-600" lang={r ?? undefined}>
+            {t(
+              "Every version available to you, checked at the moment this page was built.",
+              "आपको उपलब्ध प्रत्येक संस्करण, इस पृष्ठ के बनते समय जाँचा गया।",
+              "तुम्हाला उपलब्ध असलेली प्रत्येक आवृत्ती, हे पान तयार होताना तपासली गेली."
+            )}
           </p>
         }
         actions={
           <Link href={`/cases/${caseId}`} className="btn-quiet">
-            {isHi ? "मामले पर लौटें" : "Back to case"}
+            {t("Back to case", "मामले पर लौटें", "प्रकरणाकडे परत जा")}
           </Link>
         }
       />
@@ -197,14 +204,14 @@ export default async function IntegrityRecordPage({
                 </span>
                 <div>
                   <p className="font-mono text-[0.7rem] font-medium uppercase tracking-[0.16em] text-white/80">
-                    {isHi ? "उपलब्ध संस्करणों की स्थिति" : "Across the versions available to you"}
+                    {t("Across the versions available to you", "उपलब्ध संस्करणों की स्थिति", "उपलब्ध आवृत्त्यांची स्थिती")}
                   </p>
                   <h2 id="verdict-heading" className="mt-1 font-display text-[2.6rem] font-semibold leading-none tracking-[-0.02em] sm:text-[3.2rem]">
-                    {isHi ? LOOK[headline].hi : LOOK[headline].word}
+                    {regionalOnly ? rt(LOOK[headline]) : LOOK[headline].word}
                   </h2>
                   <p className="mt-2 max-w-xl text-[0.85rem] leading-snug text-white/90">
-                    {isHi
-                      ? VERDICT[headline].hi
+                    {regionalOnly
+                      ? rt(VERDICT[headline])
                       : headline === "VERIFIED"
                       ? countOf("DISPOSED_ANCHOR_ONLY") > 0
                         ? "Every version below matches its anchored digest, or is disposed with its anchor retained."
@@ -219,11 +226,11 @@ export default async function IntegrityRecordPage({
                   </p>
                 </div>
               </div>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label={isHi ? "स्थितिवार संस्करण" : "Versions by state"}>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label={t("Versions by state", "स्थितिवार संस्करण", "स्थितीनुसार आवृत्त्या")}>
                 {counts.map(({ state, n }) => (
                   <li key={state} className={`rounded-2xl px-3 py-2 ring-1 ${n > 0 ? "bg-white/15 ring-white/30" : "bg-white/5 ring-white/10"}`}>
                     <p className="num font-display text-[1.5rem] font-semibold leading-none">{n}</p>
-                    <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-white/85">{isHi ? LOOK[state].hi : LOOK[state].word}</p>
+                    <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-[0.12em] text-white/85">{regionalOnly ? rt(LOOK[state]) : LOOK[state].word}</p>
                   </li>
                 ))}
               </ul>
@@ -236,14 +243,18 @@ export default async function IntegrityRecordPage({
         <div className="rounded-2xl border border-paper-300/80 border-l-4 border-l-ink-400 bg-paper-100 px-5 py-4 text-xs leading-relaxed text-ink-600">
           <p>
             <strong className="text-ink-800">
-              {isHi ? "यह प्रमाणपत्र नहीं है।" : "This is not a certificate."}
+              {t("This is not a certificate.", "यह प्रमाणपत्र नहीं है।", "हे प्रमाणपत्र नाही.")}
             </strong>{" "}
-            {isHi
+            {r === "mr"
+              ? "हा एक अहवाल आहे: या प्रकरणात काय आहे आणि प्रत्येक आवृत्ती तिच्यासाठी नोंदवलेल्या डायजेस्टशी अजूनही जुळते का. तो स्वीकारार्हता, अनुपालन किंवा पुराव्याला किती महत्त्व द्यावे याबद्दल कोणताही दावा करत नाही — ते निर्णय न्यायालयाचे आहेत, प्रणालीचे नाहीत."
+              : regionalOnly
               ? "यह एक रिपोर्ट है: इस मामले में क्या रखा है और क्या प्रत्येक संस्करण अपने दर्ज डाइजेस्ट से मेल खाता है। यह स्वीकार्यता, अनुपालन या साक्ष्य के महत्व के बारे में कोई दावा नहीं करता।"
               : "It is a report of what this case holds and whether each version still matches the digest recorded for it. It makes no claim about admissibility, compliance, or the weight any of it should carry — those are judgements for a court, not outputs of a system."}
           </p>
           <p className="mt-2">
-            {isHi
+            {r === "mr"
+              ? "स्वाक्षरी SimulatedESignProvider तयार करते — प्रत्येक आवृत्तीचा डायजेस्ट तिच्या प्रकरण, दस्तऐवज व स्वाक्षरीकर्त्याशी जोडणारा एक सॉफ्ट HMAC, डिजिटल स्वाक्षरी प्रमाणपत्र नाही. अँकर भांडार ही याच प्रणालीच्या स्वतःच्या डेटाबेसमधील हॅश साखळी आहे: ती नंतर झालेला बदल ओळखते, तो रोखत नाही, आणि बाहेरील कोणीही तिचा साक्षीदार नाही."
+              : regionalOnly
               ? "हस्ताक्षर SimulatedESignProvider बनाता है — एक सॉफ़्ट HMAC, डिजिटल हस्ताक्षर प्रमाणपत्र नहीं। एंकर भंडार इसी प्रणाली के अपने डेटाबेस में एक हैश शृंखला है: यह बाद में हुए परिवर्तन का पता लगाता है, उसे रोकता नहीं, और कोई बाहरी साक्षी इसे नहीं देखता।"
               : "Signatures are produced by SimulatedESignProvider, a soft HMAC binding each version's digest to its case, document and signer — not a Digital Signature Certificate. The anchor store is a hash chain inside this system's own database, so it detects alteration after the fact; it does not prevent it, and it is not witnessed by anyone else."}
           </p>
@@ -253,9 +264,9 @@ export default async function IntegrityRecordPage({
           <div className="panel-head">
             <h2 className="panel-title flex items-center gap-3">
               <span aria-hidden className="tile-documents h-9 w-9 shadow-sm"><IconDoc className="h-4 w-4" /></span>
-              {isHi ? "दस्तावेज़" : "Documents"}
+              {t("Documents", "दस्तावेज़", "दस्तऐवज")}
               <span className="text-xs font-normal text-ink-500">
-                ({checked.length} · {allVersions.length} {isHi ? "संस्करण" : allVersions.length === 1 ? "version" : "versions"})
+                ({checked.length} · {allVersions.length} {t(allVersions.length === 1 ? "version" : "versions", "संस्करण", allVersions.length === 1 ? "आवृत्ती" : "आवृत्त्या")})
               </span>
             </h2>
             <p className="mono rounded-full bg-paper-100 px-3 py-1 text-[0.72rem] text-ink-500 ring-1 ring-inset ring-paper-300/70">{generatedAt}</p>
@@ -264,12 +275,16 @@ export default async function IntegrityRecordPage({
           {checked.length === 0 ? (
             <p className="px-5 py-6 text-sm text-ink-500">
               {docId
-                ? isHi
-                  ? "यह दस्तावेज़ इस मामले में आपको उपलब्ध नहीं है।"
-                  : "That document is not in this case, or is not available to you."
-                : isHi
-                  ? "इस मामले में आपको उपलब्ध कोई दस्तावेज़ नहीं है।"
-                  : "This case holds no document available to you."}
+                ? t(
+                    "That document is not in this case, or is not available to you.",
+                    "यह दस्तावेज़ इस मामले में आपको उपलब्ध नहीं है।",
+                    "तो दस्तऐवज या प्रकरणात नाही, किंवा तुम्हाला उपलब्ध नाही."
+                  )
+                : t(
+                    "This case holds no document available to you.",
+                    "इस मामले में आपको उपलब्ध कोई दस्तावेज़ नहीं है।",
+                    "या प्रकरणात तुम्हाला उपलब्ध असा कोणताही दस्तऐवज नाही."
+                  )}
             </p>
           ) : (
             <ul className="divide-y divide-paper-200">
@@ -281,7 +296,7 @@ export default async function IntegrityRecordPage({
                   </p>
                   {versions.length === 0 ? (
                     <p className="mt-1.5 text-xs text-ink-500">
-                      {isHi ? "कोई संस्करण उपलब्ध नहीं।" : "No version available to you."}
+                      {t("No version available to you.", "कोई संस्करण उपलब्ध नहीं।", "तुम्हाला कोणतीही आवृत्ती उपलब्ध नाही.")}
                     </p>
                   ) : (
                     <ul className="mt-3 space-y-2 sm:pl-11">
@@ -293,8 +308,8 @@ export default async function IntegrityRecordPage({
                               <span className="mono text-[0.75rem] text-ink-600">
                                 v{version.version_no}
                                 {version.is_derivative
-                                  ? isHi ? " · संपादित प्रति" : " · redacted derivative"
-                                  : isHi ? " · मूल" : " · original"}
+                                  ? t(" · redacted derivative", " · संपादित प्रति", " · काळेकरण केलेली प्रत")
+                                  : t(" · original", " · मूल", " · मूळ")}
                               </span>
                               <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${verdict?.tone ?? "text-caution-700"}`}>
                                 <span className={LOOK[integrity?.state ?? "UNAVAILABLE"].chip}>{integrity?.state ?? "UNAVAILABLE"}</span>
@@ -304,8 +319,8 @@ export default async function IntegrityRecordPage({
                                   <IconLock className="mr-1 inline h-3.5 w-3.5" />
                                 ) : null}
                                 {verdict
-                                  ? isHi ? verdict.hi : verdict.en
-                                  : isHi ? "जाँच का परिणाम नहीं मिला" : "No verdict was returned"}
+                                  ? t(verdict.en, verdict.hi, verdict.mr)
+                                  : t("No verdict was returned", "जाँच का परिणाम नहीं मिला", "तपासणीचा निकाल मिळाला नाही")}
                               </span>
                             </div>
                             <p className="mono mt-1 break-all text-[0.75rem] text-ink-500">
@@ -330,7 +345,9 @@ export default async function IntegrityRecordPage({
                 mismatches > 0 ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-700"
               }`}
             >
-              {isHi
+              {r === "mr"
+                ? `${attention} ${attention === 1 ? "आवृत्तीकडे" : "आवृत्त्यांकडे"} लक्ष देणे आवश्यक आहे — ${mismatches} डायजेस्टशी जुळत नाहीत. वर प्रत्येकीची स्थिती पाहा.`
+                : regionalOnly
                 ? `${attention} संस्करण पर ध्यान आवश्यक है — ${mismatches} डाइजेस्ट से मेल नहीं खाते। ऊपर प्रत्येक की स्थिति देखें।`
                 : `${attention} ${attention === 1 ? "version needs" : "versions need"} attention` +
                   (mismatches > 0
@@ -345,7 +362,7 @@ export default async function IntegrityRecordPage({
           <div className="panel">
             <h2 className="panel-title flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
               <span aria-hidden className="tile-audit h-9 w-9 shadow-sm"><IconPulse className="h-4 w-4" /></span>
-              {isHi ? "अभिरक्षा" : "Custody"}
+              {t("Custody", "अभिरक्षा", "ताबा")}
             </h2>
             <ol className="divide-y divide-paper-200">
               {activity.slice(0, 20).map((a) => (
@@ -364,9 +381,11 @@ export default async function IntegrityRecordPage({
             </ol>
             <p className="flex items-center gap-2 border-t border-paper-200 bg-paper-100 px-5 py-2.5 text-[0.75rem] text-ink-500">
               <IconChain className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-              {isHi
-                ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही एवं पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।"
-                : "Append-only hash chain. Actions and identifiers only — never document text."}
+              {t(
+                "Append-only hash chain. Actions and identifiers only — never document text.",
+                "केवल-वर्धित हैश शृंखला। केवल कार्यवाही एवं पहचानकर्ता — कभी दस्तावेज़ का पाठ नहीं।",
+                "फक्त भर घालता येणारी हॅश साखळी. फक्त कृती व ओळख क्रमांक — दस्तऐवजाचा मजकूर कधीच नाही."
+              )}
             </p>
           </div>
         )}
@@ -374,12 +393,14 @@ export default async function IntegrityRecordPage({
         <p className="px-1 text-[0.75rem] leading-relaxed text-ink-500">
           {/* "द्वारा तैयार" said "prepared by" - attributing authorship of a record the
               system computed. "के लिए" is "for", which is what the English says. */}
-          {isHi ? "इनके लिए तैयार:" : "Generated for"}{" "}
+          {t("Generated for", "इनके लिए तैयार:", "यांच्यासाठी तयार:")}{" "}
           <span className="font-semibold text-ink-700">{subject.display_name}</span>
           {summary?.route === "grant"
-            ? isHi
-              ? " — अनुदान के माध्यम से, इसलिए केवल वे संस्करण जो इन्हें मिल सकते हैं।"
-              : " — reaching this case by grant, so it lists only the versions they may receive."
+            ? t(
+                " — reaching this case by grant, so it lists only the versions they may receive.",
+                " — अनुदान के माध्यम से, इसलिए केवल वे संस्करण जो इन्हें मिल सकते हैं।",
+                " — विशेष परवानगीद्वारे हे प्रकरण पाहत आहेत, म्हणून त्यांना मिळू शकतील त्याच आवृत्त्या यात आहेत."
+              )
             : "."}
         </p>
       </div>

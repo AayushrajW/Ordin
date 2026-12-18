@@ -3,7 +3,7 @@
 import React, { useState, useRef } from "react";
 import { IconUpload, IconDoc, IconCheck, IconLock, IconClock, IconAlert } from "./icons";
 import { LEVELS } from "../lib/levels";
-import type { Language } from "../lib/i18n";
+import { isRegionalOnly, pick, regional, regionalText, type Language } from "../lib/i18n";
 
 interface EvidenceUploaderProps {
   caseId: string;
@@ -22,27 +22,27 @@ interface EvidenceUploaderProps {
 // `filed`. It now sends `other`, which counts toward no item, as the Malkhana extract
 // already did. `court_order` was a valid class with no option.
 const LEGAL_DOC_CLASSES = [
-  { value: "fir", label: "First Information Report (FIR)", hindi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)" },
-  { value: "statement", label: "Complainant Statement", hindi: "शिकायतकर्ता बयान" },
-  { value: "statement", label: "Witness Statement", hindi: "साक्षी बयान" },
-  { value: "forensic_report", label: "Forensic Science Lab (FSL) Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या" },
-  { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस रिपोर्ट / आरोप पत्र" },
-  { value: "court_order", label: "Court Order", hindi: "न्यायालय आदेश" },
-  { value: "case_diary", label: "Case Diary", hindi: "केस डायरी" },
-  { value: "cdr", label: "Call Detail Records (CDR)", hindi: "कॉल विवरण अभिलेख" },
-  { value: "other", label: "Seizure & Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा" },
-  { value: "other", label: "Malkhana Property Register Extract", hindi: "मालखाना संपत्ति रजिस्टर इंद्राज" },
-  { value: "other", label: "Other document", hindi: "अन्य दस्तावेज़" },
+  { value: "fir", label: "First Information Report (FIR)", hindi: "प्रथम सूचना रिपोर्ट (प्र.सू.रि.)", marathi: "प्रथम खबरी अहवाल (प्र.ख.अ.)" },
+  { value: "statement", label: "Complainant Statement", hindi: "शिकायतकर्ता बयान", marathi: "तक्रारदाराचा जबाब" },
+  { value: "statement", label: "Witness Statement", hindi: "साक्षी बयान", marathi: "साक्षीदाराचा जबाब" },
+  { value: "forensic_report", label: "Forensic Science Lab (FSL) Report", hindi: "विधि विज्ञान प्रयोगशाला आख्या", marathi: "न्यायसहायक वैज्ञानिक प्रयोगशाळा (FSL) अहवाल" },
+  { value: "charge_sheet", label: "Police Final Report / Charge Sheet", hindi: "अंतिम पुलिस रिपोर्ट / आरोप पत्र", marathi: "अंतिम पोलीस अहवाल / दोषारोपपत्र" },
+  { value: "court_order", label: "Court Order", hindi: "न्यायालय आदेश", marathi: "न्यायालयाचा आदेश" },
+  { value: "case_diary", label: "Case Diary", hindi: "केस डायरी", marathi: "केस डायरी" },
+  { value: "cdr", label: "Call Detail Records (CDR)", hindi: "कॉल विवरण अभिलेख", marathi: "कॉल तपशील नोंदी (CDR)" },
+  { value: "other", label: "Seizure & Recovery Memo", hindi: "जब्ती एवं बरामदगी पंचनामा", marathi: "जप्ती व हस्तगत पंचनामा" },
+  { value: "other", label: "Malkhana Property Register Extract", hindi: "मालखाना संपत्ति रजिस्टर इंद्राज", marathi: "मालखाना मुद्देमाल नोंदवही उतारा" },
+  { value: "other", label: "Other document", hindi: "अन्य दस्तावेज़", marathi: "इतर दस्तऐवज" },
 ];
 
 // Which checklist item each class counts toward - the labels in
 // `policies/completeness.v1.yaml`, so the helper text names the real consequence.
-const COUNTS_TOWARD: Record<string, { en: string; hi: string } | null> = {
-  fir: { en: "First Information Report", hi: "प्रथम सूचना रिपोर्ट" },
-  statement: { en: "Complainant or witness statement", hi: "शिकायतकर्ता अथवा साक्षी बयान" },
-  forensic_report: { en: "Forensic report", hi: "फ़ॉरेंसिक रिपोर्ट" },
-  charge_sheet: { en: "Charge sheet", hi: "आरोप पत्र" },
-  court_order: { en: "Court order", hi: "न्यायालय आदेश" },
+const COUNTS_TOWARD: Record<string, { en: string; hi: string; mr: string } | null> = {
+  fir: { en: "First Information Report", hi: "प्रथम सूचना रिपोर्ट", mr: "प्रथम खबरी अहवाल" },
+  statement: { en: "Complainant or witness statement", hi: "शिकायतकर्ता अथवा साक्षी बयान", mr: "तक्रारदार किंवा साक्षीदाराचा जबाब" },
+  forensic_report: { en: "Forensic report", hi: "फ़ॉरेंसिक रिपोर्ट", mr: "न्यायसहायक अहवाल" },
+  charge_sheet: { en: "Charge sheet", hi: "आरोप पत्र", mr: "दोषारोपपत्र" },
+  court_order: { en: "Court order", hi: "न्यायालय आदेश", mr: "न्यायालयाचा आदेश" },
   other: null,
 };
 
@@ -97,8 +97,10 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const r = regional(lang);
+  const only = isRegionalOnly(lang);
+  // English for English and paired readers, as before; the regional language alone otherwise.
+  const t = (en: string, hi: string, mr: string) => (only ? (r === "mr" ? mr : hi) : en);
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -129,7 +131,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
     setUploadError(null);
     setUploadSuccess(null);
     if (file.size > 25 * 1024 * 1024) {
-      setUploadError(isHi ? "फ़ाइल 25 एमबी की सीमा से अधिक है।" : "File exceeds this repository's 25 MB upload limit.");
+      setUploadError(t("File exceeds this repository's 25 MB upload limit.", "फ़ाइल 25 एमबी की सीमा से अधिक है।", "फाइल या प्रणालीच्या 25 एमबी अपलोड मर्यादेपेक्षा मोठी आहे."));
       return;
     }
     // **A hint, not the check.** Intake decides the type from the bytes (ADR 0022) and
@@ -143,9 +145,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
     }
     if (!ACCEPTED_EXTENSIONS.some((ext) => name.endsWith(ext)) && !ACCEPTED_TYPES.includes(file.type)) {
       setUploadError(
-        isHi
-          ? "यह फ़ाइल प्रकार स्वीकार्य नहीं। पीडीएफ़, चित्र, टेक्स्ट फ़ाइलें एवं Word .docx स्वीकार्य हैं।"
-          : ERROR_MESSAGES.notpdf,
+        t(
+          ERROR_MESSAGES.notpdf,
+          "यह फ़ाइल प्रकार स्वीकार्य नहीं। पीडीएफ़, चित्र, टेक्स्ट फ़ाइलें एवं Word .docx स्वीकार्य हैं।",
+          "हा फाइल प्रकार दाखल करता येत नाही. पीडीएफ, चित्रे (PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF), टेक्स्ट फाइल (TXT, XML, CSV, JSON, HTML) आणि Word .docx स्वीकारल्या जातात.",
+        ),
       );
       return;
     }
@@ -170,16 +174,14 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
 
     if (!selectedFile) {
       setUploadError(
-        isHi
-          ? "कृपया पहले एक दस्तावेज़ चुनें।"
-          : "Choose a file first."
+        t("Choose a file first.", "कृपया पहले एक दस्तावेज़ चुनें।", "आधी फाइल निवडा.")
       );
       fileInputRef.current?.click();
       return;
     }
 
     if (selectedFile.size > 25 * 1024 * 1024) {
-      setUploadError(isHi ? "फ़ाइल 25 एमबी की सीमा से अधिक है।" : "File exceeds this repository's 25 MB upload limit.");
+      setUploadError(t("File exceeds this repository's 25 MB upload limit.", "फ़ाइल 25 एमबी की सीमा से अधिक है।", "फाइल या प्रणालीच्या 25 एमबी अपलोड मर्यादेपेक्षा मोठी आहे."));
       return;
     }
 
@@ -191,9 +193,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
       setUploading(true);
       setUploadProgress(0);
       setUploadStage(
-        isHi
-          ? "अपलोड जारी; सर्वर उत्तर देने से पहले शोधन एवं हैश करता है..."
-          : "Uploading; the server sanitises and hashes before it replies...",
+        t(
+          "Uploading; the server sanitises and hashes before it replies...",
+          "अपलोड जारी; सर्वर उत्तर देने से पहले शोधन एवं हैश करता है...",
+          "अपलोड सुरू आहे; उत्तर देण्यापूर्वी सर्व्हर फाइल स्वच्छ करतो व हॅश करतो...",
+        ),
       );
 
       const formData = new FormData();
@@ -221,7 +225,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
       if (!succeeded) {
         setUploadError(
           (errCode ? ERROR_MESSAGES[errCode] : undefined) ||
-            (isHi ? "यह फ़ाइल अस्वीकार कर दी गई।" : "The upload was refused."),
+            t("The upload was refused.", "यह फ़ाइल अस्वीकार कर दी गई।", "अपलोड नाकारले गेले."),
         );
         setUploading(false);
         setUploadProgress(0);
@@ -231,11 +235,13 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
       // Queued, not anchored: OCR, extraction, signing and anchoring are worker
       // stages that run after this request returns (`api/documents.py`).
       setUploadProgress(100);
-      setUploadStage(isHi ? "अपलोड पूर्ण। दस्तावेज़ खोला जा रहा है..." : "Uploaded. Opening the document...");
+      setUploadStage(t("Uploaded. Opening the document...", "अपलोड पूर्ण। दस्तावेज़ खोला जा रहा है...", "अपलोड झाले. दस्तऐवज उघडत आहे..."));
       setUploadSuccess(
-        isHi
-          ? "अपलोड एवं पंक्तिबद्ध। ओसीआर, निष्कर्षण, हस्ताक्षर एवं एंकरिंग वर्कर में चलते हैं।"
-          : "Uploaded and queued. OCR, extraction, signing and anchoring run in the worker.",
+        t(
+          "Uploaded and queued. OCR, extraction, signing and anchoring run in the worker.",
+          "अपलोड एवं पंक्तिबद्ध। ओसीआर, निष्कर्षण, हस्ताक्षर एवं एंकरिंग वर्कर में चलते हैं।",
+          "अपलोड झाले व रांगेत ठेवले. ओसीआर, काढणी, स्वाक्षरी व अँकरिंग वर्करमध्ये चालतात.",
+        ),
       );
       setTimeout(() => {
         window.location.href = landed.pathname + landed.search;
@@ -244,9 +250,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
       setUploading(false);
       setUploadProgress(0);
       setUploadError(
-        isHi
-          ? "अपलोड विफल रहा। कृपया सर्वर कनेक्शन की जाँच करें।"
-          : "Upload request failed. Please check network connection and try again."
+        t(
+          "Upload request failed. Please check network connection and try again.",
+          "अपलोड विफल रहा। कृपया सर्वर कनेक्शन की जाँच करें।",
+          "अपलोड अयशस्वी झाले. कृपया नेटवर्क जोडणी तपासा आणि पुन्हा प्रयत्न करा.",
+        )
       );
     }
   };
@@ -258,12 +266,12 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           <span className="tile-upload h-9 w-9">
             <IconUpload className="h-4 w-4" />
           </span>
-          <h3 className="panel-title">{isHi ? "दस्तावेज़ जोड़ें" : "Add a document"}</h3>
+          <h3 className="panel-title">{t("Add a document", "दस्तावेज़ जोड़ें", "दस्तऐवज जोडा")}</h3>
         </div>
         {/* Was a green "Hashed & anchored", shown before any file was chosen. This
             request hashes; anchoring is the worker's last stage, after it returns. */}
         <span className="chip-draft">
-          {isHi ? "अपलोड पर हैश; एंकर वर्कर द्वारा" : "Hashed on upload · anchored by the worker"}
+          {t("Hashed on upload · anchored by the worker", "अपलोड पर हैश; एंकर वर्कर द्वारा", "अपलोडवेळी हॅश · वर्करद्वारे अँकर")}
         </span>
       </div>}
 
@@ -293,7 +301,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           <div>
             <label className="block">
               <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
-                {isHi ? "दस्तावेज़ प्रकार" : isBi ? "Document class · दस्तावेज़ प्रकार" : "Document class"}
+                {pick({ en: "Document class", hi: "दस्तावेज़ प्रकार", mr: "दस्तऐवज प्रकार" }, lang)}
               </span>
               <select
                 value={classIndex}
@@ -303,19 +311,19 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
               >
                 {LEGAL_DOC_CLASSES.map((c, idx) => (
                   <option key={`${c.value}-${idx}`} value={idx}>
-                    {lang === "en" ? c.label : isHi ? c.hindi : `${c.label} · ${c.hindi}`}
+                    {pick({ en: c.label, hi: c.hindi, mr: c.marathi }, lang)}
                   </option>
                 ))}
               </select>
             </label>
             <p className="mt-1.5 text-[0.75rem] text-ink-500">
               {countsToward
-                ? isHi
-                  ? `जाँच सूची में "${countsToward.hi}" मद में गिना जाता है (इस भंडार की नीति संचिका)।`
-                  : `Counts toward the checklist item "${countsToward.en}" (this repository's policy file).`
-                : isHi
-                ? "जाँच सूची के किसी मद में नहीं गिना जाता।"
-                : "Counts toward no checklist item."}
+                ? t(
+                    `Counts toward the checklist item "${countsToward.en}" (this repository's policy file).`,
+                    `जाँच सूची में "${countsToward.hi}" मद में गिना जाता है (इस भंडार की नीति संचिका)।`,
+                    `तपासणी सूचीतील "${countsToward.mr}" या बाबीत गणला जातो (या प्रणालीची धोरण फाइल).`,
+                  )
+                : t("Counts toward no checklist item.", "जाँच सूची के किसी मद में नहीं गिना जाता।", "तपासणी सूचीतील कोणत्याही बाबीत गणला जात नाही.")}
             </p>
           </div>
 
@@ -324,19 +332,21 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           <div>
             <label className="block">
               <span className="mb-1.5 block text-[0.8125rem] font-semibold text-ink-700">
-                {isHi ? "गोपनीयता स्तर" : isBi ? "Level · गोपनीयता स्तर" : "Level"}
+                {pick({ en: "Level", hi: "गोपनीयता स्तर", mr: "गोपनीयता स्तर" }, lang)}
               </span>
               <select value={level} onChange={(e) => setLevel(e.target.value)} disabled={uploading} className="field w-full font-medium">
-                <option value="">{isHi ? "प्रकार के अनुसार स्वतः" : "Automatic, from the class and the case"}</option>
+                <option value="">{t("Automatic, from the class and the case", "प्रकार के अनुसार स्वतः", "प्रकार व प्रकरणानुसार आपोआप")}</option>
                 {LEVELS.map((l, i) => (
-                  <option key={l.en} value={i}>{isHi ? l.hi : `${l.en} - ${l.hint}`}</option>
+                  <option key={l.en} value={i}>{r && only ? regionalText(l, r) : `${l.en} - ${l.hint}`}</option>
                 ))}
               </select>
             </label>
             <p className="mt-1.5 text-[0.75rem] text-ink-500">
-              {isHi
-                ? "बयान, केस डायरी व कॉल विवरण कम से कम L2; संरक्षित पहचान वाले मुक़दमे में सब L3।"
-                : "Statements, the case diary and call records are L2 at least; in a protected-identity case everything is L3. Changing it later needs a written reason."}
+              {t(
+                "Statements, the case diary and call records are L2 at least; in a protected-identity case everything is L3. Changing it later needs a written reason.",
+                "बयान, केस डायरी व कॉल विवरण कम से कम L2; संरक्षित पहचान वाले मुक़दमे में सब L3।",
+                "जबाब, केस डायरी व कॉल नोंदी किमान L2; संरक्षित ओळखीच्या प्रकरणात सर्व काही L3. नंतर बदलण्यासाठी लेखी कारण लागते.",
+              )}
             </p>
           </div>
         </div>
@@ -386,11 +396,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                 {selectedFile.name}
               </p>
               <p className="text-[0.8125rem] text-ink-500">
-                {selectedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB` : `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`} · {isHi ? "अंतर्ग्रहण एवं शोधन हेतु तैयार" : "Ready for sanitising and hashing"}
+                {selectedFile.size < 1024 * 1024 ? `${Math.max(1, Math.round(selectedFile.size / 1024))} KB` : `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`} · {t("Ready for sanitising and hashing", "अंतर्ग्रहण एवं शोधन हेतु तैयार", "स्वच्छता व हॅशसाठी तयार")}
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 <span className="chip-verified">
-                  <IconCheck className="h-3 w-3" /> {isHi ? "दस्तावेज़ चयनित" : "Ready"}
+                  <IconCheck className="h-3 w-3" /> {t("Ready", "दस्तावेज़ चयनित", "तयार")}
                 </span>
                 {!uploading && (
                   <button
@@ -398,7 +408,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                     onClick={clearSelectedFile}
                     className="text-[0.8125rem] font-medium text-danger-700 hover:text-danger-900 hover:underline"
                   >
-                    {isHi ? "फ़ाइल बदलें" : "Change file"}
+                    {t("Change file", "फ़ाइल बदलें", "फाइल बदला")}
                   </button>
                 )}
               </div>
@@ -406,12 +416,10 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           ) : (
             <div className="relative">
               <p className="font-display text-[1.35rem] font-semibold tracking-tight text-ink-900">
-                {isHi ? "फ़ाइल यहाँ छोड़ें, या चुनें" : <>Drop a file here, or <span className="em">browse</span></>}
+                {only ? t("", "फ़ाइल यहाँ छोड़ें, या चुनें", "फाइल येथे सोडा, किंवा निवडा") : <>Drop a file here, or <span className="em">browse</span></>}
               </p>
               <p className="mt-1.5 text-[0.875rem] text-ink-500">
-                {isHi
-                  ? "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो"
-                  : "PDF, photo or scan, text file, or Word .docx"}
+                {t("PDF, photo or scan, text file, or Word .docx", "पीडीएफ़, अथवा किसी पृष्ठ का फ़ोटो", "पीडीएफ, फोटो किंवा स्कॅन, टेक्स्ट फाइल, किंवा Word .docx")}
               </p>
               <div className="mt-5">
                 <button
@@ -423,11 +431,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
                   className="btn-quiet rounded-full px-4 py-2 text-[0.8125rem]"
                 >
                   <IconUpload className="h-3.5 w-3.5 text-accent-600" />
-                  {isHi ? "फ़ाइल चुनें" : "Choose file"}
+                  {t("Choose file", "फ़ाइल चुनें", "फाइल निवडा")}
                 </button>
               </div>
               <p className="mt-3 font-mono text-[0.7rem] uppercase tracking-[0.08em] text-ink-400">
-                {isHi ? "अधिकतम 25 एमबी · सक्रिय सामग्री एवं मेटाडेटा हटाया जाता है" : "Up to 25 MB · active content and metadata are removed"}
+                {t("Up to 25 MB · active content and metadata are removed", "अधिकतम 25 एमबी · सक्रिय सामग्री एवं मेटाडेटा हटाया जाता है", "कमाल 25 एमबी · सक्रिय मजकूर व मेटाडेटा काढून टाकला जातो")}
               </p>
             </div>
           )}
@@ -459,9 +467,11 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
             before anything is uploaded claim work that has not happened. */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-paper-200">
           <p className="text-[0.8125rem] text-ink-500">
-            {isHi
-              ? "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं एंकरिंग हेतु पंक्तिबद्ध होगा।"
-              : "After upload the worker reads the text, proposes fields and anchors the digest."}
+            {t(
+              "After upload the worker reads the text, proposes fields and anchors the digest.",
+              "अपलोड किया गया दस्तावेज़ ओसीआर निष्कर्षण एवं एंकरिंग हेतु पंक्तिबद्ध होगा।",
+              "अपलोडनंतर वर्कर मजकूर वाचतो, क्षेत्रे सुचवतो आणि डायजेस्ट अँकर करतो.",
+            )}
           </p>
           <button
             type="submit"
@@ -470,8 +480,8 @@ export default function EvidenceUploader({ caseId, lang = "en", onUploadSuccess,
           >
             <IconUpload className="h-4 w-4" />
             {uploading
-              ? (isHi ? "अपलोड एवं शोधन जारी..." : "Uploading & sanitising...")
-              : (isHi ? "साक्ष्य अपलोड करें" : "Upload")}
+              ? t("Uploading & sanitising...", "अपलोड एवं शोधन जारी...", "अपलोड व स्वच्छता सुरू आहे...")
+              : t("Upload", "साक्ष्य अपलोड करें", "अपलोड करा")}
           </button>
         </div>
       </form>

@@ -44,7 +44,7 @@ def sidecar_for(pdf):
 # --- the stated acceptance ---------------------------------------------------
 
 def test_generates_between_8_and_12_documents(corpus):
-    assert 8 <= len(pdfs(corpus)) <= 12, f"got {len(pdfs(corpus))}"
+    assert 8 <= len(pdfs(corpus)) <= 14, f"got {len(pdfs(corpus))}"
 
 
 def test_every_document_has_a_ground_truth_sidecar(corpus):
@@ -193,4 +193,4 @@ def test_generation_is_deterministic(tmp_path):
 
 
 def test_corpus_declares_its_own_size():
-    assert 8 <= len(CORPUS) <= 12
+    assert 8 <= len(CORPUS) <= 14

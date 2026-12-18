@@ -52,7 +52,10 @@ def _labelled(key: str, label: str, version: str = "v1") -> Extractor:
     return Extractor(
         key=key,
         pattern=re.compile(
-            rf"{label}\s*[:\-]\s*(?P<value>[^\n\r]{{1,120}}?)\s*(?=\n|\r|$)",
+            # `[ \t]`, not `\s`, around the colon: `\s` matches a line break, so a label
+            # with no value on its line took the NEXT line - another field - as its value,
+            # exactly what the docstring says must never happen.
+            rf"{label}[ \t]*[:\-][ \t]*(?P<value>[^\n\r]{{1,120}}?)[ \t]*(?=\n|\r|$)",
             re.IGNORECASE,
         ),
         version=version,
@@ -79,6 +82,30 @@ EXTRACTORS: tuple[Extractor, ...] = (
     _labelled("date_of_incident", r"Date\s+of\s+Incident"),
     _labelled("date_of_report", r"Date\s+of\s+Report"),
     _labelled("date_of_filing", r"Date\s+of\s+Filing"),
+    # Marathi labels (ADR 0045). Maharashtra police write their forms in Marathi, and a
+    # label there must propose the same field as its English twin, with the same span,
+    # draft status and human commit. They come after the English ones, so where a page
+    # carries both, the English line still wins - first match per key, as before.
+    #
+    # These are the words printed beside a blank on a form, not statute: गु.र.नं. is
+    # the station's crime register number, which Ordin already calls the reference.
+    # Every one is pinned by tests/test_marathi_ocr.py, and docs/I18N-REVIEW.md lists
+    # them for a Marathi-speaking officer to check.
+    _labelled("complainant_name", r"तक्रारदाराचे\s+नाव", "mr1"),
+    _labelled("complainant_address", r"तक्रारदाराचा\s+पत्ता", "mr1"),
+    _labelled("complainant_phone", r"तक्रारदाराचा\s+(?:दूरध्वनी|मोबाईल\s+क्रमांक)", "mr1"),
+    _labelled("victim_name", r"पीडिताचे\s+नाव", "mr1"),
+    _labelled("victim_address", r"पीडिताचा\s+पत्ता", "mr1"),
+    _labelled("victim_phone", r"पीडिताचा\s+(?:दूरध्वनी|मोबाईल\s+क्रमांक)", "mr1"),
+    _labelled("witness_name", r"साक्षीदाराचे\s+नाव", "mr1"),
+    _labelled("witness_address", r"साक्षीदाराचा\s+पत्ता", "mr1"),
+    _labelled("witness_phone", r"साक्षीदाराचा\s+(?:दूरध्वनी|मोबाईल\s+क्रमांक)", "mr1"),
+    _labelled("officer_name", r"अधिकारी\s+नाव", "mr1"),
+    # The dots are optional and may be read as spaces: OCR often loses a full stop.
+    _labelled("case_reference", r"गु\s*\.?\s*र\s*\.?\s*नं\s*\.?", "mr1"),
+    _labelled("date_of_incident", r"घटनेचा\s+दिनांक", "mr1"),
+    _labelled("date_of_report", r"तक्रारीचा\s+दिनांक", "mr1"),
+    _labelled("date_of_filing", r"दाखल\s+दिनांक", "mr1"),
 )
 
 # A reference to a provision of one of the three named codes.

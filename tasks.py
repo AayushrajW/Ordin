@@ -20,6 +20,10 @@ install step.
     python tasks.py seed           load the demo seed (3 cases, 2 organizations)
     python tasks.py worker         run the worker alone, natively
     python tasks.py verify-compose demo path: all four containers, checked, torn down
+    python tasks.py ocr-train [--lang mar] [--iterations N]   fine-tune OCR on the verified set
+    python tasks.py ocr-eval [--lang mar]      character error rate, stock vs fine-tuned
+    python tasks.py ocr-install [--lang mar]   install it, only if it beat the stock model
+    python tasks.py ocr-status                 lines in the set, and the model in use
 """
 import os
 import shutil
@@ -454,6 +458,32 @@ def cmd_setup() -> int:
 def cmd_evaluate() -> int:
     """Slice 11a: OCR character error rate and latency over the fixture corpus."""
     return run([PY, "evaluate.py"], check=False).returncode
+
+
+def _trainer(command: str) -> int:
+    """The optional `trainer` service (ADR 0046): no network, the training volume only."""
+    extra = sys.argv[2:]
+    return run(["docker", "compose", "--profile", "trainer", "run", "--rm", "--build", "trainer",
+                command, *extra], check=False).returncode
+
+
+def cmd_ocr_train() -> int:
+    return _trainer("train")
+
+
+def cmd_ocr_eval() -> int:
+    return _trainer("eval")
+
+
+def cmd_ocr_install() -> int:
+    code = _trainer("install")
+    if code == 0:
+        print("  restart the worker to use it: docker compose restart worker")
+    return code
+
+
+def cmd_ocr_status() -> int:
+    return _trainer("status")
 
 
 def cmd_sentinel() -> int:
@@ -1173,6 +1203,10 @@ COMMANDS = {
     "verify-compose": cmd_verify_compose,
     "restore-drill": cmd_restore_drill,
     "verify-audit": cmd_verify_audit,
+    "ocr-train": cmd_ocr_train,
+    "ocr-eval": cmd_ocr_eval,
+    "ocr-install": cmd_ocr_install,
+    "ocr-status": cmd_ocr_status,
 }
 
 def _running_in_venv() -> bool:

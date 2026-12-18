@@ -18,7 +18,7 @@ import PasswordField from "../components/PasswordField";
 import { AuthCard, AuthShell, BrandPanel, type BrandPoint } from "../components/RecoveryForms";
 import { IconArrowRight, IconChain, IconEye, IconLock } from "../components/icons";
 import { authStatus, currentSubject } from "../lib/api";
-import type { Language } from "../lib/i18n";
+import { parseLanguage, pick, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -89,7 +89,8 @@ export default async function LoginPage({
   if (status?.authenticated && status.awaiting_placement) redirect("/awaiting-placement");
 
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  const r = regional(lang);
 
   return (
     <AuthShell
@@ -109,13 +110,13 @@ export default async function LoginPage({
           }
           footnote="Every stand-in in this build declares its own maturity. The signer is a soft HMAC, and the anchor store is a hash chain in this system's own database."
         >
-          {lang !== "en" && (
+          {r && (
             <>
-              <p lang="hi" className="hi mt-3 text-lg text-ink-200">
-                मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।
+              <p lang={r} className="hi mt-3 text-lg text-ink-200">
+                {regionalText({ en: "The record of the case, and whether it still verifies.", hi: "मुक़दमे का अभिलेख, और क्या वह अब भी सत्यापित होता है।", mr: "प्रकरणाचा अभिलेख, आणि तो अजूनही पडताळला जातो का." }, r)}
               </p>
-              <p lang="hi" className="hi mt-1 text-[0.8rem] text-ink-200">
-                डिजिटल साक्ष्य अभिलेखागार
+              <p lang={r} className="hi mt-1 text-[0.8rem] text-ink-200">
+                {regionalText({ en: "Digital evidence archive", hi: "डिजिटल साक्ष्य अभिलेखागार", mr: "डिजिटल पुरावा अभिलेखागार" }, r)}
               </p>
             </>
           )}
@@ -130,9 +131,9 @@ export default async function LoginPage({
         icon={<IconLock className="h-5 w-5" />}
         intro={
           <>
-            {lang !== "en" && (
-              <p lang="hi" className="hi mt-1 text-base text-ink-500">
-                अधिकारी सुरक्षित प्रवेश
+            {r && (
+              <p lang={r} className="hi mt-1 text-base text-ink-500">
+                {regionalText({ en: "Officer secure sign-in", hi: "अधिकारी सुरक्षित प्रवेश", mr: "अधिकाऱ्यांसाठी सुरक्षित प्रवेश" }, r)}
               </p>
             )}
             <p className="mt-2 text-sm leading-relaxed text-ink-500">
@@ -183,7 +184,7 @@ export default async function LoginPage({
           </p>
 
           <button type="submit" className="btn-primary w-full justify-center py-3 text-[0.95rem]">
-            {lang === "hi" ? "प्रवेश करें" : lang === "bilingual" ? "Sign in · प्रवेश" : "Sign in"}
+            {pick({ en: "Sign in", hi: "प्रवेश करें", mr: "प्रवेश करा" }, lang)}
             <IconArrowRight className="h-4 w-4" />
           </button>
         </form>

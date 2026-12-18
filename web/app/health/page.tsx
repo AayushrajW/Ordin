@@ -10,6 +10,8 @@ import Shell, { PageHeader } from "../components/Shell";
 import { IconCheck, IconClock, IconPulse, IconServer, IconX } from "../components/icons";
 import { AreaTitle } from "../components/ui";
 import { currentSubject } from "../lib/api";
+import { cookies } from "next/headers";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,8 @@ async function fetchHealth(): Promise<HealthReport | null> {
 }
 
 export default async function HealthPage() {
+  // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
+  const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const [report, subject] = await Promise.all([fetchHealth(), currentSubject()]);
   const healthy = report?.status === "healthy";
 
@@ -48,7 +52,7 @@ export default async function HealthPage() {
       <PageHeader
         eyebrow="Operations"
         title={<AreaTitle tile="tile-assurance" icon={<IconServer className="h-6 w-6" />}>System <span className="em">health</span></AreaTitle>}
-        hindi="प्रणाली स्वास्थ्य"
+        hindi={regionalText({ en: "System health", hi: "प्रणाली स्वास्थ्य", mr: "प्रणाली स्थिती" }, headerRegional)}
         meta="Four containers on one machine, no network egress. This page renders health only and enforces nothing."
       />
       <div className="mx-auto max-w-3xl space-y-6 px-6 py-6 lg:px-10">

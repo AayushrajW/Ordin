@@ -18,7 +18,7 @@
  */
 import { cookies } from "next/headers";
 import { get, type Subject } from "../lib/api";
-import { getDictionaryTerm, type Language } from "../lib/i18n";
+import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional, regionalText, type Language, type Text } from "../lib/i18n";
 import VoiceAssistant, { type VoiceCommand } from "./VoiceAssistant";
 import ViewAsBanner from "./ViewAsBanner";
 import {
@@ -62,17 +62,18 @@ export function ClearancePips({ level, dark = false }: { level: number; dark?: b
 type Tone = "cases" | "documents" | "review" | "malkhana" | "lab" | "court" | "audit" | "alerts" | "upload" | "search" | "assurance";
 
 function NavLink({
-  href, label, hindi, icon, active, lang = "en", tone = "assurance",
-}: { href: string; label: string; hindi?: string; icon: React.ReactNode; active: boolean; lang?: Language; tone?: Tone }) {
-  const showSub = lang === "bilingual" && Boolean(hindi);
+  href, label, sub, icon, active, lang = "en", tone = "assurance",
+}: { href: string; label: string; sub?: string; icon: React.ReactNode; active: boolean; lang?: Language; tone?: Tone }) {
+  // The regional line beneath, only for English + हिंदी / English + मराठी.
+  const showSub = isPaired(lang) && Boolean(sub);
   return (
     <a href={href} aria-current={active ? "page" : undefined} className="nav-item group">
       <span className={`tile-${tone} h-8 w-8 [&>svg]:h-[1.05rem] [&>svg]:w-[1.05rem]`}>{icon}</span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate">{label}</span>
         {showSub && (
-          <span lang="hi" className="hi block truncate text-[0.7rem] font-normal text-ink-400">
-            {hindi}
+          <span lang={regional(lang) ?? undefined} className="hi block truncate text-[0.7rem] font-normal text-ink-400">
+            {sub}
           </span>
         )}
       </span>
@@ -80,39 +81,72 @@ function NavLink({
   );
 }
 
+/** The sections, in English, Hindi and Marathi. `_SUB` is the line beneath where it differs. */
+const MALKHANA: Text = { en: "Malkhana", hi: "मालखाना", mr: "मालखाना" };
+const LAB: Text = { en: "Laboratory", hi: "प्रयोगशाला", mr: "प्रयोगशाळा" };
+const AUDIT: Text = { en: "Access logs", hi: "अभिलेख लेखा परीक्षा", mr: "प्रवेश नोंदी" };
+const COURT: Text = { en: "Court bundles", hi: "न्यायालय बंडल", mr: "न्यायालय संच" };
+const CASES: Text = { en: "Case files", hi: "मुक़दमा पंजिका", mr: "प्रकरण फाइल्स" };
+const CASES_SUB: Text = { en: "Case files", hi: "मामला पंजिका", mr: "प्रकरण नोंदवही" };
+const UPLOAD: Text = { en: "Upload evidence", hi: "साक्ष्य अपलोड", mr: "पुरावा अपलोड करा" };
+const UPLOAD_SUB: Text = { en: "Upload evidence", hi: "साक्ष्य अंतर्ग्रहण", mr: "पुरावा स्वीकृती" };
+const SEARCH: Text = { en: "Search", hi: "साक्ष्य अन्वेषण व खोज", mr: "पुरावा शोध" };
+const REVIEW: Text = { en: "Review", hi: "प्रामाणिकता समीक्षा", mr: "अस्सलतेचे पुनरावलोकन" };
+const ALERTS: Text = { en: "Alerts", hi: "सूचनाएँ", mr: "सूचना" };
+const SENTINEL: Text = { en: "Sentinel", hi: "प्रहरी सुरक्षा", mr: "प्रहरी सुरक्षा" };
+const HEALTH: Text = { en: "System health", hi: "प्रणाली स्वास्थ्य", mr: "प्रणाली स्थिती" };
+const ADMIN: Text = { en: "Administration", hi: "प्रशासन व नियंत्रण", mr: "प्रशासन" };
+const SETTINGS: Text = { en: "Settings", hi: "सेटिंग्स व विन्यास", mr: "सेटिंग्ज" };
+const SETTINGS_SUB: Text = { en: "Settings", hi: "विन्यास", mr: "सेटिंग्ज" };
+
+/** What the top bar calls each language choice. */
+const LANGUAGE_LABEL: Record<Language, string> = {
+  en: "English",
+  hi: "हिन्दी",
+  mr: "मराठी",
+  "en-hi": "द्विभाषी",
+  "en-mr": "द्विभाषिक",
+};
+
 function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, canUpload = true, keeper = false, examiner = false, court = false, auditor = false, exploring = false, unseen = 0, lang = "en" }: { active: Nav; isAdmin: boolean; isReviewer?: boolean; canUpload?: boolean; keeper?: boolean; examiner?: boolean; court?: boolean; auditor?: boolean; exploring?: boolean; unseen?: number; lang?: Language }) {
   // Posts that keep, examine, judge or audit read no case of their own: their home is elsewhere.
   const outside = (keeper || examiner || court || auditor) && !exploring;
   // While exploring, an administrator works cases like anybody else (ADR 0037).
   const isAdmin = administrative && !exploring;
-  const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const r = regional(lang);
+  const only = isRegionalOnly(lang);
+  // The label: the regional text for a reader who chose that language alone, else English.
+  const label = (t: Text) => (r && only ? regionalText(t, r) : t.en);
+  // The line beneath for a paired reader; `beneath` is used where it differs from the label.
+  const sub = (t: Text, beneath?: Text) => (r ? regionalText(beneath ?? t, r) : undefined);
+  // A group heading: regional alone, English · regional, or English.
+  const group = (t: Text, paired: Text) => (r ? (only ? regionalText(t, r) : `${paired.en} · ${regionalText(paired, r)}`) : t.en);
 
   return (
     <>
       <p className="nav-group pt-1">
-        {isHi ? "कार्यक्षेत्र" : isBi ? "Workspace · कार्यक्षेत्र" : "Workspace"}
+        {group({ en: "Workspace", hi: "कार्यक्षेत्र", mr: "कार्यक्षेत्र" }, { en: "Workspace", hi: "कार्यक्षेत्र", mr: "कार्यक्षेत्र" })}
       </p>
       {keeper && (
         <NavLink
           href="/malkhana" tone="malkhana"
-          label={isHi ? "मालखाना" : "Malkhana"}
-          hindi={isHi ? "Malkhana" : "मालखाना"}
+          label={label(MALKHANA)}
+          sub={sub(MALKHANA)}
           icon={<IconLock />}
           active={active === "malkhana"}
           lang={lang}
         />
       )}
       {examiner && (
-        <NavLink href="/lab" tone="lab" label={isHi ? "प्रयोगशाला" : "Laboratory"} hindi={isHi ? "Laboratory" : "प्रयोगशाला"}
+        <NavLink href="/lab" tone="lab" label={label(LAB)} sub={sub(LAB)}
           icon={<IconEye />} active={active === "lab"} lang={lang} />
       )}
       {auditor && (
-        <NavLink href="/audit" tone="audit" label={isHi ? "अभिलेख लेखा परीक्षा" : "Access logs"} hindi={isHi ? "Access logs" : "अभिलेख लेखा परीक्षा"}
+        <NavLink href="/audit" tone="audit" label={label(AUDIT)} sub={sub(AUDIT)}
           icon={<IconLock />} active={active === "audit"} lang={lang} />
       )}
       {court && (
-        <NavLink href="/court" tone="court" label={isHi ? "न्यायालय बंडल" : "Court bundles"} hindi={isHi ? "Court bundles" : "न्यायालय बंडल"}
+        <NavLink href="/court" tone="court" label={label(COURT)} sub={sub(COURT)}
           icon={<IconCases />} active={active === "court"} lang={lang} />
       )}
       {/* A reviewer post reads no case; its home is Review. A Malkhana in-charge, a
@@ -120,8 +154,8 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       {!isReviewer && !outside && (
         <NavLink
           href="/" tone="cases"
-          label={isHi ? "मुक़दमा पंजिका" : "Case files"}
-          hindi={isHi ? "Case files" : "मामला पंजिका"}
+          label={label(CASES)}
+          sub={sub(CASES, CASES_SUB)}
           icon={<IconCases />}
           active={active === "cases"}
           lang={lang}
@@ -133,16 +167,16 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         <>
       {canUpload && <NavLink
         href="/upload" tone="upload"
-        label={isHi ? "साक्ष्य अपलोड" : "Upload evidence"}
-        hindi={isHi ? "Upload Evidence" : "साक्ष्य अंतर्ग्रहण"}
+        label={label(UPLOAD)}
+        sub={sub(UPLOAD, UPLOAD_SUB)}
         icon={<IconUpload />}
         active={active === "upload"}
         lang={lang}
       />}
       <NavLink
         href="/search" tone="search"
-        label={isHi ? "साक्ष्य अन्वेषण व खोज" : "Search"}
-        hindi={isHi ? "Evidence Search" : "साक्ष्य अन्वेषण व खोज"}
+        label={label(SEARCH)}
+        sub={sub(SEARCH)}
         icon={<IconSearch />}
         active={active === "search"}
         lang={lang}
@@ -154,8 +188,8 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       {!isAdmin && !outside && (
         <NavLink
           href="/review" tone="review"
-          label={isHi ? "प्रामाणिकता समीक्षा" : "Review"}
-          hindi={isHi ? "Authenticity review" : "प्रामाणिकता समीक्षा"}
+          label={label(REVIEW)}
+          sub={sub(REVIEW)}
           icon={<IconEye />}
           active={active === "review"}
           lang={lang}
@@ -163,27 +197,27 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       )}
       <NavLink
         href="/alerts" tone="alerts"
-        label={`${isHi ? "सूचनाएँ" : "Alerts"}${unseen ? ` (${unseen})` : ""}`}
-        hindi={isHi ? "Alerts" : "सूचनाएँ"}
+        label={`${label(ALERTS)}${unseen ? ` (${unseen})` : ""}`}
+        sub={sub(ALERTS)}
         icon={<IconClock />}
         active={active === "alerts"}
         lang={lang}
       />
       <p className="nav-group">
-        {isHi ? "सुरक्षा व आश्वासन" : isBi ? "Assurance · आश्वासन" : "Assurance"}
+        {group({ en: "Assurance", hi: "सुरक्षा व आश्वासन", mr: "सुरक्षा व हमी" }, { en: "Assurance", hi: "आश्वासन", mr: "हमी" })}
       </p>
       <NavLink
         href="/sentinel" tone="assurance"
-        label={isHi ? "प्रहरी सुरक्षा" : "Sentinel"}
-        hindi={isHi ? "Sentinel Assurance" : "प्रहरी सुरक्षा"}
+        label={label(SENTINEL)}
+        sub={sub(SENTINEL)}
         icon={<IconChecklist />}
         active={active === "sentinel"}
         lang={lang}
       />
       <NavLink
         href="/health" tone="assurance"
-        label={isHi ? "प्रणाली स्वास्थ्य" : "System health"}
-        hindi={isHi ? "System Health" : "प्रणाली स्वास्थ्य"}
+        label={label(HEALTH)}
+        sub={sub(HEALTH)}
         icon={<IconPulse />}
         active={active === "health"}
         lang={lang}
@@ -191,20 +225,20 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
       {administrative && (
         <NavLink
           href="/admin" tone="audit"
-          label={isHi ? "प्रशासन व नियंत्रण" : "Administration"}
-          hindi={isHi ? "Administration" : "प्रशासन व नियंत्रण"}
+          label={label(ADMIN)}
+          sub={sub(ADMIN)}
           icon={<IconLock />}
           active={active === "admin"}
           lang={lang}
         />
       )}
       <p className="nav-group">
-        {isHi ? "विन्यास एवं वरीयताएँ" : isBi ? "Preferences · वरीयताएँ" : "Preferences"}
+        {group({ en: "Preferences", hi: "विन्यास एवं वरीयताएँ", mr: "सेटिंग्ज व पसंती" }, { en: "Preferences", hi: "वरीयताएँ", mr: "पसंती" })}
       </p>
       <NavLink
         href="/settings" tone="assurance"
-        label={isHi ? "सेटिंग्स व विन्यास" : "Settings"}
-        hindi={isHi ? "User Settings" : "विन्यास"}
+        label={label(SETTINGS)}
+        sub={sub(SETTINGS, SETTINGS_SUB)}
         icon={<IconSettings />}
         active={active === "settings"}
         lang={lang}
@@ -228,7 +262,10 @@ export default async function Shell({
   children: React.ReactNode;
 }) {
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  // Set only for a reader who chose Hindi or Marathi alone; `tr` picks which.
+  const r = isRegionalOnly(lang) ? regional(lang) : null;
+  const tr = (hi: string, mr: string) => (r === "mr" ? mr : hi);
   const unseen = subject ? (await get<{ unseen: number }>("/notices/count"))?.unseen ?? 0 : 0;
 
   // Search is offered to posts that read cases; the others would only ever find nothing.
@@ -236,7 +273,7 @@ export default async function Shell({
     (subject?.capabilities?.includes("custody.keep") || subject?.capabilities?.includes("custody.examine")
      || subject?.capabilities?.includes("case.bundle.read") || subject?.capabilities?.includes("audit.read"))
     && !subject?.exploring) && !(subject?.is_administrative && !subject?.exploring);
-  const languageLabel = lang === "hi" ? "हिन्दी" : lang === "bilingual" ? "द्विभाषी" : "English";
+  const languageLabel = LANGUAGE_LABEL[lang];
 
   return (
     <div className="min-h-screen bg-paper">
@@ -255,7 +292,7 @@ export default async function Shell({
                   <input type="hidden" name="end" value="1" />
                   <input type="hidden" name="next" value="/login" />
                   <button type="submit" className="flex items-center gap-1.5 py-1 text-[0.85rem] text-danger-700">
-                    <IconLogout className="h-4 w-4" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
+                    <IconLogout className="h-4 w-4" /> {r ? tr("साइन आउट", "साइन आउट") : "Sign out"}
                   </button>
                 </form>
               ) : (
@@ -269,7 +306,7 @@ export default async function Shell({
             <span className="leading-none">
               <span className="block font-display text-[1.35rem] font-semibold tracking-tight text-white">Ordin</span>
               <span className="mt-0.5 hidden text-[0.68rem] font-medium text-ink-300 sm:block">
-                {lang === "hi" ? "डिजिटल साक्ष्य अभिलेख" : "Evidence registry"}
+                {r ? tr("डिजिटल साक्ष्य अभिलेख", "डिजिटल पुरावा अभिलेख") : "Evidence registry"}
               </span>
             </span>
           </a>
@@ -277,11 +314,11 @@ export default async function Shell({
           {reads ? (
             <form method="get" action="/search" role="search" className="ml-2 hidden max-w-xl flex-1 md:block">
               <label className="relative block">
-                <span className="sr-only">{lang === "hi" ? "खोजें" : "Search"}</span>
+                <span className="sr-only">{r ? tr("खोजें", "शोधा") : "Search"}</span>
                 <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
                 <input
                   name="q" type="search" maxLength={120}
-                  placeholder={lang === "hi" ? "मुक़दमे और दस्तावेज़ खोजें" : "Search cases and documents"}
+                  placeholder={r ? tr("मुक़दमे और दस्तावेज़ खोजें", "प्रकरणे व दस्तऐवज शोधा") : "Search cases and documents"}
                   className="w-full rounded-xl border border-white/15 bg-white/[0.07] py-2 pl-9 pr-3 text-[0.875rem] text-white placeholder:text-ink-300 backdrop-blur transition focus:border-accent-300/70 focus:bg-white/[0.12] focus:outline-none focus:ring-4 focus:ring-accent-400/20"
                 />
               </label>
@@ -292,9 +329,9 @@ export default async function Shell({
 
           <div className="ml-auto flex items-center gap-1">
             {subject && (
-              <a href="/alerts" className="topbar-link relative" aria-label={`${lang === "hi" ? "सूचनाएँ" : "Alerts"}${unseen ? `, ${unseen} new` : ""}`}>
+              <a href="/alerts" className="topbar-link relative" aria-label={`${r ? tr("सूचनाएँ", "सूचना") : "Alerts"}${unseen ? `, ${unseen} new` : ""}`}>
                 <IconClock className="h-[1.1rem] w-[1.1rem]" />
-                <span className="hidden lg:inline">{lang === "hi" ? "सूचनाएँ" : "Alerts"}</span>
+                <span className="hidden lg:inline">{r ? tr("सूचनाएँ", "सूचना") : "Alerts"}</span>
                 {unseen > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-full bg-danger-500 px-1 text-[0.65rem] font-bold text-white">
                     {unseen > 99 ? "99+" : unseen}
@@ -302,7 +339,7 @@ export default async function Shell({
                 )}
               </a>
             )}
-            <a href="/settings" className="topbar-link hidden sm:inline-flex" title={lang === "hi" ? "भाषा" : "Language"}>
+            <a href="/settings" className="topbar-link hidden sm:inline-flex" title={r ? tr("भाषा", "भाषा") : "Language"}>
               <IconSettings className="h-[1.05rem] w-[1.05rem]" />
               <span className="hidden lg:inline">{languageLabel}</span>
             </a>
@@ -324,21 +361,21 @@ export default async function Shell({
                     <p className="text-[0.8rem] text-ink-200">{subject.title}</p>
                     <div className="mt-2.5 flex items-center justify-between text-[0.72rem] text-ink-200">
                       <span className="flex items-center gap-2">
-                        {lang === "hi" ? `सुरक्षा स्तर ${subject.clearance_level}` : `Clearance level ${subject.clearance_level}`}
+                        {r ? tr(`सुरक्षा स्तर ${subject.clearance_level}`, `सुरक्षा स्तर ${subject.clearance_level}`) : `Clearance level ${subject.clearance_level}`}
                         <ClearancePips level={subject.clearance_level} dark />
                       </span>
-                      <span className="chip-verified">{lang === "hi" ? "सत्र सक्रिय" : "Signed in"}</span>
+                      <span className="chip-verified">{r ? tr("सत्र सक्रिय", "साइन इन केलेले") : "Signed in"}</span>
                     </div>
                   </div>
                   <div className="p-1.5">
                     <a href="/settings" className="nav-item">
                       <IconSettings className="h-4 w-4 text-ink-400" />
-                      <span>{lang === "hi" ? "सेटिंग्स और भाषा" : "Settings and language"}</span>
+                      <span>{r ? tr("सेटिंग्स और भाषा", "सेटिंग्ज व भाषा") : "Settings and language"}</span>
                     </a>
                     {subject.is_administrative && (
                       <a href="/admin" className="nav-item">
                         <IconLock className="h-4 w-4 text-ink-400" />
-                        <span>{lang === "hi" ? "प्रशासन" : "Administration"}</span>
+                        <span>{r ? tr("प्रशासन", "प्रशासन") : "Administration"}</span>
                       </a>
                     )}
                   </div>
@@ -346,21 +383,21 @@ export default async function Shell({
                     <input type="hidden" name="end" value="1" />
                     <input type="hidden" name="next" value="/login" />
                     <button type="submit" className="nav-item w-full text-danger-700 hover:bg-danger-50 hover:text-danger-700">
-                      <IconLogout className="h-4 w-4" /> {lang === "hi" ? "साइन आउट" : "Sign out"}
+                      <IconLogout className="h-4 w-4" /> {r ? tr("साइन आउट", "साइन आउट") : "Sign out"}
                     </button>
                   </form>
                 </div>
               </details>
             ) : (
-              <a href="/login" className="btn-accent ml-1 px-3 py-1.5 text-[0.8rem]">{lang === "hi" ? "साइन इन" : "Sign in"}</a>
+              <a href="/login" className="btn-accent ml-1 px-3 py-1.5 text-[0.8rem]">{r ? tr("साइन इन", "साइन इन") : "Sign in"}</a>
             )}
           </div>
         </div>
         {/* What this build actually is, said once on every page: no claimed integration,
             compliance or endorsement (ADR 0032). */}
         <div className="specimen-tape">
-          {lang === "hi" ? "नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं" : "Specimen data — not a real record"}
-          <span className="hidden sm:inline">· {lang === "hi" ? "प्रोटोटाइप" : "Prototype"}</span>
+          {r ? tr("नमूना अभिलेख — वास्तविक रिकॉर्ड नहीं", "नमुना अभिलेख — खरा अभिलेख नाही") : "Specimen data — not a real record"}
+          <span className="hidden sm:inline">· {r ? tr("प्रोटोटाइप", "प्रोटोटाइप") : "Prototype"}</span>
         </div>
       </header>
 
@@ -395,19 +432,23 @@ export default async function Shell({
 
 /** Page header: breadcrumb, eyebrow, title, optional meta line and right-hand actions. */
 export async function PageHeader({
-  eyebrow, title, hindi, meta, actions, crumbs, lang: explicitLang,
+  eyebrow, title, hindi, marathi, meta, actions, crumbs, lang: explicitLang,
 }: {
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
+  /** The regional line beneath the title; `marathi` is used for a Marathi reader when given. */
   hindi?: string;
+  marathi?: string;
   meta?: React.ReactNode;
   actions?: React.ReactNode;
   crumbs?: { label: string; href?: string }[];
   lang?: Language;
 }) {
   const jar = await cookies();
-  const lang = explicitLang || (jar.get("ordin_lang")?.value as Language) || "en";
-  const showHindi = lang === "hi" || (lang === "bilingual" && Boolean(hindi));
+  const lang = explicitLang || parseLanguage(jar.get("ordin_lang")?.value);
+  const r = regional(lang);
+  const line = r === "mr" ? marathi ?? hindi : hindi;
+  const showHindi = Boolean(r) && Boolean(line);
 
   return (
     <header className="relative overflow-hidden border-b border-paper-300/80 bg-gradient-to-b from-white to-paper-100">
@@ -432,9 +473,9 @@ export async function PageHeader({
           <div className="min-w-0 animate-rise">
             {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
             <h1 className="page-title">{title}</h1>
-            {showHindi && hindi && (
-              <p lang="hi" className="hi mt-1 text-base text-ink-500">
-                {hindi}
+            {showHindi && line && (
+              <p lang={r ?? undefined} className="hi mt-1 text-base text-ink-500">
+                {line}
               </p>
             )}
             {meta && <div className="mt-1.5 max-w-3xl text-[0.9rem] leading-relaxed text-ink-500">{meta}</div>}

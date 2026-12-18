@@ -17,6 +17,8 @@ import Shell, { PageHeader } from "../components/Shell";
 import { IconAlert, IconArrowRight, IconBolt, IconCheck, IconChevron, IconX, IconPulse } from "../components/icons";
 import { AreaTitle, Notice } from "../components/ui";
 import { currentSubject, get, post } from "../lib/api";
+import { cookies } from "next/headers";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +83,8 @@ function Ring({ passing, total }: { passing: number; total: number }) {
 }
 
 export default async function SentinelPage() {
+  // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
+  const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const subject = await currentSubject();
   const run = subject ? await post<Run>("/sentinel/run") : null;
 
@@ -126,7 +130,7 @@ export default async function SentinelPage() {
       <PageHeader
         eyebrow="Live security verification"
         title={<AreaTitle tile="tile-search" icon={<IconBolt className="h-6 w-6" />}><span className="em">Sentinel</span></AreaTitle>}
-        hindi="प्रहरी"
+        hindi={regionalText({ en: "Sentinel", hi: "प्रहरी", mr: "प्रहरी" }, headerRegional)}
         meta={
           runnable
             ? "Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load."

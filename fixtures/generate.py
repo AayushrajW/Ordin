@@ -62,7 +62,7 @@ class Field:
 class Doc:
     slug: str
     title: str
-    language: str  # "eng" | "hin"
+    language: str  # "eng" | "hin" | "mar"
     station: str
     reference: str
     body: list[str]
@@ -206,6 +206,37 @@ CORPUS: list[Doc] = [
             "वह आवश्यकता होने पर उपस्थित होने को तैयार है।",
         ],
     ),
+    # Marathi (ADR 0045). Maharashtra police write their forms in Marathi, so these
+    # carry Marathi LABELS too (MARATHI_LABELS), which is what the Marathi extractors
+    # are proven against. Names, addresses and numbers are fictional.
+    Doc(
+        slug="complaint-0012-mr", title="तक्रार अभिलेख", language="mar",
+        station="कुलाबा पोलीस ठाणे", reference="MUM-COL/2026/0012",
+        fields=[
+            Field("date_of_incident", "12 February 2026"),
+            Field("complainant_name", "सुनीता पाटील"),
+            Field("complainant_address", "१४ चाफा गल्ली, वरुणगाव"),
+        ],
+        body=[
+            "तक्रारदार पोलीस ठाण्यात हजर झाल्या आणि पुढील जबाब दिला.",
+            "त्यांनी सांगितले की बाजारातून परत येताना एका व्यक्तीने पाठलाग केला.",
+            "त्यांनी त्याच दिवशी याची माहिती दिली.",
+            "ठाणे अंमलदाराने जबाब नोंदवला.",
+        ],
+    ),
+    Doc(
+        slug="witness-0013-mr", title="साक्षीदाराचा जबाब", language="mar",
+        station="कुलाबा पोलीस ठाणे", reference="MUM-COL/2026/0012",
+        fields=[
+            Field("date_of_incident", "14 February 2026"),
+            Field("witness_name", "गणेश शिंदे"),
+        ],
+        body=[
+            "साक्षीदाराने सांगितले की तो त्या वेळी आपल्या दुकानात होता.",
+            "त्याने एका व्यक्तीला काही वेळ थांबलेले पाहिले.",
+            "गरज पडल्यास तो हजर राहण्यास तयार आहे.",
+        ],
+    ),
     # The document the redaction engine is proven against. Every identifying value
     # recurs in the narrative - full name, surname alone, given name alone, the phone
     # number and the street address - because that is how statements are written, and
@@ -243,12 +274,24 @@ CORPUS: list[Doc] = [
 ]
 
 
+# The labels a Marathi form prints beside each blank (ADR 0045), the same words
+# domain/extraction.py reads. Keys are the field keys.
+MARATHI_LABELS = {
+    "complainant_name": "तक्रारदाराचे नाव", "complainant_address": "तक्रारदाराचा पत्ता",
+    "complainant_phone": "तक्रारदाराचा दूरध्वनी", "victim_name": "पीडिताचे नाव",
+    "victim_address": "पीडिताचा पत्ता", "victim_phone": "पीडिताचा दूरध्वनी",
+    "witness_name": "साक्षीदाराचे नाव", "witness_address": "साक्षीदाराचा पत्ता",
+    "witness_phone": "साक्षीदाराचा दूरध्वनी", "officer_name": "अधिकारी नाव",
+    "date_of_incident": "घटनेचा दिनांक", "date_of_report": "तक्रारीचा दिनांक",
+}
+
+
 def _font_for(language: str) -> tuple[str, str | None]:
     """(fontname, fontfile). Devanagari needs the vendored OFL face."""
-    if language == "hin":
+    if language in ("hin", "mar"):
         if not DEVANAGARI_FONT.exists():
             raise FileNotFoundError(
-                f"{DEVANAGARI_FONT} is missing. The Hindi fixtures need it, and a "
+                f"{DEVANAGARI_FONT} is missing. The Hindi and Marathi fixtures need it, and a "
                 f"Windows system font is not an option: it is proprietary and absent "
                 f"from the Linux container."
             )
@@ -346,11 +389,12 @@ def _render(doc: Doc, out_dir: Path) -> Path:
     y += 6
     write(doc.title, size=14, bold=True)
     write(doc.station, size=10)
-    write(f"Reference: {doc.reference}", size=10)
+    write(f"{'गु.र.नं.' if doc.language == 'mar' else 'Reference'}: {doc.reference}", size=10)
     y += 10
 
     for label_value in doc.fields:
-        label = label_value.label.replace("_", " ").title()
+        label = (MARATHI_LABELS[label_value.label] if doc.language == "mar"
+                 else label_value.label.replace("_", " ").title())
         prefix = f"{label}: "
         rect = write(f"{prefix}{label_value.value}", size=10, value_from=len(prefix))
         # The bbox covers the VALUE only, not the label - redaction must remove the

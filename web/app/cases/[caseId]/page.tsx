@@ -31,7 +31,7 @@ import {
   IconUser,
 } from "../../components/icons";
 import { Empty, Notice, SealedTag, STATES, TechnicalDetails, TrustStrip, relative, stateLabel, when } from "../../components/ui";
-import { getDictionaryTerm, type Language } from "../../lib/i18n";
+import { isPaired, isRegionalOnly, parseLanguage, pick, regional, regionalText, type Language, type Text } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
 import { actionLabel } from "../../lib/actions";
 import { LEVELS } from "../../lib/levels";
@@ -214,7 +214,12 @@ export default async function CasePage({
   const { error, moved, created, filed, done, transferred, give, who } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  const r = regional(lang);
+  // Regional text only where the reader chose a regional language alone, English
+  // otherwise - the behaviour of the old two-way `"hi" ? ... : ...` branches.
+  const t = (en: string, hi: string, mr: string) => (r && isRegionalOnly(lang) ? regionalText({ en, hi, mr }, r) : en);
+  const L = (x: Text) => (r && isRegionalOnly(lang) ? regionalText(x, r) : x.en);
   const record = subject ? await get<CaseRecord>(`/cases/${caseId}`) : null;
   // **The remaining four run together.** They were awaited one after another, so opening
   // a case cost four sequential round trips to the API when none of them depends on
@@ -389,7 +394,7 @@ export default async function CasePage({
       }}
     >
       <PageHeader
-        crumbs={[{ label: lang === "hi" ? "मुक़दमा पंजिका" : "Case files", href: "/" }, { label: displayRef }]}
+        crumbs={[{ label: t("Case files", "मुक़दमा पंजिका", "गुन्हे नोंदवही"), href: "/" }, { label: displayRef }]}
         eyebrow={stateLabel(record.state)}
         title={
           <div className="flex flex-wrap items-center gap-3.5">
@@ -400,7 +405,7 @@ export default async function CasePage({
             {secondaryRef && <span className="mono text-sm text-ink-400">({secondaryRef})</span>}
           </div>
         }
-        hindi={lang === "hi" ? "मामला अभिलेख" : lang === "bilingual" ? "मामला अभिलेख" : undefined}
+        hindi={r ? regionalText({ en: "Case record", hi: "मामला अभिलेख", mr: "प्रकरण अभिलेख" }, r) : undefined}
         meta={
           <div className="space-y-3">
             {summary?.station && (
@@ -424,18 +429,18 @@ export default async function CasePage({
               className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-[0.8125rem] font-semibold"
             >
               <IconChain className="h-3.5 w-3.5 text-white" />
-              {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
+              {pick({ en: "Integrity record", hi: "अखंडता अभिलेख", mr: "अखंडता नोंद" }, lang)}
             </a>
             {original && (
               <a href={`/cases/${caseId}/diary`} className="btn-quiet">
                 <IconPen className="h-3.5 w-3.5 text-ink-500" />
-                {lang === "hi" ? "केस डायरी" : "Case diary"}
+                {t("Case diary", "केस डायरी", "केस डायरी")}
               </a>
             )}
             {original && documents.length > 0 && (
               <a href={`/takeaway/case/${caseId}`} className="btn-quiet">
                 <IconUpload className="h-3.5 w-3.5 text-ink-500" />
-                {lang === "hi" ? "संचिका निर्यात" : lang === "bilingual" ? "Export Case · संचिका निर्यात" : "Export case"}
+                {pick({ en: "Export case", hi: "संचिका निर्यात", mr: "प्रकरण निर्यात" }, lang)}
               </a>
             )}
           </div>
@@ -452,30 +457,30 @@ export default async function CasePage({
           <TileStat
             tile="tile-documents"
             icon={<IconDoc className="h-4 w-4" />}
-            label={lang === "hi" ? "दस्तावेज़" : "Documents"}
+            label={t("Documents", "दस्तावेज़", "दस्तऐवज")}
             value={displayDocs.length}
-            hint={original ? (lang === "hi" ? "मूल प्रतियाँ उपलब्ध" : "You receive originals") : (lang === "hi" ? "केवल विलोपित प्रतियाँ" : "Redacted derivatives only")}
+            hint={original ? t("You receive originals", "मूल प्रतियाँ उपलब्ध", "मूळ प्रती उपलब्ध") : t("Redacted derivatives only", "केवल विलोपित प्रतियाँ", "केवळ काळेकरण केलेल्या प्रती")}
           />
           {/* Was `restrictedCount > 0 ? restrictedCount : 1` - a case with no redacted
               derivative reported one. A zero is a fact about the case. */}
           <TileStat
             tile="tile-assurance"
             icon={<IconRedact className="h-4 w-4" />}
-            label={lang === "hi" ? "विलोपित प्रतियाँ" : "Redacted derivatives"}
+            label={t("Redacted derivatives", "विलोपित प्रतियाँ", "काळेकरण केलेल्या प्रती")}
             value={restrictedCount}
-            hint={lang === "hi" ? "स्वीकृति-धारकों हेतु" : "What a purpose-limited grant receives"}
+            hint={t("What a purpose-limited grant receives", "स्वीकृति-धारकों हेतु", "उद्देश-मर्यादित परवानगीधारकाला मिळणाऱ्या प्रती")}
           />
           {/* **Null is not zero**: the count is withheld from a derivative reader. */}
           <TileStat
             tile="tile-review"
             icon={<IconEye className="h-4 w-4" />}
-            label={lang === "hi" ? "समीक्षा शेष" : "Awaiting review"}
+            label={t("Awaiting review", "समीक्षा शेष", "पुनरावलोकन बाकी")}
             value={draftsAwaiting ?? "—"}
             tone={draftsAwaiting ? "caution" : "ink"}
             hint={
               draftsAwaiting === null
-                ? (lang === "hi" ? "मूल प्रति पाठकों को ही दिखता है" : "Shown to readers of the originals")
-                : (lang === "hi" ? "मशीन-पठित क्षेत्र, मानव पुष्टि शेष" : "Machine-read fields awaiting a person")
+                ? t("Shown to readers of the originals", "मूल प्रति पाठकों को ही दिखता है", "फक्त मूळ प्रती वाचणाऱ्यांना दिसते")
+                : t("Machine-read fields awaiting a person", "मशीन-पठित क्षेत्र, मानव पुष्टि शेष", "यंत्राने वाचलेल्या नोंदी, व्यक्तीची खात्री बाकी")
             }
           />
           {/* An unknown is shown as unknown: `completeness` is null when the endpoint
@@ -483,15 +488,17 @@ export default async function CasePage({
           <TileStat
             tile="tile-audit"
             icon={<IconChecklist className="h-4 w-4" />}
-            label={lang === "hi" ? "दाखिल जाँच सूची" : "Filing checklist"}
+            label={t("Filing checklist", "दाखिल जाँच सूची", "दाखल तपासणी सूची")}
             value={compPercent === null || compPercent === undefined ? "—" : `${compPercent}%`}
             tone={completeness?.may_proceed === true ? "verified" : "ink"}
             hint={
               !completeness
-                ? (lang === "hi" ? "आपके पहुँच मार्ग पर उपलब्ध नहीं" : "Not available on your access route")
-                : (lang === "hi"
-                    ? `${stateLabel(completeness.target_state)} तक पहुँचने की सूची`
-                    : `Documents expected before ${stateLabel(completeness.target_state)}`)
+                ? t("Not available on your access route", "आपके पहुँच मार्ग पर उपलब्ध नहीं", "तुमच्या प्रवेश मार्गावर उपलब्ध नाही")
+                : t(
+                    `Documents expected before ${stateLabel(completeness.target_state)}`,
+                    `${stateLabel(completeness.target_state, "hi")} तक पहुँचने की सूची`,
+                    `${stateLabel(completeness.target_state, "mr")} पर्यंत पोहोचण्याची सूची`,
+                  )
             }
           />
         </div>
@@ -527,38 +534,33 @@ export default async function CasePage({
           )}
 
           <nav className="jump-nav" aria-label="On this page">
-            <a href="#documents">{lang === "hi" ? "दस्तावेज़ पंजिका" : "Documents"}</a>
-            <a href="#custody">{lang === "hi" ? "साक्ष्य अभिरक्षा" : "Custody"}</a>
-            <a href="#access">{lang === "hi" ? "पहुँच का आधार" : "Access"}</a>
-            {completeness && <a href="#completeness">{lang === "hi" ? "जाँच सूची" : "Completeness"}</a>}
+            <a href="#documents">{t("Documents", "दस्तावेज़ पंजिका", "दस्तऐवज नोंदवही")}</a>
+            <a href="#custody">{t("Custody", "साक्ष्य अभिरक्षा", "पुरावा ताबा")}</a>
+            <a href="#access">{t("Access", "पहुँच का आधार", "प्रवेशाचा आधार")}</a>
+            {completeness && <a href="#completeness">{t("Completeness", "जाँच सूची", "तपासणी सूची")}</a>}
           </nav>
 
           <div id="documents" className="flex scroll-mt-6 flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-3">
             <span aria-hidden className="tile-documents h-10 w-10 shadow-card ring-1 ring-sky-200/70"><IconDoc className="h-5 w-5" /></span>
             <h2 className="section-title">
-              {lang === "hi" ? "मामला साक्ष्य दस्तावेज़" : "Case documents"}
-              {lang === "bilingual" && (
-                <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                  दस्तावेज़ पंजिका
-                </span>
-              )}
-              {lang === "hi" && (
-                <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                  दस्तावेज़ पंजिका
+              {t("Case documents", "मामला साक्ष्य दस्तावेज़", "प्रकरणातील पुरावा दस्तऐवज")}
+              {r && (
+                <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                  {regionalText({ en: "Document register", hi: "दस्तावेज़ पंजिका", mr: "दस्तऐवज नोंदवही" }, r)}
                 </span>
               )}
             </h2>
             </div>
             <p className={original ? "chip-verified" : "chip-signal"}>
               {original
-                ? (lang === "hi" ? "आप मूल दस्तावेज़ देख रहे हैं" : "You receive originals")
-                : (lang === "hi" ? "केवल संपादित / विलोपित प्रति उपलब्ध" : "You receive redacted derivatives only")}
+                ? t("You receive originals", "आप मूल दस्तावेज़ देख रहे हैं", "तुम्ही मूळ दस्तऐवज पाहत आहात")
+                : t("You receive redacted derivatives only", "केवल संपादित / विलोपित प्रति उपलब्ध", "केवळ काळेकरण केलेली प्रत उपलब्ध")}
             </p>
           </div>
 
           {documents.length === 0 ? (
-            <Empty title={original ? (lang === "hi" ? "अभी कोई दस्तावेज़ नहीं" : "No documents yet") : (lang === "hi" ? "कोई दस्तावेज़ उपलब्ध नहीं" : "No documents you may receive")}>
+            <Empty title={original ? t("No documents yet", "अभी कोई दस्तावेज़ नहीं", "अद्याप कोणताही दस्तऐवज नाही") : t("No documents you may receive", "कोई दस्तावेज़ उपलब्ध नहीं", "कोणताही दस्तऐवज उपलब्ध नाही")}>
               {original
                 ? "Nothing has been filed in this case yet. Add the first document below."
                 : "No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed."}
@@ -569,10 +571,10 @@ export default async function CasePage({
                 <table className="table-register">
                   <thead>
                     <tr>
-                      <th>{lang === "hi" ? "दस्तावेज़" : "Document"}</th>
-                      <th>{lang === "hi" ? "संस्करण" : "Version"}</th>
+                      <th>{t("Document", "दस्तावेज़", "दस्तऐवज")}</th>
+                      <th>{t("Version", "संस्करण", "आवृत्ती")}</th>
                       <th className="text-right">
-                        <span className="sr-only">{lang === "hi" ? "कार्यवाही" : "Actions"}</span>
+                        <span className="sr-only">{t("Actions", "कार्यवाही", "कृती")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -603,34 +605,34 @@ export default async function CasePage({
                                   )}
                                   <span className="text-ink-300">·</span>
                                   <code className="font-mono text-ink-400">
-                                    {d.masked && !latestVersion ? (lang === "hi" ? "संरक्षित" : "masked until opened") : latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
+                                    {d.masked && !latestVersion ? t("masked until opened", "संरक्षित", "उघडेपर्यंत लपवलेले") : latestVersion?.sha256 ? `${latestVersion.sha256.slice(0, 12)}…` : d.id.slice(0, 8)}
                                   </code>
                                 </span>
                               </span>
                             </a>
                                 <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {d.masked && (
-                                <span className="chip-danger"><IconLock className="h-3 w-3" /> {lang === "hi" ? "संरक्षित पहचान" : "Protected identity"}</span>
+                                <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Protected identity", "संरक्षित पहचान", "संरक्षित ओळख")}</span>
                               )}
                               {d.masked && !latestVersion ? null : latestVersion?.lifecycle_state === "disposed" ? (
-                                <span className="chip-draft">{lang === "hi" ? "निस्तारित" : "Disposed"}</span>
+                                <span className="chip-draft">{t("Disposed", "निस्तारित", "निकाली काढलेले")}</span>
                               ) : latestVersion?.lifecycle_state === "superseded" ? (
-                                <span className="chip-draft">{lang === "hi" ? "प्रतिस्थापित" : "Superseded"}</span>
+                                <span className="chip-draft">{t("Superseded", "प्रतिस्थापित", "नव्या आवृत्तीने बदललेले")}</span>
                               ) : (
-                                <span className="chip-draft">{lang === "hi" ? "सक्रिय" : "Active"}</span>
+                                <span className="chip-draft">{t("Active", "सक्रिय", "सक्रिय")}</span>
                               )}
                               {d.review_state && d.review_state !== "accepted" && (
                                 <span className={d.review_state === "rejected" ? "chip-danger" : d.review_state === "doubtful" ? "chip-caution" : "chip-draft"}>
-                                  {d.review_state === "pending" ? (lang === "hi" ? "समीक्षा शेष" : "Not reviewed") : d.review_state === "doubtful" ? (lang === "hi" ? "संदिग्ध" : "Doubtful") : (lang === "hi" ? "अस्वीकृत" : "Rejected")}
+                                  {d.review_state === "pending" ? t("Not reviewed", "समीक्षा शेष", "पुनरावलोकन बाकी") : d.review_state === "doubtful" ? t("Doubtful", "संदिग्ध", "संशयास्पद") : t("Rejected", "अस्वीकृत", "नाकारलेले")}
                                 </span>
                               )}
-                              {d.review_state === "accepted" && <span className="chip-verified">{lang === "hi" ? "समीक्षित" : "Reviewed"}</span>}
+                              {d.review_state === "accepted" && <span className="chip-verified">{t("Reviewed", "समीक्षित", "पुनरावलोकन झाले")}</span>}
                               {(d.drafts_awaiting ?? 0) > 0 && (
                                 <span className="chip-caution">{d.drafts_awaiting} to review</span>
                               )}
                               {(derivatives > 0 || isDerivativeOnly) && (
                                 <span className="chip-signal">
-                                  <IconLock className="h-3 w-3" /> {lang === "hi" ? "विलोपित" : "Redacted"}
+                                  <IconLock className="h-3 w-3" /> {t("Redacted", "विलोपित", "काळेकरण केलेले")}
                                 </span>
                               )}
                             </span>
@@ -639,9 +641,9 @@ export default async function CasePage({
                             <span className="num block font-mono font-semibold text-ink-800">{latestVersion ? `v${latestVersion.version_no}` : "—"}</span>
                             <span className="block text-[0.75rem] text-ink-400">
                               {d.masked
-                                ? (lang === "hi" ? "मूल छिपा है" : "original masked")
-                                : `${originals} ${lang === "hi" ? "मूल" : originals === 1 ? "original" : "originals"}`}
-                              {derivatives > 0 ? ` · ${derivatives} ${lang === "hi" ? "विलोपित" : "redacted"}` : ""}
+                                ? t("original masked", "मूल छिपा है", "मूळ लपवलेले")
+                                : `${originals} ${t(originals === 1 ? "original" : "originals", "मूल", "मूळ")}`}
+                              {derivatives > 0 ? ` · ${derivatives} ${t("redacted", "विलोपित", "काळेकरण")}` : ""}
                             </span>
                           </td>
                           <td className="whitespace-nowrap text-right">
@@ -652,13 +654,13 @@ export default async function CasePage({
                               <a
                                 href={`/cases/${caseId}/integrity?docId=${d.id}`}
                                 className="grid h-8 w-8 place-items-center rounded-lg text-emerald-700 transition hover:bg-emerald-50 hover:text-emerald-800"
-                                title={lang === "hi" ? "अखंडता जाँचें" : "Check integrity"}
-                                aria-label={lang === "hi" ? "अखंडता जाँचें" : `Check the integrity of ${d.title}`}
+                                title={t("Check integrity", "अखंडता जाँचें", "अखंडता तपासा")}
+                                aria-label={t(`Check the integrity of ${d.title}`, "अखंडता जाँचें", "अखंडता तपासा")}
                               >
                                 <IconChain className="h-4 w-4" />
                               </a>
                               <a href={`/documents/${d.id}`} className="btn-quiet px-3 py-1 text-xs">
-                                {lang === "hi" ? "खोलें" : "Open"} <IconArrowRight className="h-3 w-3" />
+                                {t("Open", "खोलें", "उघडा")} <IconArrowRight className="h-3 w-3" />
                               </a>
                             </span>
                           </td>
@@ -680,22 +682,22 @@ export default async function CasePage({
               <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
                 <span aria-hidden className="tile-audit h-9 w-9 shadow-sm"><IconPulse className="h-4 w-4" /></span>
                 <h2 className="panel-title">
-                  {lang === "hi" ? "साक्ष्य अभिरक्षा शृंखला" : "Recent custody"}
-                  {lang === "bilingual" && (
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      अभिरक्षा
+                  {t("Recent custody", "साक्ष्य अभिरक्षा शृंखला", "पुरावा ताबा साखळी")}
+                  {r && isPaired(lang) && (
+                    <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                      {regionalText({ en: "Custody", hi: "अभिरक्षा", mr: "ताबा" }, r)}
                     </span>
                   )}
-                  {lang === "hi" && (
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      केवल-वर्धित ऑडिट ट्रेल
+                  {r && isRegionalOnly(lang) && (
+                    <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                      {regionalText({ en: "Append-only audit trail", hi: "केवल-वर्धित ऑडिट ट्रेल", mr: "फक्त भर घालता येणारी ऑडिट नोंद" }, r)}
                     </span>
                   )}
                 </h2>
               </div>
               {activity.length === 0 ? (
                 <p className="px-5 py-4 text-xs text-ink-500">
-                  {lang === "hi" ? "कोई गतिविधि दर्ज नहीं है। पहला दस्तावेज़ अपलोड करें।" : "No recorded activity yet. Upload a document to begin the trail."}
+                  {t("No recorded activity yet. Upload a document to begin the trail.", "कोई गतिविधि दर्ज नहीं है। पहला दस्तावेज़ अपलोड करें।", "अद्याप कोणतीही कृती नोंदलेली नाही. नोंद सुरू करण्यासाठी दस्तऐवज अपलोड करा.")}
                 </p>
               ) : (
                 <ol className="relative px-5 py-2">
@@ -715,9 +717,11 @@ export default async function CasePage({
               )}
               <p className="flex items-center gap-2 border-t border-paper-200 bg-paper-100 px-5 py-2.5 text-[0.75rem] text-ink-500">
                 <IconChain className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                {lang === "hi"
-                  ? "केवल-वर्धित हैश शृंखला। केवल कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री कभी नहीं।"
-                  : "Append-only hash chain. Actions and identifiers only — never document text."}
+                {t(
+                  "Append-only hash chain. Actions and identifiers only — never document text.",
+                  "केवल-वर्धित हैश शृंखला। केवल कार्यवाही व पहचानकर्ता दर्ज — दस्तावेज़ सामग्री कभी नहीं।",
+                  "फक्त भर घालता येणारी हॅश साखळी. फक्त कृती व ओळखचिन्हे नोंदवली जातात — दस्तऐवजाचा मजकूर कधीही नाही.",
+                )}
               </p>
             </div>
           )}
@@ -727,11 +731,11 @@ export default async function CasePage({
           {officers && (
             <section id="officers" className="panel scroll-mt-6" aria-labelledby="officers-heading">
               <TileHead tile="tile-cases" icon={<IconUser className="h-4 w-4" />}>
-                <h2 id="officers-heading" className="panel-title">{lang === "hi" ? "विवेचक" : "Officers on this case"}</h2>
+                <h2 id="officers-heading" className="panel-title">{t("Officers on this case", "विवेचक", "या प्रकरणावरील अधिकारी")}</h2>
               </TileHead>
               <div className="space-y-3 px-5 py-4">
                 {officers.assigned.length === 0 ? (
-                  <p className="text-xs text-caution-700">{lang === "hi" ? "अभी कोई अधिकारी नामित नहीं।" : "Nobody is assigned yet."}</p>
+                  <p className="text-xs text-caution-700">{t("Nobody is assigned yet.", "अभी कोई अधिकारी नामित नहीं।", "अद्याप कोणत्याही अधिकाऱ्याची नेमणूक नाही.")}</p>
                 ) : (
                   <ul className="space-y-2">
                     {officers.assigned.map((o) => (
@@ -749,7 +753,7 @@ export default async function CasePage({
                           <input type="hidden" name="user_id" value={o.user_id} />
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
                           <button type="submit" className="btn-quiet px-2 py-1 text-[0.75rem]" aria-label={`Take ${o.display_name} off this case`}>
-                            {lang === "hi" ? "हटाएँ" : "Take off"}
+                            {t("Take off", "हटाएँ", "काढून टाका")}
                           </button>
                         </form>
                       </li>
@@ -768,21 +772,21 @@ export default async function CasePage({
                     <input type="hidden" name="case_id" value={caseId} />
                     <input type="hidden" name="next" value={`/cases/${caseId}`} />
                     <label className="block text-xs font-semibold text-ink-700">
-                      {lang === "hi" ? "अधिकारी नामित करें" : "Assign an officer"}
+                      {t("Assign an officer", "अधिकारी नामित करें", "अधिकाऱ्याची नेमणूक करा")}
                       <select name="user_id" required defaultValue="" className="field mt-1 text-xs">
-                        <option value="" disabled>{lang === "hi" ? "चुनें" : "Choose"}</option>
+                        <option value="" disabled>{t("Choose", "चुनें", "निवडा")}</option>
                         {officers.available.map((o) => (
                           <option key={o.user_id} value={o.user_id}>{o.display_name} - {o.title}</option>
                         ))}
                       </select>
                     </label>
-                    <button type="submit" className="btn-primary w-full text-xs">{lang === "hi" ? "नामित करें" : "Assign"}</button>
+                    <button type="submit" className="btn-primary w-full text-xs">{t("Assign", "नामित करें", "नेमणूक करा")}</button>
                   </form>
                 ) : (
                   <p className="border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
                     {officers.requires
-                      ? (lang === "hi" ? "इस थाने में आवश्यक पद का कोई अन्य अधिकारी नहीं।" : `No other officer of ${officers.requires.rank} rank or above is posted at this station.`)
-                      : (lang === "hi" ? "इस थाने में कोई अन्य विवेचक नहीं।" : "No other investigating officer is posted at this station.")}
+                      ? t(`No other officer of ${officers.requires.rank} rank or above is posted at this station.`, "इस थाने में आवश्यक पद का कोई अन्य अधिकारी नहीं।", "या पोलीस ठाण्यात आवश्यक दर्जाचा दुसरा अधिकारी नाही.")
+                      : t("No other investigating officer is posted at this station.", "इस थाने में कोई अन्य विवेचक नहीं।", "या पोलीस ठाण्यात दुसरा तपास अधिकारी नाही.")}
                   </p>
                 )}
               </div>
@@ -796,16 +800,16 @@ export default async function CasePage({
                 icon={<IconArrowRight className="h-4 w-4" />}
                 right={<span className="chip-ink">{stateLabel(stageMoves.current, lang)}</span>}
               >
-                <h2 id="stage-heading" className="panel-title">{lang === "hi" ? "मुक़दमे का चरण" : "Case stage"}</h2>
+                <h2 id="stage-heading" className="panel-title">{t("Case stage", "मुक़दमे का चरण", "प्रकरणाचा टप्पा")}</h2>
               </TileHead>
               <div className="space-y-3 px-5 py-4">
                 {stageMoves.moves.length === 0 ? (
-                  <p className="text-xs text-ink-500">{lang === "hi" ? "यह मुक़दमा बंद है; आगे कोई चरण नहीं, और इसे पुनः खोला नहीं जा सकता।" : "This case is closed. No stage follows it, and it cannot be reopened."}</p>
+                  <p className="text-xs text-ink-500">{t("This case is closed. No stage follows it, and it cannot be reopened.", "यह मुक़दमा बंद है; आगे कोई चरण नहीं, और इसे पुनः खोला नहीं जा सकता।", "हे प्रकरण बंद आहे. यानंतर कोणताही टप्पा नाही, आणि ते पुन्हा उघडता येत नाही.")}</p>
                 ) : (
                   stageMoves.moves.map((m) =>
                     m.state === "closed" ? (
                       <details key={m.state} className="rounded-xl border border-paper-300 bg-paper-100 px-3 py-2.5">
-                        <summary className="cursor-pointer text-xs font-semibold text-ink-700">{lang === "hi" ? "मुक़दमा बंद करें…" : "Close the case…"}</summary>
+                        <summary className="cursor-pointer text-xs font-semibold text-ink-700">{t("Close the case…", "मुक़दमा बंद करें…", "प्रकरण बंद करा…")}</summary>
                         <form method="post" action="/actions/govern" className="mt-2 space-y-2">
                           <input type="hidden" name="intent" value="move" />
                           <input type="hidden" name="case_id" value={caseId} />
@@ -813,23 +817,25 @@ export default async function CasePage({
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
                           <label className="flex items-start gap-2 text-[0.75rem] leading-snug text-ink-600">
                             <input type="checkbox" name="confirm" value="closed" required className="mt-0.5" />
-                            {lang === "hi"
-                              ? "बंद करना स्थायी है: बंद मुक़दमा पुनः खोला या आगे बढ़ाया नहीं जा सकता। उसके अभिलेख पढ़े जा सकते हैं।"
-                              : "Closing is permanent: a closed case cannot be reopened or moved again. Its records and audit chain stay readable."}
+                            {t(
+                              "Closing is permanent: a closed case cannot be reopened or moved again. Its records and audit chain stay readable.",
+                              "बंद करना स्थायी है: बंद मुक़दमा पुनः खोला या आगे बढ़ाया नहीं जा सकता। उसके अभिलेख पढ़े जा सकते हैं।",
+                              "बंद करणे कायमस्वरूपी आहे: बंद प्रकरण पुन्हा उघडता किंवा पुढे नेता येत नाही. त्याचे अभिलेख व ऑडिट साखळी वाचता येतात.",
+                            )}
                           </label>
-                          <button type="submit" className="btn-danger w-full text-xs">{lang === "hi" ? "मुक़दमा बंद करें" : "Close case"}</button>
+                          <button type="submit" className="btn-danger w-full text-xs">{t("Close case", "मुक़दमा बंद करें", "प्रकरण बंद करा")}</button>
                         </form>
                       </details>
                     ) : m.may_proceed === false ? (
                       <div key={m.state} className="rounded-xl border border-caution-200 border-l-4 border-l-caution-400 bg-caution-50 px-3 py-2.5">
                         <p className="flex items-center justify-between gap-2 text-xs font-semibold text-caution-800">
-                          {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`}
-                          <span className="chip-caution">{lang === "hi" ? "अवरुद्ध" : "blocked"}</span>
+                          {t(`Move to ${stateLabel(m.state)}`, `${stateLabel(m.state, lang)} में ले जाएँ`, `${stateLabel(m.state, lang)} टप्प्यावर न्या`)}
+                          <span className="chip-caution">{t("blocked", "अवरुद्ध", "अडवलेले")}</span>
                         </p>
                         <ul className="mt-1.5 space-y-0.5 text-[0.75rem] text-caution-700">
                           {m.missing.map((x) => (
                             <li key={x.class}>
-                              {x.label}: {x.present} {lang === "hi" ? "/" : "of"} {x.required} {lang === "hi" ? "उपस्थित" : "present"}
+                              {x.label}: {x.present} {t("of", "/", "/")} {x.required} {t("present", "उपस्थित", "उपलब्ध")}
                             </li>
                           ))}
                         </ul>
@@ -841,7 +847,7 @@ export default async function CasePage({
                         <input type="hidden" name="state" value={m.state} />
                         <input type="hidden" name="next" value={`/cases/${caseId}`} />
                         <button type="submit" className="btn-primary w-full justify-between text-xs">
-                          {lang === "hi" ? `${stateLabel(m.state, lang)} में ले जाएँ` : `Move to ${stateLabel(m.state)}`} <IconArrowRight className="h-3.5 w-3.5" />
+                          {t(`Move to ${stateLabel(m.state)}`, `${stateLabel(m.state, lang)} में ले जाएँ`, `${stateLabel(m.state, lang)} टप्प्यावर न्या`)} <IconArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </form>
                     ),
@@ -855,10 +861,12 @@ export default async function CasePage({
                   const rejected = open.filter((d) => d.review_state === "rejected").length;
                   return (
                     <p className={`rounded-lg px-3 py-2 text-[0.75rem] leading-snug ${rejected ? "bg-danger-50 text-danger-700" : "bg-caution-50 text-caution-800"}`}>
-                      {lang === "hi"
-                        ? `${open.length} दस्तावेज़ों की प्रामाणिकता समीक्षा पूरी नहीं।`
-                        : `${open.length} ${open.length === 1 ? "document has" : "documents have"} not been accepted in authenticity review${rejected ? ` (${rejected} rejected)` : ""}. You can still move the case.`}{" "}
-                      <a href="/review" className="font-semibold underline underline-offset-2">{lang === "hi" ? "समीक्षा" : "Review"}</a>
+                      {t(
+                        `${open.length} ${open.length === 1 ? "document has" : "documents have"} not been accepted in authenticity review${rejected ? ` (${rejected} rejected)` : ""}. You can still move the case.`,
+                        `${open.length} दस्तावेज़ों की प्रामाणिकता समीक्षा पूरी नहीं।`,
+                        `${open.length} दस्तऐवजांचे सत्यता पुनरावलोकन पूर्ण झालेले नाही.`,
+                      )}{" "}
+                      <a href="/review" className="font-semibold underline underline-offset-2">{t("Review", "समीक्षा", "पुनरावलोकन")}</a>
                     </p>
                   );
                 })()}
@@ -879,10 +887,10 @@ export default async function CasePage({
                 <h2 className="panel-title">
                   {/* "आरोप पत्र" is "charge sheet", a statutory document this checklist
                       is not; and the hi branch printed that same title twice. */}
-                  {lang === "hi" ? "मामला फ़ाइल जाँच सूची" : "Case file checklist"}
-                  {lang === "bilingual" && (
-                    <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                      मामला फ़ाइल जाँच सूची
+                  {t("Case file checklist", "मामला फ़ाइल जाँच सूची", "प्रकरण फाइल तपासणी सूची")}
+                  {r && isPaired(lang) && (
+                    <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                      {regionalText({ en: "Case file checklist", hi: "मामला फ़ाइल जाँच सूची", mr: "प्रकरण फाइल तपासणी सूची" }, r)}
                     </span>
                   )}
                 </h2>
@@ -906,7 +914,7 @@ export default async function CasePage({
                     {completeness.percent === null ? "—" : `${completeness.percent}%`}
                   </span>
                   <span className="text-xs text-ink-500">
-                    {lang === "hi" ? "अपेक्षित पूर्व " : "expected before "}
+                    {t("expected before ", "अपेक्षित पूर्व ", "अपेक्षित, या टप्प्यापूर्वी: ")}
                     <strong>{stateLabel(completeness.target_state)}</strong>
                   </span>
                 </div>
@@ -947,31 +955,35 @@ export default async function CasePage({
                     {completeness.may_proceed === true ? (
                       <>
                         <IconCheck className="h-4 w-4 text-verified-600" />
-                        {lang === "hi"
-                          ? `${completeness.satisfied.length} / ${completeness.satisfied.length + completeness.shortfalls.length} अपेक्षित मद उपस्थित`
-                          : `${completeness.satisfied.length} of ${completeness.satisfied.length + completeness.shortfalls.length} expected items present`}
+                        {t(
+                          `${completeness.satisfied.length} of ${completeness.satisfied.length + completeness.shortfalls.length} expected items present`,
+                          `${completeness.satisfied.length} / ${completeness.satisfied.length + completeness.shortfalls.length} अपेक्षित मद उपस्थित`,
+                          `${completeness.satisfied.length} / ${completeness.satisfied.length + completeness.shortfalls.length} अपेक्षित बाबी उपलब्ध`,
+                        )}
                       </>
                     ) : completeness.may_proceed === false ? (
                       <>
                         <IconAlert className="h-4 w-4 shrink-0 text-caution-600" />
-                        {completeness.shortfalls.filter((s) => s.blocking).length} {lang === "hi" ? "अपेक्षित मद अनुपस्थित" : "expected items not present"}
+                        {completeness.shortfalls.filter((s) => s.blocking).length} {t("expected items not present", "अपेक्षित मद अनुपस्थित", "अपेक्षित बाबी उपलब्ध नाहीत")}
                       </>
                     ) : (
-                      <>{lang === "hi" ? "इस अवस्था के लिए कोई जाँच सूची नहीं" : "No checklist is configured for this state"}</>
+                      <>{t("No checklist is configured for this state", "इस अवस्था के लिए कोई जाँच सूची नहीं", "या टप्प्यासाठी कोणतीही तपासणी सूची ठरवलेली नाही")}</>
                     )}
                   </p>
                   <p className="mt-1 text-[0.75rem] leading-snug text-ink-600">
                     {/* Was presented as a statutory benchmark under a named section.
                         The checklist is a versioned YAML policy file in this repo, which
                         is a design decision of ours and not a provision of law. */}
-                    {lang === "hi"
-                      ? "यह जाँच सूची इस भंडार की नीति संचिका से आती है, किसी विधि से नहीं।"
-                      : "This checklist comes from a versioned policy file in this repository, not from a statute."}
+                    {t(
+                      "This checklist comes from a versioned policy file in this repository, not from a statute.",
+                      "यह जाँच सूची इस भंडार की नीति संचिका से आती है, किसी विधि से नहीं।",
+                      "ही तपासणी सूची या रिपॉझिटरीतील आवृत्ती-नियंत्रित धोरण फाइलमधून येते, कोणत्याही कायद्यातून नाही.",
+                    )}
                   </p>
                 </div>
 
                 <p className="mt-4 text-[0.8125rem] font-semibold text-ink-700">
-                  {lang === "hi" ? "मदवार स्थिति" : lang === "bilingual" ? "Item status · मदवार स्थिति" : "Item status"}
+                  {pick({ en: "Item status", hi: "मदवार स्थिति", mr: "बाबनिहाय स्थिती" }, lang)}
                 </p>
                 <ul className="mt-2 space-y-2">
                   {completeness.satisfied.map((label) => (
@@ -992,13 +1004,13 @@ export default async function CasePage({
                       <IconAlert className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-medium">
-                          {s.blocking ? (lang === "hi" ? "अपेक्षित: " : "Expected: ") : (lang === "hi" ? "वैकल्पिक: " : "Optional: ")}
-                          {s.label} {lang === "hi" ? "अनुपस्थित" : "missing"}
+                          {s.blocking ? t("Expected: ", "अपेक्षित: ", "अपेक्षित: ") : t("Optional: ", "वैकल्पिक: ", "पर्यायी: ")}
+                          {s.label} {t("missing", "अनुपस्थित", "उपलब्ध नाही")}
                         </span>
                         <span className="block text-[0.75rem] text-ink-500">
                           {/* "mandatory" read as a legal mandate; the flag is the policy
                               file's `blocking`, and that is all it means. */}
-                          {s.present} of {s.required} {lang === "hi" ? "उपस्थित" : "present"} · {s.blocking ? (lang === "hi" ? "अवरोधक" : "blocking") : (lang === "hi" ? "परामर्शक" : "advisory")}
+                          {s.present} of {s.required} {t("present", "उपस्थित", "उपलब्ध")} · {s.blocking ? t("blocking", "अवरोधक", "अडथळा आणणारे") : t("advisory", "परामर्शक", "सल्लावजा")}
                         </span>
                       </div>
                     </li>
@@ -1009,7 +1021,7 @@ export default async function CasePage({
                     under a `deadlines` array the API keeps empty because no deadline in
                     this build has a citation behind it. */}
                 <div className="mt-4 border-t border-paper-200 pt-3 text-[0.75rem] text-ink-500">
-                  <span>{lang === "hi" ? "नीति:" : "Policy:"} <span className="mono font-semibold text-ink-700">{completeness.policy}</span></span>
+                  <span>{t("Policy:", "नीति:", "धोरण:")} <span className="mono font-semibold text-ink-700">{completeness.policy}</span></span>
                 </div>
               </div>
             </div>
@@ -1028,64 +1040,66 @@ export default async function CasePage({
             <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
               <span aria-hidden className="tile-search h-9 w-9 shadow-sm"><IconLock className="h-4 w-4" /></span>
               <h2 className="panel-title">
-                {lang === "hi" ? "पहुँच का आधार" : "Why you can see this"}
-                {lang === "bilingual" && (
-                  <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                    पहुँच का आधार
+                {t("Why you can see this", "पहुँच का आधार", "प्रवेशाचा आधार")}
+                {r && isPaired(lang) && (
+                  <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                    {regionalText({ en: "Access basis", hi: "पहुँच का आधार", mr: "प्रवेशाचा आधार" }, r)}
                   </span>
                 )}
-                {lang === "hi" && (
-                  <span lang="hi" className="hi ml-2 text-xs font-normal text-ink-500">
-                    प्राधिकार
+                {r && isRegionalOnly(lang) && (
+                  <span lang={r} className="hi ml-2 text-xs font-normal text-ink-500">
+                    {regionalText({ en: "Authority", hi: "प्राधिकार", mr: "अधिकार" }, r)}
                   </span>
                 )}
               </h2>
             </div>
             <dl className="divide-y divide-paper-200 px-5">
-              <Row label={lang === "hi" ? "प्राधिकार मार्ग" : "Route"}>
+              <Row label={t("Route", "प्राधिकार मार्ग", "अधिकाराचा मार्ग")}>
                 {summary?.route === "designation" ? (
-                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "नामित विवेचक" : "Designated"}</span>
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {t("Designated", "नामित विवेचक", "नेमणूक केलेले तपास अधिकारी")}</span>
                 ) : summary?.route === "station" ? (
-                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "थाने का पद" : "Your station post"}</span>
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {t("Your station post", "थाने का पद", "तुमचे पोलीस ठाण्यातील पद")}</span>
                 ) : summary?.route === "supervision" ? (
-                  <span className="chip-accent">{lang === "hi" ? "पर्यवेक्षण · केवल पठन" : "Supervision · read only"}</span>
+                  <span className="chip-accent">{t("Supervision · read only", "पर्यवेक्षण · केवल पठन", "पर्यवेक्षण · फक्त वाचन")}</span>
                 ) : summary?.route === "assist" ? (
-                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "अन्य थाने से सहायता" : "Assisting from another station"}</span>
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {t("Assisting from another station", "अन्य थाने से सहायता", "दुसऱ्या पोलीस ठाण्यातून मदत")}</span>
                 ) : summary?.route === "prosecution" ? (
-                  <span className="chip-verified"><span className="dot bg-verified-500" /> {lang === "hi" ? "आरोप पत्र के बाद अभियोजन" : "Prosecution, after the chargesheet"}</span>
+                  <span className="chip-verified"><span className="dot bg-verified-500" /> {t("Prosecution, after the chargesheet", "आरोप पत्र के बाद अभियोजन", "दोषारोपपत्रानंतर अभियोजन")}</span>
                 ) : summary?.route === "exploring" ? (
                   <span className="chip-caution">Administrator exploring</span>
                 ) : (
-                  <span className="chip-signal"><span className="dot bg-signal-500" /> {lang === "hi" ? "प्रयोजन-सीमित स्वीकृति" : "Purpose-limited grant"}</span>
+                  <span className="chip-signal"><span className="dot bg-signal-500" /> {t("Purpose-limited grant", "प्रयोजन-सीमित स्वीकृति", "उद्देश-मर्यादित परवानगी")}</span>
                 )}
               </Row>
-              {summary?.purpose && <Row label={lang === "hi" ? "प्रयोजन" : "Purpose"}>{summary.purpose}</Row>}
+              {summary?.purpose && <Row label={t("Purpose", "प्रयोजन", "उद्देश")}>{summary.purpose}</Row>}
               {summary?.grant_expires_at && (
-                <Row label={lang === "hi" ? "स्वीकृति समाप्ति" : "Grant expires"}>{relative(summary.grant_expires_at)}</Row>
+                <Row label={t("Grant expires", "स्वीकृति समाप्ति", "परवानगीची मुदत संपते")}>{relative(summary.grant_expires_at)}</Row>
               )}
-              <Row label={lang === "hi" ? "दस्तावेज़ प्रकटीकरण" : "You receive"}>
-                {original ? (lang === "hi" ? "मूल दस्तावेज़" : "Originals") : (lang === "hi" ? "संपादित प्रति" : "Redacted derivatives")}
+              <Row label={t("You receive", "दस्तावेज़ प्रकटीकरण", "तुम्हाला मिळते")}>
+                {original ? t("Originals", "मूल दस्तावेज़", "मूळ दस्तऐवज") : t("Redacted derivatives", "संपादित प्रति", "काळेकरण केलेल्या प्रती")}
               </Row>
               {original && (
-                <Row label={lang === "hi" ? "अधिकतम स्तर" : "Up to level"}>{LEVELS[summary?.max_level ?? 0][lang === "hi" ? "hi" : "en"]}</Row>
+                <Row label={t("Up to level", "अधिकतम स्तर", "कमाल स्तर")}>{L(LEVELS[summary?.max_level ?? 0])}</Row>
               )}
               {(summary?.offence_tags?.length ?? 0) > 0 && (
-                <Row label={lang === "hi" ? "मुक़दमे में" : "Involves"}>
-                  {OFFENCE_TAGS.filter((tag) => summary?.offence_tags?.includes(tag.value)).map((tag) => (lang === "hi" ? tag.hi : tag.en)).join(", ")}
+                <Row label={t("Involves", "मुक़दमे में", "प्रकरणात समाविष्ट")}>
+                  {OFFENCE_TAGS.filter((tag) => summary?.offence_tags?.includes(tag.value)).map((tag) => L(tag)).join(", ")}
                 </Row>
               )}
-              <Row label={lang === "hi" ? "प्रमाणीकरण वैधता" : "Clearance valid"}>
-                {summary?.clearance_valid_to ? relative(summary.clearance_valid_to) : (lang === "hi" ? "स्थायी" : "No expiry")}
+              <Row label={t("Clearance valid", "प्रमाणीकरण वैधता", "मंजुरीची वैधता")}>
+                {summary?.clearance_valid_to ? relative(summary.clearance_valid_to) : t("No expiry", "स्थायी", "मुदत नाही")}
               </Row>
-              <Row label={lang === "hi" ? "निर्णय नीति" : "Decided by"}>
+              <Row label={t("Decided by", "निर्णय नीति", "निर्णय देणारे धोरण")}>
                 <span className="mono text-[0.75rem] text-ink-600">{summary?.policy}</span>
                 <span className="block mono text-[0.75rem] font-normal text-ink-400">rule {summary?.rule}</span>
               </Row>
             </dl>
             <p className="border-t border-paper-200 bg-paper-100 px-5 py-3 text-[0.75rem] leading-relaxed text-ink-500">
-              {lang === "hi"
-                ? "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।"
-                : "Re-evaluated on every request. A transfer, or a lapsed grant, clearance or designation, takes effect immediately — not at the end of a session."}
+              {t(
+                "Re-evaluated on every request. A transfer, or a lapsed grant, clearance or designation, takes effect immediately — not at the end of a session.",
+                "प्रत्येक अनुरोध पर पुनर्मूल्यांकन। स्वीकृति, सुरक्षा स्तर अथवा नामांकन समाप्त होते ही पहुँच तुरंत बंद हो जाती है।",
+                "प्रत्येक विनंतीवेळी पुन्हा तपासले जाते. बदली झाली, किंवा परवानगी, मंजुरी अथवा नेमणूक संपली की ते त्वरित लागू होते — सत्र संपल्यावर नव्हे.",
+              )}
             </p>
           </div>
 
@@ -1114,7 +1128,7 @@ export default async function CasePage({
             <details className="surface px-5 py-3.5">
               <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-700">
                 <span aria-hidden className="tile-alerts h-7 w-7"><IconAlert className="h-3.5 w-3.5" /></span>
-                {lang === "hi" ? "मुक़दमे में क्या संलिप्त है" : "Mark what this case involves"}
+                {t("Mark what this case involves", "मुक़दमे में क्या संलिप्त है", "हे प्रकरण कशाशी संबंधित आहे ते नोंदवा")}
               </summary>
               <form method="post" action="/actions/govern" className="mt-3 space-y-2 text-[0.75rem] text-ink-600">
                 <input type="hidden" name="intent" value="tag" />
@@ -1122,13 +1136,13 @@ export default async function CasePage({
                 <input type="hidden" name="next" value={`/cases/${caseId}`} />
                 {untagged.map((tag) => (
                   <label key={tag.value} className="flex items-center gap-2">
-                    <input type="checkbox" name="offence_tags" value={tag.value} /> {lang === "hi" ? tag.hi : tag.en}
+                    <input type="checkbox" name="offence_tags" value={tag.value} /> {L(tag)}
                   </label>
                 ))}
                 <p className="leading-snug text-ink-500">
                   Any but IT Act raises every document in the case to L3, protected identity. It cannot be taken back here.
                 </p>
-                <button type="submit" className="btn-quiet w-full text-xs">{lang === "hi" ? "दर्ज करें" : "Record"}</button>
+                <button type="submit" className="btn-quiet w-full text-xs">{t("Record", "दर्ज करें", "नोंदवा")}</button>
               </form>
             </details>
           )}

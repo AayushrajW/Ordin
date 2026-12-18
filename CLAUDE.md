@@ -157,8 +157,9 @@ explain at 3am.
   `maturity: mvp`, `production_adapter: OPA`. The invariant is that policy is
   versioned, testable data; which engine evaluates it is replaceable.
 - **Blob storage is the local filesystem** behind a `BlobStore` interface.
-- **OCR is Tesseract 5 with Hindi and English**, passed as `eng+hin` so English is
-  the primary model (`hin+eng` misread the Latin digit 1; ADR 0033). Three
+- **OCR is Tesseract 5 with English, Hindi and Marathi**, passed as `eng+hin+mar` so
+  English is the primary model (`hin+eng` misread the Latin digit 1; ADR 0033; Marathi
+  ADR 0045). Three
   preprocessing steps only: deskew, Sauvola binarize, DPI normalise. No engine
   comparison, no tuning rabbit hole.
 - **Redaction is PyMuPDF** `add_redact_annot` + `apply_redactions`, which removes

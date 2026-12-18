@@ -14,7 +14,7 @@ import {
 import NewCase from "./NewCase";
 import { actionLabel } from "../lib/actions";
 import { SealedTag, StateRail, relative, stateLabel } from "./ui";
-import type { Language } from "../lib/i18n";
+import { isRegionalOnly, regional, regionalText, type Language, type Text } from "../lib/i18n";
 import { DOC_CLASS_LABEL as CLASS_LABEL, docClassOf as classOf, type DocClass as ExhibitClass } from "../lib/docClass";
 import type { CaseRecord, CaseSummary, Completeness, DocumentRecord, Activity, Subject } from "../lib/api";
 
@@ -56,8 +56,11 @@ export default function DashboardView({
   const [exhibitTab, setExhibitTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const isHi = lang === "hi";
-  const t = (en: string, hi: string) => (isHi ? hi : en);
+  // Only-regional readers get the regional text; English, and English with a language
+  // beneath it, keep the English here, as before.
+  const r = isRegionalOnly(lang) ? regional(lang) : null;
+  const t = (en: string, hi: string, mr: string) => (r === "mr" ? mr : r === "hi" ? hi : en);
+  const classText = (k: ExhibitClass) => (r ? regionalText(CLASS_LABEL[k] as Text, r) : CLASS_LABEL[k].en);
 
   const caseItems = useMemo(() => {
     return cases
@@ -119,16 +122,16 @@ export default function DashboardView({
   );
 
   const tabs: { key: TabKey; label: string; count: number }[] = [
-    { key: "all", label: t("All", "सभी"), count: caseItems.length },
+    { key: "all", label: t("All", "सभी", "सर्व"), count: caseItems.length },
     {
       key: "investigation",
-      label: t("Investigation", "विवेचनाधीन"),
+      label: t("Investigation", "विवेचनाधीन", "तपासाधीन"),
       count: caseItems.filter((i) => i.case.state === "under_investigation").length,
     },
-    { key: "filed", label: t("Filed", "दाखिल"), count: caseItems.filter((i) => i.case.state === "filed").length },
+    { key: "filed", label: t("Filed", "दाखिल", "दाखल"), count: caseItems.filter((i) => i.case.state === "filed").length },
     {
       key: "restricted",
-      label: t("With derivatives", "विलोपित प्रतियाँ"),
+      label: t("With derivatives", "विलोपित प्रतियाँ", "काळेकरण केलेल्या प्रतींसह"),
       count: caseItems.filter((i) => i.restrictedCount > 0).length,
     },
   ];
@@ -139,14 +142,15 @@ export default function DashboardView({
       <section aria-labelledby="cases-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">{t("Case files", "मुक़दमा पंजिका")}</p>
+            <p className="eyebrow">{t("Case files", "मुक़दमा पंजिका", "प्रकरण फाइल्स")}</p>
             <h2 id="cases-heading" className="mt-1.5 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink-900">
-              {isHi ? "आपके मुक़दमे" : <>Your <span className="em">cases</span></>}
+              {r ? t("Your cases", "आपके मुक़दमे", "तुमची प्रकरणे") : <>Your <span className="em">cases</span></>}
             </h2>
             <p className="mt-1 text-sm text-ink-500">
               {t(
                 "The cases your post, a designation or an unexpired grant opens to you.",
                 "वे मुक़दमे जो आपके पद, नामांकन या वैध स्वीकृति से खुलते हैं।",
+                "तुमचे पद, नियुक्ती किंवा मुदत न संपलेली परवानगी यांमुळे तुमच्यासाठी खुली असलेली प्रकरणे.",
               )}
             </p>
           </div>
@@ -155,14 +159,14 @@ export default function DashboardView({
             {subject.capabilities?.includes("case.create") && (
               <details className="relative">
                 <summary className="btn-primary cursor-pointer list-none px-3.5 py-2 text-xs">
-                  + {t("New case", "नया मुक़दमा")}
+                  + {t("New case", "नया मुक़दमा", "नवीन प्रकरण")}
                 </summary>
                 <div className="panel absolute left-0 z-20 mt-2 w-80 rounded-2xl p-5 shadow-page">
                   <NewCase lang={lang} />
                 </div>
               </details>
             )}
-            <div className="segmented" role="group" aria-label={t("Filter cases by stage", "चरण अनुसार")}>
+            <div className="segmented" role="group" aria-label={t("Filter cases by stage", "चरण अनुसार", "टप्प्यानुसार प्रकरणे गाळा")}>
               {tabs.map((tab) => (
                 <button
                   key={tab.key}
@@ -176,7 +180,7 @@ export default function DashboardView({
               ))}
             </div>
             <label className="relative block w-full sm:w-64">
-              <span className="sr-only">{t("Filter cases and exhibits", "खोजें")}</span>
+              <span className="sr-only">{t("Filter cases and exhibits", "खोजें", "प्रकरणे व पुरावे गाळा")}</span>
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-400">
                 <IconSearch className="h-3.5 w-3.5" />
               </span>
@@ -184,14 +188,14 @@ export default function DashboardView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("Filter by reference or title", "संदर्भ या शीर्षक")}
+                placeholder={t("Filter by reference or title", "संदर्भ या शीर्षक", "संदर्भ किंवा शीर्षकानुसार गाळा")}
                 className="field rounded-full py-2 pl-9 pr-8 text-xs"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  aria-label={t("Clear filter", "साफ़ करें")}
+                  aria-label={t("Clear filter", "साफ़ करें", "फिल्टर काढा")}
                   className="absolute inset-y-0 right-2 grid place-items-center text-ink-400 hover:text-ink-700"
                 >
                   <IconX className="h-3.5 w-3.5" />
@@ -208,14 +212,15 @@ export default function DashboardView({
               <IconCases className="h-6 w-6" />
             </span>
             <p className="text-sm font-semibold text-ink-800">
-              {caseItems.length > 0 ? t("No case matches this filter", "कोई मेल नहीं") : t("No case within your reach", "कोई मुक़दमा नहीं")}
+              {caseItems.length > 0 ? t("No case matches this filter", "कोई मेल नहीं", "या फिल्टरशी कोणतेही प्रकरण जुळत नाही") : t("No case within your reach", "कोई मुक़दमा नहीं", "तुमच्या कक्षेत कोणतेही प्रकरण नाही")}
             </p>
             <p className="mx-auto mt-1 max-w-md text-xs text-ink-500">
               {caseItems.length > 0
-                ? t("Clear the filter or choose another stage.", "फ़िल्टर हटाएँ।")
+                ? t("Clear the filter or choose another stage.", "फ़िल्टर हटाएँ।", "फिल्टर काढा किंवा दुसरा टप्पा निवडा.")
                 : t(
                     "An administrator registers a case and designates an officer; it appears here once you are designated or hold a grant.",
                     "प्रशासक मुक़दमा पंजीबद्ध कर अधिकारी नामित करते हैं।",
+                    "प्रशासक प्रकरण नोंदवून अधिकारी नियुक्त करतात; तुमची नियुक्ती झाल्यावर किंवा तुम्हाला परवानगी मिळाल्यावर ते येथे दिसते.",
                   )}
             </p>
           </div>
@@ -227,15 +232,15 @@ export default function DashboardView({
               // a grant shows its recorded purpose rather than a guessed one.
               const route =
                 s?.route === "designation"
-                  ? t(`Designated · ${subject.display_name}`, `नामित · ${subject.display_name}`)
+                  ? t(`Designated · ${subject.display_name}`, `नामित · ${subject.display_name}`, `नियुक्त · ${subject.display_name}`)
                   : s?.route === "grant"
-                  ? `${t("Grant", "स्वीकृति")} · ${s.purpose ?? "—"}`
+                  ? `${t("Grant", "स्वीकृति", "परवानगी")} · ${s.purpose ?? "—"}`
                   : s?.route === "assist"
-                  ? t("Assisting from another station", "अन्य थाने से सहायता")
+                  ? t("Assisting from another station", "अन्य थाने से सहायता", "दुसऱ्या ठाण्याकडून मदत")
                   : s?.route === "station"
-                  ? t("Your station", "आपका थाना")
+                  ? t("Your station", "आपका थाना", "तुमचे पोलीस ठाणे")
                   : s?.route === "supervision"
-                  ? t("Under your supervision · read only", "आपके पर्यवेक्षण में · केवल पठन")
+                  ? t("Under your supervision · read only", "आपके पर्यवेक्षण में · केवल पठन", "तुमच्या पर्यवेक्षणाखाली · केवळ वाचन")
                   : null;
 
               return (
@@ -259,7 +264,7 @@ export default function DashboardView({
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1.5">
                           {c.access_class === "sealed" && <SealedTag />}
-                          {s?.route === "grant" && <span className="chip-signal">{t("Grant", "स्वीकृति")}</span>}
+                          {s?.route === "grant" && <span className="chip-signal">{t("Grant", "स्वीकृति", "परवानगी")}</span>}
                         </div>
                       </div>
 
@@ -272,7 +277,7 @@ export default function DashboardView({
                       {comp && comp.percent !== null && (
                         <div className="mt-4">
                           <div className="mb-1.5 flex items-center justify-between text-[0.75rem]">
-                            <span className="text-ink-500">{t("Filing checklist", "दाखिल सूची")}</span>
+                            <span className="text-ink-500">{t("Filing checklist", "दाखिल सूची", "दाखल तपासणी सूची")}</span>
                             <span className="num font-semibold text-ink-800">{comp.percent}%</span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-200">
@@ -301,7 +306,7 @@ export default function DashboardView({
                               </span>
                               <span className="flex shrink-0 items-center gap-2">
                                 {(d.drafts_awaiting ?? 0) > 0 && (
-                                  <span className="chip-caution py-0">{d.drafts_awaiting} {t("to review", "शेष")}</span>
+                                  <span className="chip-caution py-0">{d.drafts_awaiting} {t("to review", "शेष", "पडताळणी बाकी")}</span>
                                 )}
                                 <span className="num font-mono text-[0.75rem] text-ink-400">{d.versions.length ? `v${d.versions.at(-1)!.version_no}` : "L3"}</span>
                               </span>
@@ -311,7 +316,7 @@ export default function DashboardView({
                         {docs.length > 3 && (
                           <li>
                             <a href={`/cases/${c.id}`} className="block px-3 py-1.5 text-[0.75rem] font-medium text-ink-500 hover:text-ink-900">
-                              {t(`+ ${docs.length - 3} more`, `+ ${docs.length - 3} और`)}
+                              {t(`+ ${docs.length - 3} more`, `+ ${docs.length - 3} और`, `+ आणखी ${docs.length - 3}`)}
                             </a>
                           </li>
                         )}
@@ -322,17 +327,17 @@ export default function DashboardView({
                       <span className="flex flex-wrap items-center gap-2 text-ink-500">
                         <span>
                           <span className="num font-semibold text-ink-800">{s?.documents ?? docs.length}</span>{" "}
-                          {t((s?.documents ?? docs.length) === 1 ? "document" : "documents", "दस्तावेज़")}
+                          {t((s?.documents ?? docs.length) === 1 ? "document" : "documents", "दस्तावेज़", "दस्तऐवज")}
                         </span>
                         {/* drafts_awaiting is null for a reader of derivatives only. */}
                         {s?.drafts_awaiting ? (
                           <span className="chip-caution">
-                            <span className="num">{s.drafts_awaiting}</span> {t("to review", "समीक्षा शेष")}
+                            <span className="num">{s.drafts_awaiting}</span> {t("to review", "समीक्षा शेष", "पडताळणी बाकी")}
                           </span>
                         ) : null}
                         {restrictedCount > 0 && (
                           <span className="chip-signal">
-                            <IconLock className="h-3 w-3" /> {restrictedCount} {t("redacted", "विलोपित")}
+                            <IconLock className="h-3 w-3" /> {restrictedCount} {t("redacted", "विलोपित", "काळेकरण केलेले")}
                           </span>
                         )}
                       </span>
@@ -341,8 +346,8 @@ export default function DashboardView({
                         <a
                           href={`/upload?case_id=${c.id}`}
                           className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
-                          title={t("Upload to this case", "इस मुक़दमे में अपलोड")}
-                          aria-label={t(`Upload to ${c.reference}`, "अपलोड")}
+                          title={t("Upload to this case", "इस मुक़दमे में अपलोड", "या प्रकरणात अपलोड करा")}
+                          aria-label={t(`Upload to ${c.reference}`, "अपलोड", "अपलोड करा")}
                         >
                           <IconUpload className="h-4 w-4" />
                         </a>
@@ -350,13 +355,13 @@ export default function DashboardView({
                         <a
                           href={`/cases/${c.id}/integrity`}
                           className="rounded-md p-1.5 text-ink-400 transition hover:bg-white hover:text-ink-900"
-                          title={t("Integrity record", "अखंडता अभिलेख")}
-                          aria-label={t(`Integrity record for ${c.reference}`, "अखंडता")}
+                          title={t("Integrity record", "अखंडता अभिलेख", "अखंडता अभिलेख")}
+                          aria-label={t(`Integrity record for ${c.reference}`, "अखंडता", "अखंडता")}
                         >
                           <IconChain className="h-4 w-4" />
                         </a>
                         <a href={`/cases/${c.id}`} className="btn-primary ml-1 px-3.5 py-1.5 text-xs">
-                          {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
+                          {t("Open", "खोलें", "उघडा")} <IconArrowRight className="h-3 w-3" />
                         </a>
                       </span>
                     </footer>
@@ -375,20 +380,20 @@ export default function DashboardView({
             <span className="tile-documents h-10 w-10"><IconDoc className="h-5 w-5" /></span>
             <div>
             <h2 id="exhibits-heading" className="panel-title">
-              {t("Exhibits", "साक्ष्य")}
+              {t("Exhibits", "साक्ष्य", "पुरावे")}
               <span className="num ml-2 text-sm font-normal text-ink-400">{allExhibits.length}</span>
             </h2>
-            <p className="panel-sub">{t("Every document you may see, across your cases.", "आपके सभी मुक़दमों के दस्तावेज़।")}</p>
+            <p className="panel-sub">{t("Every document you may see, across your cases.", "आपके सभी मुक़दमों के दस्तावेज़।", "तुमच्या सर्व प्रकरणांतील, तुम्ही पाहू शकता असे प्रत्येक दस्तऐवज.")}</p>
             </div>
           </div>
           {allExhibits.length > 0 && (
-            <div className="segmented" role="group" aria-label={t("Filter by class", "वर्ग")}>
+            <div className="segmented" role="group" aria-label={t("Filter by class", "वर्ग", "वर्गानुसार गाळा")}>
               <button type="button" aria-pressed={exhibitTab === "all"} onClick={() => setExhibitTab("all")}>
-                {t("All", "सभी")}
+                {t("All", "सभी", "सर्व")}
               </button>
               {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key }) => (
                 <button key={key} type="button" aria-pressed={exhibitTab === key} onClick={() => setExhibitTab(key)}>
-                  {CLASS_LABEL[key][isHi ? "hi" : "en"]}
+                  {classText(key)}
                   <span className="num ml-1.5 text-ink-400">{classCount[key]}</span>
                 </button>
               ))}
@@ -415,7 +420,7 @@ export default function DashboardView({
               {SEGMENTS.filter(({ key }) => classCount[key] > 0).map(({ key, bar }) => (
                 <span key={key} className="flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${bar}`} />
-                  {CLASS_LABEL[key][isHi ? "hi" : "en"]}
+                  {classText(key)}
                   <span className="num font-semibold text-ink-700">{classCount[key]}</span>
                 </span>
               ))}
@@ -428,21 +433,22 @@ export default function DashboardView({
             {allExhibits.length === 0 ? (
               <>
                 <span className="tile-documents mx-auto mb-3 h-12 w-12 rounded-2xl"><IconDoc className="h-6 w-6" /></span>
-                <p className="text-sm font-semibold text-ink-800">{t("No exhibits yet", "अभी कोई साक्ष्य नहीं")}</p>
+                <p className="text-sm font-semibold text-ink-800">{t("No exhibits yet", "अभी कोई साक्ष्य नहीं", "अद्याप कोणताही पुरावा नाही")}</p>
                 <p className="mt-1">
                   {t(
                     "Upload an FIR, statement or report: it is hashed on upload and anchored by the worker.",
                     "प्राथमिकी या बयान अपलोड करें।",
+                    "प्रथम खबरी अहवाल, जबाब किंवा अहवाल अपलोड करा: अपलोड करताना त्याचा हॅश घेतला जातो आणि वर्कर त्याला अँकर करतो.",
                   )}
                 </p>
                 {subject.capabilities?.includes("document.upload") && (
                   <a href="/upload" className="btn-primary mt-4 px-3 py-1.5 text-xs">
-                    <IconUpload className="h-3.5 w-3.5" /> {t("Upload evidence", "साक्ष्य अपलोड")}
+                    <IconUpload className="h-3.5 w-3.5" /> {t("Upload evidence", "साक्ष्य अपलोड", "पुरावा अपलोड करा")}
                   </a>
                 )}
               </>
             ) : (
-              t("No exhibit matches this filter.", "कोई साक्ष्य मेल नहीं खाता।")
+              t("No exhibit matches this filter.", "कोई साक्ष्य मेल नहीं खाता।", "या फिल्टरशी कोणताही पुरावा जुळत नाही.")
             )}
           </div>
         ) : (
@@ -450,12 +456,12 @@ export default function DashboardView({
             <table className="table-register">
               <thead>
                 <tr>
-                  <th>{t("Document", "दस्तावेज़")}</th>
-                  <th>{t("Case", "मुक़दमा")}</th>
-                  <th>{t("Recorded digest", "डाइजेस्ट")}</th>
-                  <th>{t("Version", "संस्करण")}</th>
+                  <th>{t("Document", "दस्तावेज़", "दस्तऐवज")}</th>
+                  <th>{t("Case", "मुक़दमा", "प्रकरण")}</th>
+                  <th>{t("Recorded digest", "डाइजेस्ट", "नोंदवलेला डायजेस्ट")}</th>
+                  <th>{t("Version", "संस्करण", "आवृत्ती")}</th>
                   <th className="text-right">
-                    <span className="sr-only">{t("Open", "खोलें")}</span>
+                    <span className="sr-only">{t("Open", "खोलें", "उघडा")}</span>
                   </th>
                 </tr>
               </thead>
@@ -471,7 +477,7 @@ export default function DashboardView({
                           </span>
                           <span className="min-w-0">
                             <span className="block truncate font-semibold text-ink-900 hover:text-accent-700">{doc.title}</span>
-                            <span className="block text-[0.75rem] text-ink-500">{CLASS_LABEL[docClass][isHi ? "hi" : "en"]}</span>
+                            <span className="block text-[0.75rem] text-ink-500">{classText(docClass)}</span>
                           </span>
                         </a>
                       </td>
@@ -491,7 +497,7 @@ export default function DashboardView({
                             href={`/cases/${c.id}/integrity?docId=${doc.id}`}
                             className="text-[0.75rem] font-medium text-ink-500 underline decoration-paper-400 underline-offset-2 hover:text-ink-900"
                           >
-                            {t("Check", "जाँचें")}
+                            {t("Check", "जाँचें", "तपासा")}
                           </a>
                         </span>
                       </td>
@@ -499,12 +505,12 @@ export default function DashboardView({
                         <span className="flex items-center gap-2">
                           <span className="num font-mono text-xs text-ink-700">{latest ? `v${latest.version_no}` : "—"}</span>
                           {doc.masked ? (
-                            <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Protected identity", "संरक्षित पहचान")}</span>
+                            <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Protected identity", "संरक्षित पहचान", "संरक्षित ओळख")}</span>
                           ) : doc.disclosure === "original" ? (
-                            <span className="chip-draft">{t("Original", "मूल")}</span>
+                            <span className="chip-draft">{t("Original", "मूल", "मूळ")}</span>
                           ) : (
                             <span className="chip-signal">
-                              <IconLock className="h-3 w-3" /> {t("Redacted", "विलोपित")}
+                              <IconLock className="h-3 w-3" /> {t("Redacted", "विलोपित", "काळेकरण केलेले")}
                             </span>
                           )}
                         </span>
@@ -514,7 +520,7 @@ export default function DashboardView({
                           href={`/documents/${doc.id}`}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-ink-700 hover:text-accent-600"
                         >
-                          {t("Open", "खोलें")} <IconArrowRight className="h-3 w-3" />
+                          {t("Open", "खोलें", "उघडा")} <IconArrowRight className="h-3 w-3" />
                         </a>
                       </td>
                     </tr>
@@ -538,13 +544,13 @@ export default function DashboardView({
               <span className="tile-audit h-10 w-10"><IconChain className="h-5 w-5" /></span>
               <div>
               <h2 id="audit-heading" className="panel-title">
-                {t("Recent activity", "हालिया गतिविधि")}
+                {t("Recent activity", "हालिया गतिविधि", "अलीकडील हालचाली")}
               </h2>
-              <p className="panel-sub">{t("Append-only audit rows; each commits to the one before it.", "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ।")}</p>
+              <p className="panel-sub">{t("Append-only audit rows; each commits to the one before it.", "केवल-वर्धित, हैश-शृंखलित ऑडिट पंक्तियाँ।", "केवळ जोडता येणाऱ्या ऑडिट नोंदी; प्रत्येक नोंद आधीच्या नोंदीशी बांधलेली.")}</p>
               </div>
             </div>
             <span className="chip-draft">
-              <IconChain className="h-3 w-3" /> {t("Tamper-evident", "छेड़छाड़ पता लगाने योग्य")}
+              <IconChain className="h-3 w-3" /> {t("Tamper-evident", "छेड़छाड़ पता लगाने योग्य", "फेरफार उघड होणारे")}
             </span>
           </div>
           <ol className="relative px-5 py-2">
@@ -557,7 +563,7 @@ export default function DashboardView({
                   <span className="font-medium text-ink-900">{actionLabel(act.action, lang)}</span>
                   <span className="text-ink-500">
                     {" "}
-                    · {act.actor ?? t("System", "प्रणाली")}
+                    · {act.actor ?? t("System", "प्रणाली", "प्रणाली")}
                     {act.post ? `, ${act.post}` : ""}
                   </span>
                 </span>

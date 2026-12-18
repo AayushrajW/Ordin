@@ -18,7 +18,7 @@ import PasswordField from "../components/PasswordField";
 import { AuthCard, AuthShell, BrandPanel } from "../components/RecoveryForms";
 import { IconArrowRight, IconUser } from "../components/icons";
 import { MIN_PASSWORD } from "../lib/constants";
-import type { Language } from "../lib/i18n";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export default async function SignupPage({
 }) {
   const { error } = await searchParams;
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const r = regional(parseLanguage(jar.get("ordin_lang")?.value));
 
   return (
     <AuthShell
@@ -48,7 +48,7 @@ export default async function SignupPage({
           }
           lead="An account on its own opens nothing. An administrator places it on a post, and the post decides which cases it may see."
         >
-          {lang !== "en" && <p lang="hi" className="hi mt-3 text-base text-ink-200">साक्ष्य अभिलेख</p>}
+          {r && <p lang={r} className="hi mt-3 text-base text-ink-200">{regionalText({ en: "Evidence record", hi: "साक्ष्य अभिलेख", mr: "पुरावा अभिलेख" }, r)}</p>}
         </BrandPanel>
       }
     >
@@ -59,7 +59,7 @@ export default async function SignupPage({
         icon={<IconUser className="h-5 w-5" />}
         intro={
           <>
-            {lang !== "en" && <p lang="hi" className="hi mt-1 text-sm text-ink-500">खाता अनुरोध</p>}
+            {r && <p lang={r} className="hi mt-1 text-sm text-ink-500">{regionalText({ en: "Account request", hi: "खाता अनुरोध", mr: "खात्यासाठी विनंती" }, r)}</p>}
             <p className="mt-3 rounded-2xl border-l-4 border-ink-700 bg-ink-100/60 px-4 py-3 text-[0.85rem] leading-relaxed text-ink-700">
               This creates an account and nothing else. It holds no post, so it can open no
               case until an administrator places it. You cannot choose your own organization

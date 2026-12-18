@@ -25,6 +25,8 @@ CAPABILITIES = frozenset({
     "custody.seize", "custody.keep",
     "custody.examine", "case.prosecute", "case.bundle", "case.bundle.read",
     "audit.read",
+    # v8 (ADR 0046): build or purge the OCR fine-tuning set. Granted to no post by default.
+    "ocr.training_build",
 })
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",

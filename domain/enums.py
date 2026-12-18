@@ -145,3 +145,8 @@ class AuditAction(StrEnum):
     # Explore mode only (ADR 0043): an administrator began or stopped viewing as someone.
     VIEW_AS_STARTED = "view_as_started"
     VIEW_AS_ENDED = "view_as_ended"
+    # ADR 0046: the OCR fine-tuning set was asked for, built, or purged. Counts only,
+    # never the text of a sample (invariant 12).
+    OCR_TRAINING_REQUESTED = "ocr_training_requested"
+    OCR_TRAINING_BUILT = "ocr_training_built"
+    OCR_TRAINING_PURGED = "ocr_training_purged"

@@ -34,6 +34,7 @@ from api.transfers import router as transfers_router
 from api.custody import router as custody_router
 from api.bundles import router as bundles_router
 from api.audit import router as audit_router
+from api.ocr_training import router as ocr_training_router  # noqa: E402
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
 from api.account import router as account_router
@@ -182,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(custody_router)
     app.include_router(bundles_router)
     app.include_router(audit_router)
+    app.include_router(ocr_training_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
 

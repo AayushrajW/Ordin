@@ -4,7 +4,7 @@
 # The dev loop on an 8 GB box runs postgres here and api/worker/web natively.
 # The full four-container path is the demo path, verified before slice 3.
 #
-# Every service carries an explicit mem_limit. On a 7.8 GB host the Linux OOM
+# Every service carries an explicit mem_limit. On any host the Linux OOM
 # killer selects by size, and an unbounded worker takes postgres with it — where
 # the audit chain, the job queue and the case record all live (threat OPS-03).
 #
@@ -151,11 +151,38 @@ services:
     environment: *python_env
     volumes:
       - ordin_build_blobs:/app/var/blobs
+      # The OCR fine-tuning set and any model trained from it (ADR 0046). The worker
+      # only; the api never reads it, and no route serves it.
+      - ordin_build_ocr_training:/app/var/ocr-training
     command: ["python", "-m", "worker.main"]
     mem_limit: 512m
     pids_limit: 128
     # First to go under memory pressure: a killed worker loses one job, which retries.
     oom_score_adj: 500
+  # Fine-tuning OCR (ADR 0046). Off by default - `--profile trainer` - so the running
+  # stack stays four containers. The worker image, which already ships Tesseract's
+  # training tools; more memory, because lstmtraining wants 1-2 GB while it runs.
+  # No network: it reads the set and writes a model, nothing else.
+  trainer:
+    profiles: ["trainer"]
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      target: trainer
+    environment: *python_env
+    volumes:
+      - ordin_build_ocr_training:/app/var/ocr-training
+    network_mode: none
+    # Sealed samples are opened only here, in memory, and gone when the run ends.
+    tmpfs:
+      - /tmp/ordin-train
+    # Bounded on both axes. lstmtraining takes every core it can see, and on 2026-12-18 a
+    # run with no caps inside a 2 GB, 2-core WSL VM took Docker Desktop's engine down. The
+    # VM is now 10 GB / 6 cores (~/.wslconfig); the trainer gets at most 3 GB and 2 cores
+    # of it, so the database, api and worker always keep the rest.
+    mem_limit: 3g
+    cpus: 2.0
+    pids_limit: 128
 
   web:
     build:
@@ -180,3 +207,6 @@ volumes:
   # The evidence. Named, like the database, so a `docker compose down` keeps it.
   ordin_build_blobs:
     name: ordin_build_blobs
+  # The OCR fine-tuning set (ADR 0046). Purging it is a request in the app, audited.
+  ordin_build_ocr_training:
+    name: ordin_build_ocr_training

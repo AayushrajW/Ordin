@@ -29,10 +29,15 @@
  * invariant 11. Listening is therefore **off by default**, behind a switch that says
  * plainly what turning it on does. The honest provider name is on the panel:
  * `BrowserSpeechRecognition`, maturity mvp, production adapter an on-device recogniser.
+ *
+ * **Marathi is read only in a Marathi voice** (ADR 0045). If the device has no `mr-IN`
+ * voice the panel says so and reads nothing: Marathi in a Hindi or English voice is
+ * mispronounced into something an officer could mishear. Hindi uses `hi-IN`.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { IconAlert, IconCheck, IconEye, IconMic, IconX } from "./icons";
+import { htmlLang, pick, type Language } from "../lib/i18n";
 
 export type VoiceCommand = {
   /** What to say. Matched case-insensitively against the normalised transcript. */
@@ -48,7 +53,34 @@ export type VoiceCommand = {
   label: string;
 };
 
-type Props = { briefing: string; commands: VoiceCommand[] };
+/** `lang` is the reader's language and the language `briefing` and `say` are written in. */
+type Props = { briefing: string; commands: VoiceCommand[]; lang?: Language };
+
+type Speech = "en" | "hi" | "mr";
+
+/** The installed voice for a language, if any. Some systems report `mr_IN`, not `mr-IN`. */
+function voiceFor(all: SpeechSynthesisVoice[], speech: Speech): SpeechSynthesisVoice | null {
+  // On-device voices only (invariant 11): Chrome also lists network voices ("Google हिन्दी")
+  // that send the text to a speech service. With no local voice, nothing is read.
+  const voices = all.filter((v) => v.localService);
+  const tag = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
+  if (speech === "mr") return voices.find((v) => tag(v) === "mr-in") ?? voices.find((v) => tag(v).startsWith("mr")) ?? null;
+  if (speech === "hi") return voices.find((v) => tag(v) === "hi-in") ?? voices.find((v) => tag(v).startsWith("hi")) ?? null;
+  // Prefer an Indian English voice where the system has one: the content is Indian
+  // references and place names, which a default US voice mangles.
+  return (
+    voices.find((v) => tag(v) === "en-in") ??
+    voices.find((v) => tag(v).startsWith("en-gb")) ??
+    voices.find((v) => tag(v).startsWith("en")) ??
+    null
+  );
+}
+
+const NO_MARATHI_VOICE = {
+  en: "No Marathi voice is installed on this device, so nothing was read aloud. Windows: Settings › Time & language › Speech › Manage voices.",
+  hi: "इस उपकरण पर कोई मराठी आवाज़ स्थापित नहीं है, इसलिए कुछ भी पढ़कर नहीं सुनाया गया। Windows: Settings › Time & language › Speech › Manage voices.",
+  mr: "या उपकरणावर मराठी आवाज स्थापित केलेला नाही, त्यामुळे काहीही वाचून दाखवले नाही. Windows: Settings › Time & language › Speech › Manage voices.",
+};
 
 // Minimal shapes for the Web Speech API, which TypeScript's DOM library does not carry.
 type SpeechResult = { transcript: string; confidence: number };
@@ -74,7 +106,9 @@ function recognizer(): Recognition | null {
 const normalise = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
-export default function VoiceAssistant({ briefing, commands }: Props) {
+export default function VoiceAssistant({ briefing, commands, lang = "en" }: Props) {
+  // The language the briefing is written in: English, or Hindi / Marathi alone.
+  const speech = htmlLang(lang) as Speech;
   const [open, setOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState("");
@@ -104,22 +138,23 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
   }, []);
 
   const say = useCallback(
-    (text: string) => {
+    (text: string, textLang: Speech = "en") => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         setStatus({ tone: "warn", text: "This browser cannot speak." });
+        return;
+      }
+      const voice = voiceFor(voices, textLang);
+      // Marathi is never read in another language's voice: say so and read nothing.
+      if (textLang === "mr" && !voice) {
+        window.speechSynthesis.cancel();
+        setStatus({ tone: "warn", text: pick(NO_MARATHI_VOICE, lang, " / ") });
         return;
       }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 1.02;
-      // Prefer an Indian English voice where the system has one: the content is Indian
-      // references and place names, which a default US voice mangles.
-      utterance.voice =
-        voices.find((v) => v.lang === "en-IN") ??
-        voices.find((v) => v.lang.startsWith("en-GB")) ??
-        voices.find((v) => v.lang.startsWith("en")) ??
-        null;
-      utterance.lang = utterance.voice?.lang ?? "en-IN";
+      utterance.voice = voice;
+      utterance.lang = voice?.lang ?? (textLang === "mr" ? "mr-IN" : textLang === "hi" ? "hi-IN" : "en-IN");
 
       // **Report what actually happened.** A voice assistant that silently says nothing
       // is worse than one that admits it cannot: some embedded browsers expose
@@ -145,7 +180,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
         }
       }, 900);
     },
-    [voices],
+    [voices, lang],
   );
 
   const run = useCallback(
@@ -162,7 +197,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
           window.speechSynthesis.cancel();
           return;
         }
-        if (command.say) say(command.say);
+        if (command.say) say(command.say, speech);
         if (command.href) {
           if (!command.say) say(command.label);
           window.location.href = command.href;
@@ -172,7 +207,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
       setStatus({ tone: "warn", text: `Not a command: “${transcript.trim()}”` });
       say("That is not one of my commands.");
     },
-    [commands, say],
+    [commands, say, speech],
   );
 
   const stop = useCallback(() => {
@@ -233,12 +268,12 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (event.altKey && event.key.toLowerCase() === "v") {
         event.preventDefault();
-        say(briefing);
+        say(briefing, speech);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [briefing, say]);
+  }, [briefing, say, speech]);
 
   return (
     <div className="fixed bottom-5 right-5 z-50 print:hidden">
@@ -264,7 +299,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
           </div>
 
           <div className="space-y-3 px-5 py-4">
-            <button onClick={() => say(briefing)} disabled={!canSpeak} className="btn-primary w-full">
+            <button onClick={() => say(briefing, speech)} disabled={!canSpeak} className="btn-primary w-full">
               <IconEye className="h-4 w-4" /> Read this screen
             </button>
             {canSpeak && voices.length === 0 && (
@@ -272,6 +307,12 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 No speech voices are installed for this browser, so nothing will be heard.
                 On Windows: Settings › Time &amp; language › Speech › Manage voices.
+              </p>
+            )}
+            {canSpeak && voices.length > 0 && speech === "mr" && !voiceFor(voices, "mr") && (
+              <p lang="mr" className="flex gap-2 rounded-xl border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
+                <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {NO_MARATHI_VOICE.mr}
               </p>
             )}
 
@@ -305,7 +346,7 @@ export default function VoiceAssistant({ briefing, commands }: Props) {
 
             <div className="flex items-center gap-2 text-[0.75rem]">
               <span className={`dot ${status.tone === "ok" ? "bg-verified-500 animate-pulse-ring" : status.tone === "warn" ? "bg-caution-500" : "bg-ink-300"}`} />
-              <span className={status.tone === "warn" ? "text-caution-700" : "text-ink-600"}>{status.text}</span>
+              <span role="status" aria-live="polite" className={status.tone === "warn" ? "text-caution-700" : "text-ink-600"}>{status.text}</span>
               {heard && <span className="ml-auto truncate text-ink-400">heard: {heard}</span>}
             </div>
 

@@ -33,6 +33,7 @@ import {
   type CurrentAccess,
   type Oversight,
 } from "../lib/api";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -263,6 +264,8 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{ error?: string; done?: string }>;
 }) {
+  // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
+  const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const { error, done } = await searchParams;
   const tempRaw = (await cookies()).get("ordin_temp_pw")?.value;
   let issuedTemp: { user_id: string; password: string } | null = null;
@@ -316,7 +319,7 @@ export default async function AdminPage({
         crumbs={[{ label: "Administration" }]}
         eyebrow="Accounts · designations · grants"
         title={<AreaTitle tile="tile-cases" icon={<IconUsers className="h-6 w-6" />}><span className="em">Administration</span></AreaTitle>}
-        hindi="प्रशासन"
+        hindi={regionalText({ en: "Administration", hi: "प्रशासन", mr: "प्रशासन" }, headerRegional)}
         meta="Placing accounts, designating officers and issuing grants. Nothing here reads a case: an administrator decides who may look, and does not look."
         actions={
           <div className="flex flex-wrap gap-2">

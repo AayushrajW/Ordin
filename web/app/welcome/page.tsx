@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import CaseFlow from "../components/landing/CaseFlow";
 import HeroPreview from "../components/landing/HeroPreview";
@@ -28,6 +29,7 @@ import {
   IconUser,
   Seal,
 } from "../components/icons";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const metadata: Metadata = {
   title: "Ordin · The case record for police, prosecution, laboratories and courts",
@@ -86,15 +88,15 @@ const CAPABILITIES: { tile: string; Icon: IconT; title: string; text: string }[]
   },
 ];
 
-const ROLES: { tile: string; Icon: IconT; title: string; hi: string; text: string; bg: string }[] = [
-  { tile: "tile-cases", Icon: IconCases, title: "Station officers", hi: "थाना अधिकारी", text: "Register cases, upload documents, confirm what OCR read.", bg: "bg-ink-100/60" },
-  { tile: "tile-search", Icon: IconUser, title: "SHO", hi: "थाना प्रभारी", text: "Designates officers, accepts transfers, files the chargesheet.", bg: "bg-indigo-50" },
-  { tile: "tile-malkhana", Icon: IconLock, title: "Malkhana", hi: "मालखाना", text: "Keeps seized property against the custody register.", bg: "bg-amber-50" },
-  { tile: "tile-lab", Icon: IconSpark, title: "Laboratory", hi: "प्रयोगशाला", text: "Sees only the items sent to its post, files its report.", bg: "bg-teal-50" },
-  { tile: "tile-review", Icon: IconChecklist, title: "Prosecution", hi: "अभियोजन", text: "Receives the case on chargesheet, for a purpose and until a date.", bg: "bg-violet-50" },
-  { tile: "tile-court", Icon: IconPen, title: "Court", hi: "न्यायालय", text: "Reads the frozen bundles sent to it, and nothing else.", bg: "bg-purple-50" },
-  { tile: "tile-documents", Icon: IconSearch, title: "Supervisors", hi: "पर्यवेक्षक", text: "SDPO and SP read the stations beneath them; seniority alone opens nothing.", bg: "bg-sky-50" },
-  { tile: "tile-audit", Icon: IconClock, title: "Auditor", hi: "लेखा परीक्षक", text: "Reads the access logs of its area, and no case.", bg: "bg-emerald-50" },
+const ROLES: { tile: string; Icon: IconT; title: string; hi: string; mr: string; text: string; bg: string }[] = [
+  { tile: "tile-cases", Icon: IconCases, title: "Station officers", hi: "थाना अधिकारी", mr: "पोलीस ठाण्याचे अधिकारी", text: "Register cases, upload documents, confirm what OCR read.", bg: "bg-ink-100/60" },
+  { tile: "tile-search", Icon: IconUser, title: "SHO", hi: "थाना प्रभारी", mr: "ठाणे प्रभारी अधिकारी", text: "Designates officers, accepts transfers, files the chargesheet.", bg: "bg-indigo-50" },
+  { tile: "tile-malkhana", Icon: IconLock, title: "Malkhana", hi: "मालखाना", mr: "मालखाना", text: "Keeps seized property against the custody register.", bg: "bg-amber-50" },
+  { tile: "tile-lab", Icon: IconSpark, title: "Laboratory", hi: "प्रयोगशाला", mr: "प्रयोगशाळा", text: "Sees only the items sent to its post, files its report.", bg: "bg-teal-50" },
+  { tile: "tile-review", Icon: IconChecklist, title: "Prosecution", hi: "अभियोजन", mr: "अभियोग पक्ष", text: "Receives the case on chargesheet, for a purpose and until a date.", bg: "bg-violet-50" },
+  { tile: "tile-court", Icon: IconPen, title: "Court", hi: "न्यायालय", mr: "न्यायालय", text: "Reads the frozen bundles sent to it, and nothing else.", bg: "bg-purple-50" },
+  { tile: "tile-documents", Icon: IconSearch, title: "Supervisors", hi: "पर्यवेक्षक", mr: "पर्यवेक्षक अधिकारी", text: "SDPO and SP read the stations beneath them; seniority alone opens nothing.", bg: "bg-sky-50" },
+  { tile: "tile-audit", Icon: IconClock, title: "Auditor", hi: "लेखा परीक्षक", mr: "लेखापरीक्षक", text: "Reads the access logs of its area, and no case.", bg: "bg-emerald-50" },
 ];
 
 const HONEST = [
@@ -103,7 +105,11 @@ const HONEST = [
   { Icon: IconCheck, text: "Standards are “aligned to”, never certified. Ordin does not decide guilt or outcomes." },
 ];
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  // The regional line follows the reader's choice; an English reader keeps the Hindi
+  // line this page always showed (ADR 0045).
+  const jar = await cookies();
+  const r = regional(parseLanguage(jar.get("ordin_lang")?.value)) ?? "hi";
   return (
     <div className="min-h-screen bg-paper text-ink-900">
       {/* ---------------- hero ---------------- */}
@@ -126,8 +132,8 @@ export default function WelcomePage() {
               confirmed what it says, who may see it, and whether its bytes still match the hash
               recorded when it arrived.
             </p>
-            <p lang="hi" className="hi mt-3 max-w-xl text-[0.95rem] text-ink-200">
-              प्रकरण का अभिलेख, और यह कि वह अब भी सत्यापित होता है या नहीं।
+            <p lang={r} className="hi mt-3 max-w-xl text-[0.95rem] text-ink-200">
+              {regionalText({ en: "The case record, and whether it still verifies.", hi: "प्रकरण का अभिलेख, और यह कि वह अब भी सत्यापित होता है या नहीं।", mr: "प्रकरणाचा अभिलेख, आणि तो अजूनही पडताळला जातो की नाही." }, r)}
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link href="/login" className="btn-primary rounded-full px-6 py-3 text-[0.95rem]">
@@ -237,7 +243,7 @@ export default function WelcomePage() {
               </p>
             </div>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ROLES.map(({ tile, Icon, title, hi, text, bg }) => (
+              {ROLES.map(({ tile, Icon, title, hi, mr, text, bg }) => (
                 <li
                   key={title}
                   className={`rounded-3xl border border-paper-300/60 ${bg} p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift`}
@@ -246,7 +252,7 @@ export default function WelcomePage() {
                     <Icon className="h-5 w-5" />
                   </span>
                   <h3 className="mt-5 font-display text-[1.15rem] font-semibold tracking-tight">{title}</h3>
-                  <p lang="hi" className="hi text-[0.8rem] text-ink-500">{hi}</p>
+                  <p lang={r} className="hi text-[0.8rem] text-ink-500">{regionalText({ en: title, hi, mr }, r)}</p>
                   <p className="mt-2 text-[0.86rem] leading-relaxed text-ink-600">{text}</p>
                 </li>
               ))}

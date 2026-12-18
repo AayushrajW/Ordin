@@ -37,7 +37,7 @@ import {
 } from "../../components/icons";
 import { Confidence, Empty, Notice, TechnicalDetails, TrustStrip, relative, when } from "../../components/ui";
 import { docClassLabel } from "../../lib/docClass";
-import { getDictionaryTerm, type Language } from "../../lib/i18n";
+import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, pick, regional, regionalText, type Language } from "../../lib/i18n";
 import {
   apiAnswers,
   currentSubject,
@@ -58,6 +58,13 @@ import AutoRefresh from "../../components/AutoRefresh";
 import { actionLabel } from "../../lib/actions";
 
 export const dynamic = "force-dynamic";
+
+/** English, or the regional language alone for a regional-only reader. Paired readers
+ *  see English here, as they always have; `pick` is used where they see both. */
+function tr(lang: Language, en: string, hi: string, mr: string): string {
+  const r = regional(lang);
+  return r && isRegionalOnly(lang) ? regionalText({ en, hi, mr }, r) : en;
+}
 
 const ERRORS: Record<string, string> = {
   refused: "Not available to you. Nothing was changed.",
@@ -192,17 +199,18 @@ function FieldCard({
 
   const fieldLabel = (function() {
     const k = f.field_key.toLowerCase();
-    if (lang === "hi") {
-      if (k.includes("fir") || k.includes("complaint")) return "प्रथम सूचना रिपोर्ट (FIR) संख्या";
-      if (k.includes("police_station") || k.includes("ps")) return "संबंधित थाना";
-      if (k.includes("act") || k.includes("section")) return "उल्लिखित धाराएँ";
-      if (k.includes("complainant")) return "वादी / शिकायतकर्ता";
-      if (k.includes("victim")) return "पीड़िता / आहत";
-      if (k.includes("accused")) return "नामित अभियुक्त / आरोपी";
-      if (k.includes("witness")) return "स्वतंत्र गवाह / साक्षी";
-      if (k.includes("date") || k.includes("time")) return "घटना दिनांक व समय";
-      if (k.includes("place") || k.includes("location") || k.includes("seizure")) return "घटना स्थल / बरामदगी स्थान";
-      if (k.includes("io") || k.includes("officer")) return "विवेचना अधिकारी (IO)";
+    if (isRegionalOnly(lang)) {
+      const r = regional(lang) === "mr" ? 1 : 0;
+      if (k.includes("fir") || k.includes("complaint")) return ["प्रथम सूचना रिपोर्ट (FIR) संख्या", "प्रथम खबरी अहवाल (FIR) क्रमांक"][r];
+      if (k.includes("police_station") || k.includes("ps")) return ["संबंधित थाना", "संबंधित पोलीस ठाणे"][r];
+      if (k.includes("act") || k.includes("section")) return ["उल्लिखित धाराएँ", "नमूद कलमे"][r];
+      if (k.includes("complainant")) return ["वादी / शिकायतकर्ता", "फिर्यादी / तक्रारदार"][r];
+      if (k.includes("victim")) return ["पीड़िता / आहत", "पीडित / जखमी"][r];
+      if (k.includes("accused")) return ["नामित अभियुक्त / आरोपी", "नाव असलेले आरोपी"][r];
+      if (k.includes("witness")) return ["स्वतंत्र गवाह / साक्षी", "स्वतंत्र साक्षीदार"][r];
+      if (k.includes("date") || k.includes("time")) return ["घटना दिनांक व समय", "घटनेची तारीख व वेळ"][r];
+      if (k.includes("place") || k.includes("location") || k.includes("seizure")) return ["घटना स्थल / बरामदगी स्थान", "घटनास्थळ / जप्तीचे ठिकाण"][r];
+      if (k.includes("io") || k.includes("officer")) return ["विवेचना अधिकारी (IO)", "तपास अधिकारी (IO)"][r];
     }
     return humanKey(f.field_key);
   })();
@@ -212,8 +220,8 @@ function FieldCard({
     return (
       <li className="rounded-2xl border border-dashed border-paper-300 bg-paper-100 px-4 py-2.5">
         <p className="flex items-center justify-between gap-3 text-[0.75rem] text-ink-500">
-          <span>{lang === "hi" ? "मशीन द्वारा पठित" : "Machine read"} <span className="mono text-ink-500 line-through decoration-ink-300">{f.value}</span></span>
-          <span className="shrink-0">{lang === "hi" ? "मानव द्वारा संशोधित" : "superseded by a person"}</span>
+          <span>{tr(lang, "Machine read", "मशीन द्वारा पठित", "यंत्राने वाचलेले")} <span className="mono text-ink-500 line-through decoration-ink-300">{f.value}</span></span>
+          <span className="shrink-0">{tr(lang, "superseded by a person", "मानव द्वारा संशोधित", "व्यक्तीने दुरुस्त केलेले")}</span>
         </p>
       </li>
     );
@@ -258,11 +266,11 @@ function FieldCard({
         <div className="flex items-start justify-between gap-3">
           <p className="text-[0.8125rem] font-semibold text-ink-500">{fieldLabel}</p>
           {verified ? (
-            <span className="chip-verified"><IconCheck className="h-3 w-3" /> {lang === "hi" ? "सत्यापित" : "Verified"}</span>
+            <span className="chip-verified"><IconCheck className="h-3 w-3" /> {tr(lang, "Verified", "सत्यापित", "पडताळलेले")}</span>
           ) : flagged ? (
-            <span className="chip-caution"><IconAlert className="h-3 w-3" /> {lang === "hi" ? "जाँचें" : "Check"}</span>
+            <span className="chip-caution"><IconAlert className="h-3 w-3" /> {tr(lang, "Check", "जाँचें", "तपासा")}</span>
           ) : (
-            <span className="chip-draft">{lang === "hi" ? "प्रारूप" : "Draft"}</span>
+            <span className="chip-draft">{tr(lang, "Draft", "प्रारूप", "मसुदा")}</span>
           )}
         </div>
         <p className={`mt-1.5 break-words font-display text-[1.35rem] font-semibold leading-snug tracking-tight ${flagged ? "text-caution-700" : "text-ink-900"}`}>
@@ -270,7 +278,7 @@ function FieldCard({
         </p>
         <div className="mt-1.5">
           {f.source === "human" ? (
-            <span className="flex items-center gap-1 text-[0.75rem] text-ink-500"><IconPen className="h-3 w-3" /> {lang === "hi" ? "व्यक्ति द्वारा प्रविष्ट" : "Entered by a person"}</span>
+            <span className="flex items-center gap-1 text-[0.75rem] text-ink-500"><IconPen className="h-3 w-3" /> {tr(lang, "Entered by a person", "व्यक्ति द्वारा प्रविष्ट", "व्यक्तीने नोंदवलेले")}</span>
           ) : (
             <Confidence value={f.ocr_confidence} />
           )}
@@ -290,7 +298,7 @@ function FieldCard({
               <input type="hidden" name="value" value={a.suggestion} />
               <input type="hidden" name="next" value={here} />
               <button type="submit" className="btn-quiet w-full justify-between py-1.5 text-[0.8125rem]">
-                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-accent-500" /> {lang === "hi" ? "सुझाया गया मान दर्ज करें" : "Use suggested value"}</span>
+                <span className="flex items-center gap-1.5"><IconSpark className="h-3.5 w-3.5 text-accent-500" /> {tr(lang, "Use suggested value", "सुझाया गया मान दर्ज करें", "सुचवलेले मूल्य नोंदवा")}</span>
                 <span className="mono font-semibold text-ink-900">{a.suggestion}</span>
               </button>
             </form>
@@ -316,7 +324,7 @@ function FieldCard({
                 {/* "Confirm & eSign" named a real service; confirming signs nothing - it
                     is an attributed update plus an audit row. */}
                 <button type="submit" className="btn-primary w-full py-2 text-[0.8125rem]">
-                  <IconCheck className="h-4 w-4" /> {lang === "hi" ? "पुष्टि करें" : lang === "bilingual" ? "Confirm · पुष्टि" : "Confirm"}
+                  <IconCheck className="h-4 w-4" /> {isPaired(lang) ? pick({ en: "Confirm", hi: "पुष्टि", mr: "खात्री" }, lang) : tr(lang, "Confirm", "पुष्टि करें", "खात्री करा")}
                 </button>
               </form>
               <form method="post" action="/actions/field">
@@ -325,8 +333,8 @@ function FieldCard({
                 <input type="hidden" name="field_key" value={f.field_key} />
                 <input type="hidden" name="value" value="[DISCARDED / REJECTED]" />
                 <input type="hidden" name="next" value={here} />
-                <button type="submit" className="btn-quiet px-3 py-2 text-[0.8125rem] text-danger-700 hover:border-danger-500/40 hover:bg-danger-50" title={lang === "hi" ? "अस्वीकार" : "Reject this reading"}>
-                  <IconX className="h-3.5 w-3.5" /> {lang === "hi" ? "अस्वीकार" : "Reject"}
+                <button type="submit" className="btn-quiet px-3 py-2 text-[0.8125rem] text-danger-700 hover:border-danger-500/40 hover:bg-danger-50" title={tr(lang, "Reject this reading", "अस्वीकार", "हे वाचन नाकारा")}>
+                  <IconX className="h-3.5 w-3.5" /> {tr(lang, "Reject", "अस्वीकार", "नाकारा")}
                 </button>
               </form>
             </div>
@@ -335,7 +343,7 @@ function FieldCard({
                 reading is kept as the evidence the extractor erred. */}
             <details className="group rounded-xl border border-paper-300 bg-white">
               <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[0.8125rem] font-semibold text-ink-700">
-                <IconPen className="h-3.5 w-3.5" /> {lang === "hi" ? "मान संशोधित करें" : "Correct the value"}
+                <IconPen className="h-3.5 w-3.5" /> {tr(lang, "Correct the value", "मान संशोधित करें", "मूल्य दुरुस्त करा")}
               </summary>
               <form method="post" action="/actions/field" className="space-y-2 border-t border-paper-200 px-3 py-2.5">
                 <input type="hidden" name="intent" value="enter" />
@@ -344,30 +352,30 @@ function FieldCard({
                 <input type="hidden" name="next" value={here} />
                 <input name="value" required defaultValue={f.value} className="field text-sm" aria-label={`Corrected ${fieldLabel}`} />
                 <button type="submit" className="btn-primary w-full py-1.5 text-[0.8125rem]">
-                  {lang === "hi" ? "संशोधित मान दर्ज करें" : "Record corrected value"}
+                  {tr(lang, "Record corrected value", "संशोधित मान दर्ज करें", "दुरुस्त मूल्य नोंदवा")}
                 </button>
               </form>
             </details>
           </div>
         ) : (
           <p className="flex items-center gap-1.5 text-[0.8125rem] text-verified-700">
-            <IconCheck className="h-3.5 w-3.5" /> {lang === "hi" ? "नामित व्यक्ति द्वारा पुष्टि।" : "Confirmed by a named person."}
+            <IconCheck className="h-3.5 w-3.5" /> {tr(lang, "Confirmed by a named person.", "नामित व्यक्ति द्वारा पुष्टि।", "नामनिर्दिष्ट व्यक्तीने खात्री केली.")}
           </p>
         )}
         <details className="mt-2.5 text-[0.75rem]">
-          <summary className="cursor-pointer font-medium text-ink-500 hover:text-ink-800">{lang === "hi" ? "विवरण" : "Where this came from"}</summary>
+          <summary className="cursor-pointer font-medium text-ink-500 hover:text-ink-800">{tr(lang, "Where this came from", "विवरण", "हे कुठून आले")}</summary>
           <dl className="mt-2 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1">
-            <dt className="text-ink-400">{lang === "hi" ? "प्रदाता" : "Provider"}</dt>
+            <dt className="text-ink-400">{tr(lang, "Provider", "प्रदाता", "प्रदाता")}</dt>
             <dd className="mono text-ink-700">{f.provider ?? "—"}{f.model ? ` · ${f.model}` : ""}</dd>
-            <dt className="text-ink-400">{lang === "hi" ? "मूल स्थान" : "Source span"}</dt>
+            <dt className="text-ink-400">{tr(lang, "Source span", "मूल स्थान", "मूळ स्थान")}</dt>
             <dd className="mono text-ink-700">
-              {f.source_span_start === null ? (lang === "hi" ? "मानव प्रविष्टि" : "none — typed by a person") : `chars ${f.source_span_start}–${f.source_span_end}`}
+              {f.source_span_start === null ? tr(lang, "none — typed by a person", "मानव प्रविष्टि", "नाही — व्यक्तीने टाइप केलेले") : `chars ${f.source_span_start}–${f.source_span_end}`}
             </dd>
-            <dt className="text-ink-400">{lang === "hi" ? "पैटर्न" : "Method"}</dt>
+            <dt className="text-ink-400">{tr(lang, "Method", "पैटर्न", "पद्धत")}</dt>
             <dd className="text-ink-700">{f.source === "human" ? "typed by a person" : f.confidence === null ? "—" : "deterministic pattern"}</dd>
           </dl>
           <p className="mt-2 leading-relaxed text-ink-500">
-            {lang === "hi" ? "पुष्टि करने पर आपका नाम इस मान के साथ दर्ज होता है; कोई हस्ताक्षर नहीं होता।" : "Confirming records your name against this value and appends a hash-chained audit row. Nothing is signed."}
+            {tr(lang, "Confirming records your name against this value and appends a hash-chained audit row. Nothing is signed.", "पुष्टि करने पर आपका नाम इस मान के साथ दर्ज होता है; कोई हस्ताक्षर नहीं होता।", "खात्री केल्यावर या मूल्यासोबत तुमचे नाव नोंदवले जाते आणि हॅश-साखळीतील एक लेखापरीक्षण नोंद जोडली जाते. कशावरही स्वाक्षरी होत नाही.")}
           </p>
         </details>
       </div>
@@ -457,7 +465,7 @@ export default async function DocumentPage({
   const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
   const document = subject ? await get<DocumentRecord>(`/documents/${documentId}`) : null;
   const caseReference = document?.case_id
     ? (await get<{ reference: string }>(`/cases/${document.case_id}`))?.reference ?? null
@@ -495,7 +503,7 @@ export default async function DocumentPage({
     const hidden = (document.masked_fields ?? []).length - shown.length;
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases"
-             voice={{ briefing: `${docClassLabel(document, lang)}. This document protects an identity and has not been opened.` }}>
+             voice={{ briefing: `${docClassLabel(document, "en")}. This document protects an identity and has not been opened.` }}>
         <PageHeader
           title={
             <span className="flex items-center gap-3.5">
@@ -514,7 +522,7 @@ export default async function DocumentPage({
             <section className="panel border-l-4 border-l-rose-300 px-6 py-6" aria-labelledby="open-heading">
               <h2 id="open-heading" className="flex items-center gap-3 font-display text-xl font-semibold tracking-tight text-ink-900">
                 <span aria-hidden className="tile-alerts h-10 w-10"><IconLock className="h-5 w-5" /></span>
-                {lang === "hi" ? "यह दस्तावेज़ किसी की पहचान की रक्षा करता है" : "This document protects someone's identity"}
+                {tr(lang, "This document protects someone's identity", "यह दस्तावेज़ किसी की पहचान की रक्षा करता है", "हा दस्तऐवज एखाद्या व्यक्तीची ओळख संरक्षित ठेवतो")}
               </h2>
               <p className="mb-5 mt-1 text-[0.875rem] leading-relaxed text-ink-500">
                 The page, its text, its file name and anything naming a person are withheld.
@@ -684,13 +692,13 @@ export default async function DocumentPage({
            voice={{ briefing, commands: voiceCommands }}>
       <PageHeader
         crumbs={[
-          { label: lang === "hi" ? "मुक़दमा पंजिका" : "Case files", href: "/" },
+          { label: tr(lang, "Case files", "मुक़दमा पंजिका", "गुन्हे नोंदवही"), href: "/" },
           ...(document.case_id
-            ? [{ label: caseReference ?? (lang === "hi" ? "मामला" : "Case"), href: `/cases/${document.case_id}` }]
+            ? [{ label: caseReference ?? tr(lang, "Case", "मामला", "प्रकरण"), href: `/cases/${document.case_id}` }]
             : []),
           { label: document.title },
         ]}
-        eyebrow={version.is_derivative ? (lang === "hi" ? "साक्ष्य पासपोर्ट · संपादित प्रति" : "Evidence passport · redacted") : (lang === "hi" ? "साक्ष्य पासपोर्ट" : "Evidence passport")}
+        eyebrow={version.is_derivative ? tr(lang, "Evidence passport · redacted", "साक्ष्य पासपोर्ट · संपादित प्रति", "पुरावा पासपोर्ट · काळेकरण केलेली प्रत") : tr(lang, "Evidence passport", "साक्ष्य पासपोर्ट", "पुरावा पासपोर्ट")}
         title={
           <span className="flex items-center gap-3.5">
             <span aria-hidden className="tile-documents h-12 w-12 shrink-0 rounded-2xl shadow-card ring-1 ring-sky-200/70">
@@ -699,14 +707,25 @@ export default async function DocumentPage({
             <span className="min-w-0 break-words">{document.title}</span>
           </span>
         }
-        hindi={lang === "hi" ? (version.is_derivative ? "संपादित प्रति · विलोपित" : "मूल दस्तावेज़ · अभिलेख") : lang === "bilingual" ? (version.is_derivative ? "संपादित प्रति" : "मूल दस्तावेज़") : undefined}
+        hindi={(() => {
+          // Regional-only readers get the longer line; paired readers the short one.
+          const r = regional(lang);
+          if (!r) return undefined;
+          const long = isRegionalOnly(lang);
+          return regionalText(
+            version.is_derivative
+              ? { en: "", hi: long ? "संपादित प्रति · विलोपित" : "संपादित प्रति", mr: "काळेकरण केलेली प्रत" }
+              : { en: "", hi: long ? "मूल दस्तावेज़ · अभिलेख" : "मूल दस्तावेज़", mr: long ? "मूळ दस्तऐवज · अभिलेख" : "मूळ दस्तऐवज" },
+            r,
+          );
+        })()}
         meta={
           <div className="space-y-2">
             <span className="flex flex-wrap items-center gap-2">
               {versions.map((v) => (
                 <a key={v.id} href={`/documents/${documentId}?version=${v.id}`}
                    className={`chip px-3 py-1 font-mono transition ${v.id === version.id ? "bg-ink-900 text-white shadow-card ring-1 ring-inset ring-ink-900" : "bg-white text-ink-600 ring-1 ring-inset ring-paper-300 hover:ring-ink-300"}`}>
-                  v{v.version_no} · {v.is_derivative ? (lang === "hi" ? "संपादित" : "redacted") : (lang === "hi" ? "मूल" : "original")}
+                  v{v.version_no} · {v.is_derivative ? tr(lang, "redacted", "संपादित", "काळेकरण") : tr(lang, "original", "मूल", "मूळ")}
                 </a>
               ))}
             </span>
@@ -725,7 +744,7 @@ export default async function DocumentPage({
                 className="btn-primary"
               >
                 <IconChain className="h-4 w-4" />
-                {lang === "hi" ? "अखंडता अभिलेख" : lang === "bilingual" ? "Integrity record · अखंडता अभिलेख" : "Integrity record"}
+                {pick({ en: "Integrity record", hi: "अखंडता अभिलेख", mr: "अखंडता अभिलेख" }, lang)}
               </a>
             )}
             {/* Authenticity review (slice 12): the separate Review screen, for the
@@ -733,24 +752,24 @@ export default async function DocumentPage({
             {original && !version.is_derivative && (
               <a href={`/review/${version.id}`} className="btn-quiet">
                 <IconEye className="h-4 w-4 text-violet-700" />
-                {lang === "hi" ? "प्रामाणिकता समीक्षा" : "Authenticity review"}
+                {tr(lang, "Authenticity review", "प्रामाणिकता समीक्षा", "सत्यतेचे पुनरावलोकन")}
               </a>
             )}
             <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
               <IconUpload className="h-4 w-4 text-ink-500" />
-              {lang === "hi" ? "यह संस्करण निर्यात करें" : lang === "bilingual" ? "Export Version · संचिका निर्यात" : "Export this version"}
+              {isPaired(lang) ? pick({ en: "Export Version", hi: "संचिका निर्यात", mr: "आवृत्ती निर्यात" }, lang) : tr(lang, "Export this version", "यह संस्करण निर्यात करें", "ही आवृत्ती निर्यात करा")}
             </a>
             {may.has("document.redact") && !version.is_derivative ? (
               <nav className="flex rounded-xl bg-paper-200 p-1 ring-1 ring-inset ring-paper-300/70" aria-label="Mode">
                 <a href={`${base}`} className={`rounded-lg px-3.5 py-1.5 text-[0.8125rem] font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
-                  {lang === "hi" ? "क्षेत्र सत्यापन" : lang === "bilingual" ? "Review Fields · क्षेत्र सत्यापन" : "Review fields"}{drafts ? ` · ${drafts}` : ""}
+                  {isPaired(lang) ? pick({ en: "Review Fields", hi: "क्षेत्र सत्यापन", mr: "नोंदींची पडताळणी" }, lang) : tr(lang, "Review fields", "क्षेत्र सत्यापन", "नोंदींची पडताळणी")}{drafts ? ` · ${drafts}` : ""}
                 </a>
                 <a href={`${base}&mode=redact`} className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[0.8125rem] font-semibold transition ${mode === "redact" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
-                  <IconRedact className="h-3.5 w-3.5" /> {lang === "hi" ? "निजता विलोपन" : lang === "bilingual" ? "Redact · निजता विलोपन" : "Redact"}
+                  <IconRedact className="h-3.5 w-3.5" /> {pick({ en: "Redact", hi: "निजता विलोपन", mr: "काळेकरण" }, lang)}
                 </a>
               </nav>
             ) : (
-              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original && !version.is_derivative ? (lang === "hi" ? "केवल पठन" : "Read only") : original ? (lang === "hi" ? "संपादित प्रति" : "Derivative") : (lang === "hi" ? "केवल संपादित प्रति उपलब्ध" : "You receive the redacted derivative only")}</span>
+              <span className="chip-signal"><IconLock className="h-3 w-3" /> {original && !version.is_derivative ? tr(lang, "Read only", "केवल पठन", "केवळ वाचन") : original ? tr(lang, "Derivative", "संपादित प्रति", "काळेकरण केलेली प्रत") : tr(lang, "You receive the redacted derivative only", "केवल संपादित प्रति उपलब्ध", "तुम्हाला फक्त काळेकरण केलेली प्रत मिळते")}</span>
             )}
           </div>
         }
@@ -877,26 +896,30 @@ export default async function DocumentPage({
                 <div className="flex items-center justify-between gap-2 px-1">
                   <h2 className="section-title flex flex-wrap items-center gap-2.5">
                     <span aria-hidden className="tile-review h-9 w-9 shadow-sm"><IconChecklist className="h-4 w-4" /></span>
-                    {lang === "hi" ? "निष्कर्षित क्षेत्र" : "Extracted fields"}
-                    {lang === "bilingual" && (
-                      <span lang="hi" className="hi ml-2 text-[0.8125rem] font-normal text-ink-500">निकाले गए क्षेत्र</span>
+                    {tr(lang, "Extracted fields", "निष्कर्षित क्षेत्र", "काढलेल्या नोंदी")}
+                    {isPaired(lang) && (
+                      <span lang={regional(lang) ?? undefined} className="hi ml-2 text-[0.8125rem] font-normal text-ink-500">
+                        {regionalText({ en: "Extracted fields", hi: "निकाले गए क्षेत्र", mr: "काढलेल्या नोंदी" }, regional(lang) ?? "hi")}
+                      </span>
                     )}
                   </h2>
                   <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[0.78rem] text-ink-500 shadow-card ring-1 ring-paper-300/70">
-                    <span className="num font-display text-[0.95rem] font-semibold text-ink-900">{drafts}</span> {lang === "hi" ? "सत्यापन शेष" : "awaiting"}{flagged ? <span className="text-caution-700"> · {flagged} {lang === "hi" ? "जाँच योग्य" : "flagged"}</span> : null}
+                    <span className="num font-display text-[0.95rem] font-semibold text-ink-900">{drafts}</span> {tr(lang, "awaiting", "सत्यापन शेष", "पडताळणी बाकी")}{flagged ? <span className="text-caution-700"> · {flagged} {tr(lang, "flagged", "जाँच योग्य", "तपासण्याजोगे")}</span> : null}
                   </span>
                 </div>
                 {/* There is no AI in this build: fields come from labelled patterns. */}
                 <p className="px-1 text-[0.8125rem] leading-relaxed text-ink-500">
-                  {lang === "hi"
-                    ? "मशीन-पठित मान प्रारूप हैं; आपकी पुष्टि तक सत्यापित नहीं।"
-                    : "Machine-read values are drafts until you confirm them. Select one to see where it was read from."}
+                  {tr(lang,
+                    "Machine-read values are drafts until you confirm them. Select one to see where it was read from.",
+                    "मशीन-पठित मान प्रारूप हैं; आपकी पुष्टि तक सत्यापित नहीं।",
+                    "यंत्राने वाचलेली मूल्ये तुम्ही खात्री करेपर्यंत मसुदा आहेत; तोपर्यंत ती पडताळलेली नाहीत.")}
                 </p>
                 {ocr?.requires_manual_entry && (
-                  <Notice tone="caution" title={lang === "hi" ? "ओसीआर विश्वसनीयता कम — हस्तलिखित प्रविष्टि अपेक्षित" : "OCR confidence too low to extract"}>
-                    {lang === "hi"
-                      ? "जिस पृष्ठ को मानव द्वारा पढ़ा जाना अनिवार्य है, उस पर स्वचालित निष्कर्ष नहीं निकाला जाता। कृपया मान नीचे स्वयं दर्ज करें।"
-                      : "A page a human must read is not a page to run patterns over. Enter the values by hand below."}
+                  <Notice tone="caution" title={tr(lang, "OCR confidence too low to extract", "ओसीआर विश्वसनीयता कम — हस्तलिखित प्रविष्टि अपेक्षित", "OCR विश्वसनीयता कमी — हाताने नोंद अपेक्षित")}>
+                    {tr(lang,
+                      "A page a human must read is not a page to run patterns over. Enter the values by hand below.",
+                      "जिस पृष्ठ को मानव द्वारा पढ़ा जाना अनिवार्य है, उस पर स्वचालित निष्कर्ष नहीं निकाला जाता। कृपया मान नीचे स्वयं दर्ज करें।",
+                      "जे पान व्यक्तीनेच वाचणे आवश्यक आहे, त्यावर स्वयंचलित काढणी चालवली जात नाही. कृपया मूल्ये खाली स्वतः नोंदवा.")}
                   </Notice>
                 )}
                 {processing?.exhausted && (
@@ -927,7 +950,7 @@ export default async function DocumentPage({
                     ? processing.stages.some((st) => st.stage === "extract" && st.status === "succeeded")
                     : Boolean(ocr);
                   return (
-                    <Empty title={extracted ? (lang === "hi" ? "कोई क्षेत्र नहीं मिला" : "No fields extracted") : (lang === "hi" ? "प्रक्रिया जारी" : "Processing")}>
+                    <Empty title={extracted ? tr(lang, "No fields extracted", "कोई क्षेत्र नहीं मिला", "कोणतीही नोंद सापडली नाही") : tr(lang, "Processing", "प्रक्रिया जारी", "प्रक्रिया सुरू आहे")}>
                       {extracted ? "No labelled value was found on this page." : "The worker is reading this version. This page updates by itself."}
                       {!extracted && <AutoRefresh />}
                     </Empty>
@@ -1192,7 +1215,7 @@ export default async function DocumentPage({
                         </span>
                         <span className="min-w-0 text-[0.8125rem] leading-snug">
                           <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>{" "}
-                          <span className="text-ink-600">{ACTIONS[a.action] && lang !== "hi" ? ACTIONS[a.action].label : actionLabel(a.action, lang)}</span>
+                          <span className="text-ink-600">{ACTIONS[a.action] && !isRegionalOnly(lang) ? ACTIONS[a.action].label : actionLabel(a.action, lang)}</span>
                           {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                           <span className="mt-0.5 block text-[0.75rem] text-ink-500">{when(a.at)} · #{a.seq}</span>
                         </span>

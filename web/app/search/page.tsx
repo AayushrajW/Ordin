@@ -20,6 +20,8 @@ import Shell, { PageHeader } from "../components/Shell";
 import { IconArrowRight, IconCases, IconDoc, IconSearch } from "../components/icons";
 import { Empty, Notice, SealedTag, StateRail, TechnicalDetails } from "../components/ui";
 import { currentSubject, get, type SearchResults } from "../lib/api";
+import { cookies } from "next/headers";
+import { parseLanguage, regional, regionalText } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +54,8 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
+  const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const { q } = await searchParams;
   const subject = await currentSubject();
   if (!subject) redirect("/login");
@@ -97,7 +101,7 @@ export default async function SearchPage({
         crumbs={[{ label: "Search" }]}
         eyebrow="Search"
         title={<>Find a case, or a word in a <span className="em">document</span></>}
-        hindi="खोज"
+        hindi={regionalText({ en: "Search", hi: "खोज", mr: "शोध" }, headerRegional)}
         meta="Case references and document text. What you cannot open is not in the results, the counts or the snippets."
       />
 

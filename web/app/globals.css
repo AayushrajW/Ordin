@@ -223,6 +223,13 @@
     font-feature-settings: "kern" 1;
   }
 
+  /* Devanagari (Hindi, Marathi) is never letter-spaced or set in the mono face: tracking
+     pulls conjuncts and matras apart, and the mono font has no Devanagari of its own. */
+  :is(:lang(hi), :lang(mr)) :is(.eyebrow, .nav-group, .specimen-tape, .stamp, .table-register th),
+  :is(.eyebrow, .nav-group, .specimen-tape, .stamp, .table-register th):is(:lang(hi), :lang(mr)) {
+    @apply font-sans normal-case tracking-normal;
+  }
+
   .docket {
     @apply overflow-hidden rounded-2xl border border-paper-300/80 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift;
   }

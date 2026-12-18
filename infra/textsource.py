@@ -20,6 +20,7 @@ Every word carries a character span into the assembled text and a rectangle on t
 page. That mapping is the thing slice 5b needs to highlight a field's source span in
 the scan, and the thing slice 7 needs to know where to redact.
 """
+import logging
 import shutil
 import subprocess
 from abc import ABC, abstractmethod
@@ -27,6 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import fitz
+
+log = logging.getLogger("ordin.textsource")
 
 RASTER_DPI = 200
 
@@ -128,10 +131,18 @@ class TesseractOcr(TextSource):
     # number all came back wrong at word confidence 0 - precisely the values the
     # extractors propose. `eng+hin` is the same two models (CLAUDE.md's language
     # set) and reads the Hindi specimen no worse. ADR 0033;
-    # tests/test_ocr_language_order.py.
-    def __init__(self, languages: str = "eng+hin", dpi: int = RASTER_DPI) -> None:
+    # tests/test_ocr_language_order.py. Marathi was added third (ADR 0045): Maharashtra
+    # police write in it, and on the specimens it cost ~5-10% per page and no accuracy.
+    # The model in use is recorded on every OCR row, so a fine-tuned one (ADR 0046) is
+    # traceable.
+    def __init__(self, languages: str = "eng+hin+mar", dpi: int = RASTER_DPI,
+                 tessdata_dir: str | None = None, model_tag: str | None = None) -> None:
         self.languages = languages
         self.dpi = dpi
+        # A fine-tuned model set, installed only if it beat the stock one (ADR 0046).
+        # Its tag is recorded on every page read with it.
+        self.tessdata_dir = tessdata_dir
+        self.model_tag = model_tag
 
     @staticmethod
     def available() -> bool:
@@ -146,6 +157,30 @@ class TesseractOcr(TextSource):
                 "and a meaningless accuracy figure (docs/adr/0012)."
             )
         return path
+
+    @classmethod
+    def usable_languages(cls, wanted: str = "eng+hin+mar") -> str:
+        """The wanted models that are installed, in order, English first.
+
+        A native install with only eng and hin (older setups) reads with those rather
+        than failing every page on the missing `mar`; compose images always have all
+        three (docker/python.Dockerfile checks at build)."""
+        try:
+            out = subprocess.run([cls()._binary(), "--list-langs"], capture_output=True,
+                                 text=True, timeout=30)
+            have = set((out.stdout or "").split())
+        except Exception:  # noqa: BLE001
+            return wanted
+        chosen = [lang for lang in wanted.split("+") if lang in have]
+        if chosen != wanted.split("+"):
+            log.warning("ocr language model missing", extra={"wanted": wanted, "using": "+".join(chosen) or "-"})
+        return "+".join(chosen) or wanted
+
+    def _tessdata(self) -> str | None:
+        """The fine-tuned set if it is still there; after a purge, the stock models."""
+        if self.tessdata_dir and Path(self.tessdata_dir).is_dir():
+            return self.tessdata_dir
+        return None
 
     def _version(self) -> str:
         out = subprocess.run(
@@ -172,7 +207,9 @@ class TesseractOcr(TextSource):
                 page.get_pixmap(dpi=dpi).save(str(image_path))
 
                 result = subprocess.run(
-                    [binary, str(image_path), "stdout", "-l", self.languages, "--psm", "6", "tsv"],
+                    [binary, str(image_path), "stdout",
+                     *(["--tessdata-dir", tessdata] if (tessdata := self._tessdata()) else []),
+                     "-l", self.languages, "--psm", "6", "tsv"],
                     capture_output=True, text=True, encoding="utf-8", timeout=180,
                 )
                 if result.returncode != 0:
@@ -239,7 +276,10 @@ class TesseractOcr(TextSource):
             words=words,
             method=self.method,
             provider="tesseract",
-            model=self._version(),
+            # Engine version AND language models, so a page read by a fine-tuned model
+            # (ADR 0046) can always be told from one read by the stock set.
+            model=f"{self._version()} [{self.languages}"
+                  f"{' ft:' + self.model_tag if self.model_tag and self._tessdata() else ''}]",
             mean_confidence=mean,
             # No text at all also routes to a human: a blank result is not a
             # confident answer that the page is blank.

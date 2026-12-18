@@ -18,7 +18,7 @@ flowchart TD
     Q[("Job queue in Postgres<br/>FOR UPDATE SKIP LOCKED")] --> D
 
     subgraph W["Worker - each stage idempotent, retried, never repeated"]
-        D["OCR - Tesseract eng+hin<br/><i>infra/textsource.py</i>"] --> E
+        D["OCR - Tesseract eng+hin+mar<br/><i>infra/textsource.py</i>"] --> E
         E["Extract - labelled patterns propose<br/>DRAFT fields with source spans<br/><i>domain/extraction.py</i>"] --> F
         F["Sign - Ed25519 over case, document, version,<br/>SHA-256 + SHA3-512, actor, time<br/><i>infra/signing.py</i>"] --> G
         G["Anchor - digest appended to<br/>LocalAnchorStore hash chain;<br/>chain head signed at checkpoints"]

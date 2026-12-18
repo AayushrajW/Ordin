@@ -18,6 +18,40 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**Marathi: interface, OCR and a fine-tuning path** (`docs/PLAN-MARATHI.md`, ADR 0045,
+ADR 0046, migration 0029, `policies/capabilities.v8.yaml`). 2026-12-18, the builder's
+decisions: five interface choices (English, हिंदी, मराठी, English + हिंदी, English +
+मराठी); OCR reads every page with `eng+hin+mar`; and a fine-tuning pipeline.
+
+- **Interface.** `web/app/lib/i18n.ts` holds the five languages and the helpers. No page
+  compares the language by hand (`tests/test_i18n_marathi.py`). The old cookie value
+  `bilingual` reads as English + Hindi. Settings offers the five; `<html lang>` follows the
+  choice; Devanagari is never letter-spaced. The Marathi is a translation, listed for a
+  Marathi-speaking officer's review in `docs/I18N-REVIEW.md` (regenerate with
+  `python scripts/i18n_review.py`).
+- **OCR.** The worker image adds `tesseract-ocr-mar`. Measured on the specimens: about
+  5-10% slower per page and no accuracy lost. A native install without `mar` reads with the
+  models it has. Marathi form labels (तक्रारदाराचे नाव, गु.र.नं., घटनेचा दिनांक …) propose fields.
+  Two Marathi specimens (`complaint-0012-mr`, `witness-0013-mr`).
+- **Fine-tuning** (ADR 0046):
+  - The worker crops human-verified fields into a set. Only fields that name no one
+    (references, dates, statutory references) from L0-L1, unsealed, undisposed originals
+    qualify, and the set is re-checked on every tick.
+  - The set is sealed with the master key, on a worker-only volume. The capability
+    `ocr.training_build` is granted to no post.
+  - `tasks.py ocr-train` / `ocr-eval` / `ocr-install` / `ocr-status` run in an optional
+    `trainer` container (no network). It fine-tunes from the official tessdata_best models,
+    pinned by SHA-256 (mar, hin; downloads approved 2026-12-18).
+  - A model is installed only if it beats the stock model on held-out lines.
+  - Accepted risk AR-20: a model can memorise its lines.
+- **Also fixed:**
+  - The settings route redirected to any `next` address. It now accepts same-origin paths
+    only.
+  - A label with no value took the next line as its value.
+  - The voice assistant uses on-device voices only.
+- **Not done yet:** spoken briefings are still English for every reader. Each page writes
+  its briefing in English, so speaking Marathi needs every briefing translated.
+
 **Interface redesign, and the hackathon framing removed** (`docs/PLAN-REDESIGN.md`).
 2026-12-17: a calm institutional look - navy top bar with search, alerts, language and the
 account; a light sectioned sidebar; white cards on cool grey; one accent (`accent`, formerly
@@ -609,7 +643,11 @@ widened for it and made no difference.
 ## Environment — verified, do not re-derive
 
 - Docker Desktop 29.8.0. Installs **per-user** to `%LOCALAPPDATA%\Programs\DockerDesktop`.
-- WSL2 capped at 1.86 GB by `~/.wslconfig`.
+- WSL2 VM limits in `~/.wslconfig`: **10 GB, 6 cores, 4 GB swap** (2026-12-18; this machine has
+  15.8 GB and 8 cores). The old 2 GB / 2-core cap was for a 7.8 GB machine with only Postgres in
+  Docker; with the whole stack inside, it ran the VM out of memory and Docker Desktop's engine
+  died three times. Previous file: `~/.wslconfig.bak-2026-12-18`. The OCR trainer is held to
+  3 GB and 2 cores (docker-compose.yml) so it can never take the VM.
 - **This stack is namespaced end to end**: compose project `ordin-build`, containers
   `ordin-build-*`, volume `ordin_build_pgdata`, postgres `127.0.0.1:5434`, api 8001,
   web 3001 — **in both paths**. The native dev loop used to run the web on 3000, which

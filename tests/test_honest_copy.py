@@ -131,8 +131,9 @@ _NEGATIONS = (
 
 # Hindi puts the negation after the verb, at the end of the clause: "...के बारे में
 # कोई दावा नहीं करता" ("makes no claim about ..."). So for a Devanagari term the
-# exemption looks AFTER it on the line, for "नहीं".
-_HINDI_NEGATION = "नहीं"
+# exemption looks AFTER it on the line, for "नहीं". Marathi does the same with "नाही"
+# ("...कोणताही दावा करत नाही"), ADR 0045.
+_DEVANAGARI_NEGATIONS = ("नहीं", "नाही")
 _DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 
 
@@ -145,7 +146,8 @@ def _negated(line: str, index: int, term: str, window_start: int = 0) -> bool:
     before = line[window_start:index].lower()
     if any(negation in before for negation in _NEGATIONS):
         return True
-    return bool(_DEVANAGARI.search(term)) and _HINDI_NEGATION in line[index + len(term):]
+    after = line[index + len(term):]
+    return bool(_DEVANAGARI.search(term)) and any(n in after for n in _DEVANAGARI_NEGATIONS)
 
 
 def _strip_comments(text: str, *, python: bool) -> str:

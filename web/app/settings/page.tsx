@@ -1,8 +1,8 @@
 /**
  * User Settings & Preferences (विन्यास एवं वरीयताएँ)
  *
- * Lets officers, prosecutors and administrators choose their terminology language
- * (Hindi, English or bilingual), see the identity they are signed in as, and read
+ * Lets officers, prosecutors and administrators choose their interface language
+ * (one of the five in lib/i18n.ts LANGUAGES, ADR 0045), see the identity they are signed in as, and read
  * what the cryptographic components of this build actually are.
  *
  * **That last panel used to be a list of claims rather than a list of components.**
@@ -33,9 +33,53 @@ type MyPasskeys = {
   recovery_codes_left?: number;
   passkeys: { id: string; name: string; created_at: string; last_used_at: string | null }[];
 };
-import { type Language } from "../lib/i18n";
+import { LANGUAGES, isPaired, parseLanguage, pick, regional, type Language, type Text } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
+
+/** What each of the five choices shows, described in all three languages so anyone can choose. */
+const CHOICES: Record<Language, { about: Text & { mr: string }; samples: string[] }> = {
+  en: {
+    about: {
+      en: "Document names and procedural terms in English.",
+      hi: "दस्तावेज़ों के नाम और प्रक्रियात्मक शब्द अंग्रेज़ी में।",
+      mr: "दस्तऐवजांची नावे व प्रक्रियेतील संज्ञा इंग्रजीत.",
+    },
+    samples: ["First Information Report (FIR)", "Police Charge Sheet", "Seizure & Recovery Memo", "Malkhana Property Register"],
+  },
+  hi: {
+    about: {
+      en: "Hindi only, in the terminology officers use. It has had no legal review.",
+      hi: "पुलिस एवं विवेचना कार्य में प्रयुक्त शब्दावली। इसकी विधिक समीक्षा नहीं हुई है।",
+      mr: "फक्त हिंदी, पोलीस अधिकारी वापरतात ती शब्दावली. तिचे कायदेशीर पुनरावलोकन झालेले नाही.",
+    },
+    samples: ["प्रथम सूचना रिपोर्ट (प्र.सू.रि.)", "अंतिम पुलिस आरोप पत्र / चालान", "जब्ती एवं बरामदगी पंचनामा", "मालखाना संपत्ति रजिस्टर इंद्राज"],
+  },
+  mr: {
+    about: {
+      en: "Marathi only, in plain police usage. It has had no legal review.",
+      hi: "केवल मराठी, सामान्य पुलिस शब्दावली में। इसकी विधिक समीक्षा नहीं हुई है।",
+      mr: "फक्त मराठी, पोलीस कामातील साध्या शब्दांत. तिचे कायदेशीर पुनरावलोकन झालेले नाही.",
+    },
+    samples: ["प्रथम खबरी अहवाल (प्र.ख.अ.)", "अंतिम पोलीस अहवाल / दोषारोपपत्र", "जप्ती व हस्तगत पंचनामा", "मालखाना मुद्देमाल नोंदवही उतारा"],
+  },
+  "en-hi": {
+    about: {
+      en: "Document names and procedural terms in English, with Hindi beneath.",
+      hi: "दस्तावेज़ों के नाम और प्रक्रियात्मक शब्द अंग्रेज़ी में, नीचे हिंदी के साथ।",
+      mr: "दस्तऐवजांची नावे व प्रक्रियेतील संज्ञा इंग्रजीत, खाली हिंदीसह.",
+    },
+    samples: ["FIR · प्रथम सूचना रिपोर्ट", "Charge Sheet · आरोप पत्र", "Seizure Memo · जब्ती पंचनामा", "Malkhana · मालखाना इंद्राज"],
+  },
+  "en-mr": {
+    about: {
+      en: "Document names and procedural terms in English, with Marathi beneath.",
+      hi: "दस्तावेज़ों के नाम और प्रक्रियात्मक शब्द अंग्रेज़ी में, नीचे मराठी के साथ।",
+      mr: "दस्तऐवजांची नावे व प्रक्रियेतील संज्ञा इंग्रजीत, खाली मराठीसह.",
+    },
+    samples: ["FIR · प्रथम खबरी अहवाल", "Charge Sheet · दोषारोपपत्र", "Seizure Memo · जप्ती पंचनामा", "Malkhana · मुद्देमाल नोंदवही"],
+  },
+};
 
 export default async function SettingsPage({
   searchParams,
@@ -48,14 +92,15 @@ export default async function SettingsPage({
   const signing = await get<{ algorithm: string; maturity: string; key_id: string | null; second_digest?: boolean }>("/signing/public-key");
   const secondDigest = Boolean(signing?.second_digest);
   const jar = await cookies();
-  const currentLang = (jar.get("ordin_lang")?.value as Language) || "en";
+  const currentLang = parseLanguage(jar.get("ordin_lang")?.value);
+  const r = regional(currentLang);
 
   return (
     <Shell subject={subject} returnTo="/settings" active="settings">
       <PageHeader
-        eyebrow={currentLang === "hi" ? "प्रणाली विन्यास" : currentLang === "bilingual" ? "System Configuration · विन्यास" : "System Configuration"}
+        eyebrow={pick({ en: "System Configuration", hi: "प्रणाली विन्यास", mr: "प्रणाली संरचना" }, currentLang)}
         title={<AreaTitle tile="tile-assurance" icon={<IconSettings className="h-6 w-6" />}>Settings &amp; <span className="em">Preferences</span></AreaTitle>}
-        hindi={currentLang !== "en" ? "विन्यास एवं वरीयताएँ" : undefined}
+        hindi={r === "mr" ? "सेटिंग्ज व पसंती" : r === "hi" ? "विन्यास एवं वरीयताएँ" : undefined}
         meta="Choose your terminology language, see the identity you are signed in as, and read what this build's cryptographic components actually are."
         crumbs={[{ label: "Workspace", href: "/" }, { label: "Settings" }]}
       />
@@ -64,7 +109,7 @@ export default async function SettingsPage({
         {saved && (
           <div className="mb-6 flex items-center gap-2 rounded-xl bg-verified-50 px-5 py-3 text-[0.875rem] font-medium text-verified-800 ring-1 ring-inset ring-verified-200 animate-rise">
             <IconCheck className="h-4 w-4 text-verified-600 shrink-0" />
-            <span>{currentLang === "hi" ? "वरीयताएँ सफलतापूर्वक सुरक्षित की गईं।" : currentLang === "bilingual" ? "Preferences updated successfully · वरीयताएँ सफलतापूर्वक सुरक्षित की गईं।" : "Preferences updated successfully"}</span>
+            <span>{pick({ en: "Preferences updated successfully", hi: "वरीयताएँ सफलतापूर्वक सुरक्षित की गईं।", mr: "पसंती यशस्वीरीत्या जतन केल्या." }, currentLang)}</span>
           </div>
         )}
 
@@ -146,17 +191,17 @@ export default async function SettingsPage({
                     <h2 className="panel-title">
                       Legal Terminology & Language Mode
                     </h2>
-                    {currentLang !== "en" && (
-                      <p lang="hi" className="hi text-xs text-ink-500">
-                        शब्दावली एवं भाषा वरीयता
+                    {r && (
+                      <p lang={r} className="hi text-xs text-ink-500">
+                        {r === "mr" ? "शब्दावली व भाषा पसंती" : "शब्दावली एवं भाषा वरीयता"}
                       </p>
                     )}
                   </div>
                 </div>
                 <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-600">
                   Select your preferred language for case files, registers and evidence
-                  analysis. Hindi mode uses the terminology officers use for these
-                  documents; it does not cite statutes, because this build has had no
+                  analysis. Hindi and Marathi modes use the terminology officers use for these
+                  documents; they do not cite statutes, because this build has had no
                   legal review and a guessed citation is worse than none.
                 </p>
               </div>
@@ -164,117 +209,45 @@ export default async function SettingsPage({
               <form method="post" action="/actions/settings" className="space-y-4 px-5 py-5">
                 <input type="hidden" name="next" value="/settings" />
 
-                {/* Option 1: English */}
-                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
-                  currentLang === "en"
-                    ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
-                    : "border-paper-300 bg-white hover:bg-paper-100"
-                }`}>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="lang"
-                        value="en"
-                        defaultChecked={currentLang === "en"}
-                        className="h-4 w-4 text-accent-600 focus:ring-accent-500"
-                      />
-                      <div>
-                        <p className="text-[0.9rem] font-semibold text-ink-900">
-                          English
-                        </p>
-                        <p className="text-[0.8125rem] text-ink-500">
-                          Document names and procedural terms in English.
-                        </p>
+                {LANGUAGES.map(({ value, label }) => {
+                  const active = currentLang === value;
+                  const choice = CHOICES[value];
+                  return (
+                    <label key={value} className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
+                      active
+                        ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
+                        : "border-paper-300 bg-white hover:bg-paper-100"
+                    }`}>
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="lang"
+                            value={value}
+                            defaultChecked={active}
+                            className="h-4 w-4 text-accent-600 focus:ring-accent-500"
+                          />
+                          <div>
+                            <p className="text-[0.9rem] font-semibold text-ink-900">{label}</p>
+                            <p className="text-[0.8125rem] text-ink-500">{choice.about.en}</p>
+                            <p lang="hi" className="hi text-[0.8125rem] text-ink-500">{choice.about.hi}</p>
+                            <p lang="mr" className="hi text-[0.8125rem] text-ink-500">{choice.about.mr}</p>
+                          </div>
+                        </div>
+                        {active && (
+                          <span className="chip-verified">{pick({ en: "Active", hi: "सक्रिय", mr: "सक्रिय" }, currentLang)}</span>
+                        )}
                       </div>
-                    </div>
-                    {currentLang === "en" && (
-                      <span className="chip-verified">Active</span>
-                    )}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
-                    <div>• First Information Report (FIR)</div>
-                    <div>• Police Charge Sheet</div>
-                    <div>• Seizure & Recovery Memo</div>
-                    <div>• Malkhana Property Register</div>
-                  </div>
-                </label>
-
-                {/* Option 2: Authentic Hindi */}
-                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
-                  currentLang === "hi"
-                    ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
-                    : "border-paper-300 bg-white hover:bg-paper-100"
-                }`}>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="lang"
-                        value="hi"
-                        defaultChecked={currentLang === "hi"}
-                        className="h-4 w-4 text-accent-600 focus:ring-accent-500"
-                      />
-                      <div>
-                        <p className="text-[0.9rem] font-semibold text-ink-900">
-                          हिन्दी (पुलिस एवं विवेचना शब्दावली)
-                        </p>
-                        <p className="text-[0.8125rem] text-ink-500">
-                          पुलिस एवं विवेचना कार्य में प्रयुक्त शब्दावली। इसकी विधिक समीक्षा नहीं हुई है।
-                        </p>
+                      <div className={`mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] ${regional(value) && !isPaired(value) ? "font-medium text-ink-700" : "text-ink-600"}`}>
+                        {choice.samples.map((t) => <div key={t} lang={regional(value) && !isPaired(value) ? value : undefined}>• {t}</div>)}
                       </div>
-                    </div>
-                    {currentLang === "hi" && (
-                      <span className="chip-verified">सक्रिय</span>
-                    )}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-700 font-medium">
-                    <div>• प्रथम सूचना रिपोर्ट (प्र.सू.रि.)</div>
-                    <div>• अंतिम पुलिस आरोप पत्र / चालान</div>
-                    <div>• जब्ती एवं बरामदगी पंचनामा</div>
-                    <div>• मालखाना संपत्ति रजिस्टर इंद्राज</div>
-                  </div>
-                </label>
-
-                {/* Option 3: Bilingual */}
-                <label className={`block cursor-pointer rounded-2xl border p-4 transition hover:shadow-card ${
-                  currentLang === "bilingual"
-                    ? "border-accent-500 bg-accent-50/50 ring-1 ring-accent-500"
-                    : "border-paper-300 bg-white hover:bg-paper-100"
-                }`}>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="lang"
-                        value="bilingual"
-                        defaultChecked={currentLang === "bilingual"}
-                        className="h-4 w-4 text-accent-600 focus:ring-accent-500"
-                      />
-                      <div>
-                        <p className="text-[0.9rem] font-semibold text-ink-900">
-                          द्विभाषी (Bilingual English + हिन्दी)
-                        </p>
-                        <p className="text-[0.8125rem] text-ink-500">
-                          Document names and procedural terms shown in English and Hindi side by side.
-                        </p>
-                      </div>
-                    </div>
-                    {currentLang === "bilingual" && (
-                      <span className="chip-verified">Active</span>
-                    )}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-paper-100 p-3 text-[0.8125rem] text-ink-600">
-                    <div>• FIR · प्रथम सूचना रिपोर्ट</div>
-                    <div>• Charge Sheet · आरोप पत्र</div>
-                    <div>• Seizure Memo · जब्ती पंचनामा</div>
-                    <div>• Malkhana · मालखाना इंद्राज</div>
-                  </div>
-                </label>
+                    </label>
+                  );
+                })}
 
                 <div className="pt-2 flex justify-end">
                   <button type="submit" className="btn-primary py-2.5 px-6">
-                    {currentLang === "hi" ? "वरीयता सुरक्षित करें" : currentLang === "bilingual" ? "Save Preference · वरीयता सुरक्षित करें" : "Save Preferences"}
+                    {pick({ en: "Save Preferences", hi: "वरीयता सुरक्षित करें", mr: "पसंती जतन करा" }, currentLang)}
                   </button>
                 </div>
               </form>
@@ -291,9 +264,9 @@ export default async function SettingsPage({
                     <h2 className="panel-title">
                       Procedural Rules & Components
                     </h2>
-                    {currentLang !== "en" && (
-                      <p lang="hi" className="hi text-xs text-ink-500">
-                        प्रक्रियात्मक नियम एवं घटक
+                    {r && (
+                      <p lang={r} className="hi text-xs text-ink-500">
+                        {r === "mr" ? "प्रक्रियात्मक नियम व घटक" : "प्रक्रियात्मक नियम एवं घटक"}
                       </p>
                     )}
                   </div>

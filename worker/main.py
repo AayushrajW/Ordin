@@ -98,6 +98,8 @@ async def run() -> int:
                         if done:
                             log.info("intake batch", extra={"versions": done})
                         done_this_tick = done
+                    if actor_id is not None:
+                        await _ocr_training_tick(engine, pipeline, settings, actor_id)
                     # Sign the audit chain head when it has moved (slice 12, A3).
                     # Cheap when nothing changed; never stops the pipeline.
                     from datetime import datetime, timezone
@@ -145,6 +147,48 @@ async def run() -> int:
     return 0
 
 
+def _ocr_engine(settings, TesseractOcr):
+    """The stock models, or a fine-tuned set an operator installed (ADR 0046).
+
+    `scripts/ocr_train.py install` writes `models/active/MODEL` only after the tuned model
+    beat the stock one on held-out lines; anything unreadable falls back to stock."""
+    import json
+
+    languages = TesseractOcr.usable_languages()
+    marker = _var_root(settings) / "ocr-training" / "models" / "active" / "MODEL"
+    try:
+        tag = json.loads(marker.read_text(encoding="utf-8"))["id"]
+    except Exception:  # noqa: BLE001 - absent or unreadable: the stock models
+        return TesseractOcr(languages=languages)
+    log.info("ocr using a fine-tuned model", extra={"model_id": tag})
+    return TesseractOcr(languages=languages, tessdata_dir=str(marker.parent), model_tag=str(tag))
+
+
+async def _ocr_training_tick(engine, pipeline, settings, actor_id) -> None:
+    """The OCR fine-tuning set (ADR 0046): retire what no longer qualifies, then run a
+    build or purge someone authorised asked for. Its own guard, so a failure here never
+    stops the audit checkpoint that follows."""
+    from infra.ocr_training import process_pending as training_pending
+    from infra.ocr_training import reconcile
+
+    try:
+        async with engine.connect() as conn:
+            await reconcile(conn, _var_root(settings))
+            await conn.commit()
+            await training_pending(conn, pipeline.blobs, _var_root(settings), actor_id=actor_id)
+            await conn.commit()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("ocr training tick failed", extra={"error_type": type(exc).__name__})
+
+
+def _var_root(settings) -> Path:
+    """Where the OCR training set lives: beside the blob root, never inside it."""
+    blob_root = Path(settings.ordin_blob_root)
+    if not blob_root.is_absolute():
+        blob_root = ROOT / blob_root
+    return blob_root.parent
+
+
 def _build_pipeline(settings):
     """The pipeline the worker runs, or None if it cannot.
 
@@ -164,7 +208,7 @@ def _build_pipeline(settings):
     if not blob_root.is_absolute():
         blob_root = ROOT / blob_root
 
-    source = TesseractOcr()
+    source = _ocr_engine(settings, TesseractOcr)
     if not source.available():
         log.warning(
             "no OCR engine; uploads will queue and not be processed by this worker",

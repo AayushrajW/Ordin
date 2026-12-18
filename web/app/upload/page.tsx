@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Shell, { PageHeader } from "../components/Shell";
 import CaseUploaderWorkbench from "./CaseUploaderWorkbench";
-import type { Language } from "../lib/i18n";
+import { isPaired, isRegionalOnly, parseLanguage, regional } from "../lib/i18n";
 import {
   authStatus,
   currentSubject,
@@ -30,9 +30,11 @@ export default async function UploadPage({
   }
 
   const jar = await cookies();
-  const lang = (jar.get("ordin_lang")?.value as Language) || "en";
-  const isHi = lang === "hi";
-  const isBi = lang === "bilingual";
+  const lang = parseLanguage(jar.get("ordin_lang")?.value);
+  const r = regional(lang);
+  const only = isRegionalOnly(lang);
+  // English, or the regional language alone; paired readers keep English here.
+  const t = (en: string, hi: string, mr: string) => (only ? (r === "mr" ? mr : hi) : en);
 
   const reachable = (await get<CaseRecord[]>("/cases?limit=50")) ?? [];
   // **Only cases this person can file into.** A grant admits redacted derivatives and
@@ -71,15 +73,18 @@ export default async function UploadPage({
       }}
     >
       <PageHeader
-        crumbs={[{ label: isHi ? "मुक़दमा पंजिका" : "Case files", href: "/" }, { label: isHi ? "साक्ष्य अपलोड" : "Upload evidence" }]}
-        eyebrow={isHi ? "साक्ष्य अंतर्ग्रहण" : "Evidence intake"}
-        title={isHi ? "साक्ष्य अपलोड" : <>Upload <span className="em">evidence</span></>}
-        hindi={isBi ? "साक्ष्य अंतर्ग्रहण" : undefined}
-        meta={
-          isHi
-            ? "प्रत्येक संचिका सामग्री से जाँची, साफ़ की, हैश की और एंकर हेतु पंक्तिबद्ध की जाती है।"
-            : "Each file is checked by content, stripped of active content, hashed, and queued for anchoring."
-        }
+        crumbs={[
+          { label: t("Case files", "मुक़दमा पंजिका", "प्रकरणे"), href: "/" },
+          { label: t("Upload evidence", "साक्ष्य अपलोड", "पुरावा अपलोड") },
+        ]}
+        eyebrow={t("Evidence intake", "साक्ष्य अंतर्ग्रहण", "पुरावा स्वीकृती")}
+        title={only ? t("", "साक्ष्य अपलोड", "पुरावा अपलोड") : <>Upload <span className="em">evidence</span></>}
+        hindi={isPaired(lang) ? (r === "mr" ? "पुरावा स्वीकृती" : "साक्ष्य अंतर्ग्रहण") : undefined}
+        meta={t(
+          "Each file is checked by content, stripped of active content, hashed, and queued for anchoring.",
+          "प्रत्येक संचिका सामग्री से जाँची, साफ़ की, हैश की और एंकर हेतु पंक्तिबद्ध की जाती है।",
+          "प्रत्येक फाइल मजकुरावरून तपासली जाते, तिच्यातील सक्रिय मजकूर काढला जातो, ती हॅश केली जाते आणि अँकरसाठी रांगेत ठेवली जाते.",
+        )}
       />
       {/* The new-case form here posts back to /upload: a refused registration says why. */}
       {error && CASE_REGISTRATION_ERRORS[error] && (
