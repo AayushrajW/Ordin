@@ -16,17 +16,26 @@ remainder of the transaction. It is a Postgres primitive, not a scheme: CLAUDE.m
 forbids inventing cryptography, and it would equally forbid inventing concurrency
 control.
 
+**The time is the database's** (ADR 0048). A row used to take its time from whichever
+process wrote it - api, worker, a script - or from the caller, so two processes with
+skewed clocks could stamp a later row of the chain with an earlier time. Now the time
+is read from Postgres (`clock_timestamp()`) *after* the chain lock is taken, so chain
+order and time order come from the same place and cannot disagree. A row is never
+stamped before the row it follows: if the database host's clock steps back, the row
+takes its predecessor's time and the step is logged (a count, never content).
+
 **The timestamp is committed as a string.** The digest covers `utc_ts` in ISO-8601,
 and the column is `timestamptz`, so the two must round-trip identically or every
-verification fails. The value is generated here rather than by `now()` for that
-reason: a server-side default would be committed to under one rendering and read back
-under another.
+verification fails. The value is read once and used for both, rather than left to a
+column default, for that reason: a default would be committed to under one rendering
+and read back under another.
 
 Invariant 4 governs what may go in — `case_id, actor_id, action, object_type,
 object_id, utc_ts` and nothing else. There is no parameter here for a note, and
 adding one would be the change that puts a party name on the chain.
 """
-from datetime import datetime, timezone
+import logging
+from datetime import timezone
 
 import sqlalchemy as sa
 
@@ -36,6 +45,7 @@ from domain.enums import AuditAction
 # One arbitrary, stable key identifying "the audit chain" to Postgres. Any appender
 # in any process takes the same lock; nothing else in the build takes an advisory lock.
 _CHAIN_LOCK_KEY = 8_713_301
+log = logging.getLogger("ordin.audit")
 
 
 async def append_audit(
@@ -46,18 +56,25 @@ async def append_audit(
     action: AuditAction,
     object_type: str,
     object_id: str,
-    at: datetime | None = None,
 ) -> str:
     """Append one row and return its hash. Never updates; the grant forbids it."""
     await conn.execute(sa.text("SELECT pg_advisory_xact_lock(:k)"), {"k": _CHAIN_LOCK_KEY})
 
-    prev = (
+    head = (
         await conn.execute(
-            sa.text("SELECT row_hash FROM audit_event ORDER BY seq DESC LIMIT 1")
+            sa.text("SELECT row_hash, utc_ts, clock_timestamp() AS now "
+                    "FROM audit_event ORDER BY seq DESC LIMIT 1")
         )
-    ).scalar_one_or_none() or GENESIS_HASH
-
-    moment = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    ).mappings().first()
+    prev = head["row_hash"] if head else GENESIS_HASH
+    # The database clock, read under the lock (ADR 0048). timestamptz keeps
+    # microseconds, so the ISO string the digest covers round-trips exactly.
+    moment = (head["now"] if head else
+              (await conn.execute(sa.text("SELECT clock_timestamp()"))).scalar_one())
+    moment = moment.astimezone(timezone.utc)
+    if head and moment < head["utc_ts"]:
+        log.warning("database clock behind the audit head; row stamped with the head's time")
+        moment = head["utc_ts"].astimezone(timezone.utc)
     # While an administrator views as someone, the row is theirs, not the person shown.
     from infra.acting import acting_viewer
 

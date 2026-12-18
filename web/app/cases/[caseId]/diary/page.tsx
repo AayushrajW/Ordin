@@ -97,7 +97,11 @@ export default async function DiaryPage({ params, searchParams }: {
       subject={subject}
       returnTo={here}
       active="cases"
-      voice={{ briefing: `Case diary. ${diary.entries.length} ${diary.entries.length === 1 ? "entry" : "entries"} shown to you. The text is not read aloud.` }}
+      voice={{ briefing: {
+        en: `Case diary. ${diary.entries.length} ${diary.entries.length === 1 ? "entry" : "entries"} shown to you. The text is not read aloud.`,
+        hi: `केस डायरी। आपको ${diary.entries.length} ${diary.entries.length === 1 ? "प्रविष्टि" : "प्रविष्टियाँ"} दिखाई गई हैं। पाठ पढ़कर नहीं सुनाया जाता।`,
+        mr: `केस डायरी. तुम्हाला ${diary.entries.length} ${diary.entries.length === 1 ? "नोंद" : "नोंदी"} दाखवल्या आहेत. मजकूर वाचून दाखवला जात नाही.`,
+      } }}
     >
       <PageHeader
         crumbs={[{ label: t("Case files", "मुक़दमा पंजिका", "गुन्हे नोंदवही"), href: "/" }, { label: record.reference, href: `/cases/${caseId}` }, { label: t("Case diary", "केस डायरी", "केस डायरी") }]}

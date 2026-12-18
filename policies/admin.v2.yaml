@@ -1,0 +1,70 @@
+# Administrative capability - the production model (ADR 0049, docs/PLAN-PRODUCTION-ADMIN.md).
+#
+# Versioned data, not code (security invariant 3). v1 stays on disk: a decision already
+# written to policy_decision names the version that decided it.
+#
+# **This policy grants no case access and must never be extended to.** Administration is
+# the power to place people; reading their evidence is answered only by ordin.case_read.
+#
+# What v2 adds is that the act has a target. Each administrative route hands the evaluator
+# the account it touches and every jurisdiction it touches (`admin_target`, ids only), and
+# three things are refused before the administrative post can allow anything:
+#
+#   - an act on the administrator's own account (no self-administration);
+#   - the approval of a proposal by the administrator who made it (two people);
+#   - an act reaching a jurisdiction above or beside the administrator's post (scope).
+#
+# Explore mode (development only) reads every list, which the queries decide; it acts
+# under exactly these rules. No rule below names `administrator_exploring`.
+
+policy_id: ordin.admin
+version: 2
+maturity: mvp
+production_adapter: OPA
+
+description: >
+  Administrative capability is held by the post, not the person, and only while the
+  account is active with a current clearance. It reaches the accounts, posts, cases and
+  grants at or beneath the post's own jurisdiction, never the administrator's own account,
+  and a proposal is approved by somebody other than its proposer. It permits reading no
+  case, no document and no extracted field.
+
+rules:
+  # --- denials first ------------------------------------------------------
+  - id: inactive-subject
+    effect: deny
+    when:
+      - not subject_is_active
+
+  - id: lapsed-clearance
+    effect: deny
+    when:
+      - not clearance_current
+
+  # Nobody places, ranks, suspends, restores, resets, designates or grants to themselves.
+  - id: self-administration
+    effect: deny
+    when:
+      - target_is_self
+
+  # The two most dangerous acts need two people (AR-15).
+  - id: second-person
+    effect: deny
+    when:
+      - proposal_is_own
+
+  # Fails closed: an act that names no target is out of scope.
+  - id: out-of-scope
+    effect: deny
+    when:
+      - not target_within_admin_scope
+
+  # --- the only ground ----------------------------------------------------
+  - id: administrative-post
+    effect: allow
+    when:
+      - post_is_administrative
+
+  # --- terminal -----------------------------------------------------------
+  - id: default-deny
+    effect: deny

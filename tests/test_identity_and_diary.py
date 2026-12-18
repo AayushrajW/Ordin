@@ -433,6 +433,14 @@ async def test_an_administrator_gives_any_new_account_any_role(world, live_setti
         await conn.execute(sa.text("INSERT INTO jurisdiction (id, name, code, level) VALUES "
                                    "(gen_random_uuid(), 'Zone 1', 'MUM-Z1', 'district'), "
                                    "(gen_random_uuid(), 'Range', 'MUM-RS', 'range')"))
+        # Every place beneath the commissionerate, and the administrator there: it places
+        # people at or beneath its own post (ADR 0049).
+        await conn.execute(sa.text(
+            "UPDATE jurisdiction SET parent_id = (SELECT id FROM jurisdiction WHERE code = 'MUM-CP') "
+            "WHERE parent_id IS NULL AND code <> 'MUM-CP'"))
+        await conn.execute(sa.text(
+            "UPDATE post SET jurisdiction_id = (SELECT id FROM jurisdiction WHERE code = 'MUM-CP') WHERE id = :p"),
+            {"p": world.ids["admin_post"]})
     await owner.dispose()
     client = await world.as_("admin")
     roles = (await client.get("/admin/roles")).json()
@@ -441,8 +449,13 @@ async def test_an_administrator_gives_any_new_account_any_role(world, live_setti
         assert role["places"] and role["organizations"], role["kind"]
         person = await newcomer(live_settings, f"New {role['kind']}")
         placed = await (await world.as_("admin")).post(f"/admin/users/{person}/place", json={
+            "order_reference": "TEST/ORD/1",
             "role": {"kind": role["kind"], "jurisdiction_id": role["places"][0]["jurisdiction_id"]},
             "clearance_level": 1})
+        if role["administers"]:
+            # An administrative post waits for a second administrator (ADR 0049).
+            assert placed.status_code == 202 and placed.json()["status"] == "pending", placed.text
+            continue
         assert placed.status_code == 200, (role["kind"], placed.text)
         world.ids["fresh"] = person
         session = (await (await world.as_("fresh")).get("/session")).json()
@@ -455,7 +468,8 @@ async def test_two_officers_given_one_role_get_a_post_each(world, live_settings)
     client = await world.as_("admin")
     north = next(p["jurisdiction_id"] for r in (await client.get("/admin/roles")).json() if r["kind"] == "io"
                  for p in r["places"] if p["code"] == "MUM-COL")
-    body = {"role": {"kind": "io", "jurisdiction_id": north, "rank": "inspector"}, "clearance_level": 1}
+    body = {"role": {"kind": "io", "jurisdiction_id": north, "rank": "inspector"}, "clearance_level": 1,
+            "order_reference": "TEST/ORD/1"}
     people = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     for person in people:
         assert (await client.post(f"/admin/users/{person}/place", json=body)).status_code == 200
@@ -467,7 +481,7 @@ async def test_two_officers_given_one_role_get_a_post_each(world, live_settings)
     assert {p.rank for p in posts} == {5}
 
     # The first leaves with a case open; the next person given the role takes over the case.
-    assigned = await client.post("/admin/assignments", json={"case_id": world.ids["case"], "user_id": people[0]})
+    assigned = await client.post("/admin/assignments", json={"order_reference": "TEST/ORD/1", "case_id": world.ids["case"], "user_id": people[0]})
     assert assigned.status_code == 200, assigned.text
     await client.post(f"/admin/users/{people[0]}/suspend")
     successor = await newcomer(live_settings, "Officer C")
@@ -484,9 +498,9 @@ async def test_a_role_is_refused_where_it_cannot_sit(world, live_settings):  # n
     for role, detail in (({"kind": "sp", "jurisdiction_id": station}, "role_does_not_sit_there"),
                          ({"kind": "wizard", "jurisdiction_id": station}, "no_such_role"),
                          ({"kind": "fsl", "jurisdiction_id": station}, "no_organization_for_role")):
-        refused = await client.post(f"/admin/users/{person}/place", json={"role": role, "clearance_level": 1})
+        refused = await client.post(f"/admin/users/{person}/place", json={"order_reference": "TEST/ORD/1", "role": role, "clearance_level": 1})
         assert (refused.status_code, refused.json()["detail"]) == (400, detail)
-    assert (await client.post(f"/admin/users/{person}/place", json={"clearance_level": 1})).status_code == 422
+    assert (await client.post(f"/admin/users/{person}/place", json={"order_reference": "TEST/ORD/1", "clearance_level": 1})).status_code == 422
     assert (await (await world.as_("sho")).get("/admin/roles")).status_code == 404
 
 
@@ -648,10 +662,10 @@ async def test_giving_a_role_again_keeps_the_post_and_its_cases(world, live_sett
     role = {"kind": "io", "jurisdiction_id": north}
     a, b = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     for person in (a, b):
-        await client.post(f"/admin/users/{person}/place", json={"role": role, "clearance_level": 1})
-    await client.post("/admin/assignments", json={"case_id": world.ids["case"], "user_id": b})
+        await client.post(f"/admin/users/{person}/place", json={"order_reference": "TEST/ORD/1", "role": role, "clearance_level": 1})
+    await client.post("/admin/assignments", json={"order_reference": "TEST/ORD/1", "case_id": world.ids["case"], "user_id": b})
     await client.post(f"/admin/users/{a}/suspend")  # leaves "Investigating Officer" vacant
-    again = await client.post(f"/admin/users/{b}/place", json={"role": {**role, "rank": "inspector"}, "clearance_level": 2})
+    again = await client.post(f"/admin/users/{b}/place", json={"order_reference": "TEST/ORD/1", "role": {**role, "rank": "inspector"}, "clearance_level": 2})
     assert again.status_code == 200, again.text
     world.ids["b"] = b
     assert await world.references("b") == {"MUM-COL/2026/0001"}, "a change of rank cost them their case"
@@ -662,7 +676,7 @@ async def test_restoring_someone_whose_post_was_given_away(world, live_settings)
     client = await world.as_("admin")
     north = next(p["jurisdiction_id"] for r in (await client.get("/admin/roles")).json() if r["kind"] == "io"
                  for p in r["places"] if p["code"] == "MUM-COL")
-    place = {"role": {"kind": "io", "jurisdiction_id": north}, "clearance_level": 1}
+    place = {"role": {"kind": "io", "jurisdiction_id": north}, "clearance_level": 1, "order_reference": "TEST/ORD/1"}
     a, b = [await newcomer(live_settings, f"Officer {n}") for n in "AB"]
     await client.post(f"/admin/users/{a}/place", json=place)
     await client.post(f"/admin/users/{a}/suspend")
@@ -674,6 +688,10 @@ async def test_restoring_someone_whose_post_was_given_away(world, live_settings)
 
 @db
 async def test_a_case_is_registered_at_a_station(world):  # noqa: F811
+    # The administrator of the subdivision, which sees it and the station beneath (ADR 0049).
+    async with world.engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE post SET jurisdiction_id = (SELECT parent_id FROM jurisdiction "
+                                   "WHERE code = 'MUM-COL') WHERE id = :p"), {"p": world.ids["admin_post"]})
     client = await world.as_("admin")
     places = {j["level"]: j["jurisdiction_id"] for j in (await client.get("/admin/jurisdictions")).json()}
     refused = await client.post("/admin/cases", json={"reference": "MUM-DIV/2026/1", "jurisdiction_id": places["subdivision"]})
@@ -715,7 +733,7 @@ async def test_saving_an_inherited_draft_does_not_make_it_ones_own(world, live_s
         await conn.execute(sa.text("UPDATE app_user SET is_active = false WHERE id = :u"), {"u": world.ids["io"]})
     client = await world.as_("admin")
     await client.post(f"/admin/users/{world.ids['spare']}/place",
-                      json={"post_id": world.ids["io_post"], "clearance_level": 1})
+                      json={"order_reference": "TEST/ORD/1", "post_id": world.ids["io_post"], "clearance_level": 1})
     client = await world.as_("spare")
     assert "Anjali" not in (await client.get(f"/cases/{case}/diary")).text
     await client.post(f"/cases/{case}/diary/unmask", json={"reason": REASON})

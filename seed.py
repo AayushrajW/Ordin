@@ -106,10 +106,16 @@ async def seed() -> int:
                         "(:b, 'Public Prosecutor''s Office, Mumbai', 'prosecution')"),
                 {"a": org_police, "b": org_pros},
             )
+            # Both stations sit beneath one commissionerate, the place a bootstrap
+            # administrator's post is put (admin.py, ADR 0049): an administrator reaches
+            # what is at or beneath its post. One statement, so the foreign key is checked
+            # once all three rows exist and the stations stay first on disk.
             await conn.execute(
-                sa.text("INSERT INTO jurisdiction (id, name, code) VALUES "
-                        "(:a, 'Colaba', 'MUM-COL'), (:b, 'Cuffe Parade', 'MUM-CFP')"),
-                {"a": jur_north, "b": jur_south},
+                sa.text("INSERT INTO jurisdiction (id, name, code, level, parent_id) VALUES "
+                        "(:a, 'Colaba', 'MUM-COL', 'station', :root), "
+                        "(:b, 'Cuffe Parade', 'MUM-CFP', 'station', :root), "
+                        "(:root, 'Mumbai Commissionerate', 'MUM-CP', 'state', NULL)"),
+                {"a": jur_north, "b": jur_south, "root": uid()},
             )
             await conn.execute(
                 sa.text("INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank) VALUES "

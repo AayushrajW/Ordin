@@ -32,17 +32,25 @@ What this does NOT do: scan for malware. That is `MalwareScanner`, a declared st
 (CLAUDE.md), and stripping active content is not the same claim. A PDF whose *pixels*
 are a phishing page passes here, correctly — it carries no executable content.
 """
+import asyncio
 import html
 import io
+import logging
+import multiprocessing
 import re
+import threading
 import unicodedata
 import struct
 import zipfile
 from pathlib import Path
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from infra.blobstore import sha256_bytes
+
+log = logging.getLogger("ordin.intake")
 
 # 25 MB. A scanned 20-page complaint at 300 dpi is comfortably under this; anything
 # above it on this hardware is a memory event rather than a document.
@@ -108,6 +116,13 @@ class UploadRejected(ValueError):
     def __init__(self, code: RejectionCode) -> None:
         super().__init__(code.value)
         self.code = code
+
+    def __reduce__(self):
+        # Sanitising runs in another process (`sanitise_off_loop`), so this crosses a
+        # process boundary by pickling. The default rebuilds an exception from
+        # `self.args` - the code's *string* - and `__init__` then failed on `.value`,
+        # turning every rejection into an AttributeError in the caller.
+        return (type(self), (self.code,))
 
 
 @dataclass(frozen=True)
@@ -792,3 +807,93 @@ def sanitise(data: bytes) -> Intake:
         original_sha256=original_sha256,
         removed=removed,
     )
+
+
+# --- off the event loop ------------------------------------------------------------
+#
+# `sanitise` is CPU-bound: typesetting a Hindi text file of 70+ pages took about 15
+# seconds, and called inline from `Pipeline.ingest` it held the api's event loop for
+# all of it - every other request waited. PyMuPDF does not support multithreading, so
+# the work goes to a separate PROCESS, never to a thread pool.
+#
+# Small (two workers: this runs beside postgres, the worker and the web container on
+# one demo machine), created lazily (an api that never receives an upload never pays
+# for it), and "spawn" everywhere so Windows and Linux behave identically - forking a
+# process that holds an event loop and database connections is not something to rely
+# on. `max_tasks_per_child` recycles a worker now and then, bounding whatever mupdf
+# keeps between documents.
+_POOL_WORKERS = 2
+_TASKS_PER_CHILD = 50
+
+_pool: ProcessPoolExecutor | None = None
+_pool_proven = False
+_pool_lock = threading.Lock()
+
+
+def _new_pool() -> ProcessPoolExecutor:
+    return ProcessPoolExecutor(
+        max_workers=_POOL_WORKERS,
+        mp_context=multiprocessing.get_context("spawn"),
+        max_tasks_per_child=_TASKS_PER_CHILD,
+    )
+
+
+def _get_pool() -> ProcessPoolExecutor:
+    global _pool, _pool_proven
+    with _pool_lock:
+        if _pool is None:
+            _pool = _new_pool()
+            _pool_proven = False
+        return _pool
+
+
+def _discard_pool(pool: ProcessPoolExecutor) -> None:
+    global _pool
+    with _pool_lock:
+        if _pool is pool:
+            _pool = None
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+async def sanitise_off_loop(data: bytes) -> Intake:
+    """`sanitise`, in a worker process, awaited. Same result, same rejections.
+
+    **Never skips sanitising.** Every path out of here either returns what `sanitise`
+    returned or raises. If the pool cannot start - creating it fails, or it breaks
+    before it has ever completed a task, which is how a worker that cannot spawn shows
+    itself - the file is sanitised in-process, on the loop, exactly as before: slow is
+    acceptable, unsanitised is not. Logged with the exception TYPE only (invariant 12).
+
+    A pool that has worked and then breaks mid-task is different: the likeliest cause is
+    the file itself crashing the parser, and re-running a file that kills its process
+    inside the api would be worse. That upload is refused as unreadable; the pool is
+    rebuilt for the next one.
+    """
+    global _pool_proven
+    try:
+        pool = _get_pool()
+    except Exception as exc:  # noqa: BLE001 - any failure to start means: in-process
+        log.warning("sanitise pool unavailable; sanitising in-process",
+                    extra={"error_type": type(exc).__name__})
+        return sanitise(data)
+
+    loop = asyncio.get_running_loop()
+    try:
+        result = await loop.run_in_executor(pool, sanitise, data)
+    except BrokenProcessPool as exc:
+        proven = _pool_proven
+        _discard_pool(pool)
+        if not proven:
+            log.warning("sanitise pool failed to start; sanitising in-process",
+                        extra={"error_type": type(exc).__name__})
+            return sanitise(data)
+        log.warning("sanitise worker died; upload refused",
+                    extra={"error_type": type(exc).__name__})
+        raise UploadRejected(RejectionCode.UNREADABLE) from None
+    except Exception:
+        # A rejection (or any error) raised BY sanitise came back from a live worker:
+        # the pool works.
+        _pool_proven = True
+        raise
+    _pool_proven = True
+    return result

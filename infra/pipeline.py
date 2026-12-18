@@ -39,7 +39,7 @@ from infra.anchor import LocalAnchorStore
 from infra.blobstore import BlobStore, sha256_bytes
 from infra.disclosure import UNMASKED_SQL, unmask_params
 from infra.esign import SimulatedESignProvider
-from infra.intake import RejectionCode, UploadRejected, sanitise
+from infra.intake import RejectionCode, UploadRejected, sanitise_off_loop
 from infra.malware import MalwareScanner, NoOpMalwareScanner
 from infra.textsource import TextSource, TextSourceUnavailable
 
@@ -106,10 +106,14 @@ class PipelineResult:
     version_id: str
     content_sha256: str
     stages: list[StageOutcome] = field(default_factory=list)
+    # Set when the version was refused before any stage ran (an enumerated reason).
+    refused: str | None = None
 
     @property
     def ok(self) -> bool:
-        return all(s.status != JobStatus.FAILED for s in self.stages)
+        return self.refused is None and all(
+            s.status != JobStatus.FAILED for s in self.stages
+        )
 
 
 def second_digest(data: bytes, *, enabled: bool) -> str | None:
@@ -249,7 +253,13 @@ class Pipeline:
         #
         # What is stored, hashed, signed and anchored is the sanitised file. Anchoring
         # the digest of the upload would anchor something the system does not hold.
-        intake = sanitise(data)
+        #
+        # Awaited in a worker PROCESS (`sanitise_off_loop`): typesetting a long Hindi
+        # text file is seconds of CPU, and inline it held the api's whole event loop.
+        # The guarantee above is unchanged - the helper returns what `sanitise`
+        # returned or raises, falling back to in-process if the pool cannot start, and
+        # never hands back the bytes it was given.
+        intake = await sanitise_off_loop(data)
 
         # The malware seam. `NoOpMalwareScanner` returns NOT_SCANNED and never CLEAN,
         # so nothing downstream can mistake a verdict for clearance - AR-12: "Ordin
@@ -314,6 +324,22 @@ class Pipeline:
             document_id=str(document_id), version_id=str(version_id),
             content_sha256=content_sha256,
         )
+
+        # **A redacted derivative is never processed** (ADR 0047). It is rasterised,
+        # its text layer stripped and its regions burned in; OCR-ing it would mint a
+        # second field set from redacted content and could re-surface partial text
+        # beside a burned region. The worker's claim already excludes derivatives;
+        # this is the same rule at the one door every caller goes through, so a
+        # derivative handed here directly gets no job, no ocr_text and no field.
+        derived_from = (
+            await conn.execute(
+                sa.text("SELECT derived_from_version_id FROM document_version WHERE id = :v"),
+                {"v": str(version_id)},
+            )
+        ).scalar_one_or_none()
+        if derived_from is not None:
+            result.refused = "derivative_not_processed"
+            return result
 
         for stage, runner in (
             (JobStage.OCR, self._stage_ocr),

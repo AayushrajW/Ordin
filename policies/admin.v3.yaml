@@ -1,0 +1,93 @@
+# Administrative capability - the production model (ADR 0049, docs/PLAN-PRODUCTION-ADMIN.md).
+#
+# Versioned data, not code (security invariant 3). v1 and v2 stay on disk: a decision
+# already written to policy_decision names the version that decided it.
+#
+# **This policy grants no case access and must never be extended to.** Administration is
+# the power to place people; reading their evidence is answered only by ordin.case_read.
+#
+# v2 gave the act a target: each administrative route hands the evaluator the account it
+# touches and every jurisdiction it touches (`admin_target`, ids only). v3 (adversarial
+# review, 2026-12-19) closes what v2 left to the routes:
+#
+#   - an act on an ADMINISTRATOR's account (temporary password, second factor, suspend,
+#     restore, placement - onto or off an administrative post) is never done by one
+#     person. Every administrative post sits at the root of its tree, so every
+#     administrator is within every other's area, and v2 let one of them reset another's
+#     password, sign in as them and approve its own proposals as "the second person".
+#     Such an act is proposed, and runs when a different administrator approves it;
+#   - withdrawing a proposal is decided here as well, and only its proposer may, while the
+#     proposal is still within the proposer's area.
+#
+# Explore mode (development only) reads every list, which the queries decide; it acts
+# under exactly these rules. No rule below names `administrator_exploring`.
+
+policy_id: ordin.admin
+version: 3
+maturity: mvp
+production_adapter: OPA
+
+description: >
+  Administrative capability is held by the post, not the person, and only while the
+  account is active with a current clearance. It reaches the accounts, posts, cases and
+  grants at or beneath the post's own jurisdiction, never the administrator's own account;
+  an act on another administrator's account, like a proposal, needs a second
+  administrator; and only the proposer withdraws a proposal. It permits reading no case,
+  no document and no extracted field.
+
+rules:
+  # --- denials first ------------------------------------------------------
+  - id: inactive-subject
+    effect: deny
+    when:
+      - not subject_is_active
+
+  - id: lapsed-clearance
+    effect: deny
+    when:
+      - not clearance_current
+
+  # Nobody places, ranks, suspends, restores, resets, designates or grants to themselves -
+  # nor proposes it, nor approves it.
+  - id: self-administration
+    effect: deny
+    when:
+      - target_is_self
+
+  # The two-person acts: the proposer is never the approver (AR-15).
+  - id: second-person
+    effect: deny
+    when:
+      - proposal_is_own
+      - act_is_approval
+
+  # A proposal is taken back by the person who made it, and nobody else.
+  - id: withdrawal-by-proposer
+    effect: deny
+    when:
+      - act_is_withdrawal
+      - not proposal_is_own
+
+  # An administrator's account is acted on by two: one proposes, another approves.
+  - id: administrator-account-alone
+    effect: deny
+    when:
+      - target_holds_administrative_post
+      - not act_is_proposal
+      - not act_is_approval
+
+  # Fails closed: an act that names no target is out of scope.
+  - id: out-of-scope
+    effect: deny
+    when:
+      - not target_within_admin_scope
+
+  # --- the only ground ----------------------------------------------------
+  - id: administrative-post
+    effect: allow
+    when:
+      - post_is_administrative
+
+  # --- terminal -----------------------------------------------------------
+  - id: default-deny
+    effect: deny

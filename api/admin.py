@@ -24,9 +24,16 @@ or revoked. Who viewed, exported or broke the seal on which case is not shown he
 administrator holds no designation, and for a sealed case that fact is what the seal
 protects.
 
-**Two-person rules are not implemented** (AR-15), with one exception that was free: a
-grant may not name its issuer as its grantee, which the `grant_not_self_issued`
-predicate already enforces at read time and this refuses at write time too.
+**The production model** (ADR 0049, docs/PLAN-PRODUCTION-ADMIN.md):
+
+  - every list here is filtered to the administrator's area inside its query (explore
+    mode, development only, lists everything);
+  - every act is decided by `ordin.admin` against what it touches (`authorize_admin_act`):
+    nothing beyond the area, and nothing to the administrator's own account;
+  - placement, rank, designation, grant, revocation and disposal each cite the office
+    order behind them (`order_reference`), kept in the append-only `administrative_order`;
+  - placing somebody on an administrative post, and disposing of a version, are proposals
+    that a second administrator in scope approves (AR-15 for those two acts).
 """
 import dataclasses
 import logging
@@ -35,12 +42,14 @@ from datetime import datetime, timedelta, timezone
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
-from api.deps import require_admin
+from api.deps import authorize_admin_act, require_admin
 from domain.capabilities import RANK_LABELS, RANKS
 from domain.enums import AuditAction
-from domain.subject import Subject
+from domain.subject import AdminTarget, Subject
+from infra.admin_orders import clean_reference, create_proposal, pending_proposal_for, record_order
 from infra.audit_log import append_audit
 from infra.authz import capability_policy, load_case_facts, load_subject
 from infra.system_actor import SYSTEM_ACTOR_ID
@@ -53,6 +62,92 @@ log = logging.getLogger("ordin.api.admin")
 router = APIRouter(tags=["administration"], prefix="/admin")
 
 MAX_GRANT_DAYS = 365
+
+
+# --- the area, and the order ----------------------------------------------------------------
+
+
+def _scope(subject: Subject) -> dict:
+    """Query parameters for `_in_area`. Explore mode (development only) lists everything."""
+    return {"scope": sorted(subject.jurisdiction_scope), "all": bool(subject.exploring)}
+
+
+def _in_area(column: str) -> str:
+    """A WHERE fragment: this jurisdiction column is at or beneath the administrator's post.
+    Inside the query, so a count, an order and a page all see the same rows (invariant 1)."""
+    return f"({column} = ANY(CAST(:scope AS uuid[])) OR :all)"
+
+
+def _canonical(value: str) -> str:
+    """A uuid as the database spells it, so it compares equal to the scope's; anything
+    that is not a uuid stays as it is, and is in nobody's scope."""
+    try:
+        return str(uuid.UUID(str(value)))
+    except ValueError:
+        return str(value)
+
+
+def _reference(value: str | None) -> str:
+    reference = clean_reference(value)
+    if reference is None:
+        raise HTTPException(status_code=400, detail="order_reference_required")
+    return reference
+
+
+def _account_id(value) -> str:
+    """The account id of a path, in the one spelling every query below compares.
+
+    **Once, at the top of every route that takes one.** The places of an account were read
+    by comparing text with the database's lowercase hyphenated spelling, while the act
+    itself matched the uuid column, which also accepts capitals or no hyphens. An id spelt
+    another way found no post, so no place, so nothing out of scope - and the act still
+    found the account (adversarial review, 2026-12-19). Not a uuid: no such account.
+    """
+    try:
+        return str(uuid.UUID(str(value)))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="no_such_account") from None
+
+
+# Fails closed: the place of an account that does not exist is in nobody's area.
+_NOWHERE = frozenset({"-"})
+
+
+async def _account_facts(conn, user_id) -> tuple[frozenset[str], bool]:
+    """Where an account's post sits (one jurisdiction, or none for an account unplaced),
+    and whether that post is administrative. An account not found is nowhere: out of
+    every administrator's scope, never an empty set that every scope contains."""
+    try:
+        canonical = str(uuid.UUID(str(user_id)))
+    except ValueError:
+        return _NOWHERE, False
+    rows = (await conn.execute(sa.text(
+        "SELECT p.jurisdiction_id, COALESCE(p.is_administrative, false) AS administrative "
+        "FROM app_user u LEFT JOIN post p ON p.id = u.post_id WHERE u.id = CAST(:u AS uuid)"),
+        {"u": canonical})).all()
+    if not rows:
+        return _NOWHERE, False
+    places = frozenset(str(r.jurisdiction_id) for r in rows if r.jurisdiction_id is not None)
+    return places, any(r.administrative for r in rows)
+
+
+async def _places_of_user(conn, user_id) -> frozenset[str]:
+    return (await _account_facts(conn, user_id))[0]
+
+
+async def _account_target(conn, user_id: str, **facts) -> AdminTarget:
+    """What an act on one account touches: the account, its place, and whether it is an
+    administrator's (policies/admin.v3, `administrator-account-alone`)."""
+    places, administrative = await _account_facts(conn, user_id)
+    return AdminTarget(user_id=user_id, jurisdiction_ids=places, holds_administrative_post=administrative,
+                       **facts)
+
+
+async def _place_of_case(conn, case_id) -> str | None:
+    found = (await conn.execute(sa.text(
+        "SELECT jurisdiction_id FROM case_record WHERE CAST(id AS text) = :c"),
+        {"c": str(case_id)})).scalar_one_or_none()
+    return str(found) if found else None
 
 
 class AccountOut(BaseModel):
@@ -80,6 +175,8 @@ class AccountOut(BaseModel):
 
 class SecondFactorRequest(BaseModel):
     required: bool
+    # Needed only for an administrator's account, whose acts are proposals on an order.
+    order_reference: str | None = None
 
 
 class PostOut(BaseModel):
@@ -106,6 +203,8 @@ class CreateCaseRequest(BaseModel):
     organization_id: str | None = None
     access_class: str = Field(default="normal")
     assigned_user_id: str | None = None
+    # Needed only when an officer is designated with the case (ADR 0049).
+    order_reference: str | None = None
 
 
 class AuditEntryOut(BaseModel):
@@ -136,6 +235,9 @@ FEED_ACTIONS: tuple[str, ...] = (
     AuditAction.ASSIGNMENT_CHANGED.value,
     AuditAction.GRANT_ISSUED.value,
     AuditAction.GRANT_REVOKED.value,
+    AuditAction.PROPOSAL_MADE.value,
+    AuditAction.PROPOSAL_APPROVED.value,
+    AuditAction.PROPOSAL_WITHDRAWN.value,
 )
 FEED_LIMIT = 30
 
@@ -152,11 +254,14 @@ class CaseBriefOut(BaseModel):
 class RoleRequest(BaseModel):
     """A role at a place. The post is found or made from it (`_post_for_role`)."""
 
-    kind: str = Field(max_length=40)
+    # Codes only (policies/capabilities): a role can be copied into a proposal's payload,
+    # which is ids and codes and never free text - a name typed here would sit in the
+    # proposal register, which cannot be corrected, for every administrator to read.
+    kind: str = Field(max_length=40, pattern=r"^[a-z][a-z_]*$")
     jurisdiction_id: uuid.UUID
     # Only needed when two organizations of the role's kind exist.
     organization_id: uuid.UUID | None = None
-    rank: str | None = Field(default=None, max_length=40)
+    rank: str | None = Field(default=None, max_length=40, pattern=r"^[a-z][a-z_]*$")
 
 
 class PlaceRequest(BaseModel):
@@ -165,6 +270,7 @@ class PlaceRequest(BaseModel):
     role: RoleRequest | None = None
     clearance_level: int = Field(ge=1, le=3)
     is_active: bool = True
+    order_reference: str | None = None
 
     @model_validator(mode="after")
     def _one_of_them(self) -> "PlaceRequest":
@@ -176,6 +282,7 @@ class PlaceRequest(BaseModel):
 class AssignmentRequest(BaseModel):
     user_id: str
     case_id: str
+    order_reference: str | None = None
 
 
 class GrantRequest(BaseModel):
@@ -183,6 +290,13 @@ class GrantRequest(BaseModel):
     case_id: str
     purpose: str = Field(min_length=3, max_length=200)
     days: int = Field(ge=1, le=MAX_GRANT_DAYS)
+    order_reference: str | None = None
+
+
+class OrderRequest(BaseModel):
+    """A body that carries only the order behind the act (a revocation)."""
+
+    order_reference: str | None = None
 
 
 @router.get("/users")
@@ -206,9 +320,12 @@ async def list_accounts(
                     # The pipeline's own account is an attribution, not a person: it
                     # was listed as awaiting placement beside a Place button.
                     " WHERE u.id <> :system "
+                    # The area (ADR 0049). An account that holds no post is in nobody's
+                    # area yet, so every administrator sees it to place it.
+                    f"  AND (u.post_id IS NULL OR {_in_area('p.jurisdiction_id')}) "
                     " ORDER BY u.post_id IS NOT NULL, u.display_name"
                 ),
-                {"system": SYSTEM_ACTOR_ID},
+                {"system": SYSTEM_ACTOR_ID, **_scope(subject)},
             )
         ).mappings().all()
     now = datetime.now(timezone.utc)
@@ -251,8 +368,10 @@ async def list_posts(
                     "  FROM post p "
                     "  JOIN organization o ON o.id = p.organization_id "
                     "  JOIN jurisdiction j ON j.id = p.jurisdiction_id "
+                    f" WHERE {_in_area('p.jurisdiction_id')} "
                     " ORDER BY o.name, j.name, p.title"
-                )
+                ),
+                _scope(subject),
             )
         ).mappings().all()
     return [
@@ -280,8 +399,9 @@ async def list_cases_for_assignment(
             await conn.execute(
                 sa.text(
                     "SELECT id, reference, state, access_class FROM case_record "
-                    "ORDER BY reference"
-                )
+                    f"WHERE {_in_area('jurisdiction_id')} ORDER BY reference"
+                ),
+                _scope(subject),
             )
         ).mappings().all()
     return [
@@ -303,7 +423,9 @@ async def list_jurisdictions(
     async with engine.connect() as conn:
         rows = (
             await conn.execute(
-                sa.text("SELECT id, name, code, level FROM jurisdiction ORDER BY name")
+                sa.text("SELECT id, name, code, level FROM jurisdiction "
+                        f"WHERE {_in_area('id')} ORDER BY name"),
+                _scope(subject),
             )
         ).mappings().all()
     return [
@@ -317,22 +439,9 @@ async def list_jurisdictions(
     ]
 
 
-def _refuse_self_designation(subject: Subject, user_id: str | None) -> None:
-    """The person deciding who may look does not look.
-
-    The same rule `issue_grant` applies to grants (`cannot_grant_to_yourself`), for the
-    same reason: an administrative post sits in an organization and jurisdiction like
-    any other, so a designation the administrator gave themselves satisfies
-    `designated-officer` and opens the case's originals. Refused at write time so the
-    row never exists. Two-person approval is still not implemented (AR-15); this is the
-    one case of it that costs nothing.
-    """
-    if user_id is not None and user_id == subject.user_id:
-        raise HTTPException(status_code=400, detail="cannot_designate_yourself")
-
-
-async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bool:
-    """Designate an account on a case. Returns False if it was already designated.
+async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> str | None:
+    """Designate an account on a case. Returns the designation's id, or None if the
+    account was already designated.
 
     One implementation for both routes that designate. Registration used to insert its
     own assignment with weaker checks - any active account, post or none - which is a
@@ -374,15 +483,15 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bo
         )
     ).scalar_one_or_none()
     if live is not None:
-        return False
+        return None
 
-    await conn.execute(
+    assignment_id = (await conn.execute(
         sa.text(
             "INSERT INTO case_assignment (id, case_id, user_id, valid_from, assigned_by) "
-            "VALUES (gen_random_uuid(), :c, :u, now(), :by)"
+            "VALUES (gen_random_uuid(), :c, :u, now(), :by) RETURNING id"
         ),
         {"c": case_id, "u": user_id, "by": by},
-    )
+    )).scalar_one()
 
     # **Ask the read policy whether this designation opens the case**, inside the
     # transaction that wrote it, and refuse - rolling the row back - if it would not.
@@ -416,7 +525,7 @@ async def _designate(conn, *, case_id: str, user_id: str, by: str, policy) -> bo
         object_type="app_user",
         object_id=user_id,
     )
-    return True
+    return str(assignment_id)
 
 
 @router.post("/cases", status_code=201)
@@ -433,14 +542,24 @@ async def create_case(
     **No officer chosen means no officer designated.** This used to fall back to the
     administrator who submitted the form, so "— Assign Later —" opened the case's
     originals to its registrar.
+
+    The station must be in the administrator's area, and an initial designation is an
+    administrative act like any other: it cites its order and is never the administrator's
+    own (ADR 0049).
     """
-    _refuse_self_designation(subject, body.assigned_user_id)
+    reference = _reference(body.order_reference) if body.assigned_user_id else None
     ref = body.reference.strip().upper()
     access_class = "sealed" if body.access_class.lower() == "sealed" else "normal"
     case_id = str(uuid.uuid4())
 
     engine = request.app.state.engine
     async with engine.begin() as conn:
+        await authorize_admin_act(
+            conn, request, subject,
+            AdminTarget(user_id=_canonical(body.assigned_user_id) if body.assigned_user_id else None,
+                        jurisdiction_ids=frozenset({_canonical(body.jurisdiction_id)})),
+            action="admin.case.register", resource_id=body.jurisdiction_id,
+        )
         # Check uniqueness of reference
         existing = (
             await conn.execute(
@@ -505,10 +624,14 @@ async def create_case(
         # registering a case and designating its officer succeed or fail together.
         assigned = False
         if body.assigned_user_id:
-            assigned = await _designate(
+            assignment = await _designate(
                 conn, case_id=case_id, user_id=body.assigned_user_id, by=subject.user_id,
                 policy=request.app.state.policy,
             )
+            assigned = assignment is not None
+            if assignment is not None:
+                await record_order(conn, kind="designation", reference=reference, object_type="case_assignment",
+                                   object_id=assignment, issued_by=subject.user_id, jurisdiction_ids={str(jur)})
 
     log.info(
         "case created",
@@ -531,8 +654,10 @@ async def list_recent_audit(
     async with engine.connect() as conn:
         total = (
             await conn.execute(
-                sa.text("SELECT count(*) FROM audit_event WHERE action = ANY(:actions)"),
-                {"actions": actions},
+                sa.text("SELECT count(*) FROM audit_event a "
+                        "LEFT JOIN case_record c ON c.id::text = a.case_id "
+                        f"WHERE a.action = ANY(:actions) AND {_in_area('c.jurisdiction_id')}"),
+                {"actions": actions, **_scope(subject)},
             )
         ).scalar_one()
         rows = (
@@ -561,9 +686,12 @@ async def list_recent_audit(
                     "  LEFT JOIN app_user u ON u.id::text = a.actor_id "
                     "  LEFT JOIN case_record c ON c.id::text = a.case_id "
                     " WHERE a.action = ANY(:actions) "
+                    # The area (ADR 0049): rows of cases beneath this post. A row that
+                    # names no case is shown only to explore mode.
+                    f"  AND {_in_area('c.jurisdiction_id')} "
                     " ORDER BY a.seq DESC LIMIT :limit"
                 ),
-                {"actions": actions, "limit": FEED_LIMIT},
+                {"actions": actions, "limit": FEED_LIMIT, **_scope(subject)},
             )
         ).mappings().all()
     entries = [
@@ -596,56 +724,136 @@ async def place_account(
     can then do is the post's (policies/capabilities): an investigating officer opens no
     case until assigned one, a station house officer opens the station's.
 
-    Which is why nobody places themselves. It would be the self-designation that
-    `_refuse_self_designation` refuses, through another door.
+    Decided by `ordin.admin` against both places it touches - where the account is now and
+    where it is going - and never the administrator's own account (ADR 0049). It cites its
+    order. **Placing somebody on an administrative post is a proposal** (202): it runs
+    only when a second administrator approves it (`/admin/proposals/{id}/approve`).
     """
-    if user_id == subject.user_id:
-        raise HTTPException(status_code=400, detail="cannot_place_yourself")
+    reference = _reference(body.order_reference)
+    user_id = _account_id(user_id)
     engine = request.app.state.engine
     async with engine.begin() as conn:
-        post_id = body.post_id or await _post_for_role(conn, body.role, for_user=user_id)
-        post = (
-            await conn.execute(
-                # Locked, so two people placed at once cannot each be "the only holder".
-                sa.text("SELECT id FROM post WHERE id = :p FOR NO KEY UPDATE"), {"p": post_id}
-            )
-        ).scalar_one_or_none()
-        if post is None:
-            raise HTTPException(status_code=404, detail="no_such_post")
+        destination, onto_administrative = await _destination(conn, body)
+        present, holds_administrative = await _account_facts(conn, user_id)
+        places = present | {destination}
+        # Onto an administrative post, or off one: two people (policies/admin.v3). The
+        # policy refuses the direct act on an administrator; the route proposes it instead.
+        administrative = onto_administrative or holds_administrative
+        await authorize_admin_act(conn, request, subject,
+                                  AdminTarget(user_id=user_id, jurisdiction_ids=places,
+                                              holds_administrative_post=administrative, proposing=administrative),
+                                  action="admin.place", resource_id=user_id)
+        if administrative:
+            exists = (await conn.execute(sa.text(
+                "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system"),
+                {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+            if exists is None:
+                raise HTTPException(status_code=404, detail="no_such_account")
+            # The role is checked now, not first at approval: what is stored is a known
+            # kind, a rank that post carries and a place it sits at - codes, never text.
+            if body.role is not None:
+                await _check_role(conn, body.role)
+            if await pending_proposal_for(conn, kind="admin_placement", key="user_id", value=user_id):
+                raise HTTPException(status_code=409, detail="proposal_pending")
+            payload = {
+                "user_id": user_id, "post_id": body.post_id,
+                "role": body.role.model_dump(mode="json") if body.role else None,
+                "clearance_level": body.clearance_level, "is_active": body.is_active,
+                "jurisdiction_ids": sorted(places),
+            }
+            proposal = await create_proposal(conn, kind="admin_placement", payload=payload, reference=reference,
+                                             proposed_by=subject.user_id)
+            await append_audit(conn, case_id="-", actor_id=subject.user_id, action=AuditAction.PROPOSAL_MADE,
+                               object_type="administrative_proposal", object_id=proposal)
+        else:
+            inherited = await _place(conn, user_id=user_id, body=body, by=subject.user_id)
+            await record_order(conn, kind="placement", reference=reference, object_type="app_user",
+                               object_id=user_id, issued_by=subject.user_id, jurisdiction_ids=places)
 
-        updated = (
-            await conn.execute(
-                sa.text(
-                    "UPDATE app_user SET post_id = :p, clearance_level = :c, "
-                    "is_active = :a, failed_attempts = 0, locked_until = NULL "
-                    # **Never the pipeline account.** infra/system_actor.py rests on it
-                    # holding no post, so that it can never resolve as a subject;
-                    # placing it would make the actor every anchor names a principal.
-                    # Refused as if it did not exist, in the query itself.
-                    "WHERE id = :u AND id <> :system RETURNING id"
-                ),
-                {"p": post_id, "c": body.clearance_level, "a": body.is_active,
-                 "u": user_id, "system": SYSTEM_ACTOR_ID},
-            )
-        ).scalar_one_or_none()
-        if updated is None:
-            raise HTTPException(status_code=404, detail="no_such_account")
-        inherited = (
-            await _hand_over(conn, post_id=post_id, to=user_id, by=subject.user_id)
-            if body.is_active else 0
-        )
-
+    if administrative:
+        log.info("administrative placement proposed",
+                 extra={"actor": subject.user_id, "user_id": user_id, "proposal_id": proposal})
+        return JSONResponse(status_code=202, content={"proposal_id": proposal, "status": "pending"})
     # Not appended to the audit chain: invariant 4 fixes a row's shape as
     # (case_id, doc_id, version, sha256, actor_id, action, utc_ts), and placing an
-    # account belongs to no case. Widening the chain to carry case-less rows would be a
-    # change to the thing whose narrowness is the point. Recorded in the log instead,
-    # and named as a gap in docs/PLAN-PRODUCT.md.
+    # account belongs to no case. The order register (administrative_order) records it.
     log.info(
         "account placed",
-        extra={"actor": subject.user_id, "user_id": user_id, "post_id": str(post_id),
+        extra={"actor": subject.user_id, "user_id": user_id,
                "clearance": body.clearance_level, "active": body.is_active},
     )
     return {"placed": True, "cases_inherited": inherited}
+
+
+async def _destination(conn, body: PlaceRequest) -> tuple[str, bool]:
+    """Where a placement puts somebody, and whether that post is administrative."""
+    if body.post_id is not None:
+        row = (await conn.execute(sa.text(
+            "SELECT jurisdiction_id, is_administrative FROM post WHERE CAST(id AS text) = :p"),
+            {"p": body.post_id})).one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="no_such_post")
+        return str(row.jurisdiction_id), bool(row.is_administrative)
+    # The kind a role makes an administrative post of: `_post_for_role` sets the flag by
+    # the same comparison.
+    return str(body.role.jurisdiction_id), body.role.kind == ADMINISTRATIVE_KIND
+
+
+ADMINISTRATIVE_KIND = "unit_admin"
+
+
+async def _place(conn, *, user_id: str, body: PlaceRequest, by: str) -> int:
+    """The placement itself, in the caller's transaction: the direct route and the approval
+    of a proposal run exactly this. Returns how many cases the account inherited."""
+    post_id = body.post_id or await _post_for_role(conn, body.role, for_user=user_id)
+    post = (
+        await conn.execute(
+            # Locked, so two people placed at once cannot each be "the only holder".
+            sa.text("SELECT id FROM post WHERE CAST(id AS text) = :p FOR NO KEY UPDATE"), {"p": str(post_id)}
+        )
+    ).scalar_one_or_none()
+    if post is None:
+        raise HTTPException(status_code=404, detail="no_such_post")
+
+    updated = (
+        await conn.execute(
+            sa.text(
+                "UPDATE app_user SET post_id = :p, clearance_level = :c, "
+                "is_active = :a, failed_attempts = 0, locked_until = NULL "
+                # **Never the pipeline account.** infra/system_actor.py rests on it
+                # holding no post, so that it can never resolve as a subject;
+                # placing it would make the actor every anchor names a principal.
+                # Refused as if it did not exist, in the query itself.
+                "WHERE id = CAST(:u AS uuid) AND id <> :system RETURNING id"
+            ),
+            {"p": post, "c": body.clearance_level, "a": body.is_active,
+             "u": user_id, "system": SYSTEM_ACTOR_ID},
+        )
+    ).scalar_one_or_none()
+    if updated is None:
+        raise HTTPException(status_code=404, detail="no_such_account")
+    return (
+        await _hand_over(conn, post_id=str(post), to=user_id, by=by)
+        if body.is_active else 0
+    )
+
+
+async def _check_role(conn, role: RoleRequest):
+    """What a role must be before anything is made of it (policies/capabilities): a kind
+    that exists, a rank that kind of post carries, at a level it sits at. Returns the spec."""
+    spec = capability_policy().kinds.get(role.kind)
+    if spec is None or not spec.title:
+        raise HTTPException(status_code=400, detail="no_such_role")
+    # The ranks this kind of post may carry, and the default (policies/capabilities v7).
+    if role.rank is not None and role.rank not in spec.ranks:
+        raise HTTPException(status_code=400, detail="rank_not_for_post")
+    level = (await conn.execute(sa.text("SELECT level FROM jurisdiction WHERE id = :j"),
+                                {"j": role.jurisdiction_id})).scalar_one_or_none()
+    if level is None:
+        raise HTTPException(status_code=400, detail="no_such_jurisdiction")
+    if level not in spec.sits_at:
+        raise HTTPException(status_code=400, detail="role_does_not_sit_there")
+    return spec
 
 
 async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
@@ -723,7 +931,7 @@ async def _post_for_role(conn, role: RoleRequest, *, for_user: str) -> str:
         "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank, rank_code, is_administrative, "
         "is_reviewer) VALUES (gen_random_uuid(), :o, :j, :t, :k, :r, :code, :adm, :rev) RETURNING id"),
         {**at, "t": title, "r": RANKS.get(code) if code else None, "code": code,
-         "adm": role.kind == "unit_admin", "rev": role.kind == "reviewer"})).scalar_one())
+         "adm": role.kind == ADMINISTRATIVE_KIND, "rev": role.kind == "reviewer"})).scalar_one())
 
 
 async def _set_rank(conn, post_id: str, code: str) -> None:
@@ -741,10 +949,12 @@ async def _set_rank(conn, post_id: str, code: str) -> None:
 async def list_roles(request: Request, subject: Subject = Depends(require_admin)):
     """Every role an account can be given, what it may do, and where it can be held."""
     async with request.app.state.engine.connect() as conn:
+        # Only the places this administrator may place people at (ADR 0049).
         places = (await conn.execute(sa.text(
             "SELECT j.id, j.name, j.code, j.level, p.name AS parent FROM jurisdiction j "
-            "LEFT JOIN jurisdiction p ON p.id = j.parent_id ORDER BY "
-            "array_position(ARRAY['station','subdivision','district','range','state'], j.level), p.name NULLS LAST, j.name"))).mappings().all()
+            f"LEFT JOIN jurisdiction p ON p.id = j.parent_id WHERE {_in_area('j.id')} ORDER BY "
+            "array_position(ARRAY['station','subdivision','district','range','state'], j.level), p.name NULLS LAST, j.name"),
+            _scope(subject))).mappings().all()
         organizations = (await conn.execute(sa.text(
             "SELECT id, name, kind FROM organization ORDER BY name"))).mappings().all()
     return [{
@@ -827,6 +1037,95 @@ async def _hand_over(conn, *, post_id: str, to: str, by: str) -> int:
     return passed + prosecuted
 
 
+# --- acts on an account: one person, or two for an administrator's (policies/admin.v3) -------
+
+ACCOUNT_ACTS = ("temporary_password", "second_factor", "suspend", "restore")
+
+
+async def _propose_account_act(conn, request: Request, subject: Subject, target: AdminTarget, *,
+                               act: str, reference: str | None, extra: dict | None = None) -> str:
+    """An act on an administrator's account, proposed: it runs when a different
+    administrator in scope approves it. Ids and codes only in the payload."""
+    await authorize_admin_act(conn, request, subject, dataclasses.replace(target, proposing=True),
+                              action=f"admin.{act}.propose", resource_id=target.user_id or "-")
+    reference = _reference(reference)
+    if await pending_proposal_for(conn, kind="admin_account", key="user_id", value=target.user_id):
+        raise HTTPException(status_code=409, detail="proposal_pending")
+    payload = {"user_id": target.user_id, "act": act, **(extra or {}),
+               "jurisdiction_ids": sorted(target.jurisdiction_ids)}
+    proposal = await create_proposal(conn, kind="admin_account", payload=payload, reference=reference,
+                                     proposed_by=subject.user_id)
+    await append_audit(conn, case_id="-", actor_id=subject.user_id, action=AuditAction.PROPOSAL_MADE,
+                       object_type="administrative_proposal", object_id=proposal)
+    log.info("act on an administrator's account proposed",
+             extra={"actor": subject.user_id, "user_id": target.user_id, "act": act, "proposal_id": proposal})
+    return proposal
+
+
+def _proposed(proposal: str) -> JSONResponse:
+    return JSONResponse(status_code=202, content={"proposal_id": proposal, "status": "pending"})
+
+
+async def _apply_second_factor(conn, user_id: str, required: bool) -> None:
+    from api.passkeys import _set_required
+
+    exists = (await conn.execute(sa.text(
+        "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system"),
+        {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="no_such_account")
+    await _set_required(conn, user_id, required)
+
+
+async def _apply_temporary_password(conn, user_id: str) -> str:
+    from infra.recovery import set_password, temporary_password
+
+    exists = (await conn.execute(sa.text(
+        "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system AND email IS NOT NULL"),
+        {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+    if exists is None:
+        raise HTTPException(status_code=404, detail="no_such_account")
+    password = temporary_password()
+    await set_password(conn, user_id, password, at=datetime.now(timezone.utc), must_change=True)
+    return password
+
+
+async def _apply_suspend(conn, user_id: str) -> None:
+    updated = (await conn.execute(sa.text(
+        "UPDATE app_user SET is_active = false "
+        "WHERE id = CAST(:u AS uuid) AND id <> :system RETURNING id"),
+        {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
+    if updated is None:
+        raise HTTPException(status_code=404, detail="no_such_account")
+
+
+async def _apply_restore(conn, user_id: str) -> bool:
+    """Returns whether the account came back without its post, and needs a role."""
+    # A suspended person's post is vacant and may have been given to somebody else,
+    # with its cases. Two people on one post would share each other's work, so the one
+    # coming back is restored without it and waits for a role.
+    await conn.execute(sa.text(
+        "SELECT 1 FROM post p JOIN app_user u ON u.post_id = p.id WHERE u.id = CAST(:u AS uuid) "
+        "FOR NO KEY UPDATE OF p"),
+        {"u": user_id})
+    updated = (await conn.execute(sa.text(
+        "UPDATE app_user u "
+        "SET is_active = true, failed_attempts = 0, locked_until = NULL, "
+        "    post_id = CASE WHEN NOT u.is_active AND EXISTS ("
+        "      SELECT 1 FROM app_user o WHERE o.post_id = u.post_id AND o.is_active AND o.id <> u.id"
+        "    ) THEN NULL ELSE u.post_id END "
+        "WHERE u.id = CAST(:u AS uuid) AND u.id <> :system RETURNING u.id, u.post_id"),
+        {"u": user_id, "system": SYSTEM_ACTOR_ID})).one_or_none()
+    if updated is None:
+        raise HTTPException(status_code=404, detail="no_such_account")
+    return updated.post_id is None
+
+
+class AccountActRequest(BaseModel):
+    # Needed only for an administrator's account, whose acts are proposals on an order.
+    order_reference: str | None = None
+
+
 @router.post("/users/{user_id}/second-factor")
 async def require_second_factor(
     user_id: str, body: SecondFactorRequest, request: Request, subject: Subject = Depends(require_admin)
@@ -834,80 +1133,80 @@ async def require_second_factor(
     """Require (or stop requiring) the fingerprint step after the password for an account.
 
     Refused while the account has no passkey: requiring one it cannot present would lock
-    it out. Never the pipeline account. Recorded in the log with the administrator.
+    it out. Never the pipeline account. Recorded in the log with the administrator. For an
+    administrator's account, a proposal (202) on an order, approved by another.
     """
-    from api.passkeys import _set_required
-
+    user_id = _account_id(user_id)
     async with request.app.state.engine.begin() as conn:
-        exists = (await conn.execute(sa.text(
-            "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system"),
-            {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
-        if exists is None:
-            raise HTTPException(status_code=404, detail="no_such_account")
-        await _set_required(conn, user_id, body.required)
+        target = await _account_target(conn, user_id)
+        if target.holds_administrative_post:
+            return _proposed(await _propose_account_act(
+                conn, request, subject, target, act="second_factor", reference=body.order_reference,
+                extra={"required": body.required}))
+        await authorize_admin_act(conn, request, subject, target,
+                                  action="admin.second_factor", resource_id=user_id)
+        await _apply_second_factor(conn, user_id, body.required)
     log.info("second factor set by administrator",
              extra={"actor": subject.user_id, "user_id": user_id, "required": body.required})
     return {"required": body.required}
 
 
 @router.post("/users/{user_id}/temporary-password")
-async def issue_temporary_password(user_id: str, request: Request, subject: Subject = Depends(require_admin)):
+async def issue_temporary_password(user_id: str, request: Request, body: AccountActRequest | None = None,
+                                   subject: Subject = Depends(require_admin)):
     """A one-time password for someone locked out of their account (slice 13).
 
     Returned once, to the administrator, to pass on in person. The account must replace
     it at its next sign-in before anything opens; every existing session of the account
     ends now. Never for your own account (change it in Settings), never the pipeline's.
+    For an administrator's account, a proposal (202): the password is issued to the
+    administrator who approves it.
     """
-    from infra.recovery import set_password, temporary_password
-
-    if user_id == subject.user_id:
-        raise HTTPException(status_code=400, detail="use_settings_for_your_own")
-    password = temporary_password()
+    user_id = _account_id(user_id)
     async with request.app.state.engine.begin() as conn:
-        exists = (await conn.execute(sa.text(
-            "SELECT 1 FROM app_user WHERE id = CAST(:u AS uuid) AND id <> :system AND email IS NOT NULL"),
-            {"u": user_id, "system": SYSTEM_ACTOR_ID})).scalar_one_or_none()
-        if exists is None:
-            raise HTTPException(status_code=404, detail="no_such_account")
-        await set_password(conn, user_id, password, at=datetime.now(timezone.utc), must_change=True)
+        target = await _account_target(conn, user_id)
+        if target.holds_administrative_post:
+            return _proposed(await _propose_account_act(
+                conn, request, subject, target, act="temporary_password",
+                reference=body.order_reference if body else None))
+        # Your own is changed in Settings: the policy refuses it here (self-administration).
+        await authorize_admin_act(conn, request, subject, target,
+                                  action="admin.temporary_password", resource_id=user_id)
+        password = await _apply_temporary_password(conn, user_id)
     log.info("temporary password issued", extra={"actor": subject.user_id, "user_id": user_id})
     return {"temporary_password": password}
 
 
 @router.post("/users/{user_id}/suspend")
 async def suspend_account(
-    user_id: str, request: Request, subject: Subject = Depends(require_admin)
+    user_id: str, request: Request, body: AccountActRequest | None = None,
+    subject: Subject = Depends(require_admin),
 ):
     """Deactivate an account. Takes effect on the next request, not at session end.
 
     `require_subject` re-resolves `is_active` from the database every time, so there is
-    no window in which a suspended account keeps working with a valid cookie.
+    no window in which a suspended account keeps working with a valid cookie. For an
+    administrator's account, a proposal (202) approved by another administrator.
     """
-    if user_id == subject.user_id:
-        # Not a moral position: an administrator who suspends themselves may leave a
-        # system with no reachable administrator at all.
-        raise HTTPException(status_code=400, detail="cannot_suspend_yourself")
-
-    engine = request.app.state.engine
-    async with engine.begin() as conn:
-        updated = (
-            await conn.execute(
-                sa.text(
-                    "UPDATE app_user SET is_active = false "
-                    "WHERE id = :u AND id <> :system RETURNING id"
-                ),
-                {"u": user_id, "system": SYSTEM_ACTOR_ID},
-            )
-        ).scalar_one_or_none()
-    if updated is None:
-        raise HTTPException(status_code=404, detail="no_such_account")
+    user_id = _account_id(user_id)
+    async with request.app.state.engine.begin() as conn:
+        target = await _account_target(conn, user_id)
+        if target.holds_administrative_post:
+            return _proposed(await _propose_account_act(
+                conn, request, subject, target, act="suspend",
+                reference=body.order_reference if body else None))
+        # Never yourself (self-administration): an administrator who suspends themselves
+        # may leave a system with no reachable administrator at all.
+        await authorize_admin_act(conn, request, subject, target, action="admin.suspend", resource_id=user_id)
+        await _apply_suspend(conn, user_id)
     log.info("account suspended", extra={"actor": subject.user_id, "user_id": user_id})
     return {"suspended": True}
 
 
 @router.post("/users/{user_id}/restore")
 async def restore_account(
-    user_id: str, request: Request, subject: Subject = Depends(require_admin)
+    user_id: str, request: Request, body: AccountActRequest | None = None,
+    subject: Subject = Depends(require_admin),
 ):
     """Undo a suspension and clear a lockout. The control that did not exist.
 
@@ -925,57 +1224,46 @@ async def restore_account(
     The administration screen showed a `locked` badge and offered nothing that cleared
     it. This does, without touching the post or the clearance: restoring access is not
     the same act as changing what somebody may reach, and conflating them is how an
-    unlock quietly becomes a promotion.
+    unlock quietly becomes a promotion. For an administrator's account, a proposal (202).
     """
-    engine = request.app.state.engine
-    async with engine.begin() as conn:
-        # A suspended person's post is vacant and may have been given to somebody else,
-        # with its cases. Two people on one post would share each other's work, so the one
-        # coming back is restored without it and waits for a role.
-        await conn.execute(sa.text(
-            "SELECT 1 FROM post p JOIN app_user u ON u.post_id = p.id WHERE u.id = :u FOR NO KEY UPDATE OF p"),
-            {"u": user_id})
-        updated = (
-            await conn.execute(
-                sa.text(
-                    "UPDATE app_user u "
-                    "SET is_active = true, failed_attempts = 0, locked_until = NULL, "
-                    "    post_id = CASE WHEN NOT u.is_active AND EXISTS ("
-                    "      SELECT 1 FROM app_user o WHERE o.post_id = u.post_id AND o.is_active AND o.id <> u.id"
-                    "    ) THEN NULL ELSE u.post_id END "
-                    "WHERE u.id = :u AND u.id <> :system RETURNING u.id, u.post_id"
-                ),
-                {"u": user_id, "system": SYSTEM_ACTOR_ID},
-            )
-        ).one_or_none()
-    if updated is None:
-        raise HTTPException(status_code=404, detail="no_such_account")
+    user_id = _account_id(user_id)
+    async with request.app.state.engine.begin() as conn:
+        target = await _account_target(conn, user_id)
+        if target.holds_administrative_post:
+            return _proposed(await _propose_account_act(
+                conn, request, subject, target, act="restore",
+                reference=body.order_reference if body else None))
+        await authorize_admin_act(conn, request, subject, target, action="admin.restore", resource_id=user_id)
+        needs_role = await _apply_restore(conn, user_id)
     log.info("account restored", extra={"actor": subject.user_id, "user_id": user_id})
-    return {"restored": True, "needs_role": updated.post_id is None}
+    return {"restored": True, "needs_role": needs_role}
 
 
 @router.post("/assignments")
 async def assign_to_case(
     body: AssignmentRequest, request: Request, subject: Subject = Depends(require_admin)
 ):
-    """Designate an account on a case. This is what actually opens a case to somebody."""
-    _refuse_self_designation(subject, body.user_id)
+    """Designate an account on a case. This is what actually opens a case to somebody.
+
+    A case in the administrator's area, never the administrator itself, on an order."""
+    reference = _reference(body.order_reference)
     engine = request.app.state.engine
     async with engine.begin() as conn:
-        case = (
-            await conn.execute(
-                sa.text("SELECT id FROM case_record WHERE id = :c"), {"c": body.case_id}
-            )
-        ).scalar_one_or_none()
-        if case is None:
+        place = await _place_of_case(conn, body.case_id)
+        if place is None:
             raise HTTPException(status_code=404, detail="no_such_case")
+        await authorize_admin_act(
+            conn, request, subject, AdminTarget(user_id=_canonical(body.user_id), jurisdiction_ids=frozenset({place})),
+            action="admin.designate", resource_id=body.case_id)
 
         created = await _designate(
             conn, case_id=body.case_id, user_id=body.user_id, by=subject.user_id,
             policy=request.app.state.policy,
         )
-        if not created:
+        if created is None:
             return {"assigned": True, "already": True}
+        await record_order(conn, kind="designation", reference=reference, object_type="case_assignment",
+                           object_id=created, issued_by=subject.user_id, jurisdiction_ids={place})
     log.info(
         "assignment created",
         extra={"actor": subject.user_id, "user_id": body.user_id, "case_id": body.case_id},
@@ -993,19 +1281,26 @@ async def end_assignment(
     who could see what and when, and `valid_to` is what makes a past decision
     replayable. Deleting it would quietly rewrite that history.
     """
+    reference = _reference(body.order_reference)
     engine = request.app.state.engine
     async with engine.begin() as conn:
+        place = await _place_of_case(conn, body.case_id)
+        if place is None:
+            raise HTTPException(status_code=404, detail="no_live_assignment")
+        await authorize_admin_act(
+            conn, request, subject, AdminTarget(user_id=_canonical(body.user_id), jurisdiction_ids=frozenset({place})),
+            action="admin.undesignate", resource_id=body.case_id)
         closed = (
             await conn.execute(
                 sa.text(
                     "UPDATE case_assignment SET valid_to = now() "
-                    "WHERE case_id = :c AND user_id = :u "
+                    "WHERE CAST(case_id AS text) = :c AND CAST(user_id AS text) = :u "
                     "AND (valid_to IS NULL OR valid_to > now()) RETURNING id"
                 ),
                 {"c": body.case_id, "u": body.user_id},
             )
-        ).scalar_one_or_none()
-        if closed is None:
+        ).scalars().all()
+        if not closed:
             raise HTTPException(status_code=404, detail="no_live_assignment")
         await append_audit(
             conn,
@@ -1015,6 +1310,9 @@ async def end_assignment(
             object_type="app_user",
             object_id=body.user_id,
         )
+        for assignment in closed:
+            await record_order(conn, kind="undesignation", reference=reference, object_type="case_assignment",
+                               object_id=str(assignment), issued_by=subject.user_id, jurisdiction_ids={place})
     log.info(
         "assignment ended",
         extra={"actor": subject.user_id, "user_id": body.user_id, "case_id": body.case_id},
@@ -1032,30 +1330,29 @@ async def issue_grant(
     request, and the grant dies by itself. A grant with no expiry is not expressible
     here, which is deliberate — AR-14 notes that expiry is doing most of the work that
     revocation administration would otherwise have to.
-    """
-    if body.grantee_id == subject.user_id:
-        # Enforced at read time too, by `grant_not_self_issued`. Refusing it at write
-        # time as well means the row never exists to be reasoned about.
-        raise HTTPException(status_code=400, detail="cannot_grant_to_yourself")
 
+    For a case in the administrator's area, on an order. Never to the administrator: the
+    policy refuses it (self-administration), and `grant_not_self_issued` refuses such a
+    grant at read time as well.
+    """
+    reference = _reference(body.order_reference)
     engine = request.app.state.engine
     expires = datetime.now(timezone.utc) + timedelta(days=body.days)
     async with engine.begin() as conn:
+        place = await _place_of_case(conn, body.case_id)
+        if place is None:
+            raise HTTPException(status_code=404, detail="no_such_case")
+        await authorize_admin_act(
+            conn, request, subject, AdminTarget(user_id=_canonical(body.grantee_id), jurisdiction_ids=frozenset({place})),
+            action="admin.grant", resource_id=body.case_id)
         grantee = (
             await conn.execute(
-                sa.text("SELECT id FROM app_user WHERE id = :u AND is_active"),
+                sa.text("SELECT id FROM app_user WHERE CAST(id AS text) = :u AND is_active"),
                 {"u": body.grantee_id},
             )
         ).scalar_one_or_none()
         if grantee is None:
             raise HTTPException(status_code=404, detail="no_such_active_account")
-        case = (
-            await conn.execute(
-                sa.text("SELECT id FROM case_record WHERE id = :c"), {"c": body.case_id}
-            )
-        ).scalar_one_or_none()
-        if case is None:
-            raise HTTPException(status_code=404, detail="no_such_case")
 
         grant_id = (
             await conn.execute(
@@ -1086,6 +1383,8 @@ async def issue_grant(
             object_type="access_grant",
             object_id=str(grant_id),
         )
+        await record_order(conn, kind="grant", reference=reference, object_type="access_grant",
+                           object_id=str(grant_id), issued_by=subject.user_id, jurisdiction_ids={place})
     # The purpose is a free-text string a person typed. It is not logged: invariant 12
     # restricts logs to ids and decisions, and a purpose can name a person.
     log.info(
@@ -1098,20 +1397,33 @@ async def issue_grant(
 
 @router.post("/grants/{grant_id}/revoke")
 async def revoke_grant(
-    grant_id: str, request: Request, subject: Subject = Depends(require_admin)
+    grant_id: str, request: Request, body: OrderRequest | None = None,
+    subject: Subject = Depends(require_admin),
 ):
     """Revoke a grant. Effective on the next request; delivered bytes are unreachable.
 
     AR-7 is exact about the limit: revocation reaches the system's answers immediately
-    and reaches nothing already downloaded, ever.
+    and reaches nothing already downloaded, ever. A grant of a case in the area, on an order.
     """
+    reference = _reference(body.order_reference if body else None)
     engine = request.app.state.engine
     async with engine.begin() as conn:
+        live = (await conn.execute(sa.text(
+            "SELECT g.case_id, g.grantee_id, c.jurisdiction_id FROM access_grant g "
+            "JOIN case_record c ON c.id = g.case_id "
+            "WHERE CAST(g.id AS text) = :g AND g.revoked_at IS NULL"), {"g": grant_id})).one_or_none()
+        if live is None:
+            raise HTTPException(status_code=404, detail="no_live_grant")
+        place = str(live.jurisdiction_id)
+        await authorize_admin_act(
+            conn, request, subject,
+            AdminTarget(user_id=str(live.grantee_id), jurisdiction_ids=frozenset({place})),
+            action="admin.revoke", resource_id=str(live.case_id))
         row = (
             await conn.execute(
                 sa.text(
                     "UPDATE access_grant SET revoked_at = now() "
-                    "WHERE id = :g AND revoked_at IS NULL RETURNING case_id"
+                    "WHERE CAST(id AS text) = :g AND revoked_at IS NULL RETURNING case_id"
                 ),
                 {"g": grant_id},
             )
@@ -1126,6 +1438,8 @@ async def revoke_grant(
             object_type="access_grant",
             object_id=grant_id,
         )
+        await record_order(conn, kind="revocation", reference=reference, object_type="access_grant",
+                           object_id=grant_id, issued_by=subject.user_id, jurisdiction_ids={place})
     log.info("grant revoked", extra={"actor": subject.user_id, "grant_id": grant_id})
     return {"revoked": True}
 
@@ -1147,7 +1461,10 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
     """
     from infra.pipeline import MAX_STAGE_ATTEMPTS
 
-    params = {"system": SYSTEM_ACTOR_ID}
+    # Everything below is the administrator's area (ADR 0049): cases by their station,
+    # people by their post's. Filtered inside each query, counts included.
+    params = {"system": SYSTEM_ACTOR_ID, **_scope(subject)}
+    in_area_post = f"EXISTS (SELECT 1 FROM post ap WHERE ap.id = u.post_id AND {_in_area('ap.jurisdiction_id')})"
     async with request.app.state.engine.connect() as conn:
         async def rows(sql: str, extra: dict | None = None):
             return (await conn.execute(sa.text(sql), {**params, **(extra or {})})).mappings().all()
@@ -1159,7 +1476,7 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
             "WHERE NOT EXISTS (SELECT 1 FROM case_assignment a JOIN app_user u "
             "                  ON a.scope = 'station' AND u.id = a.user_id AND u.post_id = a.post_id WHERE a.case_id = c.id "
             "                  AND (a.valid_to IS NULL OR a.valid_to > now())) "
-            "  AND c.state <> 'closed' ORDER BY c.created_at"
+            f"  AND c.state <> 'closed' AND {_in_area('c.jurisdiction_id')} ORDER BY c.created_at"
         )
         # Live access held by an account nobody has used recently - the account most
         # worth asking about, because nobody would notice it being used.
@@ -1169,7 +1486,7 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
             "     AND (a.valid_to IS NULL OR a.valid_to > now())) AS designations, "
             "  (SELECT count(*) FROM access_grant g WHERE g.grantee_id = u.id AND g.post_id = u.post_id "
             "     AND g.revoked_at IS NULL AND g.expires_at > now()) AS grants "
-            "FROM app_user u WHERE u.id <> :system AND u.is_active "
+            f"FROM app_user u WHERE u.id <> :system AND u.is_active AND {in_area_post} "
             "  AND (u.last_login_at IS NULL OR u.last_login_at < now() - make_interval(days => :days)) "
             "ORDER BY u.last_login_at NULLS FIRST, u.display_name",
             {"days": DORMANT_AFTER_DAYS},
@@ -1180,38 +1497,43 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
             "FROM access_grant g JOIN app_user u ON u.id = g.grantee_id "
             "JOIN case_record c ON c.id = g.case_id "
             "WHERE g.revoked_at IS NULL AND g.expires_at > now() "
+            f"  AND {_in_area('c.jurisdiction_id')} "
             "  AND g.expires_at < now() + make_interval(days => :days) ORDER BY g.expires_at",
             {"days": GRANT_WARNING_DAYS},
         )
         suspended = await rows(
             "SELECT u.id, u.display_name, count(a.id) AS cases FROM app_user u "
             "JOIN case_assignment a ON a.user_id = u.id AND a.post_id = u.post_id AND (a.valid_to IS NULL OR a.valid_to > now()) "
-            "WHERE u.id <> :system AND NOT u.is_active GROUP BY u.id, u.display_name "
+            f"WHERE u.id <> :system AND NOT u.is_active AND {in_area_post} GROUP BY u.id, u.display_name "
             "ORDER BY u.display_name"
         )
         # A lapsed clearance closes every case its holder works at once (the
         # lapsed-clearance rule denies first), so warn while it can still be renewed.
         lapsing = await rows(
             "SELECT u.id, u.display_name, u.clearance_valid_to FROM app_user u "
-            "WHERE u.id <> :system AND u.is_active AND u.clearance_valid_to IS NOT NULL "
+            f"WHERE u.id <> :system AND u.is_active AND u.clearance_valid_to IS NOT NULL AND {in_area_post} "
             "  AND u.clearance_valid_to < now() + make_interval(days => :days) "
             "ORDER BY u.clearance_valid_to",
             {"days": CLEARANCE_WARNING_DAYS},
         )
         locked = await rows(
-            "SELECT id, display_name, locked_until FROM app_user "
-            "WHERE id <> :system AND locked_until > now() ORDER BY locked_until"
+            "SELECT u.id, u.display_name, u.locked_until FROM app_user u "
+            f"WHERE u.id <> :system AND u.locked_until > now() AND (u.post_id IS NULL OR {in_area_post}) "
+            "ORDER BY u.locked_until"
         )
         stalled = (await conn.execute(
             sa.text(
-                "SELECT count(DISTINCT document_version_id) FROM processing_job "
-                "WHERE status <> 'succeeded' AND attempts >= :cap"
+                "SELECT count(DISTINCT j.document_version_id) FROM processing_job j "
+                "JOIN document_version v ON v.id = j.document_version_id "
+                "JOIN document d ON d.id = v.document_id JOIN case_record c ON c.id = d.case_id "
+                f"WHERE j.status <> 'succeeded' AND j.attempts >= :cap AND {_in_area('c.jurisdiction_id')}"
             ),
-            {"cap": MAX_STAGE_ATTEMPTS},
+            {"cap": MAX_STAGE_ATTEMPTS, **_scope(subject)},
         )).scalar_one()
         by_stage = await rows(
             "SELECT j.name AS jurisdiction, c.state, count(*) AS n FROM case_record c "
             "JOIN jurisdiction j ON j.id = c.jurisdiction_id "
+            f"WHERE {_in_area('c.jurisdiction_id')} "
             "GROUP BY j.name, c.state ORDER BY j.name, c.state"
         )
         awaiting = (await conn.execute(
@@ -1263,26 +1585,35 @@ async def current_access(
             await conn.execute(
                 sa.text(
                     "SELECT c.id AS case_id, c.reference, u.id AS user_id, u.display_name, "
-                    "       a.valid_from, a.valid_to, a.scope "
+                    "       a.valid_from, a.valid_to, a.scope, "
+                    # The order the designation cites (ADR 0049), if one was recorded.
+                    "       (SELECT o.reference FROM administrative_order o WHERE o.object_id = a.id::text "
+                    "          AND o.kind = 'designation' ORDER BY o.at DESC LIMIT 1) AS order_reference "
                     "  FROM case_assignment a "
                     "  JOIN case_record c ON c.id = a.case_id "
                     # A row made to a post its holder has left opens nothing (slice 14).
                     "  JOIN app_user u ON u.id = a.user_id AND u.post_id = a.post_id "
-                    " WHERE a.valid_to IS NULL OR a.valid_to > now() "
+                    " WHERE (a.valid_to IS NULL OR a.valid_to > now()) "
+                    f"  AND {_in_area('c.jurisdiction_id')} "
                     " ORDER BY c.reference, u.display_name"
-                )
+                ),
+                _scope(subject),
             )
         ).mappings().all()
         grants = (
             await conn.execute(
                 sa.text(
-                    "SELECT g.id, c.reference, u.id AS user_id, u.display_name, g.purpose, g.expires_at "
+                    "SELECT g.id, c.reference, u.id AS user_id, u.display_name, g.purpose, g.expires_at, "
+                    "       (SELECT o.reference FROM administrative_order o WHERE o.object_id = g.id::text "
+                    "          AND o.kind = 'grant' ORDER BY o.at DESC LIMIT 1) AS order_reference "
                     "  FROM access_grant g "
                     "  JOIN case_record c ON c.id = g.case_id "
                     "  JOIN app_user u ON u.id = g.grantee_id AND u.post_id = g.post_id "
                     " WHERE g.revoked_at IS NULL AND g.expires_at > now() "
+                    f"  AND {_in_area('c.jurisdiction_id')} "
                     " ORDER BY g.expires_at"
-                )
+                ),
+                _scope(subject),
             )
         ).mappings().all()
     return {
@@ -1298,14 +1629,16 @@ async def current_access(
              "display_name": r["display_name"],
              "assisting": r["scope"] == "assist",
              "until": r["valid_to"].isoformat() if r["valid_to"] else None,
-             "since": r["valid_from"].isoformat() if r["valid_from"] else None}
+             "since": r["valid_from"].isoformat() if r["valid_from"] else None,
+             "order_reference": r["order_reference"]}
             for r in assignments
         ],
         "grants": [
             {"grant_id": str(r["id"]), "reference": r["reference"],
              "user_id": str(r["user_id"]), "display_name": r["display_name"],
              "purpose": r["purpose"],
-             "expires_at": r["expires_at"].isoformat()}
+             "expires_at": r["expires_at"].isoformat(),
+             "order_reference": r["order_reference"]}
             for r in grants
         ],
     }
@@ -1320,7 +1653,7 @@ async def current_access(
 # diary entry, derived text removed, bytes only when nothing else holds them.
 
 # A case of the administrator's own organization: the scope is in the query.
-_ADMIN_CASE = "c.organization_id = CAST(:o AS uuid)"
+_ADMIN_CASE = "c.organization_id = CAST(:o AS uuid) AND " + _in_area("c.jurisdiction_id")
 
 
 @router.get("/cases/{case_id}/versions")
@@ -1328,7 +1661,7 @@ async def disposable_versions(case_id: uuid.UUID, request: Request, subject: Sub
     async with request.app.state.engine.connect() as conn:
         case = (await conn.execute(sa.text(
             f"SELECT c.reference FROM case_record c WHERE c.id = :c AND {_ADMIN_CASE}"),
-            {"c": case_id, "o": subject.organization_id})).scalar_one_or_none()
+            {"c": case_id, "o": subject.organization_id, **_scope(subject)})).scalar_one_or_none()
         if case is None:
             raise HTTPException(status_code=404, detail="no_such_case")
         rows = (await conn.execute(sa.text(
@@ -1357,29 +1690,296 @@ class AdminDisposeRequest(BaseModel):
         return self
 
 
+class AdminDisposeRequestWithOrder(AdminDisposeRequest):
+    order_reference: str | None = None
+
+
+async def _version_case(conn, subject: Subject, version_id) -> tuple[str, str] | None:
+    """The case and station of a version of the administrator's organization."""
+    row = (await conn.execute(sa.text(
+        "SELECT c.id, c.jurisdiction_id FROM document_version v JOIN document d ON d.id = v.document_id "
+        "JOIN case_record c ON c.id = d.case_id "
+        "WHERE CAST(v.id AS text) = :v AND c.organization_id = CAST(:o AS uuid)"),
+        {"v": str(version_id), "o": subject.organization_id})).one_or_none()
+    return (str(row.id), str(row.jurisdiction_id)) if row else None
+
+
 @router.post("/versions/{version_id}/dispose")
-async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequest, request: Request,
+async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequestWithOrder, request: Request,
                         subject: Subject = Depends(require_admin)):
+    """Propose disposing of a version (202). Nothing is disposed until a second
+    administrator in scope approves (ADR 0049); the disposal then runs exactly as the
+    records officer's does (`api.documents.record_disposal`)."""
+    from api.deps import require_capability
+
+    reference = _reference(body.order_reference)
+    async with request.app.state.engine.begin() as conn:
+        found = await _version_case(conn, subject, version_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="not_found")
+        case_id, place = found
+        await authorize_admin_act(conn, request, subject, AdminTarget(jurisdiction_ids=frozenset({place})),
+                                  action="admin.dispose.propose", resource_id=case_id)
+        await require_capability(conn, subject, "document.dispose.by_order", resource_id=case_id)
+        state = (await conn.execute(sa.text(
+            "SELECT lifecycle_state FROM document_version WHERE id = :v"), {"v": version_id})).scalar_one()
+        if state == "disposed":
+            raise HTTPException(status_code=409, detail="already_disposed")
+        if await pending_proposal_for(conn, kind="disposal", key="version_id", value=str(version_id)):
+            raise HTTPException(status_code=409, detail="proposal_pending")
+        proposal = await create_proposal(
+            conn, kind="disposal", reference=reference, proposed_by=subject.user_id,
+            payload={"version_id": str(version_id), "case_id": case_id, "basis": body.basis,
+                     "jurisdiction_ids": [place]})
+        await append_audit(conn, case_id=case_id, actor_id=subject.user_id, action=AuditAction.PROPOSAL_MADE,
+                           object_type="administrative_proposal", object_id=proposal)
+    log.info("disposal proposed by an administrator",
+             extra={"version_id": str(version_id), "case_id": case_id, "proposal_id": proposal})
+    return JSONResponse(status_code=202, content={"proposal_id": proposal, "status": "pending"})
+
+
+# --- proposals: the second administrator (ADR 0049) -------------------------------------------
+
+
+def _payload(value) -> dict:
+    """jsonb arrives as text through a raw statement; as a dict through a typed one."""
+    import json
+
+    return json.loads(value) if isinstance(value, str) else dict(value)
+
+
+def _proposal_in_area() -> str:
+    """Every jurisdiction the proposal names is in the area. Inside the query."""
+    return ("(:all OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(x.payload -> 'jurisdiction_ids') pj(id) "
+            "WHERE NOT (CAST(pj.id AS uuid) = ANY(CAST(:scope AS uuid[])))))")
+
+
+@router.get("/proposals")
+async def list_proposals(request: Request, subject: Subject = Depends(require_admin)):
+    """Proposals in the administrator's area: pending first, then the newest."""
+    async with request.app.state.engine.connect() as conn:
+        rows = (await conn.execute(sa.text(
+            "SELECT x.id, x.kind, x.payload, x.order_reference, x.proposed_at, x.expires_at, x.decided_at, "
+            "       CASE WHEN x.status = 'pending' AND x.expires_at <= now() THEN 'expired' ELSE x.status END "
+            "         AS status, "
+            "       x.proposed_by, pu.display_name AS proposed_by_name, "
+            "       x.decided_by, du.display_name AS decided_by_name, "
+            "       tu.display_name AS target_name, tp.title AS target_post, tj.name AS target_place, "
+            "       rj.name AS role_place, c.reference AS case_reference, d.doc_class, v.version_no "
+            "FROM administrative_proposal x "
+            "JOIN app_user pu ON pu.id = x.proposed_by "
+            "LEFT JOIN app_user du ON du.id = x.decided_by "
+            "LEFT JOIN app_user tu ON CAST(tu.id AS text) = x.payload ->> 'user_id' "
+            "LEFT JOIN post tp ON CAST(tp.id AS text) = x.payload ->> 'post_id' "
+            "LEFT JOIN jurisdiction tj ON tj.id = tp.jurisdiction_id "
+            "LEFT JOIN jurisdiction rj ON CAST(rj.id AS text) = x.payload -> 'role' ->> 'jurisdiction_id' "
+            "LEFT JOIN document_version v ON CAST(v.id AS text) = x.payload ->> 'version_id' "
+            "LEFT JOIN document d ON d.id = v.document_id "
+            "LEFT JOIN case_record c ON c.id = d.case_id "
+            f"WHERE {_proposal_in_area()} "
+            "ORDER BY (x.status = 'pending' AND x.expires_at > now()) DESC, x.proposed_at DESC LIMIT 200"),
+            _scope(subject))).mappings().all()
+    out = []
+    for r in rows:
+        payload = _payload(r["payload"])
+        role = payload.get("role") or {}
+        out.append({
+            "proposal_id": str(r["id"]), "kind": r["kind"], "status": r["status"],
+            "order_reference": r["order_reference"],
+            "proposed_by": str(r["proposed_by"]), "proposed_by_name": r["proposed_by_name"],
+            "proposed_at": r["proposed_at"].isoformat(), "expires_at": r["expires_at"].isoformat(),
+            "decided_by": str(r["decided_by"]) if r["decided_by"] else None,
+            "decided_by_name": r["decided_by_name"],
+            "decided_at": r["decided_at"].isoformat() if r["decided_at"] else None,
+            "mine": str(r["proposed_by"]) == subject.user_id,
+            # What it would do, for the screen. Names are read now, never stored in it.
+            "user_id": payload.get("user_id"), "user_name": r["target_name"],
+            "post_id": payload.get("post_id"), "post_title": r["target_post"],
+            "role_kind": role.get("kind"), "rank": role.get("rank"),
+            "place": r["target_place"] or r["role_place"],
+            "clearance_level": payload.get("clearance_level"),
+            "version_id": payload.get("version_id"), "case_id": payload.get("case_id"),
+            "case_reference": r["case_reference"], "doc_class": r["doc_class"], "version_no": r["version_no"],
+            "basis": payload.get("basis"),
+            # admin_account: which act on the administrator's account, and for the second
+            # factor, whether it is being required or released.
+            "act": payload.get("act"), "required": payload.get("required"),
+        })
+    return out
+
+
+async def _proposal_target(conn, kind: str, payload: dict, proposed_by: str) -> AdminTarget:
+    """What approving this proposal touches, read now rather than trusted from when it was made."""
+    if kind == "admin_placement":
+        body = _placement_body(payload)
+        destination, _ = await _destination(conn, body)
+        return AdminTarget(user_id=payload["user_id"],
+                           jurisdiction_ids=await _places_of_user(conn, payload["user_id"]) | {destination},
+                           proposed_by=proposed_by, holds_administrative_post=True)
+    if kind == "admin_account":
+        return await _account_target(conn, payload["user_id"], proposed_by=proposed_by)
+    place = await _place_of_case(conn, payload["case_id"])
+    return AdminTarget(jurisdiction_ids=frozenset({place}) if place else frozenset({"-"}),
+                       proposed_by=proposed_by)
+
+
+async def _proposal_places(conn, kind: str, payload: dict) -> frozenset[str]:
+    """Every place a proposal touches, read now and joined with those it named when made.
+    Fails closed: a proposal that names none is nowhere."""
+    places = set(payload.get("jurisdiction_ids") or ())
+    if payload.get("user_id"):
+        places |= await _places_of_user(conn, payload["user_id"])
+    if payload.get("case_id"):
+        place = await _place_of_case(conn, payload["case_id"])
+        places.add(place or "-")
+    return frozenset(places) or _NOWHERE
+
+
+def _placement_body(payload: dict) -> PlaceRequest:
+    return PlaceRequest(post_id=payload.get("post_id"),
+                        role=RoleRequest(**payload["role"]) if payload.get("role") else None,
+                        clearance_level=payload["clearance_level"], is_active=payload["is_active"])
+
+
+async def _carry_out_account_act(conn, payload: dict) -> dict:
+    """An approved act on an administrator's account, run exactly as the direct route runs it."""
+    user_id, act = payload["user_id"], payload.get("act")
+    if act == "temporary_password":
+        # Issued to the approving administrator, to pass on in person, as the direct route does.
+        return {"temporary_password": await _apply_temporary_password(conn, user_id), "user_id": user_id}
+    if act == "second_factor":
+        await _apply_second_factor(conn, user_id, bool(payload["required"]))
+        return {"required": bool(payload["required"])}
+    if act == "suspend":
+        await _apply_suspend(conn, user_id)
+        return {"suspended": True}
+    if act == "restore":
+        return {"restored": True, "needs_role": await _apply_restore(conn, user_id)}
+    # A payload this build did not write: nothing runs (fail closed).
+    raise HTTPException(status_code=409, detail="proposal_not_pending")
+
+
+@router.post("/proposals/{proposal_id}/approve")
+async def approve_proposal(proposal_id: uuid.UUID, request: Request, subject: Subject = Depends(require_admin)):
+    """A second administrator, in scope, approves; the act runs now, exactly as the direct
+    route would have run it. The proposer cannot approve (policy rule `second-person`, and
+    a check constraint beneath it); an expired proposal cannot be approved."""
     from api.deps import require_capability
     from api.documents import record_disposal
 
-    now = datetime.now(timezone.utc)
+    sha256 = shared = None
     async with request.app.state.engine.begin() as conn:
-        case_id = (await conn.execute(sa.text(
-            "SELECT c.id FROM document_version v JOIN document d ON d.id = v.document_id "
-            f"JOIN case_record c ON c.id = d.case_id WHERE v.id = :v AND {_ADMIN_CASE}"),
-            {"v": version_id, "o": subject.organization_id})).scalar_one_or_none()
-        if case_id is None:
-            raise HTTPException(status_code=404, detail="not_found")
-        await require_capability(conn, subject, "document.dispose", resource_id=str(case_id))
-        sha256, shared, _ = await record_disposal(conn, subject=subject, case_id=str(case_id),
-                                                  version_id=str(version_id), basis=body.basis, now=now)
-    destroyed = request.app.state.blobs.delete(sha256) if not shared else False
-    log.info("version disposed by an administrator",
-             extra={"version_id": str(version_id), "case_id": str(case_id), "basis": body.basis,
-                    "bytes_destroyed": destroyed})
-    return {"disposed": True}
+        row = (await conn.execute(sa.text(
+            "SELECT kind, payload, order_reference, proposed_by, status, expires_at <= now() AS expired "
+            "FROM administrative_proposal WHERE id = :p FOR UPDATE"), {"p": proposal_id})).mappings().one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="no_such_proposal")
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="proposal_not_pending")
+        kind, payload, proposer = row["kind"], _payload(row["payload"]), str(row["proposed_by"])
+        await authorize_admin_act(conn, request, subject, await _proposal_target(conn, kind, payload, proposer),
+                                  action="admin.proposal.approve", resource_id=str(proposal_id))
+        if row["expired"]:
+            await conn.execute(sa.text(
+                "UPDATE administrative_proposal SET status = 'expired', decided_at = now() WHERE id = :p"),
+                {"p": proposal_id})
+            await conn.commit()
+            raise HTTPException(status_code=409, detail="proposal_expired")
 
+        if kind == "admin_placement":
+            places = await _places_of_user(conn, payload["user_id"])
+            body = _placement_body(payload)
+            destination, _ = await _destination(conn, body)
+            result = {"placed": True,
+                      "cases_inherited": await _place(conn, user_id=payload["user_id"], body=body,
+                                                      by=subject.user_id)}
+            await record_order(conn, kind="admin_placement", reference=row["order_reference"],
+                               object_type="app_user", object_id=payload["user_id"], issued_by=subject.user_id,
+                               jurisdiction_ids=places | {destination})
+            audit_case = "-"
+        elif kind == "admin_account":
+            result = await _carry_out_account_act(conn, payload)
+            await record_order(conn, kind="admin_account", reference=row["order_reference"],
+                               object_type="app_user", object_id=payload["user_id"], issued_by=subject.user_id,
+                               jurisdiction_ids=await _places_of_user(conn, payload["user_id"]) - _NOWHERE)
+            audit_case = "-"
+        else:
+            found = await _version_case(conn, subject, payload["version_id"])
+            if found is None:
+                raise HTTPException(status_code=404, detail="not_found")
+            case_id, place = found
+            await require_capability(conn, subject, "document.dispose.by_order", resource_id=case_id)
+            sha256, shared, _ = await record_disposal(
+                conn, subject=subject, case_id=case_id, version_id=payload["version_id"],
+                basis=payload["basis"], now=datetime.now(timezone.utc))
+            await record_order(conn, kind="disposal", reference=row["order_reference"],
+                               object_type="document_version", object_id=payload["version_id"],
+                               issued_by=subject.user_id, jurisdiction_ids={place})
+            result = {"disposed": True}
+            audit_case = case_id
+        await conn.execute(sa.text(
+            "UPDATE administrative_proposal SET status = 'approved', decided_by = :by, decided_at = now() "
+            "WHERE id = :p"), {"by": subject.user_id, "p": proposal_id})
+        await append_audit(conn, case_id=audit_case, actor_id=subject.user_id,
+                           action=AuditAction.PROPOSAL_APPROVED, object_type="administrative_proposal",
+                           object_id=str(proposal_id))
+    if sha256 is not None and not shared:
+        result["bytes_destroyed"] = request.app.state.blobs.delete(sha256)
+    log.info("proposal approved", extra={"actor": subject.user_id, "proposal_id": str(proposal_id),
+                                         "kind": kind})
+    return {"approved": True, "proposal_id": str(proposal_id), **result}
+
+
+@router.post("/proposals/{proposal_id}/withdraw")
+async def withdraw_proposal(proposal_id: uuid.UUID, request: Request, subject: Subject = Depends(require_admin)):
+    """The proposer takes it back. Nobody else may: approving is the other person's part."""
+    async with request.app.state.engine.begin() as conn:
+        row = (await conn.execute(sa.text(
+            "SELECT kind, payload, proposed_by, status FROM administrative_proposal WHERE id = :p FOR UPDATE"),
+            {"p": proposal_id})).mappings().one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="no_such_proposal")
+        payload = _payload(row["payload"])
+        # Decided by ordin.admin like every other act here, and recorded with its policy
+        # id: only the proposer withdraws (`withdrawal-by-proposer`), and only while what
+        # the proposal touches - read now - is still within the proposer's area.
+        await authorize_admin_act(
+            conn, request, subject,
+            AdminTarget(jurisdiction_ids=await _proposal_places(conn, row["kind"], payload),
+                        proposed_by=str(row["proposed_by"]), withdrawing=True),
+            action="admin.proposal.withdraw", resource_id=str(proposal_id))
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="proposal_not_pending")
+        await conn.execute(sa.text(
+            "UPDATE administrative_proposal SET status = 'withdrawn', decided_at = now() WHERE id = :p"),
+            {"p": proposal_id})
+        await append_audit(conn, case_id=payload.get("case_id") or "-", actor_id=subject.user_id,
+                           action=AuditAction.PROPOSAL_WITHDRAWN, object_type="administrative_proposal",
+                           object_id=str(proposal_id))
+    return {"withdrawn": True, "proposal_id": str(proposal_id)}
+
+
+# --- the order register (ADR 0049) --------------------------------------------------------------
+
+
+@router.get("/orders")
+async def list_orders(request: Request, object_id: str | None = None, limit: int = 50,
+                      subject: Subject = Depends(require_admin)):
+    """The orders behind administrative acts in this administrator's area, newest first."""
+    limit = max(1, min(limit, 200))
+    async with request.app.state.engine.connect() as conn:
+        rows = (await conn.execute(sa.text(
+            "SELECT o.id, o.kind, o.reference, o.object_type, o.object_id, o.issued_by, o.at, "
+            "       u.display_name AS issued_by_name FROM administrative_order o "
+            "JOIN app_user u ON u.id = o.issued_by "
+            "WHERE (o.jurisdiction_ids && CAST(:scope AS uuid[]) OR :all) "
+            "  AND (CAST(:object AS text) IS NULL OR o.object_id = :object) "
+            "ORDER BY o.at DESC, o.id LIMIT :limit"),
+            {**_scope(subject), "object": object_id, "limit": limit})).mappings().all()
+    return [{"order_id": str(r["id"]), "kind": r["kind"], "reference": r["reference"],
+             "object_type": r["object_type"], "object_id": r["object_id"],
+             "issued_by": str(r["issued_by"]), "issued_by_name": r["issued_by_name"],
+             "at": r["at"].isoformat()} for r in rows]
 
 
 # --- officers and their ranks (ADR 0043) --------------------------------------------------
@@ -1387,6 +1987,7 @@ async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequest, reques
 
 class RankRequest(BaseModel):
     rank: str = Field(max_length=40)
+    order_reference: str | None = None
 
 
 @router.get("/officers")
@@ -1398,7 +1999,8 @@ async def list_officers(request: Request, subject: Subject = Depends(require_adm
             "SELECT u.id, u.display_name, u.is_active, p.title, p.kind, p.rank_code, j.name AS place, "
             "       pj.name AS parent FROM app_user u JOIN post p ON p.id = u.post_id "
             "JOIN jurisdiction j ON j.id = p.jurisdiction_id LEFT JOIN jurisdiction pj ON pj.id = j.parent_id "
-            "WHERE u.is_active AND NOT p.is_administrative ORDER BY j.name, p.title, u.display_name"))).mappings().all()
+            f"WHERE u.is_active AND NOT p.is_administrative AND {_in_area('p.jurisdiction_id')} "
+            "ORDER BY j.name, p.title, u.display_name"), _scope(subject))).mappings().all()
     policy = capability_policy()
     return [{
         "user_id": str(r["id"]), "display_name": r["display_name"], "active": r["is_active"],
@@ -1412,8 +2014,14 @@ async def list_officers(request: Request, subject: Subject = Depends(require_adm
 @router.post("/users/{user_id}/rank")
 async def set_officer_rank(user_id: uuid.UUID, body: RankRequest, request: Request,
                            subject: Subject = Depends(require_admin)):
-    """Change one officer's rank, within the ranks their post may carry."""
+    """Change one officer's rank, within the ranks their post may carry. In the
+    administrator's area, never its own, on an order (ADR 0049)."""
+    reference = _reference(body.order_reference)
     async with request.app.state.engine.begin() as conn:
+        places = await _places_of_user(conn, user_id)
+        await authorize_admin_act(conn, request, subject,
+                                  AdminTarget(user_id=str(user_id), jurisdiction_ids=places),
+                                  action="admin.rank", resource_id=str(user_id))
         post = (await conn.execute(sa.text(
             "SELECT p.id, p.kind, p.rank_code FROM app_user u JOIN post p ON p.id = u.post_id "
             "WHERE u.id = :u AND u.is_active AND NOT p.is_administrative FOR NO KEY UPDATE OF p"),
@@ -1424,5 +2032,7 @@ async def set_officer_rank(user_id: uuid.UUID, body: RankRequest, request: Reque
             raise HTTPException(status_code=400, detail="rank_not_for_post")
         # Several people can share a post; a rank belongs to the post, and changes for all.
         await _set_rank(conn, str(post["id"]), body.rank)
+        await record_order(conn, kind="rank", reference=reference, object_type="app_user",
+                           object_id=str(user_id), issued_by=subject.user_id, jurisdiction_ids=places)
     log.info("rank changed", extra={"actor": subject.user_id, "user_id": str(user_id), "rank": body.rank})
     return {"rank": body.rank, "previous": post["rank_code"]}

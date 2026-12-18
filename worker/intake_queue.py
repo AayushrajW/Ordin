@@ -79,6 +79,8 @@ async def claim_unprocessed(conn) -> list[dict]:
                 "       dv.source_sha256, d.case_id "
                 "FROM document_version dv "
                 "JOIN document d ON d.id = dv.document_id "
+                # Never a redacted derivative (ADR 0047). process_version refuses one
+                # too; this keeps the queue from offering it at all.
                 "WHERE dv.derived_from_version_id IS NULL "
                 "  AND dv.lifecycle_state = 'active' "
                 # work is still owed: some stage has no successful job
@@ -108,9 +110,9 @@ async def claim_unprocessed(conn) -> list[dict]:
 async def process_pending(conn, pipeline, *, actor_id: str) -> int:
     """Process one batch. Returns how many versions were attempted.
 
-    A derivative is excluded on purpose: whether a redacted version should itself be
-    OCR'd and indexed is an open question in STATUS, not something to settle by
-    omission in a queue query. It is written here so the omission is visible.
+    A derivative is excluded on purpose, and by decision (ADR 0047): a redacted version
+    is never OCR'd, extracted or anchored by the pipeline. `claim_unprocessed` filters
+    it out and `Pipeline.process_version` refuses one handed to it directly.
     """
     claimed = await claim_unprocessed(conn)
     for row in claimed:

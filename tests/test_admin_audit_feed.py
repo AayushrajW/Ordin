@@ -254,7 +254,7 @@ async def test_the_feed_shows_administrative_actions_only(api):
 
     body = (await client.get("/admin/audit-feed")).json()
     actions = {e["action"] for e in body["entries"]}
-    assert actions <= ADMIN_ACTIONS, (
+    assert actions <= ADMIN_ACTIONS | {"proposal_made", "proposal_approved", "proposal_withdrawn"}, (
         f"the feed showed officer activity to an administrator: {actions - ADMIN_ACTIONS}"
     )
     assert not any(e["actor_id"] == officer for e in body["entries"]), (
@@ -288,11 +288,19 @@ async def test_the_total_counts_what_the_feed_may_show(api):
         )
 
     body = (await client.get("/admin/audit-feed")).json()
+    from infra.authz import load_subject
+
+    me = (await client.get("/session")).json()["user_id"]
     async with engine.connect() as conn:
+        # Counted under the feed's own filter: administrative rows of cases in this
+        # administrator's area (ADR 0049).
+        area = sorted((await load_subject(conn, me)).jurisdiction_scope)
         expected = (
             await conn.execute(
-                sa.text("SELECT count(*) FROM audit_event WHERE action = ANY(:a)"),
-                {"a": sorted(ADMIN_ACTIONS)},
+                sa.text("SELECT count(*) FROM audit_event a JOIN case_record c ON c.id::text = a.case_id "
+                        "WHERE a.action = ANY(:a) AND c.jurisdiction_id = ANY(CAST(:area AS uuid[]))"),
+                {"a": sorted(ADMIN_ACTIONS | {"proposal_made", "proposal_approved", "proposal_withdrawn"}),
+                 "area": area},
             )
         ).scalar_one()
     assert body["total"] == expected

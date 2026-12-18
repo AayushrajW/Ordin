@@ -150,3 +150,8 @@ class AuditAction(StrEnum):
     OCR_TRAINING_REQUESTED = "ocr_training_requested"
     OCR_TRAINING_BUILT = "ocr_training_built"
     OCR_TRAINING_PURGED = "ocr_training_purged"
+    # ADR 0049: an administrative placement or a disposal proposed, approved by a second
+    # administrator, or withdrawn. The proposal row holds ids and the order reference.
+    PROPOSAL_MADE = "proposal_made"
+    PROPOSAL_APPROVED = "proposal_approved"
+    PROPOSAL_WITHDRAWN = "proposal_withdrawn"

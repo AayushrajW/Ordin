@@ -26,7 +26,10 @@ organizations:
   - {name: "Metropolitan Magistrate Courts, Mumbai", kind: court}
 
 jurisdictions:
-  - {code: MUM-RS, name: South Region, level: range}
+  # The top: the administrator `python tasks.py admin` makes sits here and reaches all of it
+  # (ADR 0049). Nobody else is posted at it.
+  - {code: MUM-CP, name: Mumbai Commissionerate, level: state}
+  - {code: MUM-RS, name: South Region, level: range, parent: MUM-CP}
   - {code: MUM-Z1, name: Zone 1, level: district, parent: MUM-RS}
   - {code: MUM-Z1-COL, name: Colaba Division, level: subdivision, parent: MUM-Z1}
   - {code: MUM-COL, name: Colaba, level: station, parent: MUM-Z1-COL}
@@ -34,13 +37,13 @@ jurisdictions:
   - {code: MUM-Z1-AZM, name: Azad Maidan Division, level: subdivision, parent: MUM-Z1}
   - {code: MUM-AZM, name: Azad Maidan, level: station, parent: MUM-Z1-AZM}
   - {code: MUM-MDR, name: Marine Drive, level: station, parent: MUM-Z1-AZM}
-  - {code: MUM-RC, name: Central Region, level: range}
+  - {code: MUM-RC, name: Central Region, level: range, parent: MUM-CP}
   - {code: MUM-Z5, name: Zone 5, level: district, parent: MUM-RC}
   - {code: MUM-Z5-DDR, name: Dadar Division, level: subdivision, parent: MUM-Z5}
   - {code: MUM-DDR, name: Dadar, level: station, parent: MUM-Z5-DDR}
   - {code: MUM-SHP, name: Shivaji Park, level: station, parent: MUM-Z5-DDR}
   - {code: MUM-MHM, name: Mahim, level: station, parent: MUM-Z5-DDR}
-  - {code: MUM-RW, name: West Region, level: range}
+  - {code: MUM-RW, name: West Region, level: range, parent: MUM-CP}
   - {code: MUM-Z9, name: Zone 9, level: district, parent: MUM-RW}
   - {code: MUM-Z9-BDR, name: Bandra Division, level: subdivision, parent: MUM-Z9}
   - {code: MUM-BDR, name: Bandra, level: station, parent: MUM-Z9-BDR}

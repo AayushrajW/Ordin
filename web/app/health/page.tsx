@@ -11,7 +11,7 @@ import { IconCheck, IconClock, IconPulse, IconServer, IconX } from "../component
 import { AreaTitle } from "../components/ui";
 import { currentSubject } from "../lib/api";
 import { cookies } from "next/headers";
-import { parseLanguage, regional, regionalText } from "../lib/i18n";
+import { parseLanguage, regional, regionalText, type Text } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +42,21 @@ export default async function HealthPage() {
   const [report, subject] = await Promise.all([fetchHealth(), currentSubject()]);
   const healthy = report?.status === "healthy";
 
-  const briefing = report === null
-    ? "System health. The API is unreachable."
-    : `System health. ${healthy ? "All dependencies healthy" : "Degraded"}. ` +
-      report.checks.map((c) => `${c.name} is ${c.status}`).join(", ") + ".";
+  // Check names are service names (postgres, blob store) and stay as they are in every language.
+  const briefing: Text = report === null
+    ? {
+        en: "System health. The API is unreachable.",
+        hi: "सिस्टम स्वास्थ्य। API तक पहुँचा नहीं जा सकता।",
+        mr: "प्रणाली आरोग्य. API पर्यंत पोहोचता येत नाही.",
+      }
+    : {
+        en: `System health. ${healthy ? "All dependencies healthy" : "Degraded"}. ` +
+          report.checks.map((c) => `${c.name} is ${c.status}`).join(", ") + ".",
+        hi: `सिस्टम स्वास्थ्य। ${healthy ? "सभी निर्भर सेवाएँ ठीक हैं" : "सेवा बाधित"}। ` +
+          report.checks.map((c) => `${c.name} ${c.status === "up" ? "चालू" : "बंद"}`).join(", ") + "।",
+        mr: `प्रणाली आरोग्य. ${healthy ? "सर्व अवलंबित सेवा ठीक आहेत" : "सेवा बाधित"}. ` +
+          report.checks.map((c) => `${c.name} ${c.status === "up" ? "सुरू" : "बंद"}`).join(", ") + ".",
+      };
 
   return (
     <Shell subject={subject} returnTo="/health" active="health" voice={{ briefing }}>

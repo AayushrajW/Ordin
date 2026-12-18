@@ -30,14 +30,19 @@
  * plainly what turning it on does. The honest provider name is on the panel:
  * `BrowserSpeechRecognition`, maturity mvp, production adapter an on-device recogniser.
  *
- * **Marathi is read only in a Marathi voice** (ADR 0045). If the device has no `mr-IN`
- * voice the panel says so and reads nothing: Marathi in a Hindi or English voice is
- * mispronounced into something an officer could mishear. Hindi uses `hi-IN`.
+ * **The reader's language, in a voice of that language** (ADR 0045). A briefing is a
+ * `Text`. A reader who chose Hindi or Marathi alone hears the Hindi or Marathi text in an
+ * on-device `hi-IN` / `mr-IN` voice; a reader of English, or of English with a regional
+ * language beneath it, hears English. If the device has no voice for the reader's
+ * language, the English text is read in the English voice and the panel says so in the
+ * reader's language: regional text in a non-matching voice is mispronounced into
+ * something an officer could mishear, and a network voice would send the text off the
+ * machine (invariant 11). A plain string is English and is read in English.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { IconAlert, IconCheck, IconEye, IconMic, IconX } from "./icons";
-import { htmlLang, pick, type Language } from "../lib/i18n";
+import { isRegionalOnly, pick, regional, type Language, type Text } from "../lib/i18n";
 
 export type VoiceCommand = {
   /** What to say. Matched case-insensitively against the normalised transcript. */
@@ -47,21 +52,34 @@ export type VoiceCommand = {
   /** Where it goes, if anywhere. */
   href?: string;
   /** What it reads out, if anything. */
-  say?: string;
+  say?: Spoken;
   /** Silences whatever is being read. */
   cancel?: boolean;
   label: string;
 };
 
-/** `lang` is the reader's language and the language `briefing` and `say` are written in. */
-type Props = { briefing: string; commands: VoiceCommand[]; lang?: Language };
+/**
+ * What is read aloud: English, Hindi and Marathi side by side, or a plain string, which
+ * is English and is read in English to everyone.
+ */
+export type Spoken = string | Text;
+
+/** `lang` is the reader's language; it decides which text of a `Spoken` is read. */
+type Props = { briefing: Spoken; commands: VoiceCommand[]; lang?: Language };
 
 type Speech = "en" | "hi" | "mr";
+
+/** The text in a language, if it was written in that language. Never Hindi for Marathi. */
+function textIn(spoken: Spoken, speech: Speech): string | null {
+  if (typeof spoken === "string") return speech === "en" ? spoken : null;
+  if (speech === "en") return spoken.en;
+  return (speech === "mr" ? spoken.mr : spoken.hi) ?? null;
+}
 
 /** The installed voice for a language, if any. Some systems report `mr_IN`, not `mr-IN`. */
 function voiceFor(all: SpeechSynthesisVoice[], speech: Speech): SpeechSynthesisVoice | null {
   // On-device voices only (invariant 11): Chrome also lists network voices ("Google हिन्दी")
-  // that send the text to a speech service. With no local voice, nothing is read.
+  // that send the text to a speech service. With no local voice, the caller reads nothing.
   const voices = all.filter((v) => v.localService);
   const tag = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
   if (speech === "mr") return voices.find((v) => tag(v) === "mr-in") ?? voices.find((v) => tag(v).startsWith("mr")) ?? null;
@@ -76,10 +94,30 @@ function voiceFor(all: SpeechSynthesisVoice[], speech: Speech): SpeechSynthesisV
   );
 }
 
+const NO_HINDI_VOICE = {
+  en: "No Hindi voice is installed on this device, so this screen is read in English. Windows: Settings › Time & language › Speech › Manage voices.",
+  hi: "इस उपकरण पर कोई हिंदी आवाज़ स्थापित नहीं है, इसलिए यह स्क्रीन अंग्रेज़ी में पढ़कर सुनाई जाती है। Windows: Settings › Time & language › Speech › Manage voices.",
+  mr: "या उपकरणावर हिंदी आवाज स्थापित केलेला नाही, त्यामुळे ही स्क्रीन इंग्रजीत वाचून दाखवली जाते. Windows: Settings › Time & language › Speech › Manage voices.",
+};
+
 const NO_MARATHI_VOICE = {
-  en: "No Marathi voice is installed on this device, so nothing was read aloud. Windows: Settings › Time & language › Speech › Manage voices.",
-  hi: "इस उपकरण पर कोई मराठी आवाज़ स्थापित नहीं है, इसलिए कुछ भी पढ़कर नहीं सुनाया गया। Windows: Settings › Time & language › Speech › Manage voices.",
-  mr: "या उपकरणावर मराठी आवाज स्थापित केलेला नाही, त्यामुळे काहीही वाचून दाखवले नाही. Windows: Settings › Time & language › Speech › Manage voices.",
+  en: "No Marathi voice is installed on this device, so this screen is read in English. Windows: Settings › Time & language › Speech › Manage voices.",
+  hi: "इस उपकरण पर कोई मराठी आवाज़ स्थापित नहीं है, इसलिए यह स्क्रीन अंग्रेज़ी में पढ़कर सुनाई जाती है। Windows: Settings › Time & language › Speech › Manage voices.",
+  mr: "या उपकरणावर मराठी आवाज स्थापित केलेला नाही, त्यामुळे ही स्क्रीन इंग्रजीत वाचून दाखवली जाते. Windows: Settings › Time & language › Speech › Manage voices.",
+};
+
+const NO_VOICE_FOR: Record<"hi" | "mr", Text> = { hi: NO_HINDI_VOICE, mr: NO_MARATHI_VOICE };
+
+const NO_ENGLISH_VOICE: Text = {
+  en: "No on-device English voice is installed, so nothing was read aloud. Windows: Settings › Time & language › Speech › Manage voices.",
+  hi: "इस उपकरण पर कोई अंग्रेज़ी आवाज़ स्थापित नहीं है, इसलिए कुछ भी पढ़कर नहीं सुनाया गया। Windows: Settings › Time & language › Speech › Manage voices.",
+  mr: "या उपकरणावर इंग्रजी आवाज स्थापित केलेला नाही, त्यामुळे काहीही वाचून दाखवले नाही. Windows: Settings › Time & language › Speech › Manage voices.",
+};
+
+const NOT_A_COMMAND: Text = {
+  en: "That is not one of my commands.",
+  hi: "यह मेरे आदेशों में से नहीं है।",
+  mr: "हा माझ्या आदेशांपैकी नाही.",
 };
 
 // Minimal shapes for the Web Speech API, which TypeScript's DOM library does not carry.
@@ -107,8 +145,8 @@ const normalise = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 export default function VoiceAssistant({ briefing, commands, lang = "en" }: Props) {
-  // The language the briefing is written in: English, or Hindi / Marathi alone.
-  const speech = htmlLang(lang) as Speech;
+  // The language the reader hears: Hindi or Marathi for a reader who chose it alone, else English.
+  const readerSpeech: Speech = isRegionalOnly(lang) ? regional(lang) ?? "en" : "en";
   const [open, setOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState("");
@@ -138,23 +176,36 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
   }, []);
 
   const say = useCallback(
-    (text: string, textLang: Speech = "en") => {
+    (spoken: Spoken) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         setStatus({ tone: "warn", text: "This browser cannot speak." });
         return;
       }
-      const voice = voiceFor(voices, textLang);
-      // Marathi is never read in another language's voice: say so and read nothing.
-      if (textLang === "mr" && !voice) {
-        window.speechSynthesis.cancel();
-        setStatus({ tone: "warn", text: pick(NO_MARATHI_VOICE, lang, " / ") });
-        return;
+      // The reader's language, in an on-device voice of that language; failing either,
+      // the English text in the English voice, and the panel says why. Regional text is
+      // never handed to a voice of another language.
+      let text = textIn(spoken, readerSpeech);
+      let speech: Speech = readerSpeech;
+      let voice = voiceFor(voices, speech);
+      let notice: string | null = null;
+      if (speech !== "en" && (text === null || !voice)) {
+        // A plain string is English by design and needs no apology; a missing voice does.
+        if (!voice) notice = pick(NO_VOICE_FOR[speech], lang, " / ");
+        text = textIn(spoken, "en");
+        speech = "en";
+        voice = voiceFor(voices, "en");
       }
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
+      if (!voice) {
+        // No on-device voice at all: read nothing rather than let the browser fall back to
+        // its default, which may be a network voice (invariant 11).
+        setStatus({ tone: "warn", text: voices.length ? pick(NO_ENGLISH_VOICE, lang, " / ") : "This browser has no installed voices. Windows: Settings › Time & language › Speech." });
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text ?? "");
       utterance.rate = 1.02;
       utterance.voice = voice;
-      utterance.lang = voice?.lang ?? (textLang === "mr" ? "mr-IN" : textLang === "hi" ? "hi-IN" : "en-IN");
+      utterance.lang = voice.lang;
 
       // **Report what actually happened.** A voice assistant that silently says nothing
       // is worse than one that admits it cannot: some embedded browsers expose
@@ -163,9 +214,10 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
       let started = false;
       utterance.onstart = () => {
         started = true;
-        setStatus({ tone: "ok", text: "Speaking" });
+        setStatus({ tone: notice ? "warn" : "ok", text: notice ?? "Speaking" });
       };
-      utterance.onend = () => setStatus({ tone: "off", text: "Idle" });
+      // The notice outlives the reading: it is why the reader heard English.
+      utterance.onend = () => setStatus(notice ? { tone: "warn", text: notice } : { tone: "off", text: "Idle" });
       utterance.onerror = () =>
         setStatus({ tone: "warn", text: "No usable speech voice on this device." });
       window.speechSynthesis.speak(utterance);
@@ -180,7 +232,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
         }
       }, 900);
     },
-    [voices, lang],
+    [voices, lang, readerSpeech],
   );
 
   const run = useCallback(
@@ -197,7 +249,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
           window.speechSynthesis.cancel();
           return;
         }
-        if (command.say) say(command.say, speech);
+        if (command.say) say(command.say);
         if (command.href) {
           if (!command.say) say(command.label);
           window.location.href = command.href;
@@ -205,9 +257,9 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
         return;
       }
       setStatus({ tone: "warn", text: `Not a command: “${transcript.trim()}”` });
-      say("That is not one of my commands.");
+      say(NOT_A_COMMAND);
     },
-    [commands, say, speech],
+    [commands, say],
   );
 
   const stop = useCallback(() => {
@@ -268,12 +320,12 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (event.altKey && event.key.toLowerCase() === "v") {
         event.preventDefault();
-        say(briefing, speech);
+        say(briefing);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [briefing, say, speech]);
+  }, [briefing, say]);
 
   return (
     <div className="fixed bottom-5 right-5 z-50 print:hidden">
@@ -299,7 +351,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
           </div>
 
           <div className="space-y-3 px-5 py-4">
-            <button onClick={() => say(briefing, speech)} disabled={!canSpeak} className="btn-primary w-full">
+            <button onClick={() => say(briefing)} disabled={!canSpeak} className="btn-primary w-full">
               <IconEye className="h-4 w-4" /> Read this screen
             </button>
             {canSpeak && voices.length === 0 && (
@@ -309,10 +361,10 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
                 On Windows: Settings › Time &amp; language › Speech › Manage voices.
               </p>
             )}
-            {canSpeak && voices.length > 0 && speech === "mr" && !voiceFor(voices, "mr") && (
-              <p lang="mr" className="flex gap-2 rounded-xl border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
+            {canSpeak && voices.length > 0 && readerSpeech !== "en" && !voiceFor(voices, readerSpeech) && (
+              <p lang={readerSpeech} className="flex gap-2 rounded-xl border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {NO_MARATHI_VOICE.mr}
+                {pick(NO_VOICE_FOR[readerSpeech], lang, " / ")}
               </p>
             )}
 

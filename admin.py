@@ -81,9 +81,19 @@ async def ensure_admin(
             org = (
                 await conn.execute(sa.text("SELECT id FROM organization ORDER BY name LIMIT 1"))
             ).scalar_one_or_none()
-            jur = (
-                await conn.execute(sa.text("SELECT id FROM jurisdiction ORDER BY name LIMIT 1"))
-            ).scalar_one_or_none()
+            # The top of the structure (ADR 0049): an administrator reaches what is at or
+            # beneath its post, so the one this makes sits where everything is beneath it.
+            # Where the structure has several tops, the widest, and the others are named.
+            tops = (await conn.execute(sa.text(
+                "WITH RECURSIVE beneath AS ("
+                "  SELECT id AS top, id FROM jurisdiction WHERE parent_id IS NULL"
+                "  UNION SELECT b.top, c.id FROM jurisdiction c JOIN beneath b ON c.parent_id = b.id"
+                ") SELECT j.id, j.name, count(*) AS reach FROM beneath b JOIN jurisdiction j ON j.id = b.top "
+                "GROUP BY j.id, j.name ORDER BY count(*) DESC, j.name"))).all()
+            jur = tops[0].id if tops else None
+            if len(tops) > 1:
+                print(f"  note: the structure has {len(tops)} tops; the administrator sits at "
+                      f"{tops[0].name} and reaches nothing beneath the others")
             if org is None or jur is None:
                 raise SystemExit(
                     "  no organization or jurisdiction exists yet.\n"
@@ -93,9 +103,14 @@ async def ensure_admin(
 
             post_id = (
                 await conn.execute(
-                    sa.text("SELECT id FROM post WHERE is_administrative LIMIT 1")
+                    sa.text("SELECT id FROM post WHERE is_administrative "
+                            "ORDER BY title = :t DESC, id LIMIT 1"), {"t": ADMIN_POST_TITLE}
                 )
             ).scalar_one_or_none()
+            if post_id is not None:
+                # Kept at the top as the structure grows above it.
+                await conn.execute(sa.text("UPDATE post SET jurisdiction_id = :j WHERE id = :p "
+                                           "AND jurisdiction_id <> :j"), {"j": jur, "p": post_id})
             if post_id is None:
                 post_id = uuid.uuid4()
                 await conn.execute(

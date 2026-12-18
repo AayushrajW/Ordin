@@ -105,7 +105,9 @@ async def test_an_administrator_cannot_reset_themselves_this_way(ctx):
     async with client() as admin:
         await admin.post("/auth/login", json={"email": "recovery.admin@specimen.invalid", "password": ADMIN})
         me = next(u for u in (await admin.get("/admin/users")).json() if u["email"] == "recovery.admin@specimen.invalid")
-        assert (await admin.post(f"/admin/users/{me['user_id']}/temporary-password")).status_code == 400
+        refused = await admin.post(f"/admin/users/{me['user_id']}/temporary-password")
+        # Policy rule `self-administration` (ADR 0049): change it in Settings instead.
+        assert refused.status_code == 403 and refused.json()["detail"] == "self_administration"
 
 
 async def test_an_emailed_link_resets_once_and_the_answer_never_reveals_an_account(ctx):

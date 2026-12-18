@@ -1036,7 +1036,6 @@ async def declare_break_glass(
             action=AuditAction.SEAL_BREAK_GLASS,
             object_type="break_glass",
             object_id=record_id,
-            at=now,
         )
         # The builder's rule: a broken seal is told to the supervisor at once, in the
         # same transaction, so there is no declaration nobody was told about.

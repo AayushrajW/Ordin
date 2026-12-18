@@ -62,7 +62,7 @@ async def _unmask(conn, subject: Subject, *, case_id: str, document_id: str | No
         {"i": record_id, "c": case_id, "d": document_id, "u": subject.user_id, "p": subject.post_id,
          "r": body.reason, "t": now, "e": expires_at})
     # The chain carries the record's id, never the reason (invariant 4).
-    await append_audit(conn, case_id=case_id, actor_id=subject.user_id, at=now,
+    await append_audit(conn, case_id=case_id, actor_id=subject.user_id,
                        action=AuditAction.IDENTITY_UNMASKED, object_type="identity_unmask",
                        object_id=record_id)
     told = await notify(conn, kind="identity_unmasked", case_id=case_id, actor_id=subject.user_id,

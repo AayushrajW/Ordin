@@ -18,7 +18,7 @@ import { IconAlert, IconArrowRight, IconBolt, IconCheck, IconChevron, IconX, Ico
 import { AreaTitle, Notice } from "../components/ui";
 import { currentSubject, get, post } from "../lib/api";
 import { cookies } from "next/headers";
-import { parseLanguage, regional, regionalText } from "../lib/i18n";
+import { parseLanguage, regional, regionalText, type Text } from "../lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +47,12 @@ const FAMILY: Record<string, string> = {
   SEAL: "Sealed records",
   EXPORT: "Export",
   DISPOSE: "Disposal",
+};
+
+/** Severity as the briefing speaks it to a Hindi or Marathi reader. */
+const SEVERITY_SPOKEN: Record<"hi" | "mr", Record<Result["severity"], string>> = {
+  hi: { critical: "गंभीर", high: "उच्च", medium: "मध्यम" },
+  mr: { critical: "गंभीर", high: "उच्च", medium: "मध्यम" },
 };
 
 const SEVERITY: Record<Result["severity"], string> = {
@@ -114,15 +120,35 @@ export default async function SentinelPage() {
   const refuted = failing.filter((r) => r.outcome !== "error");
   const critical = results.filter((r) => r.severity === "critical").length;
 
-  const briefing = !run || !run.ok
+  const briefing: Text = !run || !run.ok
     ? run && !run.ok && run.code === "sentinel_needs_specimen_seed"
-      ? "Sentinel did not run here: it runs on the specimen case file, in the test database."
-      : "Sentinel did not run. Authenticate as an officer first."
+      ? {
+          en: "Sentinel did not run here: it runs on the specimen case file, in the test database.",
+          hi: "प्रहरी यहाँ नहीं चला: यह परीक्षण डेटाबेस में नमूना मुक़दमा फ़ाइल पर चलता है।",
+          mr: "प्रहरी येथे चालला नाही: तो चाचणी डेटाबेसमधील नमुना प्रकरण फाइलवर चालतो.",
+        }
+      : {
+          en: "Sentinel did not run. Authenticate as an officer first.",
+          hi: "प्रहरी नहीं चला। पहले अधिकारी के रूप में प्रमाणित करें।",
+          mr: "प्रहरी चालला नाही. आधी अधिकारी म्हणून प्रमाणित करा.",
+        }
     : failing.length === 0
-      ? `Sentinel. All ${run.data.total} security claims held against the running system, ` +
-        `including ${critical} critical scenarios. Nothing stored, nothing cached.`
-      : `Sentinel. ${failing.length} of ${run.data.total} claims are not holding: ` +
-        `${failing.map((f) => `${f.id}, ${f.severity}`).join("; ")}.`;
+      ? {
+          en: `Sentinel. All ${run.data.total} security claims held against the running system, ` +
+            `including ${critical} critical scenarios. Nothing stored, nothing cached.`,
+          hi: `प्रहरी। चल रहे सिस्टम पर सभी ${run.data.total} सुरक्षा दावे खरे रहे, ` +
+            `जिनमें ${critical} गंभीर परिदृश्य शामिल हैं। कुछ भी संग्रहीत नहीं, कुछ भी कैश नहीं।`,
+          mr: `प्रहरी. चालू प्रणालीवर सर्व ${run.data.total} सुरक्षा दावे टिकले, ` +
+            `त्यात ${critical} गंभीर परिस्थिती समाविष्ट आहेत. काहीही साठवले नाही, काहीही कॅश केले नाही.`,
+        }
+      : {
+          en: `Sentinel. ${failing.length} of ${run.data.total} claims are not holding: ` +
+            `${failing.map((f) => `${f.id}, ${f.severity}`).join("; ")}.`,
+          hi: `प्रहरी। ${run.data.total} में से ${failing.length} दावे खरे नहीं हैं: ` +
+            `${failing.map((f) => `${f.id}, ${SEVERITY_SPOKEN.hi[f.severity]}`).join("; ")}।`,
+          mr: `प्रहरी. ${run.data.total} पैकी ${failing.length} दावे टिकत नाहीत: ` +
+            `${failing.map((f) => `${f.id}, ${SEVERITY_SPOKEN.mr[f.severity]}`).join("; ")}.`,
+        };
 
   return (
     <Shell subject={subject} returnTo="/sentinel" active="sentinel"

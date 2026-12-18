@@ -62,9 +62,11 @@ async def test_the_administrator_ranks_within_the_post_and_the_default_applies(w
     admin = await w.as_("admin")
     station = await station_of(w, "spare")
     wrong = await admin.post(f"/admin/users/{w.ids['spare']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "role": {"kind": "io", "jurisdiction_id": station, "rank": "acp"}, "clearance_level": 1})
     assert wrong.status_code == 400 and wrong.json()["detail"] == "rank_not_for_post"
     placed = await admin.post(f"/admin/users/{w.ids['spare']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "role": {"kind": "io", "jurisdiction_id": station}, "clearance_level": 1})
     assert placed.status_code == 200, placed.text
     async with w.engine.connect() as conn:
@@ -73,19 +75,19 @@ async def test_the_administrator_ranks_within_the_post_and_the_default_applies(w
             {"u": w.ids["spare"]})).one()
     assert (code, level) == ("sub_inspector", 4)
 
-    changed = await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "inspector"})
+    changed = await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "inspector"})
     assert changed.status_code == 200, changed.text
     officers = (await admin.get("/admin/officers")).json()
     row = next(o for o in officers if o["user_id"] == w.ids["spare"])
     assert row["rank"] == "inspector" and "inspector" in row["ranks"]
-    assert (await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "dcp"})).status_code == 400
+    assert (await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "dcp"})).status_code == 400
 
 
 @db
 async def test_a_rank_change_that_breaks_an_it_act_case_is_refused(world):  # noqa: F811
     w = world
     admin = await w.as_("admin")
-    await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "inspector"})
+    await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "inspector"})
     async with w.engine.begin() as conn:
         await conn.execute(sa.text("UPDATE case_record SET offence_tags = ARRAY['it_act'] WHERE id = :c"),
                            {"c": w.ids["unassigned"]})
@@ -93,7 +95,7 @@ async def test_a_rank_change_that_breaks_an_it_act_case_is_refused(world):  # no
     assert (await sho.post(f"/cases/{w.ids['unassigned']}/officers",
                            json={"user_id": w.ids["spare"]})).status_code == 201
     admin = await w.as_("admin")
-    refused = await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "sub_inspector"})
+    refused = await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "sub_inspector"})
     assert refused.status_code == 409 and refused.json()["detail"] == "rank_below_required"
 
 
@@ -233,8 +235,9 @@ async def test_re_giving_a_role_keeps_the_rank_and_a_vacant_post_is_reused(world
     w = world
     admin = await w.as_("admin")
     station = await station_of(w, "spare")
-    await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "inspector"})
+    await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "inspector"})
     kept = await admin.post(f"/admin/users/{w.ids['spare']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "role": {"kind": "io", "jurisdiction_id": station}, "clearance_level": 2})
     assert kept.status_code == 200, kept.text
     async with w.engine.connect() as conn:
@@ -252,6 +255,7 @@ async def test_re_giving_a_role_keeps_the_rank_and_a_vacant_post_is_reused(world
         before = (await conn.execute(sa.text("SELECT count(*) FROM post WHERE kind = 'sho' AND jurisdiction_id = :j"),
                                      {"j": station})).scalar_one()
     placed = await admin.post(f"/admin/users/{w.ids['writer']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "role": {"kind": "sho", "jurisdiction_id": station}, "clearance_level": 2})
     assert placed.status_code == 200, placed.text
     async with w.engine.connect() as conn:
@@ -268,5 +272,5 @@ async def test_a_suspended_officers_rank_is_not_changed(world):  # noqa: F811
     async with w.engine.begin() as conn:
         await conn.execute(sa.text("UPDATE app_user SET is_active = false WHERE id = :u"), {"u": w.ids["spare"]})
     admin = await w.as_("admin")
-    assert (await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"rank": "inspector"})).status_code == 404
+    assert (await admin.post(f"/admin/users/{w.ids['spare']}/rank", json={"order_reference": "TEST/ORD/1", "rank": "inspector"})).status_code == 404
     assert w.ids["spare"] not in {o["user_id"] for o in (await admin.get("/admin/officers")).json()}

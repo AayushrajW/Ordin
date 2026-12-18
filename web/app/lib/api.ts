@@ -110,7 +110,7 @@ export type AdminAuditFeed = {
 };
 
 export type CurrentAccess = {
-  designations: { case_id: string; reference: string; user_id: string; display_name: string; since: string | null; assisting?: boolean; until?: string | null }[];
+  designations: { case_id: string; reference: string; user_id: string; display_name: string; since: string | null; assisting?: boolean; until?: string | null; order_reference?: string | null }[];
   grants: {
     user_id: string;
     grant_id: string;
@@ -118,7 +118,59 @@ export type CurrentAccess = {
     display_name: string;
     purpose: string;
     expires_at: string;
+    /** The office order it was issued under (ADR 0049); null for a grant older than that. */
+    order_reference?: string | null;
   }[];
+};
+
+/**
+ * GET /admin/proposals - an administrative placement or a disposal waiting for a second
+ * administrator (ADR 0049). Names are read by the API at listing time; the proposal row
+ * itself holds ids only.
+ */
+export type AdminProposal = {
+  proposal_id: string;
+  kind: "admin_placement" | "disposal" | "admin_account";
+  status: "pending" | "approved" | "withdrawn" | "expired";
+  order_reference: string;
+  proposed_by: string;
+  proposed_by_name: string | null;
+  proposed_at: string;
+  expires_at: string;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  /** The reader made it: they may withdraw it, and may not approve it. */
+  mine: boolean;
+  user_id: string | null;
+  user_name: string | null;
+  post_id: string | null;
+  post_title: string | null;
+  role_kind: string | null;
+  rank: string | null;
+  place: string | null;
+  clearance_level: number | null;
+  version_id: string | null;
+  case_id: string | null;
+  case_reference: string | null;
+  doc_class: string | null;
+  version_no: number | null;
+  basis: string | null;
+  /** admin_account: the act on the administrator's account, and for the second factor whether it is required. */
+  act?: "temporary_password" | "second_factor" | "suspend" | "restore" | null;
+  required?: boolean | null;
+};
+
+/** GET /admin/orders - the office order behind each administrative act, newest first. */
+export type AdminOrder = {
+  order_id: string;
+  kind: string;
+  reference: string;
+  object_type: string;
+  object_id: string;
+  issued_by: string;
+  issued_by_name: string | null;
+  at: string;
 };
 
 export type SearchResults = {
@@ -548,7 +600,7 @@ export async function get<T>(path: string): Promise<T | null> {
 }
 
 /**
- * Refusals a screen may name specifically. A 400 or 409 whose `detail` is one of these strings
+ * Refusals a screen may name specifically. A 400, 403 or 409 whose `detail` is one of these strings
  * is carried as that constant; any other body is dropped. Matching against a fixed list
  * keeps the rule below: no API text crosses this boundary, only a value chosen here.
  */
@@ -573,11 +625,24 @@ const NAMED_REFUSALS = [
   "not_anchored",
   "already_disposed",
   "locked_diary_entry",
+  // The production administrator (ADR 0049). The 403s are the admin policy's refusing
+  // rule, named by the API from a fixed table in api/deps.py.
+  "order_reference_required",
+  "out_of_scope",
+  "self_administration",
+  "second_person_required",
+  "proposal_pending",
+  "proposal_not_pending",
+  "proposal_expired",
+  "not_your_proposal",
+  // policies/admin.v3: an act on an administrator's account is proposed, never done alone.
+  "second_administrator_required",
+  "no_such_role",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 
 async function namedRefusal(response: Response): Promise<NamedRefusal | undefined> {
-  if (response.status !== 400 && response.status !== 409) return undefined;
+  if (response.status !== 400 && response.status !== 403 && response.status !== 409) return undefined;
   try {
     const body = (await response.json()) as { detail?: unknown };
     return NAMED_REFUSALS.find((name) => name === body.detail);

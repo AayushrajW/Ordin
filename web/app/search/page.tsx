@@ -89,12 +89,28 @@ export default async function SearchPage({
         // a shared desk is worse than logging it. It is on screen and in the URL
         // already; the count is what the briefing is for.
         briefing: term
-          ? `Search results. ${results?.cases.length ?? 0} cases and ` +
-            `${results?.documents.length ?? 0} documents within your reach.` +
-            (results?.content_withheld
-              ? " Some cases you can reach hold only redacted derivatives, which carry no text to search."
-              : "")
-          : "Search. Type a case reference or a word from a document.",
+          ? {
+              en: `Search results. ${results?.cases.length ?? 0} cases and ` +
+                `${results?.documents.length ?? 0} documents within your reach.` +
+                (results?.content_withheld
+                  ? " Some cases you can reach hold only redacted derivatives, which carry no text to search."
+                  : ""),
+              hi: `खोज परिणाम। आपकी पहुँच में ${results?.cases.length ?? 0} मुक़दमे और ` +
+                `${results?.documents.length ?? 0} दस्तावेज़।` +
+                (results?.content_withheld
+                  ? " आपकी पहुँच के कुछ मुक़दमों में केवल विलोपित प्रतियाँ हैं, जिनमें खोजने योग्य पाठ नहीं होता।"
+                  : ""),
+              mr: `शोध निकाल. तुमच्या पोहोचेत ${results?.cases.length ?? 0} प्रकरणे आणि ` +
+                `${results?.documents.length ?? 0} दस्तऐवज.` +
+                (results?.content_withheld
+                  ? " तुमच्या पोहोचेतील काही प्रकरणांत फक्त काळेकरण केलेल्या प्रती आहेत, ज्यात शोधण्याजोगा मजकूर नसतो."
+                  : ""),
+            }
+          : {
+              en: "Search. Type a case reference or a word from a document.",
+              hi: "खोज। मुक़दमे का संदर्भ या किसी दस्तावेज़ का कोई शब्द लिखें।",
+              mr: "शोध. प्रकरणाचा संदर्भ किंवा दस्तऐवजातील एखादा शब्द लिहा.",
+            },
       }}
     >
       <PageHeader

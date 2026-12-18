@@ -330,25 +330,60 @@ export default async function CasePage({
     : [];
   const untagged = OFFENCE_TAGS.filter((tag) => !summary?.offence_tags?.includes(tag.value));
 
-  const briefing =
-    `Case ${record.reference.replace(/[/-]/g, " ")}. Stage: ${stateLabel(record.state)}. ` +
-    (summary?.route === "designation"
-      ? "You are designated on this case and receive original documents. "
-      // The purpose is NOT spoken. api/admin.py says of this column: "The purpose is a
-      // free-text string a person typed. It is not logged: invariant 12 restricts logs
-      // to ids and decisions, and a purpose can name a person." It is rendered on the
-      // access panel, where the person entitled to read it can read it.
+  const spokenRef = record.reference.replace(/[/-]/g, " ");
+  const routeSpoken: Text =
+    summary?.route === "designation"
+      ? {
+          en: "You are designated on this case and receive original documents. ",
+          hi: "आप इस मुक़दमे पर पदनामित हैं और मूल दस्तावेज़ प्राप्त करते हैं। ",
+          mr: "तुम्ही या प्रकरणावर पदनामित आहात आणि तुम्हाला मूळ दस्तऐवज मिळतात. ",
+        }
+      // The purpose is NOT spoken, in any language. api/admin.py says of this column:
+      // "The purpose is a free-text string a person typed. It is not logged: invariant 12
+      // restricts logs to ids and decisions, and a purpose can name a person." It is
+      // rendered on the access panel, where the person entitled to read it can read it.
       : summary?.route === "assist"
-      ? "You are assisting on this case from another station and receive original documents. "
+      ? {
+          en: "You are assisting on this case from another station and receive original documents. ",
+          hi: "आप दूसरे थाने से इस मुक़दमे में सहायता कर रहे हैं और मूल दस्तावेज़ प्राप्त करते हैं। ",
+          mr: "तुम्ही दुसऱ्या पोलीस ठाण्यातून या प्रकरणात मदत करत आहात आणि तुम्हाला मूळ दस्तऐवज मिळतात. ",
+        }
       : summary?.route === "prosecution"
-      ? "The chargesheet is filed and this case is open to your office for prosecution, in the original. "
+      ? {
+          en: "The chargesheet is filed and this case is open to your office for prosecution, in the original. ",
+          hi: "आरोप पत्र दाखिल है और यह मुक़दमा अभियोजन के लिए आपके कार्यालय को मूल रूप में उपलब्ध है। ",
+          mr: "दोषारोपपत्र दाखल झाले आहे आणि हे प्रकरण अभियोजनासाठी तुमच्या कार्यालयाला मूळ स्वरूपात खुले आहे. ",
+        }
       : original
-      ? "Your post opens this case and you receive original documents. "
-      : "You hold a purpose-limited grant on this case and receive redacted "
-        + "derivatives only. ") +
-    `${documents.length} ${documents.length === 1 ? "document" : "documents"}` +
-    (summary?.drafts_awaiting ? `, ${summary.drafts_awaiting} fields awaiting a human.` : ".") +
-    (record.access_class === "sealed" ? " This case is sealed." : "");
+      ? {
+          en: "Your post opens this case and you receive original documents. ",
+          hi: "आपकी तैनाती से यह मुक़दमा खुलता है और आप मूल दस्तावेज़ प्राप्त करते हैं। ",
+          mr: "तुमच्या पदामुळे हे प्रकरण खुले होते आणि तुम्हाला मूळ दस्तऐवज मिळतात. ",
+        }
+      : {
+          en: "You hold a purpose-limited grant on this case and receive redacted derivatives only. ",
+          hi: "इस मुक़दमे पर आपके पास प्रयोजन-सीमित स्वीकृति है और आपको केवल विलोपित प्रतियाँ मिलती हैं। ",
+          mr: "या प्रकरणावर तुमच्याकडे उद्देश-मर्यादित परवानगी आहे आणि तुम्हाला फक्त काळेकरण केलेल्या प्रती मिळतात. ",
+        };
+  const awaiting = summary?.drafts_awaiting;
+  const sealedCase = record.access_class === "sealed";
+  const briefing: Text = {
+    en:
+      `Case ${spokenRef}. Stage: ${stateLabel(record.state)}. ` + routeSpoken.en +
+      `${documents.length} ${documents.length === 1 ? "document" : "documents"}` +
+      (awaiting ? `, ${awaiting} fields awaiting a human.` : ".") +
+      (sealedCase ? " This case is sealed." : ""),
+    hi:
+      `मुक़दमा ${spokenRef}। चरण: ${stateLabel(record.state, "hi")}। ` + routeSpoken.hi +
+      `${documents.length} दस्तावेज़` +
+      (awaiting ? `, ${awaiting} फ़ील्ड मानवीय पुष्टि की प्रतीक्षा में।` : "।") +
+      (sealedCase ? " यह मुक़दमा मुहरबंद है।" : ""),
+    mr:
+      `प्रकरण ${spokenRef}. टप्पा: ${stateLabel(record.state, "mr")}. ` + routeSpoken.mr +
+      `${documents.length} दस्तऐवज` +
+      (awaiting ? `, ${awaiting} फील्ड मानवी पडताळणीच्या प्रतीक्षेत.` : ".") +
+      (sealedCase ? " हे प्रकरण मोहोरबंद आहे." : ""),
+  };
 
   // **The reference is whatever the record says it is.** This used to substitute a
   // hand-written "VRN/26/0142" whenever the real reference was MUM-COL/2026/0001, so the

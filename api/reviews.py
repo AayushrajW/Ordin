@@ -250,7 +250,7 @@ async def review_page(version_id: str, request: Request, page: int = 0,
                 raise NOT_FOUND
         await append_audit(conn, case_id=row["case_id"], actor_id=subject.user_id,
                            action=AuditAction.DOCUMENT_VIEWED, object_type="document_version",
-                           object_id=version_id, at=at)
+                           object_id=version_id)
         await conn.commit()
 
     with fitz.open(stream=data, filetype="pdf") as doc:
@@ -289,6 +289,6 @@ async def submit_review(version_id: str, body: ReviewIn, request: Request,
              "rule": decision.rule_id, "at": at})
         await append_audit(conn, case_id=row["case_id"], actor_id=subject.user_id,
                            action=AuditAction.DOCUMENT_REVIEWED, object_type="document_review",
-                           object_id=review_id, at=at)
+                           object_id=review_id)
         await conn.commit()
     return {"review_id": str(review_id), "decision": review.decision.value, "route": _route(decision)}

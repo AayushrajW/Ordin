@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, Request
 
 from domain.policy import Policy
-from domain.subject import CaseFacts, Subject
+from domain.subject import AdminTarget, CaseFacts, Subject
 from infra.authz import capability_policy, exploring, load_subject
 from infra.decisions import record_decision
 from infra.logging_context import current_correlation_id
@@ -134,25 +134,29 @@ async def require_capability(
         raise HTTPException(status_code=403, detail=f"post_may_not:{capability}")
 
 
-# A case the administrative policy never reads. The evaluator is case-scoped by
-# construction; `ordin.admin` names no predicate that touches the resource, and a test
-# asserts that. Passing a real case here would imply administration is decided per case,
-# which it is not.
-_NO_CASE = CaseFacts(
-    case_id="00000000-0000-0000-0000-000000000000",
-    organization_id="00000000-0000-0000-0000-000000000000",
-    jurisdiction_id="00000000-0000-0000-0000-000000000000",
-    is_sealed=False,
-)
+# The administrative policy decides acts, not cases (ADR 0049). The evaluator is
+# case-scoped by construction, so an act is presented as a CaseFacts whose case fields are
+# neutral and whose `admin_target` names what the act touches. `ordin.admin` names no
+# predicate that reads the case fields, and a test asserts that.
+_NEUTRAL = "00000000-0000-0000-0000-000000000000"
+
+
+def admin_facts(target: AdminTarget) -> CaseFacts:
+    return CaseFacts(case_id=_NEUTRAL, organization_id=_NEUTRAL, jurisdiction_id=_NEUTRAL,
+                     is_sealed=False, admin_target=target)
 
 
 async def require_admin(request: Request) -> Subject:
-    """Administrative capability, decided by `ordin.admin` and logged with its id.
+    """Administrative capability, decided by `ordin.admin`: the gate on every route here.
 
     Deliberately not a conditional in this file. CLAUDE.md forbids hand-rolled role
     conditionals anywhere, and an administration surface is where one would otherwise be
     written — so the same evaluator that decides case access decides this, from a
     versioned file that is unit-tested with no app running.
+
+    The gate asks about the administrator's own place, which is always in its scope; each
+    act then asks again with its real target (`authorize_admin_act`), and each list filters
+    by scope inside its query.
 
     **It grants no case access.** `ordin.admin` allowing does not put a single case in
     reach: every case route still runs the `ordin.case_read` filter against the same
@@ -160,7 +164,8 @@ async def require_admin(request: Request) -> Subject:
     """
     subject = await require_subject(request)
     policy = request.app.state.admin_policy
-    decision = policy.evaluate(subject, _NO_CASE, datetime.now(timezone.utc))
+    gate = AdminTarget(jurisdiction_ids=frozenset({subject.jurisdiction_id}))
+    decision = policy.evaluate(subject, admin_facts(gate), datetime.now(timezone.utc))
     if not decision.allowed:
         log.info(
             "administration refused",
@@ -174,3 +179,35 @@ async def require_admin(request: Request) -> Subject:
         # you are close to reaching it, are not facts an ordinary account needs.
         raise HTTPException(status_code=404, detail="not_found")
     return subject
+
+
+# What a refusing rule of ordin.admin is called to the caller. A rule not named here is
+# still a refusal (fail closed); it is only reported less specifically.
+_REFUSALS = {
+    "self-administration": "self_administration",
+    "second-person": "second_person_required",
+    "out-of-scope": "out_of_scope",
+    "withdrawal-by-proposer": "not_your_proposal",
+    "administrator-account-alone": "second_administrator_required",
+}
+
+
+async def authorize_admin_act(
+    conn, request: Request, subject: Subject, target: AdminTarget, *, action: str,
+    resource_id: str = "-",
+) -> None:
+    """Decide one administrative act against what it touches, and record the decision.
+
+    The decision row carries the policy id, version and rule (invariant 3). A refusal
+    commits its row and raises 403 naming the rule; an allowance is written in the act's
+    own transaction, so it stands or falls with the act.
+    """
+    decision = request.app.state.admin_policy.evaluate(
+        subject, admin_facts(target), datetime.now(timezone.utc))
+    await record_decision(
+        conn, decision, subject=subject, resource_type="administration",
+        resource_id=resource_id, action=action, correlation_id=current_correlation_id(),
+    )
+    if not decision.allowed:
+        await conn.commit()
+        raise HTTPException(status_code=403, detail=_REFUSALS.get(decision.rule_id, "not_permitted"))

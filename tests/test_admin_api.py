@@ -191,7 +191,7 @@ async def test_placing_an_account_makes_it_usable_but_still_opens_no_case(api):
 
     placed = await client.post(
         f"/admin/users/{newcomer['user_id']}/place",
-        json={"post_id": ordinary["post_id"], "clearance_level": 1, "is_active": True},
+        json={"order_reference": "TEST/ORD/1", "post_id": ordinary["post_id"], "clearance_level": 1, "is_active": True},
     )
     assert placed.status_code == 200, placed.text
 
@@ -212,10 +212,11 @@ async def test_an_administrator_cannot_place_themselves(api):
     sho = next(p for p in (await client.get("/admin/posts")).json() if p["kind"] == "sho")
     response = await client.post(
         f"/admin/users/{me}/place",
-        json={"post_id": sho["post_id"], "clearance_level": 3, "is_active": True},
+        json={"order_reference": "TEST/ORD/1", "post_id": sho["post_id"], "clearance_level": 3, "is_active": True},
     )
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"] == "cannot_place_yourself"
+    # Policy rule `self-administration` in ordin.admin (ADR 0049), not a route conditional.
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == "self_administration"
 
 
 async def test_assigning_to_a_case_is_what_opens_it(api):
@@ -247,10 +248,10 @@ async def test_assigning_to_a_case_is_what_opens_it(api):
 
     await client.post(
         f"/admin/users/{assignee['user_id']}/place",
-        json={"post_id": post["post_id"], "clearance_level": 1, "is_active": True},
+        json={"order_reference": "TEST/ORD/1", "post_id": post["post_id"], "clearance_level": 1, "is_active": True},
     )
     assigned = await client.post(
-        "/admin/assignments", json={"user_id": assignee["user_id"], "case_id": ids["case"]}
+        "/admin/assignments", json={"order_reference": "TEST/ORD/1", "user_id": assignee["user_id"], "case_id": ids["case"]}
     )
     assert assigned.status_code == 200, assigned.text
 
@@ -276,7 +277,7 @@ async def test_an_unplaced_account_cannot_be_designated(api):
     unplaced = next(u for u in users if u["email"] == address)
 
     response = await client.post(
-        "/admin/assignments", json={"user_id": unplaced["user_id"], "case_id": ids["case"]}
+        "/admin/assignments", json={"order_reference": "TEST/ORD/1", "user_id": unplaced["user_id"], "case_id": ids["case"]}
     )
     assert response.status_code in (400, 404), response.text
 
@@ -345,13 +346,15 @@ async def test_an_administrator_cannot_designate_themselves_on_a_new_case(api):
     response = await client.post(
         "/admin/cases",
         json={
+            "order_reference": "TEST/ORD/1",
             "reference": reference,
             "jurisdiction_id": await _a_jurisdiction(engine),
             "assigned_user_id": await _admin_id(engine),
         },
     )
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"] == "cannot_designate_yourself"
+    # Policy rule `self-administration` in ordin.admin (ADR 0049), not a route conditional.
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == "self_administration"
 
     async with engine.connect() as conn:
         left_behind = (
@@ -367,10 +370,11 @@ async def test_an_administrator_cannot_designate_themselves_on_an_existing_case(
     client, engine, ids = api
     await _sign_in_admin(client)
     response = await client.post(
-        "/admin/assignments", json={"user_id": await _admin_id(engine), "case_id": ids["case"]}
+        "/admin/assignments", json={"order_reference": "TEST/ORD/1", "user_id": await _admin_id(engine), "case_id": ids["case"]}
     )
-    assert response.status_code == 400, response.text
-    assert response.json()["detail"] == "cannot_designate_yourself"
+    # Policy rule `self-administration` in ordin.admin (ADR 0049), not a route conditional.
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == "self_administration"
 
 
 async def test_a_new_case_refuses_an_unplaced_officer_like_assignment_does(api):
@@ -388,6 +392,7 @@ async def test_a_new_case_refuses_an_unplaced_officer_like_assignment_does(api):
     response = await client.post(
         "/admin/cases",
         json={
+            "order_reference": "TEST/ORD/1",
             "reference": f"TST/{uuid.uuid4().hex[:8]}",
             "jurisdiction_id": await _a_jurisdiction(engine),
             "assigned_user_id": unplaced["user_id"],
@@ -421,10 +426,11 @@ async def test_an_administrator_cannot_grant_access_to_themselves(api):
         )
     response = await client.post(
         "/admin/grants",
-        json={"grantee_id": admin_id, "case_id": ids["case"], "purpose": "reading it",
+        json={"order_reference": "TEST/ORD/1", "grantee_id": admin_id, "case_id": ids["case"], "purpose": "reading it",
               "days": 30},
     )
-    assert response.status_code == 400, response.text
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"] == "self_administration"
 
 
 async def test_a_grant_opens_a_case_and_revoking_closes_it_immediately(api):
@@ -441,12 +447,12 @@ async def test_a_grant_opens_a_case_and_revoking_closes_it_immediately(api):
     post = next(p for p in posts if p["kind"] == "io")
     await client.post(
         f"/admin/users/{grantee['user_id']}/place",
-        json={"post_id": post["post_id"], "clearance_level": 1, "is_active": True},
+        json={"order_reference": "TEST/ORD/1", "post_id": post["post_id"], "clearance_level": 1, "is_active": True},
     )
 
     issued = await client.post(
         "/admin/grants",
-        json={"grantee_id": grantee["user_id"], "case_id": ids["case"],
+        json={"order_reference": "TEST/ORD/1", "grantee_id": grantee["user_id"], "case_id": ids["case"],
               "purpose": "charge-sheet preparation", "days": 30},
     )
     assert issued.status_code == 200, issued.text
@@ -459,7 +465,7 @@ async def test_a_grant_opens_a_case_and_revoking_closes_it_immediately(api):
     # Revoke, and the same session loses it on the very next request.
     await client.post("/auth/logout")
     await _sign_in_admin(client)
-    revoked = await client.post(f"/admin/grants/{grant_id}/revoke")
+    revoked = await client.post(f"/admin/grants/{grant_id}/revoke", json={"order_reference": "TEST/ORD/1"})
     assert revoked.status_code == 200, revoked.text
 
     await client.post("/auth/logout")
@@ -577,7 +583,7 @@ async def test_restoring_leaves_the_post_and_clearance_alone(api):
     target = next(u for u in users if u["email"] == address)
     await client.post(
         f"/admin/users/{target['user_id']}/place",
-        json={"role": {"kind": "io", "jurisdiction_id": station["jurisdiction_id"]}, "clearance_level": 2},
+        json={"order_reference": "TEST/ORD/1", "role": {"kind": "io", "jurisdiction_id": station["jurisdiction_id"]}, "clearance_level": 2},
     )
     async with engine.connect() as conn:
         post = (await conn.execute(sa.text("SELECT post_id::text FROM app_user WHERE id = :i"),
@@ -658,7 +664,7 @@ async def test_the_pipeline_account_is_not_offered_and_cannot_be_placed(api):
     ordinary = next(p for p in posts if not p["is_administrative"])
     placed = await client.post(
         f"/admin/users/{SYSTEM_ACTOR_ID}/place",
-        json={"post_id": ordinary["post_id"], "clearance_level": 3, "is_active": True},
+        json={"order_reference": "TEST/ORD/1", "post_id": ordinary["post_id"], "clearance_level": 3, "is_active": True},
     )
     assert placed.status_code == 404
     assert placed.json()["detail"] == "no_such_account"
@@ -705,7 +711,7 @@ async def test_a_designation_the_read_policy_would_not_honour_is_refused(api):
         ).scalar_one()
 
     response = await client.post(
-        "/admin/assignments", json={"user_id": prosecutor, "case_id": ids["case"]}
+        "/admin/assignments", json={"order_reference": "TEST/ORD/1", "user_id": prosecutor, "case_id": ids["case"]}
     )
     assert response.status_code == 400, response.text
     assert response.json()["detail"] == "designation_would_not_open"
@@ -741,7 +747,7 @@ async def test_designating_an_officer_without_sealed_clearance_is_still_allowed(
         pytest.skip("the specimen officer is not in the sealed case's station")
 
     response = await client.post(
-        "/admin/assignments", json={"user_id": ids["officer"], "case_id": sealed}
+        "/admin/assignments", json={"order_reference": "TEST/ORD/1", "user_id": ids["officer"], "case_id": sealed}
     )
     assert response.status_code == 200, response.text
 

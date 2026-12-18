@@ -27,7 +27,14 @@ CAPABILITIES = frozenset({
     "audit.read",
     # v8 (ADR 0046): build or purge the OCR fine-tuning set. Granted to no post by default.
     "ocr.training_build",
+    # v9 (ADR 0049): the administrator's disposal - a proposal on an order, carried out only
+    # when a second administrator approves. Never the case route's `document.dispose`.
+    "document.dispose.by_order",
 })
+# What explore mode (development only) withholds from the administrator although it hands
+# out every other capability: acts the two-person rule guards. In explore mode the case
+# route reaches every case, so `document.dispose` there would be a disposal by one person.
+EXPLORE_WITHHELD = frozenset({"document.dispose"})
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",
     "unit_admin", "auditor", "reviewer", "records_officer",

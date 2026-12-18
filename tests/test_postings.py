@@ -36,8 +36,12 @@ def test_every_post_that_works_a_case_may_upload_and_no_other():
     assert policy.kinds_with("document.upload") == ["io", "sho", "writer"]
     # P8 (builder, 2026-12-17): the administrator may dispose too, through the
     # administration route that shows class, number and date and never a title.
-    assert policy.kinds_with("document.dispose") == ["records_officer", "unit_admin"]
-    assert policy.for_kind("unit_admin").can == frozenset({"document.dispose"})
+    # v9 (ADR 0049): the administrator's disposal is its own capability, used only by the
+    # administration route, where it is a proposal a second administrator approves. The
+    # case route's `document.dispose` is the records officer's alone.
+    assert policy.kinds_with("document.dispose") == ["records_officer"]
+    assert policy.kinds_with("document.dispose.by_order") == ["unit_admin"]
+    assert policy.for_kind("unit_admin").can == frozenset({"document.dispose.by_order"})
     assert policy.for_kind("no such kind").can == frozenset()
 
 
@@ -267,6 +271,7 @@ async def test_access_ends_with_a_transfer_and_passes_to_the_next_holder(world, 
 
     client = await world.as_("admin")
     placed = await client.post(f"/admin/users/{world.ids['spare']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "post_id": world.ids["io_post"], "clearance_level": 1, "is_active": True})
     assert placed.status_code == 200, placed.text
     assert placed.json()["cases_inherited"] == 1
@@ -287,6 +292,14 @@ async def test_a_fresh_sho_with_no_designation_can_register_and_file(world):
     assert made.json()["designated"] is False, "an SHO reaches the station without a row"
     world.ids["new"] = made.json()["case_id"]
     assert (await world.upload("south_sho", case="new")).status_code == 202
+    # The administrator of the station it is in is told; the fixture's, at the other
+    # station, is not (ADR 0049: an administrator's area is its post's).
+    overview = (await (await world.as_("admin")).get("/admin/oversight")).json()
+    assert "MUM-CFP/2026/0050" not in {c["reference"] for c in overview["unassigned_cases"]}
+    async with world.engine.begin() as conn:
+        await conn.execute(sa.text("UPDATE post SET jurisdiction_id = (SELECT jurisdiction_id FROM post "
+                                   "WHERE id = :south) WHERE id = :admin"),
+                           {"south": world.ids["south_sho_post"], "admin": world.ids["admin_post"]})
     overview = (await (await world.as_("admin")).get("/admin/oversight")).json()
     assert "MUM-CFP/2026/0050" in {c["reference"] for c in overview["unassigned_cases"]}
 
@@ -384,7 +397,7 @@ async def test_an_administrator_reads_nothing_by_default(world):
     client = await world.as_("admin")
     session = (await client.get("/session")).json()
     # Disposal through the administration route only (P8, builder 2026-12-17); still no read.
-    assert (session["exploring"], session["capabilities"]) == (False, ["document.dispose"])
+    assert (session["exploring"], session["capabilities"]) == (False, ["document.dispose.by_order"])
     assert (await world.upload("admin")).status_code == 404
     assert world.references and "MUM-COL/2026/0001" not in await world.references("admin")
 
@@ -396,7 +409,9 @@ async def test_an_exploring_administrator_has_every_access_and_nobody_else_gains
     client = world.client
     session = (await client.get("/session")).json()
     assert session["exploring"] is True
-    assert {"document.upload", "document.dispose", "case.assign", "supervision.counts"} <= set(session["capabilities"])
+    assert {"document.upload", "case.assign", "supervision.counts"} <= set(session["capabilities"])
+    # ...except what the two-person rule guards: disposal stays a proposal (plan decision 5).
+    assert "document.dispose" not in session["capabilities"]
     filed = await world.upload("admin", doc_class="statement")
     assert filed.status_code == 202, filed.text
     assert filed.json()["readable_by_you"] is True

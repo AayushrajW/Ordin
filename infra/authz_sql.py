@@ -242,6 +242,18 @@ SQL_REGISTRY = {
     "prosecution_grant_active": _prosecution_grant_active,
     "post_may_prosecute": _constant(lambda s: s.can("case.prosecute")),
     "administrator_exploring": _constant(lambda s: s.exploring and s.post_is_administrative),
+    # ordin.admin only (ADR 0049). A case row is never an administrative target, so in a
+    # case filter these are false, exactly as the evaluator has them for a case.
+    "target_is_self": _constant(lambda s: False),
+    "target_within_admin_scope": _constant(lambda s: False),
+    "proposal_is_own": _constant(lambda s: False),
+    # Administrative-act predicates (policies/admin v3): they describe an act on an account
+    # or a proposal, never a case, so no case query can satisfy them - constant false here,
+    # the same as the admin predicates above. The agreement test keeps the registries equal.
+    "target_holds_administrative_post": _constant(lambda s: False),
+    "act_is_proposal": _constant(lambda s: False),
+    "act_is_approval": _constant(lambda s: False),
+    "act_is_withdrawal": _constant(lambda s: False),
 }
 
 

@@ -69,7 +69,11 @@ export default async function UploadPage({
         // them. This said "for BSA Section 63 hash-chaining": a section number this
         // build does not implement, read aloud as fact. What it does is hash and
         // anchor, so that is what it now says.
-        briefing: `Evidence intake. Choose a case, then upload a PDF. Each file is sanitised, hashed and queued for anchoring.`,
+        briefing: {
+          en: "Evidence intake. Choose a case, then upload a PDF. Each file is sanitised, hashed and queued for anchoring.",
+          hi: "साक्ष्य प्रविष्टि। एक मुक़दमा चुनें, फिर PDF अपलोड करें। हर फ़ाइल को साफ़ किया जाता है, उसका हैश बनाया जाता है और एंकर के लिए कतार में रखा जाता है।",
+          mr: "पुरावा नोंद. एक प्रकरण निवडा, मग PDF अपलोड करा. प्रत्येक फाइल स्वच्छ केली जाते, तिचा हॅश काढला जातो आणि अँकरसाठी रांगेत ठेवली जाते.",
+        },
       }}
     >
       <PageHeader

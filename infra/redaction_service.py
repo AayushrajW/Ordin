@@ -308,6 +308,5 @@ async def create_redacted_version(
         action=AuditAction.VERSION_CREATED,
         object_type="document_version",
         object_id=str(derivative_id),
-        at=at,
     )
     return {"version_id": str(derivative_id), "regions": len(regions), "created": True}

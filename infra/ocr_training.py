@@ -205,7 +205,7 @@ async def request(conn, *, kind: str, requested_by: str, policy_id: str, at: dat
         {"i": build_id, "k": kind, "u": requested_by, "t": at, "p": policy_id},
     )
     await append_audit(conn, case_id="-", actor_id=requested_by, action=AuditAction.OCR_TRAINING_REQUESTED,
-                       object_type="ocr_training_build", object_id=build_id, at=at)
+                       object_type="ocr_training_build", object_id=build_id)
     return build_id
 
 
@@ -278,7 +278,7 @@ async def process_pending(conn, blobs, base: Path | str, *, actor_id: str) -> in
         "UPDATE ocr_training_build SET status = 'done', finished_at = :t, samples_added = :a, "
         "skipped = :s WHERE id = :i"), {"t": now, "a": added, "s": skipped, "i": build_id})
     await append_audit(conn, case_id="-", actor_id=actor_id, action=action,
-                       object_type="ocr_training_build", object_id=build_id, at=now)
+                       object_type="ocr_training_build", object_id=build_id)
     log.info("ocr training request done", extra={"kind": kind, "added": added, "skipped": skipped})
     return 1
 

@@ -181,7 +181,6 @@ async def export_version(
             action=AuditAction.DOCUMENT_EXPORTED,
             object_type="version",
             object_id=version_id,
-            at=now,
         )
 
     name = _clean_filename(f"{row['title']}-v{row['version_no']}.pdf")
@@ -332,7 +331,6 @@ async def export_case(
             action=AuditAction.CASE_EXPORTED,
             object_type="export",
             object_id=record_id,
-            at=now,
         )
 
     manifest = {

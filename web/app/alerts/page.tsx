@@ -67,7 +67,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   const unseen = (notices ?? []).filter((n) => !n.seen).length;
 
   return (
-    <Shell subject={subject} returnTo="/alerts" active="alerts" voice={{ briefing: `Alerts. ${unseen} not yet seen.` }}>
+    <Shell subject={subject} returnTo="/alerts" active="alerts" voice={{ briefing: { en: `Alerts. ${unseen} not yet seen.`, hi: `सूचनाएँ। ${unseen} अभी देखी नहीं गईं।`, mr: `सूचना. ${unseen} अजून पाहिलेल्या नाहीत.` } }}>
       <PageHeader
         crumbs={[{ label: t("Alerts", "सूचनाएँ", "सूचना") }]}
         eyebrow={t("Sent to your post", "आपके पद हेतु", "तुमच्या पदासाठी")}

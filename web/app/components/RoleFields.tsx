@@ -75,7 +75,8 @@ export default function RoleFields({ roles, clearance = 1, keepRank = false }: {
           {role.administers && (
             <label className="mt-2 flex items-start gap-2 rounded-lg bg-caution-50 px-2.5 py-2 text-caution-800 ring-1 ring-inset ring-caution-200">
               <input type="checkbox" required className="mt-0.5" />
-              This person will be able to place every other account and register cases.
+              This person will be able to place accounts and register cases within the area of this post. A
+              second administrator must approve the placement before it takes effect.
             </label>
           )}
         </p>

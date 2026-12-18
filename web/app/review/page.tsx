@@ -93,7 +93,11 @@ export default async function ReviewPage({
 
   return (
     <Shell subject={subject} returnTo="/review" active="review"
-           voice={{ briefing: `Review. ${waitingCount} documents waiting, ${doubtfulCount} doubtful.` }}>
+           voice={{ briefing: {
+             en: `Review. ${waitingCount} documents waiting, ${doubtfulCount} doubtful.`,
+             hi: `समीक्षा। ${waitingCount} दस्तावेज़ प्रतीक्षा में, ${doubtfulCount} संदिग्ध।`,
+             mr: `पडताळणी. ${waitingCount} दस्तऐवज प्रतीक्षेत, ${doubtfulCount} संशयास्पद.`,
+           } }}>
       <PageHeader
         eyebrow={subject.is_reviewer ? "Evidence examiner" : subject.title}
         title={

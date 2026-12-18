@@ -69,6 +69,30 @@ class Subject:
 
 
 @dataclass(frozen=True)
+class AdminTarget:
+    """What an administrative act is done to (ADR 0049). Ids only.
+
+    `ordin.admin` decides acts, not cases, so the facts it reads are these: whose account
+    the act touches, and every jurisdiction it touches - the account's present station,
+    the station it is being placed at, the case's station. `proposed_by` is set only when
+    the act is the approval of a proposal, so that the proposer cannot be the approver.
+
+    `holds_administrative_post` is set when the account holds an administrative post, or
+    is being placed on one: an act on an administrator's account is done by two people
+    (it is proposed, `proposing`, and approved by another administrator), so that one
+    compromised administrator cannot take over the others. `withdrawing` marks the
+    proposer taking a proposal back, which only the proposer may do.
+    """
+
+    user_id: str | None = None
+    jurisdiction_ids: frozenset[str] = frozenset()
+    proposed_by: str | None = None
+    holds_administrative_post: bool = False
+    proposing: bool = False
+    withdrawing: bool = False
+
+
+@dataclass(frozen=True)
 class CaseFacts:
     """What the resource presents. Deliberately not the ORM row.
 
@@ -98,6 +122,10 @@ class CaseFacts:
     # and it is deliberately not a ground for access - the only rule that reads it is
     # the sealed-record deny, so it removes an obstacle and never opens a door.
     break_glass_active: bool = False
+
+    # Only ever set by the administration routes, for `ordin.admin` (ADR 0049). A case read
+    # never carries one, so the target predicates are false for every case.
+    admin_target: AdminTarget | None = None
 
 
 # Clearance levels. Ordinal rather than a flag, so "beyond ordinary clearance" for

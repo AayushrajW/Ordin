@@ -21,7 +21,7 @@ import NewCase from "./components/NewCase";
 import { CASE_REGISTRATION_ERRORS } from "./lib/caseErrors";
 import { IconArrowRight, IconCases, IconChain, IconDoc, IconEye, IconLock, IconPen, IconRedact, IconUpload, IconSearch, IconPulse } from "./components/icons";
 import { Empty, Notice, TechnicalDetails, Bi, STATES, stateLabel } from "./components/ui";
-import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional } from "./lib/i18n";
+import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional, type Text } from "./lib/i18n";
 import {
   authStatus,
   currentSubject,
@@ -170,13 +170,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-  const briefing =
-    `Case files. ${counted?.count ?? cases.length} ` +
-    `${(counted?.count ?? cases.length) === 1 ? "case is" : "cases are"} within reach of ` +
-    `${subject.display_name}, ${subject.title}. ${documents} documents. ` +
-    (originalReader
-      ? `${drafts} fields awaiting a human.`
-      : "You receive redacted derivatives only.");
+  const reachable = counted?.count ?? cases.length;
+  // The signed-in officer's own name and post, as before: the reader is that person.
+  const briefing: Text = {
+    en:
+      `Case files. ${reachable} ${reachable === 1 ? "case is" : "cases are"} within reach of ` +
+      `${subject.display_name}, ${subject.title}. ${documents} documents. ` +
+      (originalReader ? `${drafts} fields awaiting a human.` : "You receive redacted derivatives only."),
+    hi:
+      `मुक़दमा पंजिका। ${subject.display_name}, ${subject.title} की पहुँच में ${reachable} ` +
+      `${reachable === 1 ? "मुक़दमा है" : "मुक़दमे हैं"}। ${documents} दस्तावेज़। ` +
+      (originalReader ? `${drafts} फ़ील्ड मानवीय पुष्टि की प्रतीक्षा में।` : "आपको केवल विलोपित प्रतियाँ मिलती हैं।"),
+    mr:
+      `गुन्हे नोंदवही. ${subject.display_name}, ${subject.title} यांच्या पोहोचेत ${reachable} ` +
+      `${reachable === 1 ? "प्रकरण आहे" : "प्रकरणे आहेत"}. ${documents} दस्तऐवज. ` +
+      (originalReader ? `${drafts} फील्ड मानवी पडताळणीच्या प्रतीक्षेत.` : "तुम्हाला फक्त काळेकरण केलेल्या प्रती मिळतात."),
+  };
 
   return (
     <Shell

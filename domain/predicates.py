@@ -143,6 +143,64 @@ def _post_may_prosecute(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.can("case.prosecute")
 
 
+def _target_is_self(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is the account this administrative act touches the administrator's own? (ADR 0049)
+
+    No administrator places, ranks, suspends, restores, resets, designates or grants to
+    itself. False when there is no target, which only a case read has - and no rule of
+    ordin.case_read names this predicate.
+    """
+    t = c.admin_target
+    return t is not None and t.user_id is not None and t.user_id == s.user_id
+
+
+def _target_within_admin_scope(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is every jurisdiction the act touches at or beneath the administrator's post?
+
+    Fails closed: no target, no scope. An act that touches no jurisdiction at all - an
+    account that holds no post yet - is within every administrator's area, because it is
+    in nobody's; placing it somewhere names that somewhere, which must be in scope.
+    Explore mode does not widen this: it reads everything and acts within its area.
+    """
+    t = c.admin_target
+    return t is not None and t.jurisdiction_ids <= s.jurisdiction_scope
+
+
+def _proposal_is_own(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Did the administrator make the proposal this act decides? (two-person rule, AR-15)"""
+    t = c.admin_target
+    return t is not None and t.proposed_by is not None and t.proposed_by == s.user_id
+
+
+def _target_holds_administrative_post(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Does the account this act touches hold, or is it being given, an administrative post?
+
+    Every administrator is within every other's area when their posts sit at the root, so
+    scope alone does not keep one administrator from resetting another's password and
+    signing in as them. An act on an administrator's account is therefore made by two.
+    """
+    t = c.admin_target
+    return t is not None and t.holds_administrative_post
+
+
+def _act_is_proposal(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is this act the making of a proposal, which does nothing until somebody approves it?"""
+    t = c.admin_target
+    return t is not None and t.proposing
+
+
+def _act_is_approval(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is this act the approval of a proposal (and so carried out by a second person)?"""
+    t = c.admin_target
+    return t is not None and t.proposed_by is not None and not t.withdrawing
+
+
+def _act_is_withdrawal(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    """Is this act a proposal being taken back?"""
+    t = c.admin_target
+    return t is not None and t.withdrawing and t.proposed_by is not None
+
+
 REGISTRY: dict[str, Predicate] = {
     "assignment_active": _assignment_active,
     "same_organization": _same_organization,
@@ -165,6 +223,13 @@ REGISTRY: dict[str, Predicate] = {
     "assist_active": _assist_active,
     "prosecution_grant_active": _prosecution_grant_active,
     "post_may_prosecute": _post_may_prosecute,
+    "target_is_self": _target_is_self,
+    "target_within_admin_scope": _target_within_admin_scope,
+    "proposal_is_own": _proposal_is_own,
+    "target_holds_administrative_post": _target_holds_administrative_post,
+    "act_is_proposal": _act_is_proposal,
+    "act_is_approval": _act_is_approval,
+    "act_is_withdrawal": _act_is_withdrawal,
 }
 
 

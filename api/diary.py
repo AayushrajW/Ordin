@@ -440,7 +440,7 @@ async def lock_entry(
         # may not then be the one who vouches for it.
         await append_audit(conn, case_id=case_id, actor_id=str(v["author_id"]),
                            action=AuditAction.DOCUMENT_UPLOADED, object_type="document_version",
-                           object_id=str(document_version_id), at=now)
+                           object_id=str(document_version_id))
         await _tell_author(conn, subject, v, "diary_locked")
     log.info("diary entry locked", extra={"actor": subject.user_id, "case_id": case_id,
                                           "version_id": str(version_id)})

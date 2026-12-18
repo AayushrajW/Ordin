@@ -79,7 +79,7 @@ async def test_the_worker_checkpoint_catches_an_owner_rewrite(live_settings):
             for _ in range(3):
                 await append_audit(conn, case_id=case_id, actor_id=actor_id,
                                    action=AuditAction.CASE_CREATED, object_type="case_record",
-                                   object_id=case_id, at=AT)
+                                   object_id=case_id)
             first = await write_checkpoint(conn, signer, at=AT)
             assert first is not None
             assert await write_checkpoint(conn, signer, at=AT) is None, "an unchanged head was signed twice"

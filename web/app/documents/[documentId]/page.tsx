@@ -37,7 +37,7 @@ import {
 } from "../../components/icons";
 import { Confidence, Empty, Notice, TechnicalDetails, TrustStrip, relative, when } from "../../components/ui";
 import { docClassLabel } from "../../lib/docClass";
-import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, pick, regional, regionalText, type Language } from "../../lib/i18n";
+import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, pick, regional, regionalText, type Language, type Text } from "../../lib/i18n";
 import {
   apiAnswers,
   currentSubject,
@@ -153,6 +153,30 @@ const INTEGRITY_CARD: Record<Integrity["state"], string> = {
 };
 
 /** A small titled card header with its area tile. Presentation only. */
+/**
+ * The five integrity states as the briefing speaks them to a Hindi or Marathi reader
+ * (invariant 5): a disposed document is not a mismatched one, and a pending anchor is not
+ * an unavailable one, in any language.
+ */
+const INTEGRITY_SPOKEN: Record<"hi" | "mr", Record<string, string>> = {
+  hi: {
+    VERIFIED: "सत्यापित",
+    MISMATCH: "मेल नहीं खाता",
+    DISPOSED_ANCHOR_ONLY: "विधिवत निपटाया गया, केवल एंकर की जाँच",
+    PENDING: "एंकर लंबित",
+    UNAVAILABLE: "उपलब्ध नहीं",
+    unknown: "अज्ञात",
+  },
+  mr: {
+    VERIFIED: "सत्यापित",
+    MISMATCH: "जुळत नाही",
+    DISPOSED_ANCHOR_ONLY: "विधिवत निकाली, फक्त अँकरची तपासणी",
+    PENDING: "अँकर प्रलंबित",
+    UNAVAILABLE: "उपलब्ध नाही",
+    unknown: "अज्ञात",
+  },
+};
+
 function CardHead({ tile, icon, label }: { tile: string; icon: React.ReactNode; label: string }) {
   return (
     <div className="flex items-center gap-3">
@@ -503,7 +527,11 @@ export default async function DocumentPage({
     const hidden = (document.masked_fields ?? []).length - shown.length;
     return (
       <Shell subject={subject} returnTo={`/documents/${documentId}`} active="cases"
-             voice={{ briefing: `${docClassLabel(document, "en")}. This document protects an identity and has not been opened.` }}>
+             voice={{ briefing: {
+               en: `${docClassLabel(document, "en")}. This document protects an identity and has not been opened.`,
+               hi: `${docClassLabel(document, "hi")}। यह दस्तावेज़ किसी की पहचान की रक्षा करता है और खोला नहीं गया है।`,
+               mr: `${docClassLabel(document, "mr")}. हा दस्तऐवज एखाद्याची ओळख सुरक्षित ठेवतो आणि उघडलेला नाही.`,
+             } }}>
         <PageHeader
           title={
             <span className="flex items-center gap-3.5">
@@ -648,23 +676,59 @@ export default async function DocumentPage({
   const flags = open
     .flatMap((f) => f.anomalies.filter((a) => a.severity === "warning").map((a) => ({ f, a })))
     .map(({ f, a }) => `${humanKey(f.field_key).toLowerCase()}: ${a.message}`);
-  const briefing = version.is_derivative
-    ? `${document.title}. Redacted derivative, version ${version.version_no}. Content removed ` +
-      `and the page rasterised; no text layer and no fields. Integrity: ${integrity?.state ?? "unknown"}.`
+  // The integrity state spoken in the reader's language. The flag messages come from the
+  // API in English, so a Hindi or Marathi briefing gives their count and leaves the
+  // wording to the screen rather than reading English words in a regional voice.
+  const integrityState = integrity?.state ?? "unknown";
+  const integritySpoken = (r: "hi" | "mr") => INTEGRITY_SPOKEN[r][integrityState] ?? integrityState;
+  const mentions = plan?.findings.length ?? 0;
+  const regions = plan?.findings.reduce((n, f) => n + f.boxes.length, 0) ?? 0;
+  const unlabelled = plan?.findings.filter((f) => !f.labelled).length ?? 0;
+  const briefing: Text = version.is_derivative
+    ? {
+        en: `${document.title}. Redacted derivative, version ${version.version_no}. Content removed ` +
+          `and the page rasterised; no text layer and no fields. Integrity: ${integrityState}.`,
+        hi: `${document.title}। विलोपित प्रति, संस्करण ${version.version_no}। सामग्री हटाई गई ` +
+          `और पृष्ठ को चित्र में बदला गया; कोई पाठ परत नहीं, कोई फ़ील्ड नहीं। अखंडता: ${integritySpoken("hi")}।`,
+        mr: `${document.title}. काळेकरण केलेली प्रत, आवृत्ती ${version.version_no}. मजकूर काढून टाकला ` +
+          `आणि पान प्रतिमेत रूपांतरित केले; मजकूर स्तर नाही, फील्ड नाहीत. अखंडता: ${integritySpoken("mr")}.`,
+      }
     : mode === "redact"
-      ? `Redaction preview for ${document.title}. ${plan?.findings.length ?? 0} mentions, ` +
-        `${plan?.findings.reduce((n, f) => n + f.boxes.length, 0) ?? 0} regions. ` +
-        `${plan?.findings.filter((f) => !f.labelled).length ?? 0} of them are outside the ` +
-        "labelled fields. Nothing is removed until you press the button yourself."
-      : `${document.title}, version ${version.version_no}. Integrity: ${integrity?.state ?? "unknown"}. ` +
-        `${drafts} ${drafts === 1 ? "field" : "fields"} awaiting a human` +
-        (flagged ? `, ${flagged} flagged.` : ".") +
-        (flags.length ? ` First flag — ${flags[0]}` : "");
+      ? {
+          en: `Redaction preview for ${document.title}. ${mentions} mentions, ${regions} regions. ` +
+            `${unlabelled} of them are outside the labelled fields. Nothing is removed until you press the button yourself.`,
+          hi: `${document.title} का विलोपन पूर्वावलोकन। ${mentions} उल्लेख, ${regions} क्षेत्र। ` +
+            `इनमें से ${unlabelled} चिह्नित फ़ील्ड के बाहर हैं। जब तक आप स्वयं बटन नहीं दबाते, कुछ भी नहीं हटाया जाता।`,
+          mr: `${document.title} चे काळेकरण पूर्वावलोकन. ${mentions} उल्लेख, ${regions} भाग. ` +
+            `त्यापैकी ${unlabelled} नोंदवलेल्या फील्डबाहेर आहेत. तुम्ही स्वतः बटण दाबेपर्यंत काहीही काढले जात नाही.`,
+        }
+      : {
+          en: `${document.title}, version ${version.version_no}. Integrity: ${integrityState}. ` +
+            `${drafts} ${drafts === 1 ? "field" : "fields"} awaiting a human` +
+            (flagged ? `, ${flagged} flagged.` : ".") +
+            (flags.length ? ` First flag — ${flags[0]}` : ""),
+          hi: `${document.title}, संस्करण ${version.version_no}। अखंडता: ${integritySpoken("hi")}। ` +
+            `${drafts} फ़ील्ड मानवीय पुष्टि की प्रतीक्षा में` +
+            (flagged ? `, ${flagged} पर चेतावनी; विवरण स्क्रीन पर है।` : "।"),
+          mr: `${document.title}, आवृत्ती ${version.version_no}. अखंडता: ${integritySpoken("mr")}. ` +
+            `${drafts} फील्ड मानवी पडताळणीच्या प्रतीक्षेत` +
+            (flagged ? `, ${flagged} वर इशारा; तपशील स्क्रीनवर आहे.` : "."),
+        };
 
   const index = selected ? open.findIndex((f) => f.id === selected.id) : -1;
   const voiceCommands = [
     { phrase: "read the flags", aliases: ["what is wrong", "read flags"],
-      say: flags.length ? flags.join(". ") : "Nothing is flagged on this version.",
+      say: flags.length
+        ? {
+            en: flags.join(". "),
+            hi: `इस संस्करण पर ${flags.length} चेतावनियाँ हैं। उनका विवरण स्क्रीन पर अंग्रेज़ी में है।`,
+            mr: `या आवृत्तीवर ${flags.length} इशारे आहेत. त्यांचा तपशील स्क्रीनवर इंग्रजीत आहे.`,
+          }
+        : {
+            en: "Nothing is flagged on this version.",
+            hi: "इस संस्करण पर कोई चेतावनी नहीं है।",
+            mr: "या आवृत्तीवर कोणताही इशारा नाही.",
+          },
       label: "Read the flags" },
     ...(original && !version.is_derivative
       ? [

@@ -167,8 +167,11 @@ P4-P5 and role assignment, 2026-12-14 (ADR 0038, migration 0023,
 - Typed text: `infra/intake.pdf_from_text` now shapes Hindi and keeps every character.
   Text files filed before this kept their old page; the original digest was always right.
 
-Two review passes found 37 defects, all fixed, each server one with a test. Remaining: a Hindi text
-file of 70+ pages holds the api for about 15 seconds while it is typeset.
+Two review passes found 37 defects, all fixed, each server one with a test. The last one - a
+Hindi text file of 70+ pages held the api's event loop for about 15 seconds while it was
+typeset - is fixed: sanitising now runs in a small spawn process pool
+(`infra/intake.sanitise_off_loop`, `tests/test_intake_off_loop.py`), in-process only if the
+pool cannot start.
 
 Landed 2026-12-14 (ADR 0037, migration 0022, `tests/test_postings.py`):
 
@@ -674,12 +677,12 @@ untouched; deleting it is the builder's call.
 
 ## Open questions
 
-1. **Time authority.** Application clock or database clock. Pick one — the database
-   boundary is cheapest — and write the ADR. A hash chain proves order, never time
-   (threat EVD-05).
-2. **Is a redacted derivative itself processed** by the pipeline? It is a first-class
-   version, so it could be OCR'd, extracted and anchored, producing a second field set
-   derived from redacted content. Currently it is not, by omission rather than decision.
+1. ~~**Time authority.**~~ **Answered 2026-12-18 (ADR 0048):** the database clock, read
+   under the chain lock, never running backwards along the chain. A hash chain still
+   proves order, not time (threat EVD-05); a time-stamping authority is the production path.
+2. ~~**Is a redacted derivative itself processed** by the pipeline?~~ **Answered: never**
+   (ADR 0047). The claim query excludes it and `Pipeline.process_version` refuses one
+   handed to it directly (`tests/test_derivatives_not_processed.py`).
 3. **Case state names are placeholders.** `registered / under_investigation / filed /
    in_trial / closed` are generic procedural stages, not confirmed Indian statutory ones
    (ADR 0008). Check against a source before they appear in public copy.

@@ -19,7 +19,7 @@
 import { cookies } from "next/headers";
 import { get, type Subject } from "../lib/api";
 import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional, regionalText, type Language, type Text } from "../lib/i18n";
-import VoiceAssistant, { type VoiceCommand } from "./VoiceAssistant";
+import VoiceAssistant, { type Spoken, type VoiceCommand } from "./VoiceAssistant";
 import ViewAsBanner from "./ViewAsBanner";
 import {
   IconCases,
@@ -258,7 +258,7 @@ export default async function Shell({
   returnTo: string;
   active: Nav;
   /** What the assistant reads for this screen, and what it accepts beyond navigation. */
-  voice?: { briefing: string; commands?: VoiceCommand[] };
+  voice?: { briefing: Spoken; commands?: VoiceCommand[] };
   children: React.ReactNode;
 }) {
   const jar = await cookies();
@@ -414,9 +414,13 @@ export default async function Shell({
       </div>
 
       <VoiceAssistant
+        lang={lang}
         briefing={
-          voice?.briefing ??
-          `Ordin, signed in as ${subject?.display_name ?? "nobody"}. Nothing selected.`
+          voice?.briefing ?? {
+            en: `Ordin, signed in as ${subject?.display_name ?? "nobody"}. Nothing selected.`,
+            hi: `Ordin, ${subject?.display_name ?? "कोई नहीं"} के रूप में साइन इन। कुछ भी चुना नहीं गया है।`,
+            mr: `Ordin, ${subject?.display_name ?? "कोणीही नाही"} म्हणून साइन इन. काहीही निवडलेले नाही.`,
+          }
         }
         commands={[
           ...(voice?.commands ?? []),

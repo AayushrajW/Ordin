@@ -6,18 +6,24 @@
  * read-only, with everything recorded against the administrator; it exists only on a
  * development machine with ORDIN_ADMIN_EXPLORE on.
  */
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../../components/Shell";
 import { IconEye, IconUsers } from "../../components/icons";
 import { AreaTitle, Empty, Notice, Stat } from "../../components/ui";
 import { currentSubject, get, type AdminAccount, type Officer } from "../../lib/api";
+import { parseLanguage } from "../../lib/i18n";
+import OrderReference from "../OrderReference";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   rank_not_for_post: "That rank is not one this post can carry. Nothing changed.",
   rank_below_required: "That officer works an IT Act case, which needs an Inspector or above (IT Act 2000, s.78). Take them off it first. Nothing changed.",
+  order_reference_required: "Give the office order reference the rank is changed under (3 to 80 characters). Nothing changed.",
+  out_of_scope: "That officer is outside your area. Nothing changed.",
+  self_administration: "An administrator cannot change their own rank. Another administrator has to. Nothing changed.",
   refused: "Not changed.",
 };
 
@@ -25,6 +31,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   const subject = await currentSubject();
   if (!subject) redirect("/login?next=/admin/people");
   const { error, done } = await searchParams;
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const officers = await get<Officer[]>("/admin/officers");
   if (officers === null) redirect("/");
   const accounts = subject.exploring ? ((await get<AdminAccount[]>("/admin/users")) ?? []) : [];
@@ -104,6 +111,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
                           )}
                           {o.ranks.map((r) => <option key={r} value={r}>{o.rank_labels[r]}</option>)}
                         </select>
+                        <OrderReference lang={lang} compact />
                         <button type="submit" className="btn-quiet py-1.5">Save</button>
                       </form>
                     </td>

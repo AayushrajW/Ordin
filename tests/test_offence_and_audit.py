@@ -208,6 +208,14 @@ async def admin_api(api, live_settings):  # noqa: F811
         ids["admin"] = str((await conn.execute(sa.text(
             "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active) "
             "VALUES (gen_random_uuid(), :p, 'Test Administrator', 1, true) RETURNING id"), {"p": post})).scalar_one())
+        # A second administrator of the same place: a disposal needs two (ADR 0049).
+        post_b = str((await conn.execute(sa.text(
+            "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, is_administrative) "
+            "VALUES (gen_random_uuid(), :o, :j, 'Administrator 2', 'unit_admin', true) RETURNING id"),
+            {"o": police, "j": north})).scalar_one())
+        ids["admin2"] = str((await conn.execute(sa.text(
+            "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active) "
+            "VALUES (gen_random_uuid(), :p, 'Test Administrator 2', 1, true) RETURNING id"), {"p": post_b})).scalar_one())
         other = str((await conn.execute(sa.text(
             "INSERT INTO organization (id, name, kind) VALUES (gen_random_uuid(), 'Test Other Police', 'police') "
             "RETURNING id"))).scalar_one())
@@ -239,11 +247,15 @@ async def test_the_administrator_disposes_without_reading_a_title(admin_api):
     # Another organization's administrator does not reach it.
     other = await as_(client, ids["other_admin"])
     assert (await other.post(f"/admin/versions/{ids['version']}/dispose",
-                             json={"basis": "retention_expiry"})).status_code == 404
+                             json={"order_reference": "TEST/ORD/1", "basis": "retention_expiry"})).status_code == 404
     admin = await as_(client, ids["admin"])
-    done = await admin.post(f"/admin/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"})
+    proposed = await admin.post(f"/admin/versions/{ids['version']}/dispose", json={"order_reference": "TEST/ORD/1", "basis": "retention_expiry"})
+    assert proposed.status_code == 202, proposed.text
+    # Two administrators (ADR 0049): the second approves, and the disposal runs then.
+    second = await as_(client, ids["admin2"])
+    done = await second.post(f"/admin/proposals/{proposed.json()['proposal_id']}/approve")
     assert done.status_code == 200, done.text
-    again = await admin.post(f"/admin/versions/{ids['version']}/dispose", json={"basis": "retention_expiry"})
+    again = await admin.post(f"/admin/versions/{ids['version']}/dispose", json={"order_reference": "TEST/ORD/1", "basis": "retention_expiry"})
     assert again.status_code == 409 and again.json()["detail"] == "already_disposed"
     # The records officer sees it lawfully disposed, not tampered.
     records = await as_(client, ids["records"])
@@ -261,7 +273,7 @@ async def test_an_officer_cannot_use_the_administrators_disposal(admin_api):
     officer = await as_(client, ids["officer"])
     # 404, as for every administration route: the surface is not shown to an officer.
     assert (await officer.post(f"/admin/versions/{ids['version']}/dispose",
-                               json={"basis": "retention_expiry"})).status_code == 404
+                               json={"order_reference": "TEST/ORD/1", "basis": "retention_expiry"})).status_code == 404
 
 
 # --- optional e-mail -------------------------------------------------------------------------
@@ -316,6 +328,7 @@ async def test_lowering_a_rank_is_refused_while_the_post_works_an_it_act_case(ra
             {"u": w.ids["inspector"]})).scalar_one())
     admin = await w.as_("admin")
     lowered = await admin.post(f"/admin/users/{w.ids['inspector']}/place", json={
+        "order_reference": "TEST/ORD/1",
         "role": {"kind": "io", "jurisdiction_id": station, "rank": "sub_inspector"}, "clearance_level": 2})
     assert lowered.status_code == 409 and lowered.json()["detail"] == "rank_below_required", lowered.text
 

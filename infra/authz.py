@@ -24,6 +24,7 @@ from sqlalchemy.sql import Select
 
 from domain.capabilities import (
     CAPABILITIES,
+    EXPLORE_WITHHELD,
     MAX_LEVEL,
     CapabilityPolicy,
     ClassificationPolicy,
@@ -90,7 +91,11 @@ async def load_subject(conn, user_id: str) -> Subject | None:
     held = capability_policy().for_kind(kind)
     # Posts whose capability covers the places beneath them: supervisors, counts, and the
     # auditor, whose logs cover its area (P8).
-    reaches_beneath = held.can & {"case.read.jurisdiction", "supervision.counts", "audit.read"}
+    # And an administrative post, whose area is what it administers (ADR 0049): read only
+    # by ordin.admin and the administration queries, never by a case read, because no
+    # case_read rule an administrative post satisfies names `case_beneath_jurisdiction`.
+    reaches_beneath = (held.can & {"case.read.jurisdiction", "supervision.counts", "audit.read"}
+                       or row.is_administrative)
     return Subject(
         user_id=str(row.id),
         post_id=str(row.post_id),
@@ -135,7 +140,9 @@ def exploring(subject: Subject) -> Subject:
     """
     if not subject.post_is_administrative:
         return subject
-    return replace(subject, exploring=True, capabilities=CAPABILITIES, max_level=MAX_LEVEL,
+    # Every capability but those the two-person rule guards (plan decision 5): disposal
+    # stays a proposal on /admin/versions/{id}/dispose, explore mode or not.
+    return replace(subject, exploring=True, capabilities=CAPABILITIES - EXPLORE_WITHHELD, max_level=MAX_LEVEL,
                    clearance_level=max(subject.clearance_level, CLEARANCE_SEALED))
 
 

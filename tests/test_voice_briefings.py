@@ -68,12 +68,18 @@ def _briefing_sources() -> list[tuple[Path, str]]:
     """
     found: list[tuple[Path, str]] = []
     for path in WEB.rglob("*.tsx"):
+        if path.name == "VoiceAssistant.tsx":
+            continue  # the component that speaks them, not a page that writes one
         text = path.read_text(encoding="utf-8")
-        for match in re.finditer(r"(?:briefing:|const briefing\s*=)", text):
-            # Take a generous window: the longest of these is about fifteen lines.
-            window = text[match.start(): match.start() + 1200]
-            # Stop at the next top-level key or statement so we do not swallow the page.
-            cut = re.search(r"\n\s{0,8}(commands:|\}\s*\}|return |const )", window[20:])
+        # `briefing:` as a value, not a type annotation; `briefing={` is Shell's own default.
+        pattern = r"(?:briefing:(?!\s*(?:Spoken|string)\b)|briefing=\{|const briefing\b[^=\n]*=)"
+        for match in re.finditer(pattern, text):
+            # A generous window: with English, Hindi and Marathi side by side the longest
+            # of these is about forty lines.
+            window = text[match.start(): match.start() + 5000]
+            # Stop at the end of the statement so we do not swallow the page: a blank
+            # line, the next statement, or the close of the `voice={{ ... }}` object.
+            cut = re.search(r"\n\s*\n|\n\s{0,8}(commands:|\}\s*\}|return |const )", window[20:])
             found.append((path, window[: cut.start() + 20] if cut else window))
     return found
 
@@ -124,3 +130,81 @@ def test_the_document_briefing_names_the_document_it_is_describing():
 def test_the_exception_list_stays_short():
     """One exception is a judgement. Five is a policy nobody decided on."""
     assert len(SPOKEN_DESPITE_BEING_FREE_TEXT) == 1
+
+
+# --- In the reader's language (ADR 0045 follow-up) ---------------------------------
+#
+# Every page used to hand Shell an English briefing and Shell rendered the assistant
+# without a language, so a Hindi or Marathi reader heard English. A briefing is now a
+# `Text` ({en, hi, mr}); the assistant speaks the regional text, in an on-device voice of
+# that language, to a reader who chose that language alone, and English otherwise.
+
+VOICE = WEB / "components" / "VoiceAssistant.tsx"
+SHELL = WEB / "components" / "Shell.tsx"
+
+
+def test_every_briefing_is_written_in_hindi_and_marathi():
+    missing = [
+        f"{path.relative_to(ROOT)}: {source[:70]!r}"
+        for path, source in _briefing_sources()
+        if not (re.search(r"\bhi:", source) and re.search(r"\bmr:", source))
+    ]
+    assert not missing, "a briefing with no Hindi or no Marathi:\n  " + "\n  ".join(missing)
+
+
+def test_every_spoken_command_is_written_in_hindi_and_marathi():
+    """`say:` is read aloud exactly like a briefing."""
+    missing = []
+    for path in WEB.rglob("*.tsx"):
+        if path == VOICE:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"\bsay:", text):
+            window = text[match.start(): match.start() + 1500]
+            cut = re.search(r"\n\s*label:", window)
+            window = window[: cut.start()] if cut else window
+            if not (re.search(r"\bhi:", window) and re.search(r"\bmr:", window)):
+                missing.append(f"{path.relative_to(ROOT)}:{text.count(chr(10), 0, match.start()) + 1}")
+    assert not missing, "a spoken command with no Hindi or no Marathi:\n  " + "\n  ".join(missing)
+
+
+def test_the_shell_tells_the_assistant_the_readers_language():
+    source = SHELL.read_text(encoding="utf-8")
+    block = source[source.index("<VoiceAssistant"):]
+    block = block[: block.index("/>")]
+    assert re.search(r"\blang=\{lang\}", block), "VoiceAssistant is rendered without the reader's language"
+    assert re.search(r"voice\?:\s*\{\s*briefing:\s*Spoken", source), "Shell still takes an English-only briefing"
+
+
+def test_the_assistant_takes_text_and_still_accepts_a_plain_string():
+    source = VOICE.read_text(encoding="utf-8")
+    assert re.search(r"export type Spoken\s*=\s*string\s*\|\s*Text", source)
+    assert re.search(r"say\?:\s*Spoken", source)
+    assert re.search(r"briefing:\s*Spoken", source)
+
+
+def test_regional_text_is_never_read_in_another_languages_voice():
+    """No Hindi or Marathi voice on the device: read the English text in an English
+    voice and say so - never the regional text in a voice that would mangle it."""
+    source = VOICE.read_text(encoding="utf-8")
+    # On-device voices only (invariant 11), and no voice means nothing is spoken rather
+    # than letting the browser pick its default, which can be a network voice.
+    assert "localService" in source
+    assert re.search(r"if \(!voice\)", source), "a missing voice must refuse, not fall to the browser default"
+    assert "utterance.voice = voice" in source
+    # Both regional languages have a notice in all three languages, saying it was read in English.
+    for lang in ("NO_HINDI_VOICE", "NO_MARATHI_VOICE"):
+        m = re.search(lang + r"\s*=\s*\{(.*?)\n\};", source, re.DOTALL)
+        assert m, f"{lang} is missing"
+        body = m.group(1)
+        assert re.search(r"\ben:", body) and re.search(r"\bhi:", body) and re.search(r"\bmr:", body)
+        assert "read in English" in body
+    assert "pick(" in source, "the notice is shown in the reader's language through pick()"
+
+
+def test_the_regional_briefings_keep_the_omissions():
+    """The translations must not reintroduce what the English deliberately leaves out."""
+    case = (WEB / "cases" / "[caseId]" / "page.tsx").read_text(encoding="utf-8")
+    assert ".purpose" not in re.sub(r"//.*", "", case[case.index("const briefing"):case.index("const displayRef")])
+    search = (WEB / "search" / "page.tsx").read_text(encoding="utf-8")
+    assert "${term}" not in search[search.index("briefing"):search.index("<PageHeader")]

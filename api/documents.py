@@ -974,7 +974,6 @@ async def render_page(conn, blobs, *, subject: Subject, case_id, version_id: str
         action=AuditAction.DOCUMENT_VIEWED,
         object_type="document_version",
         object_id=version_id,
-        at=now,
     )
     await conn.commit()
 
@@ -1281,7 +1280,7 @@ async def file_document(request: Request, *, case_id: str, subject: Subject, dat
             # The enumerated code, never the parser's message.
             raise HTTPException(status_code=422, detail=rejected.code.value)
         await append_audit(conn, case_id=case_id, actor_id=subject.user_id, action=AuditAction.DOCUMENT_UPLOADED,
-                           object_type="document_version", object_id=version_id, at=now)
+                           object_type="document_version", object_id=version_id)
         # The class the document holds after this upload, which a repeat may not
         # have changed (classify, never re-classify).
         held_class, held_level = (await conn.execute(
@@ -1468,7 +1467,6 @@ async def verify_field(
                 action=AuditAction.FIELD_VERIFIED,
                 object_type="extracted_field",
                 object_id=str(field_id),
-                at=now,
             )
         await conn.commit()
 
@@ -1561,7 +1559,6 @@ async def enter_field(
             action=AuditAction.FIELD_ENTERED,
             object_type="extracted_field",
             object_id=str(field_id),
-            at=now,
         )
         await conn.commit()
 
@@ -1726,7 +1723,6 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
         action=AuditAction.DISPOSAL_RECORDED,
         object_type="version",
         object_id=version_id,
-        at=now,
     )
 
 # Outside the transaction, deliberately. A filesystem unlink cannot be rolled

@@ -193,12 +193,24 @@ async def test_answering_a_transfer_answers_its_alert(world):  # noqa: F811
 
 
 @db
-async def test_the_administrator_cannot_issue_a_grant_that_opens_nothing(world):  # noqa: F811
+async def test_the_administrator_cannot_issue_a_grant_that_opens_nothing(world, live_settings):  # noqa: F811
+    # An administrator over both stations, so every account below is in its area (ADR 0049).
+    owner = create_async_engine(live_settings.owner_dsn)
+    async with owner.begin() as conn:
+        root = (await conn.execute(sa.text("SELECT id FROM jurisdiction WHERE code = 'MUM-CP'"))).scalar_one()
+        await conn.execute(sa.text("UPDATE jurisdiction SET parent_id = :r WHERE parent_id IS NULL AND id <> :r"),
+                           {"r": root})
+        await conn.execute(sa.text("UPDATE post SET jurisdiction_id = :r WHERE id = :p"),
+                           {"r": root, "p": world.ids["admin_post"]})
+    await owner.dispose()
     client = await world.as_("admin")
     for who in ("admin", "sho"):  # an administrator holds no grant; the SHO reads the case already
         refused = await client.post("/admin/grants", json={
+            "order_reference": "TEST/ORD/1",
             "grantee_id": world.ids[who], "case_id": world.ids["case"], "purpose": "review", "days": 5})
-        assert refused.status_code == 400 and refused.json()["detail"] in ("grant_would_not_open", "cannot_grant_to_yourself"), who
+        # Never to the administrator itself (policy rule `self-administration`, ADR 0049).
+        assert (refused.status_code, refused.json()["detail"]) in (
+            (400, "grant_would_not_open"), (403, "self_administration")), who
     accounts = {a["user_id"]: a for a in (await client.get("/admin/users")).json()}
     assert accounts[world.ids["io"]]["may_be_designated"] and not accounts[world.ids["dig"]]["may_be_designated"]
     assert accounts[world.ids["grantee"]]["may_hold_grant"] and not accounts[world.ids["admin"]]["may_hold_grant"]

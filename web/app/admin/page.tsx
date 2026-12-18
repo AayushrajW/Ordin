@@ -19,7 +19,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader, initials } from "../components/Shell";
-import { IconAlert, IconArrowRight, IconCases, IconChain, IconCheck, IconClock, IconKey, IconLock, IconPulse, IconSettings, IconTrash, IconUpload, IconUser, IconUsers } from "../components/icons";
+import { IconAlert, IconArrowRight, IconCases, IconChain, IconCheck, IconClock, IconDoc, IconKey, IconLock, IconPulse, IconSettings, IconTrash, IconUpload, IconUser, IconUsers } from "../components/icons";
 import RoleFields from "../components/RoleFields";
 import { AreaTitle, Empty, Notice, Stat, relative, stateLabel, STATES } from "../components/ui";
 import {
@@ -30,10 +30,14 @@ import {
   type AdminRole,
   type AdminJurisdiction,
   type AdminAuditFeed,
+  type AdminOrder,
+  type AdminProposal,
   type CurrentAccess,
   type Oversight,
 } from "../lib/api";
-import { parseLanguage, regional, regionalText } from "../lib/i18n";
+import { docClassLabel } from "../lib/docClass";
+import { parseLanguage, pick, regional, regionalText } from "../lib/i18n";
+import OrderReference from "./OrderReference";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +61,27 @@ const MESSAGES: Record<string, string> = {
   account_holds_no_post:
     "That account holds no post yet. Place it first, then designate it. Nothing changed.",
   rank_not_for_post: "That rank is not one this post can carry. Nothing changed.",
+  // The production administrator (ADR 0049).
+  order_reference_required: "Give the office order reference the act is made under (3 to 80 characters). Nothing changed.",
+  out_of_scope: "That is outside your area: it touches a person, post or case beyond the jurisdiction your post administers. Nothing changed.",
+  self_administration: "An administrator cannot act on their own account or post. Another administrator has to. Nothing changed.",
+  second_person_required: "You proposed this, so you cannot approve it. Another administrator has to. Nothing changed.",
+  proposal_pending: "A proposal for that person or version is already waiting for approval. Approve or withdraw it first. Nothing changed.",
+  proposal_not_pending: "That proposal has already been approved, withdrawn or lapsed. Nothing changed.",
+  proposal_expired: "That proposal lapsed before it was approved. Propose it again if it still stands. Nothing changed.",
+  not_your_proposal: "Only the administrator who made a proposal may withdraw it. Nothing changed.",
+  second_administrator_required:
+    "That account is an administrator's: acting on it needs a second administrator. Give the office order and it will be sent for approval. Nothing changed.",
+  no_such_role: "That role is not one this system knows. Nothing changed.",
+  // A disposal proposal refused when it was approved (api/documents.record_disposal): the
+  // proposal stays pending, so say what to do with it rather than "refused".
+  already_disposed:
+    "That version has already been disposed of, so this proposal can no longer be carried out. Its proposer should withdraw it. Nothing changed.",
+  locked_diary_entry:
+    "That version is part of a locked case-diary entry and cannot be disposed of, so this proposal can no longer be carried out. Its proposer should withdraw it. Nothing changed.",
+  not_anchored:
+    "That version is not anchored yet, and a version is disposed of only after its anchor is recorded. Approve again once it is anchored, or ask the proposer to withdraw it. Nothing changed.",
+  confirm: "Type the version label exactly as shown to confirm the disposal. Nothing was disposed of.",
   rank_below_required:
     "That officer's post is below the rank this case requires: an IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Set the rank on their role, or choose another officer. Nothing changed.",
 };
@@ -74,7 +99,198 @@ const DONE: Record<string, string> = {
   temp_password: "Temporary password issued - see below. It works once.",
   second_factor: "Fingerprint requirement updated. It applies from that account's next sign-in.",
   create_case: "Case registered. Its creation is recorded on the audit chain.",
+  rank: "Rank changed.",
+  proposed: "Sent for a second administrator's approval. Nothing changes until another administrator in your area approves it. Acts on an administrator's account always wait for a second administrator.",
+  approve: "Approved. The act has been carried out under the proposer's office order.",
+  withdraw: "Proposal withdrawn. Nothing changed.",
 };
+
+const ORDER_KINDS: Record<string, string> = {
+  placement: "Placement",
+  rank: "Rank",
+  designation: "Designation",
+  undesignation: "Designation ended",
+  grant: "Grant",
+  revocation: "Grant revoked",
+  disposal: "Disposal",
+  admin_placement: "Administrative placement",
+  admin_account: "Administrator's account",
+};
+
+const REGISTER_ORDER_HINT = {
+  en: "Required when an Investigating Officer is designated with the registration.",
+  hi: "पंजीकरण के साथ जाँच अधिकारी नामित करने पर आवश्यक।",
+  mr: "नोंदणीसोबत तपास अधिकारी नियुक्त केल्यास आवश्यक.",
+};
+
+const ACCOUNT_ACTS: Record<string, string> = {
+  temporary_password: "Issue a temporary password to",
+  suspend: "Suspend",
+  restore: "Restore",
+};
+
+const BASES: Record<string, string> = {
+  erroneous_upload: "erroneous upload",
+  superseded_original: "superseded original",
+  court_order: "court order",
+  retention_expiry: "retention expiry",
+};
+
+/**
+ * **What waits for a second administrator** (ADR 0049). Placing somebody on an
+ * administrative post and disposing of a version are proposed by one administrator and
+ * carried out only when another, in scope, approves. Whether a reader may approve is the
+ * admin policy's decision at the API; the screen offers Withdraw rather than Approve to
+ * the proposer only so that the obvious refusal is not one click away.
+ */
+function Proposals({ proposals, me }: { proposals: AdminProposal[]; me: string }) {
+  const now = Date.now();
+  const live = proposals.filter((p) => p.status === "pending" && Date.parse(p.expires_at) > now);
+  const decided = proposals.filter((p) => !live.includes(p)).slice(0, 6);
+  const who = (p: AdminProposal) => <strong className="text-ink-900">{p.user_name ?? "an administrator"}</strong>;
+  const what = (p: AdminProposal) =>
+    p.kind === "admin_account" ? (
+      p.act === "second_factor" ? (
+        <>{p.required ? "Require" : "Stop requiring"} the fingerprint step for {who(p)}</>
+      ) : (
+        <>{ACCOUNT_ACTS[p.act ?? ""] ?? "Act on"} {who(p)}&rsquo;s administrator account</>
+      )
+    ) : p.kind === "admin_placement" ? (
+      <>
+        Place <strong className="text-ink-900">{p.user_name ?? "an account"}</strong> as{" "}
+        {p.post_title ?? p.role_kind?.replace(/_/g, " ") ?? "an administrator"}
+        {p.place ? <> at {p.place}</> : null}
+        {p.clearance_level ? <> · clearance {p.clearance_level}</> : null}
+      </>
+    ) : (
+      <>
+        Dispose of {docClassLabel({ doc_class: p.doc_class ?? "" })} v{p.version_no ?? "?"} in{" "}
+        <span className="font-mono text-ink-900">{p.case_reference ?? "a case"}</span>
+        {p.basis ? <> · {BASES[p.basis] ?? p.basis.replace(/_/g, " ")}</> : null}
+      </>
+    );
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <div>
+          <h2 className="panel-title flex items-center gap-3">
+            <span className="tile-assurance h-9 w-9"><IconUsers className="h-4 w-4" /></span>
+            Waiting for a second administrator
+            {live.length > 0 && <span className="chip-caution">{live.length}</span>}
+          </h2>
+          <p className="panel-sub">
+            Administrative placements, acts on an administrator&rsquo;s account, and disposals, in your area. One administrator proposes; another approves.
+          </p>
+        </div>
+      </div>
+      {live.length === 0 ? (
+        <p className="flex items-center gap-3 px-5 py-6 text-sm text-ink-500">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper-100 text-ink-400"><IconCheck className="h-4 w-4" /></span>
+          Nothing is waiting for approval.
+        </p>
+      ) : (
+        <ul className="divide-y divide-paper-200">
+          {live.map((p) => (
+            <li key={p.proposal_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 transition hover:bg-paper-100">
+              <span className={`${p.kind === "disposal" ? "tile-documents" : "tile-cases"} h-9 w-9 shrink-0`}>
+                {p.kind === "disposal" ? <IconTrash className="h-4 w-4" /> : <IconUser className="h-4 w-4" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.875rem] text-ink-700">{what(p)}</span>
+                <span className="block text-[0.8125rem] text-ink-500">
+                  Order <span className="font-mono text-ink-700">{p.order_reference}</span> · proposed by{" "}
+                  {p.mine ? "you" : p.proposed_by_name ?? "another administrator"} {relative(p.proposed_at)} · lapses{" "}
+                  {relative(p.expires_at)}
+                </span>
+              </span>
+              {p.mine ? (
+                <form method="post" action="/actions/admin">
+                  <input type="hidden" name="action" value="withdraw" />
+                  <input type="hidden" name="proposal_id" value={p.proposal_id} />
+                  <button type="submit" className="btn-quiet px-3 py-1.5">Withdraw</button>
+                </form>
+              ) : p.user_id === me ? (
+                // About the reader's own account: the policy refuses its approval
+                // (self-administration), so the obvious refusal is not offered.
+                <span className="text-[0.8125rem] text-ink-500">About you · another administrator approves</span>
+              ) : p.kind === "disposal" ? (
+                // Destroys stored bytes for good: the approver types the label first, as the
+                // single-administrator disposal did. Checked again by the form handler.
+                <form method="post" action="/actions/admin" className="flex items-center gap-2">
+                  <input type="hidden" name="action" value="approve" />
+                  <input type="hidden" name="kind" value="disposal" />
+                  <input type="hidden" name="proposal_id" value={p.proposal_id} />
+                  <input type="hidden" name="label" value={`v${p.version_no ?? ""}`} />
+                  <input type="text" name="confirm" required pattern={`v${p.version_no ?? ""}`} autoComplete="off"
+                    spellCheck={false} placeholder={`type v${p.version_no ?? ""}`} aria-label={`Type v${p.version_no ?? ""} to confirm the disposal`}
+                    className="field w-28 py-1.5 font-mono text-[0.8125rem]" />
+                  <button type="submit" className="btn-danger px-3 py-1.5">Approve disposal</button>
+                </form>
+              ) : (
+                <form method="post" action="/actions/admin">
+                  <input type="hidden" name="action" value="approve" />
+                  <input type="hidden" name="proposal_id" value={p.proposal_id} />
+                  <button type="submit" className="btn-primary px-3 py-1.5">Approve</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {decided.length > 0 && (
+        <details className="border-t border-paper-200 px-5 py-3 text-[0.8125rem] text-ink-500">
+          <summary className="cursor-pointer font-medium text-ink-600">Recently decided</summary>
+          <ul className="mt-2 space-y-1.5">
+            {decided.map((p) => (
+              <li key={p.proposal_id}>
+                <span className={p.status === "approved" ? "chip-verified" : "chip-draft"}>{p.status}</span>{" "}
+                {what(p)} · order <span className="font-mono">{p.order_reference}</span>
+                {p.decided_by_name && p.status === "approved" ? <> · approved by {p.decided_by_name}</> : null}
+                {p.decided_at ? <> {relative(p.decided_at)}</> : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The office orders behind recent acts in this administrator's area, newest first. */
+function RecentOrders({ orders }: { orders: AdminOrder[] }) {
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <div>
+          <h2 className="panel-title flex items-center gap-3">
+            <span className="tile-audit h-9 w-9"><IconDoc className="h-4 w-4" /></span>
+            Recent office orders
+          </h2>
+          <p className="panel-sub">The order each act was made under, kept beside it and never edited.</p>
+        </div>
+      </div>
+      {orders.length === 0 ? (
+        <p className="px-5 py-6 text-sm text-ink-500">No office order is recorded in your area yet.</p>
+      ) : (
+        <ul className="max-h-80 divide-y divide-paper-200 overflow-y-auto">
+          {orders.map((o) => (
+            <li key={o.order_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-[0.8125rem] transition hover:bg-paper-100">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="rounded border border-paper-300 bg-paper-100 px-1.5 py-0.5 text-[0.75rem] font-semibold text-ink-800">
+                  {ORDER_KINDS[o.kind] ?? o.kind.replace(/_/g, " ")}
+                </span>
+                <span className="truncate font-mono text-ink-900">{o.reference}</span>
+              </span>
+              <span className="shrink-0 text-[0.75rem] text-ink-500">
+                {o.issued_by_name ?? "an administrator"} · {relative(o.at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** A section heading led by its area tile: people and cases indigo, access emerald, audit slate. */
 function SectionHead({ tile, icon, title, aside }: {
@@ -265,7 +481,8 @@ export default async function AdminPage({
   searchParams: Promise<{ error?: string; done?: string }>;
 }) {
   // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
-  const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
+  const headerRegional = regional(lang) ?? "hi";
   const { error, done } = await searchParams;
   const tempRaw = (await cookies()).get("ordin_temp_pw")?.value;
   let issuedTemp: { user_id: string; password: string } | null = null;
@@ -277,7 +494,7 @@ export default async function AdminPage({
   const subject = await currentSubject();
   if (!subject) redirect("/login");
 
-  const [accounts, roles, cases, access, jurisdictions, auditFeed, oversight] = await Promise.all([
+  const [accounts, roles, cases, access, jurisdictions, auditFeed, oversight, proposals, orders] = await Promise.all([
     get<AdminAccount[]>("/admin/users"),
     get<AdminRole[]>("/admin/roles"),
     get<AdminCase[]>("/admin/cases"),
@@ -285,6 +502,8 @@ export default async function AdminPage({
     get<AdminJurisdiction[]>("/admin/jurisdictions"),
     get<AdminAuditFeed>("/admin/audit-feed"),
     get<Oversight>("/admin/oversight"),
+    get<AdminProposal[]>("/admin/proposals"),
+    get<AdminOrder[]>("/admin/orders?limit=20"),
   ]);
 
   if (accounts === null) {
@@ -309,10 +528,20 @@ export default async function AdminPage({
       returnTo="/admin"
       active="admin"
       voice={{
-        briefing:
-          `Administration. ${accounts.length} accounts, ${waiting.length} awaiting placement. ` +
-          `${access?.designations.length ?? 0} live designations and ` +
-          `${access?.grants.length ?? 0} live grants. This screen reads no case content.`,
+        briefing: {
+          en:
+            `Administration. ${accounts.length} accounts, ${waiting.length} awaiting placement. ` +
+            `${access?.designations.length ?? 0} live designations and ` +
+            `${access?.grants.length ?? 0} live grants. This screen reads no case content.`,
+          hi:
+            `प्रशासन। ${accounts.length} खाते, ${waiting.length} तैनाती की प्रतीक्षा में। ` +
+            `${access?.designations.length ?? 0} सक्रिय पदनाम और ` +
+            `${access?.grants.length ?? 0} सक्रिय स्वीकृतियाँ। यह स्क्रीन किसी मुक़दमे की सामग्री नहीं पढ़ती।`,
+          mr:
+            `प्रशासन. ${accounts.length} खाती, ${waiting.length} नियुक्तीच्या प्रतीक्षेत. ` +
+            `${access?.designations.length ?? 0} सक्रिय पदनामे आणि ` +
+            `${access?.grants.length ?? 0} सक्रिय परवानग्या. ही स्क्रीन कोणत्याही प्रकरणाचा मजकूर वाचत नाही.`,
+        },
       }}
     >
       <PageHeader
@@ -385,6 +614,7 @@ export default async function AdminPage({
 
       <nav aria-label="On this page" className="jump-nav mt-6">
         {oversight && <a href="#attention">Needs attention</a>}
+        {proposals && <a href="#proposals">Second approval</a>}
         <a href="#register">Register a case</a>
         <a href="#awaiting">Awaiting placement</a>
         <a href="#accounts">Accounts</a>
@@ -394,6 +624,13 @@ export default async function AdminPage({
       </nav>
 
       {oversight && <NeedsAttention o={oversight} />}
+
+      {(proposals || orders) && (
+        <section id="proposals" className="scroll-mt-6 mt-8 grid gap-6 xl:grid-cols-2">
+          {proposals && <Proposals proposals={proposals} me={subject.user_id} />}
+          {orders && <RecentOrders orders={orders} />}
+        </section>
+      )}
 
       {/* Case Docket Registration */}
       <section id="register" className="scroll-mt-6 mt-8">
@@ -453,7 +690,9 @@ export default async function AdminPage({
               </select>
             </label>
           </div>
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+            <OrderReference lang={lang} required={false} className="min-w-[16rem] max-w-sm flex-1"
+              hint={pick(REGISTER_ORDER_HINT, lang, " / ")} />
             <button type="submit" className="btn-primary flex items-center gap-2">
               <IconCases className="h-4 w-4" />
               <span>Register Case Docket</span>
@@ -499,6 +738,7 @@ export default async function AdminPage({
                   <p className="truncate text-[0.8125rem] text-ink-500">{a.email}</p>
                 </div>
                 <RoleFields roles={roles ?? []} />
+                <OrderReference lang={lang} className="min-w-[14rem]" />
                 <button type="submit" className="btn-primary">
                   Give role <IconArrowRight className="h-4 w-4" />
                 </button>
@@ -589,6 +829,7 @@ export default async function AdminPage({
                           <input type="hidden" name="action" value="place" />
                           <input type="hidden" name="user_id" value={a.user_id} />
                           <RoleFields roles={roles ?? []} clearance={a.clearance_level} keepRank />
+                          <OrderReference lang={lang} />
                           <p className="text-[0.75rem] leading-snug text-ink-500">
                             Ends what their present post opens, on their next request.{a.is_active ? "" : " Also restores this account."}
                           </p>
@@ -603,6 +844,7 @@ export default async function AdminPage({
                         <input type="hidden" name="action" value="second_factor" />
                         <input type="hidden" name="user_id" value={a.user_id} />
                         <input type="hidden" name="required" value={a.second_factor_required ? "false" : "true"} />
+                        {a.is_administrative && <OrderReference lang={lang} compact className="mb-1 block" />}
                         <button type="submit" className="btn-quiet px-3 py-1.5">
                           {a.second_factor_required ? "Stop requiring fingerprint" : "Require fingerprint"}
                         </button>
@@ -612,6 +854,7 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="temp_password" />
                         <input type="hidden" name="user_id" value={a.user_id} />
+                        {a.is_administrative && <OrderReference lang={lang} compact className="mb-1 block" />}
                         <button type="submit" className="btn-quiet px-3 py-1.5">Temporary password</button>
                       </form>
                     )}
@@ -619,6 +862,7 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="suspend" />
                         <input type="hidden" name="user_id" value={a.user_id} />
+                        {a.is_administrative && <OrderReference lang={lang} compact className="mb-1 block" />}
                         <button type="submit" className="btn-danger px-3 py-1.5">
                           Suspend
                         </button>
@@ -628,6 +872,7 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin" className="space-y-1">
                         <input type="hidden" name="action" value="restore" />
                         <input type="hidden" name="user_id" value={a.user_id} />
+                        {a.is_administrative && <OrderReference lang={lang} compact className="mb-1 block" />}
                         <span className="chip-draft">suspended</span>
                         <button type="submit" className="btn-quiet w-full px-3 py-1.5">
                           Restore
@@ -638,6 +883,7 @@ export default async function AdminPage({
                       <form method="post" action="/actions/admin">
                         <input type="hidden" name="action" value="restore" />
                         <input type="hidden" name="user_id" value={a.user_id} />
+                        {a.is_administrative && <OrderReference lang={lang} compact className="mb-1 block" />}
                         <button type="submit" className="btn-quiet px-3 py-1.5">
                           Clear lockout
                         </button>
@@ -688,6 +934,7 @@ export default async function AdminPage({
                 ))}
               </select>
             </label>
+            <OrderReference lang={lang} />
             <button type="submit" className="btn-primary w-full justify-center">
               Designate
             </button>
@@ -756,6 +1003,7 @@ export default async function AdminPage({
                 />
               </label>
             </div>
+            <OrderReference lang={lang} />
             <button type="submit" className="btn-primary w-full justify-center">
               Issue grant
             </button>
@@ -785,14 +1033,16 @@ export default async function AdminPage({
                     <span className="min-w-0">
                       <span className="block font-semibold text-ink-900">{d.display_name}</span>
                       <span className="font-mono text-[0.8125rem] text-ink-500">{d.reference}</span>
+                      {d.order_reference && <span className="block text-[0.75rem] text-ink-400">Order <span className="font-mono">{d.order_reference}</span></span>}
                     </span>
                     {/* **There was no way to end a designation from this screen**: the
                         action existed and nothing rendered it. Ending keeps the row with
                         its validity window closed; it is not a deletion. */}
-                    <form method="post" action="/actions/admin">
+                    <form method="post" action="/actions/admin" className="flex shrink-0 items-center gap-2">
                       <input type="hidden" name="action" value="unassign" />
                       <input type="hidden" name="user_id" value={d.user_id} />
                       <input type="hidden" name="case_id" value={d.case_id} />
+                      <OrderReference lang={lang} compact />
                       <button type="submit" className="btn-quiet px-3 py-1.5">End</button>
                     </form>
                   </li>
@@ -817,10 +1067,12 @@ export default async function AdminPage({
                         <span className="font-mono font-medium text-ink-700">{g.reference}</span> · {g.purpose} ·
                         expires {relative(g.expires_at)}
                       </p>
+                      {g.order_reference && <p className="text-[0.75rem] text-ink-400">Order <span className="font-mono">{g.order_reference}</span></p>}
                     </div>
-                    <form method="post" action="/actions/admin">
+                    <form method="post" action="/actions/admin" className="flex shrink-0 items-center gap-2">
                       <input type="hidden" name="action" value="revoke" />
                       <input type="hidden" name="grant_id" value={g.grant_id} />
+                      <OrderReference lang={lang} compact />
                       <button type="submit" className="btn-danger px-3 py-1.5">
                         Revoke
                       </button>
