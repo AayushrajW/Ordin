@@ -84,8 +84,8 @@ DISP-02). 2026-12-17, the builder's decisions:
   nothing of the case. The health page shows whether it is on.
 
 Docker Desktop now keeps its data at `D:\Aayushraj\Docker\DockerDesktopWSL` (moved by the
-builder 2026-12-17; verified intact). Three unused old Postgres volumes were archived to
-`var/backups/old-volumes/` and removed, and 21 GB of build cache cleared.
+builder 2026-12-17; verified intact). Three unused old Postgres volumes were removed (their archives deleted 2026-12-18), and 21 GB of
+build cache cleared.
 
 **Slice 14, P7: routes out of the police are built** (ADR 0041, migration 0026,
 `infra/prosecution.py`, `api/bundles.py`, `api/custody.py`, `tests/test_external_routes.py`,
@@ -122,7 +122,7 @@ Docker Desktop: if it is not running, ask the builder to open it; it starts reli
   nothing else; every case route answers 404 to that post.
 - Mumbai only: every Vranaspur name in seed, tests, fixtures, Sentinel and demo logins is now
   a Mumbai one; `previously:` lines are gone; 19 unused old posts were pruned from the live
-  database (`prune_unused_posts`, backup `var/backups/before-prune.dump`).
+  database (`prune_unused_posts`).
 - A full walkthrough fixed: Hindi sample documents drawn with broken vowel signs (so OCR read
   them wrongly too); file sizes shown as "0.00 MB"; a document page that had to be reloaded
   by hand while it was read; "Case" in place of the case number in the breadcrumb; an export
@@ -186,7 +186,7 @@ Landed 2026-12-14 (ADR 0037, migration 0022, `tests/test_postings.py`):
   access. Temporary, off by default, refused by a production configuration.
 
 Limits: the IT Act rank rule is not enforced (the tag and the rank are recorded);
-statutory sources are the builder's and unverified. A backup from before the migration is `var/backups/before-0022.dump`.
+statutory sources are the builder's and unverified.
 
 **Next:** P6 (Malkhana custody register), then P7 and P8. Open question for the builder:
 whether prosecutors may receive a redacted copy of an L2 document, as now, or nothing.
@@ -642,6 +642,11 @@ widened for it and made no difference.
 
 ## Environment — verified, do not re-derive
 
+- **Backups** (2026-12-18): `var/backups/` holds one file, `before-marathi.dump` - the live
+  database just before the Marathi deploy, its rollback point. Older dumps, the dated full
+  backups and the old-volume archives were deleted at the builder's request. There is no full
+  (database + evidence) backup now: take one with `scripts/backup.sh` before relying on
+  `tasks.py restore-drill`, which reads the newest full backup.
 - Docker Desktop 29.8.0. Installs **per-user** to `%LOCALAPPDATA%\Programs\DockerDesktop`.
 - WSL2 VM limits in `~/.wslconfig`: **10 GB, 6 cores, 4 GB swap** (2026-12-18; this machine has
   15.8 GB and 8 cores). The old 2 GB / 2-core cap was for a 7.8 GB machine with only Postgres in
