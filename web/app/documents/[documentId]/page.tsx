@@ -502,7 +502,7 @@ function IntegrityCard({ integrity, version }: { integrity: Integrity; version: 
           <p className="font-display text-[1.45rem] font-semibold leading-tight tracking-tight">{tx(INTEGRITY[integrity.state].title)}</p>
         </div>
       </div>
-      <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{verificationDetail(integrity.detail, lang)}.</p>
+      <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{verificationDetail(integrity.detail, language())}.</p>
       <dl className="relative mt-3 space-y-1.5 border-t border-white/15 pt-3 text-[0.8125rem]">
         <div className="flex justify-between gap-2">
           <dt className="opacity-70">SHA-256</dt>
@@ -534,7 +534,7 @@ function IntegrityCard({ integrity, version }: { integrity: Integrity; version: 
           </div>
         )}
       </dl>
-      <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{apiSentence(integrity.note, lang)}</p>
+      <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{apiSentence(integrity.note, language())}</p>
       <p className="mono relative mt-2 break-all rounded-lg bg-black/15 px-2.5 py-1.5 text-[0.72rem] text-white/90">{integrity.sha256}</p>
       {/* CLAUDE.md, by name: "The local hash-chain is not a blockchain...
           only the Fabric adapter may use ledger or chain vocabulary." This

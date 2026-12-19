@@ -3,9 +3,10 @@
     python scripts/i18n_review.py
 
 Reads the web source and domain/extraction.py; writes the review list for a
-Marathi-speaking officer. It covers the `{en, hi, mr}` objects, `<Bi en hi mr>` and the
-`t(en, hi, mr)` helpers; strings built any other way are not listed.
+Marathi-speaking officer. It covers the `{en, hi, mr}` objects, `<Bi en hi mr>`, the
+`t(en, hi, mr)` helpers and the catalogue; strings built any other way are not listed.
 """
+import json
 import re
 from pathlib import Path
 
@@ -39,6 +40,13 @@ def main() -> None:
                     continue
                 seen.add((en, mr))
                 rows.append((path.relative_to(WEB).as_posix(), text.count("\n", 0, m.start()) + 1, en, hi, mr))
+    # The words looked up by their English (lib/tr.tsx, ADR 0054).
+    for name in ("catalogue.json", "catalogue.client.json"):
+        held = json.loads((WEB / "lib" / name).read_text(encoding="utf-8"))
+        for n, (en, (hi, mr)) in enumerate(held.items()):
+            if re.search(r"[\u0900-\u097f]", mr) and (en, mr) not in seen:
+                seen.add((en, mr))
+                rows.append((f"lib/{name}", 2 + 4 * n, en, hi, mr))
     labels = re.findall(r'_labelled\("(\w+)", r"([^"]+)", "mr1"\)',
                         (ROOT / "domain" / "extraction.py").read_text(encoding="utf-8"))
     esc = lambda x: x.replace("|", "/").replace("\n", " ")  # noqa: E731

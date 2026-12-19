@@ -316,6 +316,7 @@ const FIELD: Labels = {
 };
 /** A field's name. A key a person typed by hand reads as they typed it. */
 export function fieldLabel(key: string, lang: Language = "en"): string {
+  if (key === "statutory_reference") return pick({ en: "Statutory reference", hi: "कानूनी संदर्भ", mr: "कायदेशीर संदर्भ" }, lang);
   const reference = /^statutory_reference_(\d+)$/.exec(key);
   if (reference) {
     const n = reference[1];

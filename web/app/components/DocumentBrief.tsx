@@ -39,7 +39,7 @@ export function DocumentBrief({ brief, lang }: { brief: DocumentBriefData; lang:
             <h2 id="doc-brief-heading" className="panel-title">{t("Document at a glance", "दस्तावेज़ एक नज़र में", "दस्तऐवज एका दृष्टिक्षेपात")}</h2>
             <p className="panel-sub">
               {docClassLabel(brief, lang)}
-              {brief.page_count !== null && ` · ${t(`${brief.page_count} pages`, `${brief.page_count} पृष्ठ`, `${brief.page_count} पृष्ठे`)}`}
+              {brief.page_count !== null && ` · ${t(`${brief.page_count} ${brief.page_count === 1 ? "page" : "pages"}`, `${brief.page_count} पृष्ठ`, `${brief.page_count} पृष्ठे`)}`}
               {` · ${t("filed", "दाखिल", "दाखल")} ${formatDate(brief.filed_at, lang, "date")}`}{brief.filed_by && `, ${brief.filed_by}`}
             </p>
           </div>
