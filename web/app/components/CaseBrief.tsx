@@ -108,9 +108,9 @@ export function CaseBrief({ brief, lang }: { brief: CaseBriefData; lang: Languag
               ))}
             </ul>
             <p className="mt-2 text-[0.75rem] text-ink-500">
-              {t("The first sentences of each document, word for word as they were read. Open the document for the rest.",
-                 "हर दस्तावेज़ के पहले वाक्य, जैसे पढ़े गए वैसे ही शब्दशः। बाकी के लिए दस्तावेज़ खोलें।",
-                 "प्रत्येक दस्तऐवजातील पहिली वाक्ये, वाचली तशीच शब्दशः. उरलेल्यासाठी दस्तऐवज उघडा.")}
+              {t("Sentences from each document, word for word as they were read, chosen by fixed rules. Open the document for the rest.",
+                 "हर दस्तावेज़ के वाक्य, जैसे पढ़े गए वैसे ही शब्दशः, तय नियमों से चुने गए। बाकी के लिए दस्तावेज़ खोलें।",
+                 "प्रत्येक दस्तऐवजातील वाक्ये, वाचली तशीच शब्दशः, ठरलेल्या नियमांनी निवडलेली. उरलेल्यासाठी दस्तऐवज उघडा.")}
             </p>
             <Capped shown={brief.story.length} total={brief.story_documents} t={t} />
           </div>

@@ -184,3 +184,14 @@ def test_the_rules_import_no_framework():
     code = "import sys, domain.brief; print([m for m in ('fastapi','sqlalchemy','fitz') if m in sys.modules])"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert out.stdout.strip() == "[]", out.stdout + out.stderr
+
+
+def test_table_cells_and_headings_never_join_the_story():
+    """A real summary: a table read cell by cell, headings, then a wrapped paragraph."""
+    text = ("SAMPLE CASE DOCUMENT\n1. Case Details\nCase Reference\nORD-2026-TEST-0042\nStatus\nUnder Investigation\n"
+            "2. Incident Summary\nThe complainant reported that a laptop and a camera were missing from the office\n"
+            "storeroom on 13 December 2026. The room was reportedly locked when staff left the premises.\n"
+            "3. Persons Mentioned\nName\nRole\nStaff member\nHad routine access.\n")
+    told = [t for t, _ in chosen(text, people=(), objects=())]
+    assert told == ["The complainant reported that a laptop and a camera were missing from the office\n"
+                    "storeroom on 13 December 2026.", "The room was reportedly locked when staff left the premises."]

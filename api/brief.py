@@ -222,12 +222,12 @@ async def case_brief(case_id: str, request: Request, subject: Subject = Depends(
 # Told in the order an investigation is: the complaint, what was said, what was found.
 _STORY_ORDER = ("fir", "statement", "forensic_report", "charge_sheet", "court_order", "other")
 MOST_STORY_DOCUMENTS = 8
-STORY_PASSAGES = 2
+STORY_PASSAGES = 3
 STORY_TEXT = 20_000
 
 
 async def _story(conn, scope: dict) -> tuple[list[StoryPart], int]:
-    """The first things each document tells, word for word, and how many documents there are
+    """The most telling sentences of each document, word for word, and how many documents there are
     to tell them. One text at a time, and only its beginning: this is a page's summary."""
     rows = (await conn.execute(sa.text(
         "SELECT DISTINCT ON (array_position(CAST(:order AS text[]), d.doc_class), d.id) "
@@ -241,9 +241,9 @@ async def _story(conn, scope: dict) -> tuple[list[StoryPart], int]:
     for r in rows[:MOST_STORY_DOCUMENTS]:
         text = (await conn.execute(sa.text("SELECT left(text, :n) FROM ocr_text WHERE version_id = :v"),
                                    {"n": STORY_TEXT, "v": r["version_id"]})).scalar_one()
-        told = await to_thread.run_sync(_look, text, [], [])
-        passages = [text[p.start:p.end] + (" \u2026" if p.cut else "") for p in told[1]
-                    if any(m.kind == "account" for m in p.marks)][:STORY_PASSAGES]
+        told = await to_thread.run_sync(
+            lambda t: key_passages(t, find_marks(t, [], []), STORY_PASSAGES, accounts_only=True), text)
+        passages = [text[p.start:p.end] + (" \u2026" if p.cut else "") for p in told]
         if passages:
             story.append(StoryPart(document_id=str(r["document_id"]), version_id=str(r["version_id"]), title=r["title"],
                                    doc_class=r["doc_class"], passages=passages))

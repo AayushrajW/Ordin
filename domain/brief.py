@@ -192,7 +192,7 @@ _TOLD = re.compile(r"[.!?।॥][\"')\]”’]*$")
 _BREAK = re.compile(r"[ \t]*\n[ \t]*\n\s*|(?<=[.!?।॥])[\"')\]”’]*\s+|\n")
 # "Name: value". Lines of a form are each their own sentence; other line ends are only
 # where the page was narrow.
-_FORM_LINE = re.compile(r"[ \t]*[^\W\d_a-z][^\n:]{0,39}:[ \t]*\S")
+_FORM_LINE = re.compile(r"[ \t]*[^\W\d_a-z][^\n:]{0,39}:(?![0-9०-९])[ \t]*\S")
 _ABBREVIATION = re.compile(
     r"(?:^|[\s(.\"'])(?:[^\W\d_]|mr|mrs|ms|dr|smt|shri|sri|km|adv|insp|sec|no|nos|rs|st|vs|art|cl|p[ip]|approx"
     r"|क्र|नं|रु|रू|श्री|सौ|डॉ|गु|कु|पो|नि|कि)\.$", re.IGNORECASE)
@@ -212,7 +212,7 @@ def sentences(text: str, marks: list[Mark] = ()) -> list[tuple[int, int]]:
         i = bisect_right(starts, at) - 1
         return i >= 0 and covered[i][0] < at < covered[i][1]
 
-    found, begin = [], 0
+    found, begin, width = [], 0, _page_width(text)
     for b in _BREAK.finditer(text):
         if inside_a_mark(b.start()) or inside_a_mark(b.end()):
             continue
@@ -221,7 +221,9 @@ def sentences(text: str, marks: list[Mark] = ()) -> list[tuple[int, int]]:
             continue
         # A full stop at the end of a line ends the sentence; any other line end is the page's.
         ended = _TOLD.search(text[max(0, b.start() - 4):b.start()]) is not None
-        if gap == "\n" and not ended and not (_FORM_LINE.match(text, text.rfind("\n", 0, b.start()) + 1)
+        line = text[text.rfind("\n", 0, b.start()) + 1:b.start()].strip()
+        wrapped = len(line) >= _FULL_LINE * width and not _HEADING.match(text, b.end())
+        if gap == "\n" and not ended and wrapped and not (_FORM_LINE.match(text, text.rfind("\n", 0, b.start()) + 1)
                                 or _FORM_LINE.match(text, b.end())):
             continue
         found.append((begin, b.start() if gap.isspace() else b.end()))
@@ -240,14 +242,28 @@ def sentences(text: str, marks: list[Mark] = ()) -> list[tuple[int, int]]:
 SHORTEST_ACCOUNT = 5
 
 
+# "2. Incident Summary", "3. WITNESS STATEMENT": what follows is a new thing.
+_HEADING = re.compile(r"[ \t]*[0-9०-९]{1,2}[.)][ \t]+[^\W\d_a-z]")
+# A line the page was too narrow for is nearly as long as the longest; a table cell, a
+# heading or a stamp is not.
+_FULL_LINE = 0.6
+
+
+def _page_width(text: str) -> int:
+    lengths = sorted(len(line.strip()) for line in text.split("\n") if line.strip())
+    return lengths[int(len(lengths) * 0.9)] if len(lengths) > 1 else 0
+
+
 def _is_form_line(text: str, start: int) -> bool:
     return _FORM_LINE.match(text, start) is not None
 
 
 def is_account(text: str, start: int, end: int) -> bool:
     body = text[start:end]
+    capitals = sum(c.isupper() for c in body)
     return (not _is_form_line(text, start) and _TOLD.search(body) is not None
-            and len(body.split()) >= SHORTEST_ACCOUNT)
+            and len(body.split()) >= SHORTEST_ACCOUNT and "[" not in body[:1] and "+" not in body[:1]
+            and capitals * 3 <= sum(c.isalpha() for c in body))
 
 
 # --- choosing -------------------------------------------------------------------------
@@ -280,7 +296,7 @@ def _windows(text: str, start: int, end: int, marks: list[Mark]) -> list[Passage
     return windows
 
 
-def key_passages(text: str, marks: list[Mark], limit: int = MOST_PASSAGES) -> list[Passage]:
+def key_passages(text: str, marks: list[Mark], limit: int = MOST_PASSAGES, *, accounts_only: bool = False) -> list[Passage]:
     """At most `limit` passages, in reading order. The same text and records, the same answer.
 
     What the document tells counts even where it names nobody on record: without that, the
@@ -299,17 +315,25 @@ def key_passages(text: str, marks: list[Mark], limit: int = MOST_PASSAGES) -> li
             # Its first word stands for the sentence, so a long one is still cut to size.
             first = next(i for i in range(start, end + 1) if i == end or text[i].isspace())
             held.insert(0, Mark("account", str(start), start, first))
-        elif _is_form_line(text, start) and all(m.kind in ("reference", "date", "person") for m in held):
-            continue  # "Witness Name: ..." is already shown as the value it is
+        elif not any(m.kind == "object" or (m.kind == "person" and not _is_form_line(text, start)) for m in held):
+            # A heading, a table cell or a form line: its dates and sections are listed as
+            # what they are, and alone here they say nothing.
+            continue
         if held:
             candidates += _windows(text, start, end, held)
 
+    if accounts_only:
+        candidates = [c for c in candidates if any(m.kind == "account" for m in c.marks)]
     facts = [{(m.kind, m.key) for m in c.marks} for c in candidates]
-    total = [sum(WEIGHT[kind] for kind, _ in f) for f in facts]
+    # A sentence long enough to tell something, over a line of a timeline.
+    told = [min(3, len(text[c.start:c.end].split()) // 10) if any(m.kind == "account" for m in c.marks) else 0
+            for c in candidates]
+    total = [sum(WEIGHT[kind] for kind, _ in f) + t for f, t in zip(facts, told)]
     shown: set[tuple[str, str]] = set()
     left, chosen = set(range(len(candidates))), []
     while left and len(chosen) < limit:
         worth = {i: sum(WEIGHT[kind] for kind, key in facts[i] if (kind, key) not in shown) for i in left}
+        worth = {i: w + told[i] if w else 0 for i, w in worth.items()}
         best = max(left, key=lambda i: (worth[i], total[i], -i))
         left.remove(best)
         if worth[best] == 0 and len(facts[best]) < 2:
