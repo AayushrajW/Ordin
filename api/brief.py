@@ -422,7 +422,7 @@ class SectionMention(BaseModel):
     page: int | None
     # Set only when the law library holds that section. A number it lacks is a misreading.
     code: str | None
-    number: int | None
+    number: str | None
 
 
 class PersonMention(BaseModel):
@@ -553,7 +553,7 @@ async def document_brief(version_id: str, request: Request, subject: Subject = D
         code, number = m.key.split()
         sections[m.key] = SectionMention(
             written=" ".join(read[m.start:m.end].split()), times=1, char_start=m.start, page=page_at(m.start),
-            code=code if held else None, number=int(number) if held else None)
+            code=code if held else None, number=number if held else None)
 
     mentions: dict[str, PersonMention] = {}
     for m in marks:

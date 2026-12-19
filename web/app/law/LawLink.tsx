@@ -12,8 +12,8 @@ import { pick, type Language } from "../lib/i18n";
  * applies.
  */
 export default async function LawLink({ value, lang }: { value: string; lang: Language }) {
-  const m = /^\s*([A-Za-z]{3,4})\s*(\d{1,3})\s*$/.exec(value);
-  const at = m ? `/law/${m[1].toLowerCase()}/${Number(m[2])}` : null;
+  const m = /^\s*([A-Za-z]{2,6})\s*(\d{1,3}[A-Za-z]{0,2})\s*$/.exec(value);
+  const at = m ? `/law/${m[1].toLowerCase()}/${m[2]}` : null;
   const section = at ? await get<LawSection>(at) : null;
   if (!at || !section) return null;
   return (

@@ -793,11 +793,15 @@ export async function apiOrigin(): Promise<string> {
 /** The law library (phase E3). `includes_amendments` is false for every act: say so on screen. */
 export type LawAct = {
   code: string; title: string; act_no: string; section_count: number;
-  source: string; source_url: string; hindi_url: string; text_as_of: string; includes_amendments: boolean;
+  source: string; source_url: string; pdf_url: string | null; hindi_url: string | null; marathi_url: string | null;
+  text_as_of: string; includes_amendments: boolean; level: "criminal" | "central" | "maharashtra";
 };
-export type LawContents = { act: LawAct; chapters: { chapter: string; title: string; sections: { number: number; title: string }[] }[] };
-export type LawSection = { act: LawAct; number: number; title: string; chapter: string; chapter_title: string; paragraphs: string[] };
-export type LawHit = { code: string; number: number; title: string; snippet: string };
+export type LawContents = { act: LawAct; chapters: { chapter: string; title: string; sections: { number: string; title: string }[] }[] };
+export type LawSection = {
+  act: LawAct; number: string; title: string; chapter: string; chapter_title: string; paragraphs: string[];
+  footnotes: string[]; pdf_match: boolean; previous: string | null; next: string | null;
+};
+export type LawHit = { code: string; number: string; title: string; snippet: string };
 
 /** One fixed question about a case, answered from its own records (api/ask.py). */
 export type CaseAnswer = {

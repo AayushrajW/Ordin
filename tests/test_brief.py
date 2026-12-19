@@ -260,7 +260,7 @@ async def test_a_document_at_a_glance(world, live_settings):  # noqa: F811
     assert [(p["display_name"], p["times"]) for p in got["people"]] == [("Ms Anjali Bhosle", 2)]
     # Linkable only where the library holds the section; the other is shown as it was read.
     assert [(s["written"], s["code"], s["number"]) for s in got["sections"]] == [
-        ("BNS 303", "BNS", 303), ("BNS 999", None, None)]
+        ("BNS 303", "BNS", "303"), ("BNS 999", None, None)]
 
     for p in got["passages"]:
         assert p["text"] == TEXT[p["char_start"]:p["char_end"]] and p["why"]
