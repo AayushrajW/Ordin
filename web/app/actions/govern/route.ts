@@ -11,7 +11,7 @@ import { typedRefusal } from "../../lib/refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MOVES = new Set(["received", "sent_out", "returned", "released", "destroyed", "lab_received"]);
+const MOVES = new Set(["received", "placed", "sent_out", "returned", "released", "destroyed", "lab_received"]);
 const STAGES = new Set(["under_investigation", "filed", "in_trial", "closed"]);
 const TAGS = new Set(["it_act", "pocso", "sexual_offence", "juvenile", "informant"]);
 const BASES = new Set([
@@ -176,6 +176,9 @@ export async function POST(request: Request) {
       reference: text("reference", 200),
       remark: text("remark", 500),
       seal_intact: seal === "true" ? true : seal === "false" ? false : null,
+      room: text("room", 40),
+      rack: text("rack", 40),
+      shelf: text("shelf", 40),
     });
   } else if (intent === "bundle-send") {
     const caseId = form.get("case_id");

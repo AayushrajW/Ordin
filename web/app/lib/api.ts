@@ -272,7 +272,10 @@ export type CourtBundle = {
 };
 
 /** One seized object and every movement it has made (slice 14, P6). */
+/** Inside the Malkhana. Null when nobody has said, or when it is not this reader's to know. */
+export type CustodyPlace = { room: string; rack: string | null; shelf: string | null };
 export type CustodyItem = {
+  place: CustodyPlace | null;
   item_id: string;
   case_reference: string;
   register_no: string | null;
@@ -284,7 +287,8 @@ export type CustodyItem = {
   recorded_at: string;
   state: "awaiting" | "in_custody" | "out" | "released" | "destroyed";
   movements: {
-    kind: "received" | "sent_out" | "returned" | "released" | "destroyed" | "lab_received";
+    kind: "received" | "placed" | "sent_out" | "returned" | "released" | "destroyed" | "lab_received";
+    place: CustodyPlace | null;
     party: string | null;
     reference: string | null;
     seal_intact: boolean | null;

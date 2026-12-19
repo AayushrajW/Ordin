@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
-import { Movements, NextMovement, STATE_LABEL } from "../components/Custody";
+import { Movements, NextMovement, STATE_LABEL, Whereabouts } from "../components/Custody";
 import { IconBox, IconCheck, IconClock, IconArrowRight, IconLock } from "../components/icons";
 import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem, type Destination } from "../lib/api";
@@ -15,7 +15,7 @@ import { FULL_AADHAAR } from "../lib/refusals";
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  input: "Something needed was missing: a register number on receipt, whether the seal was intact, to whom it went, or the order it rests on.",
+  input: "Something needed was missing: a register number on receipt, whether the seal was intact, the room it is put in, to whom it went, or the order it rests on.",
   badmove: "That movement is not possible from where the item now stands, or the destination is not a laboratory or court.",
   registertaken: "That register number is already given to another item at this station.",
   refused: "Not recorded.",
@@ -119,6 +119,7 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
                   </div>
                   <span className={`${STATE_LABEL[item.state].tone}`}>{STATE_LABEL[item.state].en}</span>
                 </div>
+                <Whereabouts item={item} />
                 <div className="rounded-xl bg-paper-100 px-4 py-3">
                   <Movements item={item} />
                 </div>
