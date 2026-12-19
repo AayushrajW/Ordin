@@ -32,7 +32,7 @@ export default function RoleSwitch({ demo }: { demo: DemoRoles }) {
         <span className="hidden max-w-[12rem] truncate sm:inline">{now ? roleTitle(now.kind, language(), now.title) : tx("Show a role")}</span>
         <IconChevron className="h-3.5 w-3.5 rotate-90 transition group-open:-rotate-90" />
       </summary>
-      <div className="absolute right-0 z-50 mt-2 max-h-[75vh] w-[19rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift">
+      <div className="fixed inset-x-4 top-16 z-50 max-h-[75vh] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[19rem] overflow-y-auto rounded-2xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift">
         <p className="px-3 pb-1 pt-2 text-[0.75rem] text-ink-500">{tx("See and use Ordin as each demonstration role. What you do is recorded against you.")}</p>
         {demo.acting_as && (
           <form method="post" action="/actions/view-as">
