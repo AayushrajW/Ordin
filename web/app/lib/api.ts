@@ -19,6 +19,7 @@
  * API spent effort removing.
  */
 import { cookies } from "next/headers";
+import { typedRefusal } from "./refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 export const SESSION_COOKIE = "ordin_session";
@@ -638,10 +639,14 @@ const NAMED_REFUSALS = [
   // policies/admin.v3: an act on an administrator's account is proposed, never done alone.
   "second_administrator_required",
   "no_such_role",
+  "full_aadhaar",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 
 async function namedRefusal(response: Response): Promise<NamedRefusal | undefined> {
+  if (response.status === 422) {
+    return (await typedRefusal(response, "")) === "fullaadhaar" ? "full_aadhaar" : undefined;
+  }
   if (response.status !== 400 && response.status !== 403 && response.status !== 409) return undefined;
   try {
     const body = (await response.json()) as { detail?: unknown };

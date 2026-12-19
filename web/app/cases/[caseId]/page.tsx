@@ -57,6 +57,7 @@ import {
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
+import { FULL_AADHAAR } from "../../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
+  fullaadhaar: FULL_AADHAAR,
   nobundle: "Tick at least one document to send.",
   rankbelowassist: "Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed.",
   rankbelow: "An IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Take officers below that rank off the case first, or choose an Inspector. Nothing changed.",

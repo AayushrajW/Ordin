@@ -10,6 +10,7 @@ import { Movements, NextMovement, STATE_LABEL } from "../components/Custody";
 import { IconBox, IconCheck, IconClock, IconArrowRight, IconLock } from "../components/icons";
 import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem, type Destination } from "../lib/api";
+import { FULL_AADHAAR } from "../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ const ERRORS: Record<string, string> = {
   badmove: "That movement is not possible from where the item now stands, or the destination is not a laboratory or court.",
   registertaken: "That register number is already given to another item at this station.",
   refused: "Not recorded.",
+  fullaadhaar: FULL_AADHAAR,
   unreachable: "The server did not answer. Nothing was recorded.",
 };
 

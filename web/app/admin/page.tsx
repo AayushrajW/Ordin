@@ -38,6 +38,7 @@ import {
 import { docClassLabel } from "../lib/docClass";
 import { parseLanguage, pick, regional, regionalText } from "../lib/i18n";
 import OrderReference from "./OrderReference";
+import { FULL_AADHAAR } from "../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,7 @@ const MESSAGES: Record<string, string> = {
   second_administrator_required:
     "That account is an administrator's: acting on it needs a second administrator. Give the office order and it will be sent for approval. Nothing changed.",
   no_such_role: "That role is not one this system knows. Nothing changed.",
+  full_aadhaar: FULL_AADHAAR,
   // A disposal proposal refused when it was approved (api/documents.record_disposal): the
   // proposal stays pending, so say what to do with it rather than "refused".
   already_disposed:

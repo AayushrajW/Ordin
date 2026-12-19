@@ -16,6 +16,7 @@ import { Empty, Notice, when } from "../../../components/ui";
 import { currentSubject, get, type CaseRecord, type Diary, type DiaryVersion } from "../../../lib/api";
 import { LEVELS } from "../../../lib/levels";
 import { isRegionalOnly, parseLanguage, pick } from "../../../lib/i18n";
+import { FULL_AADHAAR } from "../../../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ const ERRORS: Record<string, string> = {
   unreachable: "The server did not answer. Nothing was saved.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that in the diary. Nothing changed.",
+  fullaadhaar: FULL_AADHAAR,
   author: "Only the person who wrote a draft changes it. Nothing changed.",
   masked: "Open the diary first, with a reason. Nothing changed.",
   diarystate: "The entry moved on before that reached the server. This is how it stands now.",

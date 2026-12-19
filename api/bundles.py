@@ -26,6 +26,7 @@ from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.documents import protected_title, render_page
 from api.postings import NOT_FOUND, _open_case
+from api.written import Prose
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -44,7 +45,7 @@ SENDABLE_STATES = ("filed", "in_trial")
 class BundleRequest(BaseModel):
     court_post_id: uuid.UUID
     version_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
-    note: str | None = Field(default=None, max_length=500)
+    note: Prose | None = Field(default=None, max_length=500)
 
 
 async def _courts(conn, case_id: str) -> list[dict]:

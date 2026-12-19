@@ -341,6 +341,30 @@ _PAN = re.compile(r"(?<![A-Z0-9])[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z](?![A-Z0-9])
 _VEHICLE = re.compile(r"(?<![A-Z0-9])[A-Z]{2}[ \-]?\d{1,2}[ \-]?[A-Z]{1,3}[ \-]?\d{4}(?![A-Z0-9])")
 
 
+_ASCII_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+_AADHAAR_WORD = re.compile(r"aadha+r|\buid(?:ai)?\b|आधार", re.IGNORECASE)
+
+
+def holds_full_aadhaar(text: str) -> bool:
+    """Whether typed text holds a whole Aadhaar number.
+
+    Stricter than the redaction search above, because here a match stops a person from
+    saving. Twelve digits that pass the checksum are not enough: one in ten UPI or bank
+    references does, and those are evidence. It must also be written 4-4-4, as the card
+    prints it, or stand within 40 characters of the word."""
+    plain = (text or "").translate(_ASCII_DIGITS)
+    for match in _AADHAAR.finditer(plain):
+        if not verhoeff_valid(_digits(match.group())):
+            continue
+        grouped = bool(re.fullmatch(r"\d{4}([ \-])\d{4}\1\d{4}", match.group()))
+        # A fourth group of four is a payment card's sixteen digits, not this.
+        card = re.match(r"[ \-]\d{4}(?!\d)", plain[match.end():]) or re.search(r"(?<!\d)\d{4}[ \-]$", plain[:match.start()])
+        near = plain[max(0, match.start() - 40):match.end() + 40]
+        if (grouped and not card) or _AADHAAR_WORD.search(near):
+            return True
+    return False
+
+
 def _aadhaar_findings(text: str) -> list[Finding]:
     found: list[Finding] = []
     for match in _AADHAAR.finditer(text):

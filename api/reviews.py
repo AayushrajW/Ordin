@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from api.deps import require_subject
+from api.written import Prose
 from domain.enums import AuditAction
 from domain.review import CHECKLIST, ReviewInvalid, may_review_version, validate
 from domain.subject import Subject
@@ -41,7 +42,7 @@ NOT_FOUND = HTTPException(status_code=404, detail="not_found")
 class ReviewIn(BaseModel):
     decision: str
     checklist: dict[str, bool] = Field(default_factory=dict)
-    reason: str | None = Field(default=None, max_length=2000)
+    reason: Prose | None = Field(default=None, max_length=2000)
 
 
 async def _uploaders(conn, version_id: str) -> set[str]:

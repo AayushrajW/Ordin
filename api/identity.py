@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
+from api.written import no_full_aadhaar
 from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
@@ -48,7 +49,7 @@ class UnmaskRequest(BaseModel):
             raise ValueError(f"write the reason, at least {MINIMUM_REASON} characters")
         if "\x00" in value:
             raise ValueError("not text")
-        return value.strip()
+        return no_full_aadhaar(value.strip())
 
 
 async def _unmask(conn, subject: Subject, *, case_id: str, document_id: str | None,

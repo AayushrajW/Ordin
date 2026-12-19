@@ -7,6 +7,7 @@
 import { cookies } from "next/headers";
 
 import { isCrossSite, refuse } from "../../lib/guard";
+import { typedRefusal } from "../../lib/refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -275,7 +276,7 @@ export async function POST(request: Request) {
     return back(target, known.includes(detail) ? detail.replace(/_/g, "") : "refused");
   }
   if (upstream.status === 404) return back(target, "refused");
-  if (upstream.status === 422) return back(target, "input");
+  if (upstream.status === 422) return back(target, await typedRefusal(upstream, "input"));
   if (!upstream.ok) return back(target, "refused");
   if (intent === "dispose") {
     const base = target.split("?")[0];

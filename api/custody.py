@@ -32,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
+from api.written import no_full_aadhaar
 from domain.custody import CustodyState, MovementRefused, next_state, state_of
 from domain.enums import AuditAction
 from domain.policy import Policy
@@ -53,7 +54,7 @@ def _text(value: str | None, least: int = 0) -> str | None:
         raise ValueError("not text")
     if len(value) < least:
         raise ValueError(f"at least {least} characters")
-    return value or None
+    return no_full_aadhaar(value) or None
 
 
 class Seizure(BaseModel):

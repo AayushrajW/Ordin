@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
+from api.written import Prose
 from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
@@ -151,7 +152,7 @@ class FieldEntry(BaseModel):
     """A value a human typed. No span, and none is invented for it (ADR 0011)."""
 
     field_key: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
-    value: str = Field(min_length=1, max_length=512)
+    value: Prose = Field(min_length=1, max_length=512)
 
 
 class Box(BaseModel):

@@ -8,6 +8,7 @@
  * must not cost them the entry.
  */
 import { useEffect, useRef, useState } from "react";
+import { FULL_AADHAAR } from "../lib/refusals";
 
 const PROBLEMS: Record<string, string> = {
   input: "Check the date and the text: an entry is not dated ahead, and a correction says why in at least 10 characters.",
@@ -15,6 +16,7 @@ const PROBLEMS: Record<string, string> = {
   unreachable: "The server did not answer. Your text is still here: try again.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not write in the diary.",
+  fullaadhaar: FULL_AADHAAR,
   refused: "That was refused. It may have been submitted, locked or corrected meanwhile: copy your text, then reload.",
   masked: "The time you opened this diary for has ended. Your text is still here: open the diary again with a reason in another tab, then save.",
   author: "Only the person who wrote a draft changes it. Copy your text, then reload the page.",

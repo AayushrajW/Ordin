@@ -14,6 +14,7 @@ import { IconAlert, IconCheck, IconChain, IconChecklist, IconClock, IconDoc, Ico
 import { Empty, Notice, relative, when } from "../../components/ui";
 import { docClassLabel } from "../../lib/docClass";
 import { authStatus, currentSubject, get, type ReviewDetail } from "../../lib/api";
+import { FULL_AADHAAR } from "../../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ const ERRORS: Record<string, string> = {
   session: "Your session has ended. Sign in again.",
   unreachable: "The API did not respond. Nothing was recorded.",
   refused: "That was refused. Nothing was recorded.",
+  fullaadhaar: FULL_AADHAAR,
 };
 
 const STATE: Record<string, { label: string; tone: string }> = {

@@ -56,6 +56,7 @@ import { LEVELS } from "../../lib/levels";
 import UnmaskForm from "../../components/UnmaskForm";
 import AutoRefresh from "../../components/AutoRefresh";
 import { actionLabel } from "../../lib/actions";
+import { FULL_AADHAAR } from "../../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,7 @@ const ERRORS: Record<string, string> = {
   alreadydisposed: "This version was already disposed. Nothing was changed.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that here. Nothing was changed.",
+  fullaadhaar: FULL_AADHAAR,
   reason: "Write the reason: at least 10 characters for a level, 20 to open an identity. Nothing was changed.",
   masked: "Open the protected identity first, with a reason. Nothing was changed.",
   belowfloor: "This kind of document, in this case, cannot be held at that level. Nothing was changed.",

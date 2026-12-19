@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.deps import break_glass_policy as get_break_glass_policy
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
+from api.written import Prose
 from domain.case import InvalidTransition, transition
 from domain.completeness import assess
 from domain.capabilities import MAX_LEVEL, OFFENCE_TAGS
@@ -903,7 +904,7 @@ class BreakGlassRequest(BaseModel):
     the access was proper.
     """
 
-    justification: str = Field(max_length=2000)
+    justification: Prose = Field(max_length=2000)
     # Hours, not days. The window is the control - there is no revocation, because
     # a revoke button on a sixty-minute exception is theatre (ADR 0029).
     minutes: int = Field(default=60, ge=5, le=480)
