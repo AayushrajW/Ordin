@@ -1,9 +1,11 @@
-"""Demonstration stations, people and cases, for showing Ordin to somebody (ADR 0055).
+"""Practice stations, people and cases, for showing Ordin to somebody (ADR 0055).
 
     python tasks.py showcase
 
-Additive and safe beside real records: everything lives in its own "Demo" region, so no demo
-officer reaches a real case and no real officer a demo one. The people are made here, by the
+Additive. They work at Bandra and Khar, in the real structure of config/structure.yaml: posted
+nowhere else, they reach no case of another station. An officer later placed at Bandra, or
+above it, would see these cases beside their own, as they would any other of that station.
+The people are made here, by the
 owner's role, because the application cannot make a demonstration account. The cases are not:
 each is registered, filed, seized, reviewed and sent by those people through the running
 API, so what a screen shows is what the product did. Run again, it adds only what is missing.
@@ -28,25 +30,24 @@ from domain.policy import latest_policy_path
 from fixtures.generate import Doc, Field, _render
 
 ROOT = Path(__file__).resolve().parent
-PLACES = [("DEMO-R", "Demo Region", "range", None), ("DEMO-Z", "Demo Zone", "district", "DEMO-R"),
-          ("DEMO-D", "Demo Division", "subdivision", "DEMO-Z"),
-          ("DEMO-A", "Demo Station A", "station", "DEMO-D"), ("DEMO-B", "Demo Station B", "station", "DEMO-D")]
+# Where they work, all of it in config/structure.yaml already.
+STATION, OTHER_STATION = "MUM-BDR", "MUM-KHR"
 # who -> (name, kind, place, clearance, rank)
 PEOPLE = {
-    "sho": ("Arvind Deshpande", "sho", "DEMO-A", 3, None),
-    "io": ("Meera Kulkarni", "io", "DEMO-A", 2, "inspector"),
-    "writer": ("Kiran Pawar", "writer", "DEMO-A", 1, None),
-    "malkhana": ("Sanjay Jadhav", "malkhana", "DEMO-A", 1, None),
-    "reviewer": ("Imran Shaikh", "reviewer", "DEMO-A", 2, None),
-    "records": ("Geeta More", "records_officer", "DEMO-A", 2, None),
-    "sho_b": ("Rajesh Thakur", "sho", "DEMO-B", 2, None),
-    "sdpo": ("Farah Khan", "sdpo", "DEMO-D", 2, None),
-    "sp": ("Vikram Rane", "sp", "DEMO-Z", 2, None),
-    "dig": ("Lata Menon", "dig", "DEMO-R", 2, None),
-    "fsl": ("Nikhil Joshi", "fsl", "DEMO-R", 1, None),
-    "prosecutor": ("Rohini Sawant", "prosecutor", "DEMO-Z", 2, None),
-    "court": ("Anil Gokhale", "court", "DEMO-Z", 1, None),
-    "auditor": ("Pooja Naik", "auditor", "DEMO-Z", 1, None),
+    "sho": ("Arvind Deshpande", "sho", STATION, 3, None),
+    "io": ("Meera Kulkarni", "io", STATION, 2, "inspector"),
+    "writer": ("Kiran Pawar", "writer", STATION, 1, None),
+    "malkhana": ("Sanjay Jadhav", "malkhana", STATION, 1, None),
+    "reviewer": ("Imran Shaikh", "reviewer", STATION, 2, None),
+    "records": ("Geeta More", "records_officer", STATION, 2, None),
+    "sho_b": ("Rajesh Thakur", "sho", OTHER_STATION, 2, None),
+    "sdpo": ("Farah Khan", "sdpo", "MUM-Z9-BDR", 2, None),
+    "sp": ("Vikram Rane", "sp", "MUM-Z9", 2, None),
+    "dig": ("Lata Menon", "dig", "MUM-RW", 2, None),
+    "fsl": ("Nikhil Joshi", "fsl", "MUM-RW", 1, None),
+    "prosecutor": ("Rohini Sawant", "prosecutor", "MUM-Z9", 2, None),
+    "court": ("Anil Gokhale", "court", "MUM-Z9", 1, None),
+    "auditor": ("Pooja Naik", "auditor", "MUM-Z9", 1, None),
 }
 TODAY = date.today()
 
@@ -65,33 +66,34 @@ async def people(settings) -> dict[str, str]:
 
         organizations = dict((await conn.execute(sa.text(
             "SELECT DISTINCT ON (kind) kind, CAST(id AS text) FROM organization ORDER BY kind, name"))).all())
-        top = await one("SELECT id FROM jurisdiction WHERE parent_id IS NULL ORDER BY level = 'state' DESC, name LIMIT 1")
-        if top is None or "police" not in organizations:
-            raise SystemExit("  no structure yet: run `python tasks.py start` first")
-        at = {}
-        for code, name, level, parent in PLACES:
-            at[code] = await one("SELECT id FROM jurisdiction WHERE code = :c", c=code) or await one(
-                "INSERT INTO jurisdiction (id, name, code, level, parent_id) VALUES (gen_random_uuid(), :n, :c, :l, :p) "
-                "RETURNING id", n=name, c=code, l=level, p=at[parent] if parent else top)
+        at = {c: await one("SELECT id FROM jurisdiction WHERE code = :c", c=c) for c in {p[2] for p in PEOPLE.values()}}
+        if None in at.values() or "police" not in organizations:
+            raise SystemExit("  the Mumbai structure is not here: run `python tasks.py start` first")
         for key, (name, kind, place, clearance, rank) in PEOPLE.items():
             spec = policy.for_kind(kind)
-            shown = f"{name} (Demo)"
+            shown = name
             found = await one("SELECT id FROM app_user WHERE is_demo AND display_name = :n", n=shown)
             if found is None:
                 code = rank or spec.default_rank or None
+                where = {"o": organizations.get(spec.organization or "police", organizations["police"]), "j": at[place],
+                         "k": kind}
+                # The post the structure already has there, if nobody holds it.
                 post = await one(
+                    "SELECT p.id FROM post p WHERE p.organization_id = :o AND p.jurisdiction_id = :j AND p.kind = :k "
+                    "AND (CAST(:rc AS text) IS NULL OR p.rank_code = :rc) "
+                    "AND NOT EXISTS (SELECT 1 FROM app_user u WHERE u.post_id = p.id) ORDER BY p.title LIMIT 1",
+                    rc=rank, **where) or await one(
                     "INSERT INTO post (id, organization_id, jurisdiction_id, title, kind, rank, rank_code, is_reviewer) "
                     "VALUES (gen_random_uuid(), :o, :j, :t, :k, :r, :rc, :rev) RETURNING id",
-                    o=organizations.get(spec.organization or "police", organizations["police"]), j=at[place],
-                    t=spec.title, k=kind, r=RANKS.get(code) if code else None, rc=code, rev=kind == "reviewer")
+                    t=spec.title, r=RANKS.get(code) if code else None, rc=code, rev=kind == "reviewer", **where)
                 found = await one(
                     "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active, is_demo) "
                     "VALUES (gen_random_uuid(), :p, :n, :c, true, true) RETURNING id", p=post, n=shown, c=clearance)
             ids[key] = str(found)
-        ids["_b"], ids["_fsl"], ids["_court"] = (str(at["DEMO-B"]), *[
+        ids["_b"], ids["_fsl"], ids["_court"] = (str(at[OTHER_STATION]), *[
             str(await one("SELECT post_id FROM app_user WHERE id = :u", u=ids[k])) for k in ("fsl", "court")])
         ids["_held"] = set((await conn.execute(sa.text(
-            "SELECT reference FROM case_record WHERE reference LIKE 'DEMO/%'"))).scalars())
+            "SELECT reference FROM case_record WHERE reference LIKE 'MUM-BDR/2026/%'"))).scalars())
     await engine.dispose()
     return ids
 
@@ -129,7 +131,7 @@ class Show:
         return self.desks[who]
 
     def case(self, number: str, **kw) -> str:
-        case = self["sho"].post("/cases", {"reference": f"DEMO/2026/{number}", **kw})["case_id"]
+        case = self["sho"].post("/cases", {"reference": f"MUM-BDR/2026/{number}", **kw})["case_id"]
         self["sho"].post(f"/cases/{case}/officers", {"user_id": self.ids["io"]})
         self["io"].post(f"/cases/{case}/state", {"state": "under_investigation"})
         return case
@@ -137,8 +139,8 @@ class Show:
     def page(self, number, name, title, language, fields, body) -> Path:
         width = 84 if language == "eng" else 74
         lines = [line for paragraph in body for line in textwrap.wrap(paragraph, width)]
-        return _render(Doc(slug=name, title=title, language=language, station="Demo Station A",
-                           reference=f"DEMO/2026/{number}", body=lines,
+        return _render(Doc(slug=name, title=title, language=language, station="Bandra Police Station",
+                           reference=f"MUM-BDR/2026/{number}", body=lines,
                            fields=[Field(k, v) for k, v in fields.items()]), self.pages)
 
     def file(self, case, number, name, doc_class, title, body, language="eng", who="io", **fields) -> dict:
@@ -153,7 +155,7 @@ class Show:
             if not waiting:
                 return
             time.sleep(2)
-        raise SystemExit("  the worker did not finish reading the demo documents: is it running?")
+        raise SystemExit("  the worker did not finish reading the documents: is it running?")
 
     def confirm(self, filed: dict, most: int = 99) -> None:
         for field in [f for f in self["io"].get(f"/versions/{filed['version_id']}/fields") if f["status"] == "draft"][:most]:
@@ -181,27 +183,27 @@ def phone_theft(s: Show) -> None:
     n = "0001"
     case = s.case(n)
     fir = s.file(case, n, "fir-phone-theft", "fir", "First Information Report", [
-        f"On the evening of {ago(24)} the complainant was buying vegetables at the Demo Market when a man "
+        f"On the evening of {ago(24)} the complainant was buying vegetables at the Hill Road market when a man "
         "pushed against him and took his mobile phone from his shirt pocket.",
         "The complainant raised an alarm and two shopkeepers ran after the man, who escaped on a black scooter.",
         "The phone is a black Nova X2 worth about eighteen thousand rupees. The complainant still has its box and bill.",
         "An offence under BNS 303 is alleged."],
-        date_of_incident=ago(24), date_of_report=ago(24), complainant_name="Ramesh Testkar",
-        complainant_address="12 Example Lane, Demo Nagar", complainant_phone="0900000201", officer_name="Meera Kulkarni")
+        date_of_incident=ago(24), date_of_report=ago(24), complainant_name="Ramesh Gawde",
+        complainant_address="12 Neem Lane, Bandra", complainant_phone="0900000201", officer_name="Meera Kulkarni")
     shop = s.file(case, n, "statement-shopkeeper", "statement", "Witness Statement", [
-        "The witness runs a tea stall at the gate of the Demo Market.",
-        "At about seven in the evening she saw a man in a blue shirt pull a phone from the pocket of Ramesh Testkar.",
+        "The witness runs a tea stall at the gate of the Hill Road market.",
+        "At about seven in the evening she saw a man in a blue shirt pull a phone from the pocket of Ramesh Gawde.",
         "She ran after him as far as the main road and noted the last four digits of the scooter's number, 4471.",
         "She says she can recognise the man if she sees him again."],
-        date_of_incident=ago(24), witness_name="Sushila Namune", officer_name="Meera Kulkarni")
+        date_of_incident=ago(24), witness_name="Sushila Tambe", officer_name="Meera Kulkarni")
     hindi = s.file(case, n, "bayan-gawah", "statement", "साक्षी कथन", [
         "साक्षी ने बताया कि वह उस शाम बाजार के गेट पर फल बेच रहा था।",
         "उसने देखा कि नीली कमीज वाला एक व्यक्ति फोन लेकर काले स्कूटर की ओर भागा।",
-        "वह आवश्यकता होने पर थाने आने को तैयार है।"], language="hin", date_of_incident=ago(24), witness_name="मोहन नमूना")
+        "वह आवश्यकता होने पर थाने आने को तैयार है।"], language="hin", date_of_incident=ago(24), witness_name="मोहन तांबे")
     memo = s.file(case, n, "seizure-memo-phone", "other", "Seizure Memo", [
-        "One black Nova X2 mobile phone was recovered from a repair shop near the Demo Market.",
+        "One black Nova X2 mobile phone was recovered from a repair shop near the Hill Road market.",
         "The shop owner said a man had left it for unlocking the day before.",
-        "The phone was sealed in the presence of Sushila Namune."], date_of_incident=ago(17), officer_name="Meera Kulkarni")
+        "The phone was sealed in the presence of Sushila Tambe."], date_of_incident=ago(17), officer_name="Meera Kulkarni")
     s.read([fir, shop, hindi, memo])
     for f in (fir, shop, memo):
         s.confirm(f)
@@ -209,14 +211,14 @@ def phone_theft(s: Show) -> None:
     s.accept(fir)
     s.accept(shop)
     s.accept(memo, "doubtful", "The shop owner's signature cannot be read. Ask for a clearer copy.")
-    s.person(case, "complainant", "Ramesh Testkar", aadhaar_last4="4821")
-    s.person(case, "witness", "Sushila Namune")
-    s.person(case, "accused", "Vijay Udaharan", external_reference="DEMO-CCTNS-118")
-    phone = s.seize(case, "Nova X2 mobile phone, black", 17, "DS-0101")
+    s.person(case, "complainant", "Ramesh Gawde", aadhaar_last4="4821")
+    s.person(case, "witness", "Sushila Tambe")
+    s.person(case, "accused", "Vijay Salunkhe", external_reference="Station record 118/2026")
+    phone = s.seize(case, "Nova X2 mobile phone, black", 17, "BDR-0101")
     s.move(phone, kind="received", register_no="M-101/2026", seal_intact=True, room="Strong room", rack="R2", shelf="S4")
-    s.seize(case, "Blue cotton shirt", 2, "DS-0102")
+    s.seize(case, "Blue cotton shirt", 2, "BDR-0102")
     entry = s["io"].post(f"/cases/{case}/diary", {"entry_date": (TODAY - timedelta(days=17)).isoformat(), "body":
-        "Visited the repair shop near the Demo Market. Recovered and sealed the phone. Asked the owner for the CCTV recording."})
+        "Visited the repair shop near the Hill Road market. Recovered and sealed the phone. Asked the owner for the CCTV recording."})
     s["io"].post(f"/diary/{entry['version_id']}/submit")
 
 
@@ -228,18 +230,18 @@ def burglary(s: Show) -> None:
         "तक्रारदार दोन दिवस गावी गेले होते. परत आल्यावर घराचे कुलूप तोडलेले दिसले.",
         "कपाटातील सोन्याची साखळी आणि रोख रक्कम चोरीला गेली असे त्यांनी सांगितले.",
         "दाराजवळ एक लोखंडी कटावणी पडलेली आढळली."], language="mar",
-        date_of_incident=ago(31), complainant_name="सुनीता उदाहरणे")
+        date_of_incident=ago(31), complainant_name="सुनीता भोईर")
     words = s.file(case, n, "statement-neighbour", "statement", "Witness Statement", [
         "The witness lives in the next house.",
         "At about two in the morning he heard metal being struck and saw a torch moving behind the window.",
         "He thought the family had returned and did not call anyone until the next day."],
-        date_of_incident=ago(31), witness_name="Dinesh Misal", officer_name="Meera Kulkarni")
+        date_of_incident=ago(31), witness_name="Dinesh Mhatre", officer_name="Meera Kulkarni")
     s.read([fir, words])
     s.confirm(fir)
     s.accept(fir)
-    s.person(case, "complainant", "Sunita Udaharane")
-    s.person(case, "witness", "Dinesh Misal")
-    bar = s.seize(case, "Iron crowbar with paint marks", 30, "DS-0201")
+    s.person(case, "complainant", "Sunita Bhoir")
+    s.person(case, "witness", "Dinesh Mhatre")
+    bar = s.seize(case, "Iron crowbar with paint marks", 30, "BDR-0201")
     s.move(bar, kind="received", register_no="M-102/2026", seal_intact=True, room="Strong room", rack="R1", shelf="S1")
     s.move(bar, kind="sent_out", to_post_id=s.ids["_fsl"], reference="Letter 88/2026")
     s.move(bar, who="fsl", kind="lab_received", seal_intact=True)
@@ -261,15 +263,15 @@ def online_fraud(s: Show) -> None:
         "He sent a link and asked her to enter the code she received on her phone.",
         f"On {ago(12)} three payments totalling forty-two thousand rupees left her account.",
         "An offence under BNS 318 is alleged."],
-        date_of_incident=ago(12), date_of_report=ago(11), complainant_name="Fatima Misalwala",
+        date_of_incident=ago(12), date_of_report=ago(11), complainant_name="Fatima Ansari",
         complainant_phone="0900000203", officer_name="Meera Kulkarni")
     calls = s.file(case, n, "call-records", "cdr", "Call Detail Records", [
         f"Number 0900000991 called 0900000203 four times on {ago(12)} between 11:05 and 11:40.",
-        "The calls were placed through one tower in Demo Nagar.",
+        "The calls were placed through one tower in Bandra West.",
         "The same number called sixty-one other numbers that morning."], date_of_report=ago(6))
     s.read([fir, calls])
     s.confirm(fir, 3)
-    s.person(case, "complainant", "Fatima Misalwala")
+    s.person(case, "complainant", "Fatima Ansari")
 
 
 def assault(s: Show) -> None:
@@ -280,13 +282,13 @@ def assault(s: Show) -> None:
         "The complainant was closing his shop when two men asked for money and he refused.",
         "One of them struck him on the arm with a wooden stick and threatened to burn the shop.",
         "Offences under BNS 115 and BNS 351 are alleged."],
-        date_of_incident=ago(58), date_of_report=ago(58), complainant_name="Prakash Namunekar", officer_name="Meera Kulkarni")
+        date_of_incident=ago(58), date_of_report=ago(58), complainant_name="Prakash Shinde", officer_name="Meera Kulkarni")
     words = s.file(case, n, "statement-customer", "statement", "Witness Statement", [
         "The witness was inside the shop buying medicine.",
-        "She saw a tall man strike Prakash Namunekar on the arm and heard him say that the shop would be burnt."],
-        date_of_incident=ago(58), witness_name="Anita Udaharan", officer_name="Meera Kulkarni")
+        "She saw a tall man strike Prakash Shinde on the arm and heard him say that the shop would be burnt."],
+        date_of_incident=ago(58), witness_name="Anita Lokhande", officer_name="Meera Kulkarni")
     doctor = s.file(case, n, "medical-report", "forensic_report", "Medical Examination Record", [
-        "The injured person was examined at the Demo Civil Hospital with his consent.",
+        "The injured person was examined at the municipal hospital with his consent.",
         "There is a bruise on the left forearm, consistent with a blow from a blunt object.",
         "No bone was broken."], date_of_report=ago(57))
     sheet = s.file(case, n, "charge-sheet", "charge_sheet", "Charge Sheet", [
@@ -298,10 +300,10 @@ def assault(s: Show) -> None:
     for f in (fir, words, doctor, sheet):
         s.confirm(f)
         s.accept(f)
-    s.person(case, "complainant", "Prakash Namunekar")
-    s.person(case, "witness", "Anita Udaharan")
-    s.person(case, "accused", "Kishor Pratik")
-    stick = s.seize(case, "Wooden stick, 60 cm", 57, "DS-0401")
+    s.person(case, "complainant", "Prakash Shinde")
+    s.person(case, "witness", "Anita Lokhande")
+    s.person(case, "accused", "Kishor Bhosale")
+    stick = s.seize(case, "Wooden stick, 60 cm", 57, "BDR-0401")
     s.move(stick, kind="received", register_no="M-103/2026", seal_intact=True, room="Strong room", rack="R3", shelf="S1")
     s["sho"].post(f"/cases/{case}/state", {"state": "filed"})
     s["sho"].post(f"/cases/{case}/bundles", {
@@ -318,7 +320,7 @@ def protected(s: Show) -> None:
         "The complainant states that a man has followed her from her office to the railway station for two weeks.",
         "He has sent messages after being told to stop.",
         "An offence under BNS 78 is alleged."],
-        date_of_incident=ago(15), complainant_name="Protected Specimen", officer_name="Meera Kulkarni")
+        date_of_incident=ago(15), complainant_name="Kavita Nair", officer_name="Meera Kulkarni")
 
 
 def new_case(s: Show) -> None:
@@ -326,18 +328,18 @@ def new_case(s: Show) -> None:
     n = "0006"
     case = s.case(n)
     fir = s.file(case, n, "complaint-lost-bag", "other", "Complaint Record", [
-        "The complainant left a bag with office papers in an auto-rickshaw near Demo Station B.",
+        "The complainant left a bag with office papers in an auto-rickshaw near Khar police station.",
         "He remembers that the driver wore a red cap."], who="writer",
-        date_of_incident=ago(1), complainant_name="Harish Nidarshan")
+        date_of_incident=ago(1), complainant_name="Harish Dalvi")
     s.read([fir]) if fir["readable_by_you"] else None
     s["sho"].post(f"/cases/{case}/transfer", {"to_jurisdiction_id": s.ids["_b"],
-                  "reason": "The bag was lost within the area of Demo Station B."})
+                  "reason": "The bag was lost within the area of Khar police station."})
 
 
 def sealed(s: Show) -> None:
     """Sealed: the investigating officer's clearance does not reach it without a declared exception."""
     n = "0007"
-    case = s["sho"].post("/cases", {"reference": f"DEMO/2026/{n}", "sealed": True})["case_id"]
+    case = s["sho"].post("/cases", {"reference": f"MUM-BDR/2026/{n}", "sealed": True})["case_id"]
     s["sho"].post(f"/cases/{case}/officers", {"user_id": s.ids["io"]})
     s.file(case, n, "sealed-note", "other", "Information Received", [
         "Information was received in confidence about a planned theft at a warehouse.",
@@ -357,10 +359,10 @@ def main() -> int:
         return 1
     api = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
     ids = asyncio.run(people(settings))
-    print(f"  {len(PEOPLE)} demonstration people at {len(PLACES)} demonstration places")
+    print(f"  {len(PEOPLE)} people, from Bandra and Khar police stations to the court")
     show = Show(api, ids)
     for number, tell in CASES.items():
-        reference = f"DEMO/2026/{number}"
+        reference = f"MUM-BDR/2026/{number}"
         if reference in ids["_held"]:
             print(f"  {reference}  already there")
             continue

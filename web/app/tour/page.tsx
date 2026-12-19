@@ -1,5 +1,5 @@
 /**
- * The demonstration guide (ADR 0055): the story to show somebody, step by step, each with the
+ * The guided tour (ADR 0055): how a case moves, step by step, each with the
  * role that does it, and every role to step into. For an administrator in explore mode; the
  * roles come from the API, which answers 404 to anybody else.
  */
@@ -16,40 +16,40 @@ import { language, loadLanguage, msg, rich, tx } from "../lib/tr";
 export const dynamic = "force-dynamic";
 
 const STORY: { kind: string; place?: string; title: string; text: string }[] = [
-  { kind: "io", title: msg("The officer works the case"), text: msg("Open DEMO/2026/0001. The top shows what needs doing, what the papers say and why it is 50 or 75 percent ready. Confirm a value, or use Ask about this case.") },
+  { kind: "io", title: msg("The officer works the case"), text: msg("Open MUM-BDR/2026/0001. The top shows what needs doing, what the papers say and why it is 50 or 75 percent ready. Confirm a value, or use Ask about this case.") },
   { kind: "malkhana", title: msg("The evidence is kept"), text: msg("Receive the blue shirt: give it a number, a room and a shelf, then print its label. The keeper sees no case papers.") },
-  { kind: "fsl", title: msg("The laboratory sees only its item"), text: msg("The crowbar of DEMO/2026/0002 came here and went back with a report. Nothing else of the case is visible.") },
+  { kind: "fsl", title: msg("The laboratory sees only its item"), text: msg("The crowbar of MUM-BDR/2026/0002 came here and went back with a report. Nothing else of the case is visible.") },
   { kind: "reviewer", title: msg("A second person checks the papers"), text: msg("Accept or question a document. Nobody can review what they filed themselves.") },
-  { kind: "sho", place: "Demo Station A", title: msg("The station head decides"), text: msg("Assign officers, lock the case diary, move a case to the next stage. DEMO/2026/0007 is sealed and opens only for this role.") },
-  { kind: "prosecutor", title: msg("The prosecutor is given the case"), text: msg("DEMO/2026/0004 appeared here by itself when the chargesheet was filed, with an end date.") },
+  { kind: "sho", place: "Bandra", title: msg("The station head decides"), text: msg("Assign officers, lock the case diary, move a case to the next stage. MUM-BDR/2026/0007 is sealed and opens only for this role.") },
+  { kind: "prosecutor", title: msg("The prosecutor is given the case"), text: msg("MUM-BDR/2026/0004 appeared here by itself when the chargesheet was filed, with an end date.") },
   { kind: "court", title: msg("The court reads its bundle"), text: msg("Only the papers sent to it, exactly as they were on that day.") },
-  { kind: "sho", place: "Demo Station B", title: msg("Another station is asked to take a case"), text: msg("Accept or decline DEMO/2026/0006 in Alerts. Until then this station sees none of it.") },
+  { kind: "sho", place: "Khar", title: msg("Another station is asked to take a case"), text: msg("Accept or decline MUM-BDR/2026/0006 in Alerts. Until then this station sees none of it.") },
   { kind: "auditor", title: msg("Everything left a trace"), text: msg("Who opened what, when, and which rule allowed it. No case papers.") },
 ];
 
-export default async function DemoPage() {
+export default async function TourPage() {
   await loadLanguage();
   const subject = await currentSubject();
-  if (!subject) redirect("/login?next=/demo");
+  if (!subject) redirect("/login?next=/tour");
   const demo = await get<DemoRoles>("/demo/roles");
   if (!demo) notFound();
   const role = (kind: string, place?: string) => demo.roles.find((r) => r.kind === kind && (!place || r.place === place));
 
   return (
-    <Shell subject={subject} returnTo="/demo" active="admin">
+    <Shell subject={subject} returnTo="/tour" active="admin">
       <PageHeader
-        crumbs={[{ label: tx("Demonstration") }]}
-        eyebrow={tx("Demonstration")}
+        crumbs={[{ label: tx("Guided tour") }]}
+        eyebrow={tx("Guided tour")}
         title={<>{rich("Show how {0} works", <span className="em">Ordin</span>)}</>}
-        meta={tx("Seven invented cases and an invented person on every post. Step into a role, do its work, and step back. Real cases and officers are never part of it.")}
+        meta={tx("Follow the cases of Bandra police station from the first report to the court. Take up a post, do its work, and come back.")}
       />
       <div className="mx-auto max-w-[88rem] space-y-10 px-6 py-6 lg:px-10">
         {demo.roles.length === 0 ? (
-          <Notice tone="signal" title={tx("The demonstration is not set up yet")}>{rich("Run {0} once while Ordin is running.", <code className="kbd">{tx("python tasks.py showcase")}</code>)}</Notice>
+          <Notice tone="signal" title={tx("The tour is not set up yet")}>{rich("Run {0} once while Ordin is running.", <code className="kbd">{tx("python tasks.py showcase")}</code>)}</Notice>
         ) : (
           <>
             <section>
-              <h2 className="section-title">{tx("A story to tell, in order")}</h2>
+              <h2 className="section-title">{tx("How a case moves, step by step")}</h2>
               <ol className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {STORY.map((s, i) => {
                   const r = role(s.kind, s.place);
@@ -69,7 +69,7 @@ export default async function DemoPage() {
               </ol>
             </section>
             <section>
-              <h2 className="section-title">{tx("Every role")}</h2>
+              <h2 className="section-title">{tx("Every post")}</h2>
               <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {demo.roles.map((r) => (
                   <li key={r.user_id}>

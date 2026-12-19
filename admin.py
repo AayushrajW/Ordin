@@ -156,6 +156,16 @@ async def ensure_admin(
     finally:
         await engine.dispose()
 
+    # Exploring (ADR 0056) goes to the first administrator of a development installation and
+    # to nobody after. By the owner's role: the application's may not give it.
+    owner = create_async_engine(config.owner_dsn)
+    try:
+        async with owner.begin() as conn:
+            await conn.execute(sa.text("UPDATE app_user SET may_explore = true WHERE id = CAST(:u AS uuid) "
+                                       "AND NOT EXISTS (SELECT 1 FROM app_user WHERE may_explore)"), {"u": user_id})
+    finally:
+        await owner.dispose()
+
     print(f"\n  administrator {action}: {address}")
     print(f"  post          : {ADMIN_POST_TITLE} (is_administrative)")
     print("  sees          : no case content. An administrator places people;")

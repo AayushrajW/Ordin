@@ -99,6 +99,7 @@ async def require_subject(request: Request) -> Subject:
         # an active person who is not one. Anything else fails closed: the session itself
         # is refused, never quietly downgraded to the administrator's own view.
         if not (request.app.state.settings.ordin_admin_explore and subject.post_is_administrative
+                and subject.may_explore
                 and target is not None and target.is_active and not target.post_is_administrative):
             raise HTTPException(status_code=401, detail="session_required")
         # Read-only: showing what someone sees changes nothing in their name or anyone's.

@@ -97,3 +97,34 @@ async def test_the_application_can_make_no_demo_account_and_give_one_no_password
             with pytest.raises(sa.exc.DBAPIError):
                 params = {k: v for k, v in {"real": w.ids["io"], "demo": user}.items() if f":{k}" in sql}
                 await conn.execute(sa.text(sql), params)
+
+
+@pytest.mark.exploring
+async def test_a_new_administrator_is_only_an_administrator(world, live_settings):  # noqa: F811
+    """Exploring and stepping into other posts do not come with the post (ADR 0056)."""
+    w = world
+    sho = await demo(w, live_settings)
+    async with w.engine.begin() as conn:
+        # As the application would: an ordinary account placed on the administrative post.
+        w.ids["second"] = str((await conn.execute(sa.text(
+            "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active) "
+            "SELECT gen_random_uuid(), post_id, 'Second Administrator', 1, true FROM app_user WHERE id = :a RETURNING id"),
+            {"a": w.ids["admin"]})).scalar_one())
+    first, second = await w.as_("admin"), None
+    assert (await first.get("/session")).json()["exploring"] is True
+    assert (await first.get("/cases")).json() != []
+    second = await w.as_("second")
+    session = (await second.get("/session")).json()
+    assert session["is_administrative"] is True and session["exploring"] is False
+    assert (await second.get("/admin/users")).status_code == 200, "still an administrator"
+    assert (await second.get("/cases")).json() == []
+    assert (await second.get(f"/cases/{w.ids['case']}")).status_code == 404
+    assert (await second.get("/demo/roles")).status_code == 404
+    for target in (sho, w.ids["io"]):
+        assert (await step_into(second, target)).status_code == 404
+    for sql in ("UPDATE app_user SET may_explore = true WHERE id = :u",
+                "INSERT INTO app_user (id, post_id, display_name, clearance_level, is_active, may_explore) "
+                "SELECT gen_random_uuid(), post_id, 'x', 1, true, true FROM app_user WHERE id = :u"):
+        async with w.engine.connect() as conn:
+            with pytest.raises(sa.exc.DBAPIError):
+                await conn.execute(sa.text(sql), {"u": w.ids["second"]})

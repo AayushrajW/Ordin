@@ -9,8 +9,8 @@ builder could not show anybody what a role does.
 
 ## Decision
 
-- `python tasks.py showcase` (`showcase.py`) adds, beside whatever is there, a Demo region with
-  two stations, an invented person on every kind of post, and seven cases. The cases are filed,
+- `python tasks.py showcase` (`showcase.py`) puts an invented person on every kind of post at
+  Bandra and Khar, with seven cases (ADR 0056 moved them there from a region of their own). The cases are filed,
   reviewed, seized and sent by those people through the running API: no screen shows anything
   the product did not do.
 - **`app_user.is_demo`** (migration 0035) is set when an account is made and never changes. The
@@ -19,9 +19,8 @@ builder could not show anybody what a role does.
 - **In explore mode an administrator may act as a demonstration account, not only view.** The
   post's own policy decides everything it does. The audit chain and every decision name the
   administrator. A real officer is still only viewed, read only.
-- Switching goes straight from one role to the next, from the header or the guide at `/demo`.
-- Its own jurisdictions keep both sides apart by the ordinary rules: no demonstration officer
-  reaches a real case, and no real officer a demonstration one.
+- Switching goes straight from one role to the next, from the header or the guided tour at `/tour`.
+- The ordinary rules keep them to their own station and those above it.
 
 ## Consequences
 

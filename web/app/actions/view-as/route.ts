@@ -16,7 +16,7 @@ function seeOther(path: string): Response {
 }
 
 /** Only the pages a role starts at: a form does not choose where else to send anyone. */
-const HOMES = new Set(["/", "/malkhana", "/lab", "/court", "/audit", "/review", "/demo", "/admin/people"]);
+const HOMES = new Set(["/", "/malkhana", "/lab", "/court", "/audit", "/review", "/tour", "/admin/people"]);
 
 export async function POST(request: Request) {
   if (isCrossSite(request)) return refuse();

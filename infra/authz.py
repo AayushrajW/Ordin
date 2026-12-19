@@ -73,6 +73,7 @@ async def load_subject(conn, user_id: str) -> Subject | None:
                 app_user.c.clearance_level,
                 app_user.c.clearance_valid_to,
                 app_user.c.is_active,
+                app_user.c.may_explore,
                 post.c.organization_id,
                 post.c.jurisdiction_id,
                 post.c.is_administrative,
@@ -104,6 +105,7 @@ async def load_subject(conn, user_id: str) -> Subject | None:
         clearance_level=row.clearance_level,
         clearance_valid_to=row.clearance_valid_to,
         is_active=row.is_active,
+        may_explore=bool(row.may_explore),
         post_is_administrative=bool(row.is_administrative),
         post_is_reviewer=bool(row.is_reviewer),
         post_kind=kind,
@@ -136,9 +138,10 @@ def exploring(subject: Subject) -> Subject:
     """The administrator with every capability - development only (ADR 0037).
 
     Applied by `require_subject` when ORDIN_ADMIN_EXPLORE is set; the production guard
-    refuses to start with it. Nothing else calls this, and it is inert for any other post.
+    refuses to start with it. Nothing else calls this, and it is inert for any other post and
+    for an administrator whose account was not given it (ADR 0056).
     """
-    if not subject.post_is_administrative:
+    if not (subject.post_is_administrative and subject.may_explore):
         return subject
     # Every capability but those the two-person rule guards (plan decision 5): disposal
     # stays a proposal on /admin/versions/{id}/dispose, explore mode or not.

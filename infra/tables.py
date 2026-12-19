@@ -65,6 +65,7 @@ app_user = sa.Table(
     sa.Column("display_name", sa.Text()),
     sa.Column("clearance_level", sa.Integer()),
     sa.Column("clearance_valid_to", sa.DateTime(timezone=True)),
+    sa.Column("may_explore", sa.Boolean()),
     sa.Column("is_active", sa.Boolean()),
 )
 

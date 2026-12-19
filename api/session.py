@@ -158,7 +158,7 @@ async def start_viewing_as(body: ViewAsRequest, request: Request, response: Resp
     now = await require_subject(request)
     # From one role straight to another: while viewing, the administrator is the one
     # `require_subject` found behind the session, and it has just checked that they are one.
-    admin_id = acting_viewer.get() or (now.user_id if now.post_is_administrative else None)
+    admin_id = acting_viewer.get() or (now.user_id if now.post_is_administrative and now.may_explore else None)
     if admin_id is None or admin_id == body.user_id:
         raise HTTPException(status_code=404, detail="not_found")
     try:
@@ -183,7 +183,7 @@ async def demo_roles(request: Request, subject: Subject = Depends(require_subjec
     from infra.acting import acting_viewer
 
     if not request.app.state.settings.ordin_admin_explore or not (
-            acting_viewer.get() or subject.post_is_administrative):
+            acting_viewer.get() or (subject.post_is_administrative and subject.may_explore)):
         raise HTTPException(status_code=404, detail="not_found")
     async with request.app.state.engine.connect() as conn:
         rows = (await conn.execute(sa.text(

@@ -15,11 +15,11 @@ export default function ViewAsBanner({ subject }: { subject: Subject | null }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-accent-200 bg-gradient-to-r from-accent-50 to-caution-50 px-6 py-2 text-[0.8125rem] text-ink-900" role="status">
         <span className="flex min-w-0 items-center gap-3">
           <IconEye className="h-4 w-4 shrink-0 text-accent-600" />
-          <span>{rich("Demonstration: you are {0}, {1}. Use it freely; what you do is recorded against you.", <strong>{viewing.display_name}</strong>, postTitle(viewing.title, language()))}</span>
+          <span>{rich("You are working as {0}, {1}. What you do is recorded against you.", <strong>{viewing.display_name}</strong>, postTitle(viewing.title, language()))}</span>
         </span>
         <form method="post" action="/actions/view-as">
           <input type="hidden" name="intent" value="stop" />
-          <input type="hidden" name="next" value="/demo" />
+          <input type="hidden" name="next" value="/tour" />
           <button type="submit" className="btn-quiet rounded-full py-1.5 text-[0.8125rem]">{tx("Back to administrator")}</button>
         </form>
       </div>

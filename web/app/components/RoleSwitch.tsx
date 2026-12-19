@@ -29,15 +29,15 @@ export default function RoleSwitch({ demo }: { demo: DemoRoles }) {
     <details className="group relative">
       <summary className="flex cursor-pointer items-center gap-2 rounded-xl border border-accent-300/50 bg-accent-500/15 px-3 py-1.5 text-[0.82rem] font-semibold text-white transition hover:bg-accent-500/30">
         <IconUsers className="h-4 w-4" />
-        <span className="hidden max-w-[12rem] truncate sm:inline">{now ? roleTitle(now.kind, language(), now.title) : tx("Show a role")}</span>
+        <span className="hidden max-w-[12rem] truncate sm:inline">{now ? roleTitle(now.kind, language(), now.title) : tx("Switch role")}</span>
         <IconChevron className="h-3.5 w-3.5 rotate-90 transition group-open:-rotate-90" />
       </summary>
       <div className="fixed inset-x-4 top-16 z-50 max-h-[75vh] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[19rem] overflow-y-auto rounded-2xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift">
-        <p className="px-3 pb-1 pt-2 text-[0.75rem] text-ink-500">{tx("See and use Ordin as each demonstration role. What you do is recorded against you.")}</p>
+        <p className="px-3 pb-1 pt-2 text-[0.75rem] text-ink-500">{tx("Work in Ordin from any post. What you do is recorded against you.")}</p>
         {demo.acting_as && (
           <form method="post" action="/actions/view-as">
             <input type="hidden" name="intent" value="stop" />
-            <input type="hidden" name="next" value="/demo" />
+            <input type="hidden" name="next" value="/tour" />
             <button type="submit" className="mb-1 w-full rounded-xl bg-ink-900 px-3 py-2 text-left text-[0.85rem] font-semibold text-white hover:bg-ink-800">{tx("Back to administrator")}</button>
           </form>
         )}
@@ -51,8 +51,8 @@ export default function RoleSwitch({ demo }: { demo: DemoRoles }) {
             {r.user_id === demo.acting_as && <IconCheck className="h-4 w-4 shrink-0 text-accent-600" />}
           </StepInto>
         ))}
-        {demo.roles.length === 0 && <p className="px-3 py-2 text-[0.8125rem] text-ink-600">{rich("No demonstration roles yet. Run {0} once.", <code className="kbd">{tx("python tasks.py showcase")}</code>)}</p>}
-        <a href="/demo" className="nav-item mt-1 border-t border-paper-200 text-[0.85rem]">{tx("Demonstration guide")}</a>
+        {demo.roles.length === 0 && <p className="px-3 py-2 text-[0.8125rem] text-ink-600">{rich("No other posts to switch to yet. Run {0} once.", <code className="kbd">{tx("python tasks.py showcase")}</code>)}</p>}
+        <a href="/tour" className="nav-item mt-1 border-t border-paper-200 text-[0.85rem]">{tx("Guided tour")}</a>
       </div>
     </details>
   );

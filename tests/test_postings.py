@@ -120,6 +120,8 @@ async def world(live_settings, tmp_path, request):
         for name, like in (("io", "SI Kavya%"), ("sho", "SHO Rahul%"), ("records", "RO Nisha%"),
                            ("grantee", "PP Arjun%")):
             ids[name] = await one("SELECT id FROM app_user WHERE display_name LIKE :l", l=like)
+        # Exploring belongs to the account, not to its post (ADR 0056); the owner gives it.
+        await conn.execute(sa.text("UPDATE app_user SET may_explore = true WHERE id = :u"), {"u": ids["admin"]})
         ids["io_post"] = await one("SELECT post_id FROM app_user WHERE id = :u", u=ids["io"])
         for key, ref in (("case", "MUM-COL/2026/0001"), ("south_case", "MUM-CFP/2026/0002"),
                          ("sealed", "MUM-COL/2026/0003")):

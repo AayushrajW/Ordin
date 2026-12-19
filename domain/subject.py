@@ -50,6 +50,8 @@ class Subject:
     jurisdiction_scope: frozenset[str] = frozenset()
     # ORDIN_ADMIN_EXPLORE on a development machine, for an administrative post only.
     exploring: bool = False
+    # This account was given exploring (ADR 0056). Never comes with a post.
+    may_explore: bool = False
 
     def can(self, capability: str) -> bool:
         return capability in self.capabilities
