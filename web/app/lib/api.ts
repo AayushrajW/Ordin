@@ -765,3 +765,21 @@ export type LawAct = {
 export type LawContents = { act: LawAct; chapters: { chapter: string; title: string; sections: { number: number; title: string }[] }[] };
 export type LawSection = { act: LawAct; number: number; title: string; chapter: string; chapter_title: string; paragraphs: string[] };
 export type LawHit = { code: string; number: number; title: string; snippet: string };
+
+/** One fixed question about a case, answered from its own records (api/ask.py). */
+export type CaseAnswer = {
+  question: "who" | "missing" | "where" | "people";
+  withheld: "level" | "names" | null;
+  policy: string | null;
+  officers: { display_name: string; title: string; since: string }[];
+  stages: {
+    target_state: string; percent: number | null; satisfied: number;
+    missing: { doc_class: string; label: string; required: number; present: number; blocking: boolean }[];
+  }[];
+  items: {
+    item_id: string; description: string; register_no: string | null; state: CustodyItem["state"];
+    place: CustodyPlace | null; last_party: string | null;
+  }[];
+  people: { role: string; display_name: string; documents: { document_id: string; title: string; times: number }[] }[];
+  searched: number; unread: number; not_opened: number; not_reached: number;
+};

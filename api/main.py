@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from pathlib import Path
 
 from api.admin import router as admin_router
+from api.ask import router as ask_router
 from api.auth import router as auth_router
 from api.cases import router as cases_router
 from api.config import Settings
@@ -187,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(diary_router)
     app.include_router(transfers_router)
     app.include_router(custody_router)
+    app.include_router(ask_router)
     app.include_router(bundles_router)
     app.include_router(audit_router)
     app.include_router(ocr_training_router)

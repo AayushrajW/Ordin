@@ -26,6 +26,7 @@ import {
   IconLock,
   IconPen,
   IconRedact,
+  IconSearch,
   IconPulse,
   IconUpload,
   IconUser,
@@ -468,6 +469,12 @@ export default async function CasePage({
               <IconChain className="h-3.5 w-3.5 text-white" />
               {pick({ en: "Integrity record", hi: "अखंडता अभिलेख", mr: "अखंडता नोंद" }, lang)}
             </a>
+            {original && (
+              <a href={`/cases/${caseId}/ask`} className="btn-quiet">
+                <IconSearch className="h-3.5 w-3.5 text-ink-500" />
+                {t("Ask about this case", "इस मामले के बारे में पूछें", "या प्रकरणाबद्दल विचारा")}
+              </a>
+            )}
             {original && (
               <a href={`/cases/${caseId}/diary`} className="btn-quiet">
                 <IconPen className="h-3.5 w-3.5 text-ink-500" />
