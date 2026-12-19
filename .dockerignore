@@ -1,0 +1,29 @@
+# What a Docker build never needs. One file for both Dockerfiles (context: the repo root).
+#
+# Without it, `COPY web/ ./` sent over 1 GB - this machine's node_modules and the dev
+# server's .next - on every web build, and laid packages installed for Windows over the
+# ones the image had just installed for Alpine (found 2026-12-19).
+
+# Secrets and evidence: never in a build context, whatever a COPY line says.
+.env
+.env.*
+**/.env
+**/.env.*
+var/
+
+# Installed or generated; each image makes its own.
+**/node_modules/
+**/.next/
+**/*.tsbuildinfo
+.venv/
+**/__pycache__/
+**/*.pyc
+*.egg-info/
+**/.pytest_cache/
+
+# Not part of any image.
+.git/
+.claude/
+docs/
+tests/
+fixtures/corpus/
