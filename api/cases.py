@@ -209,7 +209,7 @@ async def suggest_parties(
             await conn.execute(
                 sa.select(party.c.display_name, party.c.role)
                 .join(allowed, allowed.c.id == party.c.case_id)
-                .where(party.c.display_name.ilike(f"%{q}%"))
+                .where(party.c.display_name.ilike(f"%{q}%"), party.c.withdrawn_at.is_(None))
                 .order_by(party.c.display_name)
                 .limit(limit)
             )

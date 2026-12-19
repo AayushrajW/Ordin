@@ -30,6 +30,7 @@ from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
 from api.identity import router as identity_router
+from api.people import router as people_router
 from api.postings import router as postings_router
 from api.transfers import router as transfers_router
 from api.custody import router as custody_router
@@ -189,6 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(transfers_router)
     app.include_router(custody_router)
     app.include_router(ask_router)
+    app.include_router(people_router)
     app.include_router(bundles_router)
     app.include_router(audit_router)
     app.include_router(ocr_training_router)

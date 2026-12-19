@@ -148,6 +148,25 @@ export async function POST(request: Request) {
     if (mode !== "assist" && mode !== "read") return back(target, "input");
     path = `/cases/${caseId}/access/${mode}/${recordId}`;
     method = "DELETE";
+  } else if (intent === "person-add") {
+    const caseId = form.get("case_id");
+    const personId = form.get("person_id");
+    const text = (name: string) => String(form.get(name) ?? "").trim() || null;
+    if (typeof caseId !== "string" || !UUID.test(caseId)) return back(target, "input");
+    const last4 = text("aadhaar_last4");
+    if ((text("display_name")?.length ?? 0) < 2 || !text("role") || (last4 && !/^[0-9]{4}$/.test(last4))) return back(target, "person");
+    path = `/cases/${caseId}/people`;
+    body = JSON.stringify({
+      person_id: typeof personId === "string" && UUID.test(personId) ? personId : null,
+      role: text("role"), display_name: text("display_name"), aadhaar_last4: last4,
+      ncrb_reference: text("ncrb_reference"), external_reference: text("external_reference"),
+    });
+  } else if (intent === "person-withdraw") {
+    const caseId = form.get("case_id");
+    const personId = form.get("person_id");
+    if (typeof caseId !== "string" || !UUID.test(caseId) || typeof personId !== "string" || !UUID.test(personId)) return back(target, "input");
+    path = `/cases/${caseId}/people/${personId}`;
+    method = "DELETE";
   } else if (intent === "seize") {
     const caseId = form.get("case_id");
     const description = String(form.get("description") ?? "").trim();

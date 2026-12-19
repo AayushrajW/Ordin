@@ -155,3 +155,7 @@ class AuditAction(StrEnum):
     PROPOSAL_MADE = "proposal_made"
     PROPOSAL_APPROVED = "proposal_approved"
     PROPOSAL_WITHDRAWN = "proposal_withdrawn"
+    # ADR 0052: a person recorded on a case, or that record withdrawn. The row carries an
+    # id; the name stays in `party`.
+    PERSON_RECORDED = "person_recorded"
+    PERSON_WITHDRAWN = "person_withdrawn"

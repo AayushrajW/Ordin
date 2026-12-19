@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { STATE_LABEL, placeText } from "../../../components/Custody";
+import { PERSON_ROLE } from "../../../components/People";
 import Shell, { PageHeader } from "../../../components/Shell";
 import { IconArrowRight, IconBox, IconChain, IconChecklist, IconDoc, IconSearch, IconUser } from "../../../components/icons";
 import { Empty, Notice, stateLabel, when } from "../../../components/ui";
@@ -19,13 +20,6 @@ export const dynamic = "force-dynamic";
 type T = (en: string, hi: string, mr: string) => string;
 const ANSWERED = ["who", "missing", "where", "people"] as const;
 type Answered = (typeof ANSWERED)[number];
-
-const ROLE: Record<string, { en: string; hi: string; mr: string }> = {
-  accused: { en: "Accused", hi: "आरोपी", mr: "आरोपी" },
-  victim: { en: "Victim", hi: "पीड़ित", mr: "पीडित" },
-  witness: { en: "Witness", hi: "गवाह", mr: "साक्षीदार" },
-  complainant: { en: "Complainant", hi: "शिकायतकर्ता", mr: "तक्रारदार" },
-};
 
 const questions = (t: T) => [
   { id: "who", icon: IconUser, text: t("Who is on this case?", "इस मामले पर कौन है?", "या प्रकरणावर कोण आहे?") },
@@ -239,7 +233,7 @@ function People({ answer, t, lang }: { answer: CaseAnswer; t: T; lang: Language 
       {answer.people.map((p) => (
         <section key={`${p.role}-${p.display_name}`} className="surface space-y-2 px-5 py-4">
           <h2 className="section-title flex flex-wrap items-center gap-2">
-            {p.display_name} <span className="chip">{ROLE[p.role] ? pick(ROLE[p.role], lang) : p.role}</span>
+            {p.display_name} <span className="chip">{pick(PERSON_ROLE[p.role] ?? PERSON_ROLE.other, lang)}</span>
           </h2>
           {p.documents.length === 0 ? (
             <p className="text-sm text-ink-500">{t("Not named in any document that was searched.", "खोजे गए किसी दस्तावेज़ में नाम नहीं है।", "शोधलेल्या कोणत्याही दस्तऐवजात नाव नाही.")}</p>

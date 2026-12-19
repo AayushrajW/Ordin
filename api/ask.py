@@ -14,11 +14,11 @@ import sqlalchemy as sa
 from anyio import to_thread
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.dialects.postgresql import ARRAY
 
 from api.custody import _items
 from api.deps import policy as get_policy
 from api.deps import require_subject
+from api.people import names_protected
 from api.postings import _open_case
 from domain.ask import Question, match
 from domain.capabilities import MAX_LEVEL
@@ -28,7 +28,6 @@ from domain.enums import CaseState
 from domain.pii import FindingKind, KnownValue, detect
 from domain.policy import Policy
 from domain.subject import Subject
-from infra.authz import classification_policy
 from infra.disclosure import UNMASKED_SQL, unmask_params
 
 log = logging.getLogger("ordin.api.ask")
@@ -174,15 +173,11 @@ async def _people(conn, case_id: str, subject: Subject) -> Answer:
     """
     # As autocomplete does (api/cases.suggest_parties): where somebody's identity is
     # protected the names are the protected thing, and this page states no reason.
-    protected = (await conn.execute(sa.text(
-        "SELECT c.offence_tags && :tags OR EXISTS (SELECT 1 FROM document d WHERE d.case_id = c.id AND d.level >= 3) "
-        "FROM case_record c WHERE c.id = :c").bindparams(sa.bindparam("tags", type_=ARRAY(sa.Text()))),
-        {"c": case_id, "tags": sorted(classification_policy().protected_tags)})).scalar_one()
-    if protected:
+    if await names_protected(conn, case_id):
         return Answer(question=Question.PEOPLE, withheld="names")
 
     parties = (await conn.execute(sa.text(
-        "SELECT id, role, display_name FROM party WHERE case_id = :c ORDER BY role, display_name"),
+        "SELECT id, role, display_name FROM party WHERE case_id = :c AND withdrawn_at IS NULL ORDER BY role, display_name"),
         {"c": case_id})).mappings().all()
     documents = (await conn.execute(sa.text(
         "SELECT DISTINCT ON (d.title, d.id) d.id, d.title, v.id AS version_id, "

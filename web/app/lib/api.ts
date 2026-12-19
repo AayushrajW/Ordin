@@ -783,3 +783,13 @@ export type CaseAnswer = {
   people: { role: string; display_name: string; documents: { document_id: string; title: string; times: number }[] }[];
   searched: number; unread: number; not_opened: number; not_reached: number;
 };
+
+/** The people recorded on a case. Null fields are ones this reader may not have. */
+export type CasePeople = {
+  people: {
+    person_id: string; role: string; display_name: string | null; aadhaar_last4: string | null;
+    ncrb_reference: string | null; external_reference: string | null;
+  }[];
+  names_withheld: boolean;
+  may_write: boolean;
+};

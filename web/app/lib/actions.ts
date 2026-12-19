@@ -34,6 +34,8 @@ const LABELS: Record<string, { en: string; hi: string; mr: string }> = {
   case_transferred: { en: "accepted the case for their station", hi: "ने मुक़दमा अपने थाने हेतु स्वीकार किया", mr: "आपल्या पोलीस ठाण्यासाठी प्रकरण स्वीकारले" },
   transfer_declined: { en: "declined to take the case", hi: "ने मुक़दमा लेने से मना किया", mr: "प्रकरण घेण्यास नकार दिला" },
   transfer_cancelled: { en: "withdrew a transfer request", hi: "ने स्थानांतरण अनुरोध वापस लिया", mr: "हस्तांतरण विनंती मागे घेतली" },
+  person_recorded: { en: "recorded a person on the case", hi: "ने मामले में एक व्यक्ति दर्ज किया", mr: "प्रकरणात एका व्यक्तीची नोंद केली" },
+  person_withdrawn: { en: "withdrew a person's record", hi: "ने एक व्यक्ति का अभिलेख वापस लिया", mr: "एका व्यक्तीची नोंद मागे घेतली" },
   custody_recorded: { en: "recorded an item's custody", hi: "ने अभिरक्षा प्रविष्टि की", mr: "वस्तूच्या ताब्याची नोंद केली" },
 };
 
