@@ -57,6 +57,7 @@ import UnmaskForm from "../../components/UnmaskForm";
 import AutoRefresh from "../../components/AutoRefresh";
 import { actionLabel } from "../../lib/actions";
 import { FULL_AADHAAR } from "../../lib/refusals";
+import LawLink from "../../law/LawLink";
 
 export const dynamic = "force-dynamic";
 
@@ -302,6 +303,7 @@ function FieldCard({
         <p className={`mt-1.5 break-words font-display text-[1.35rem] font-semibold leading-snug tracking-tight ${flagged ? "text-caution-700" : "text-ink-900"}`}>
           {f.value}
         </p>
+        {f.field_key.startsWith("statutory_reference") && <LawLink value={f.value} lang={lang} />}
         <div className="mt-1.5">
           {f.source === "human" ? (
             <span className="flex items-center gap-1 text-[0.75rem] text-ink-500"><IconPen className="h-3 w-3" /> {tr(lang, "Entered by a person", "व्यक्ति द्वारा प्रविष्ट", "व्यक्तीने नोंदवलेले")}</span>
