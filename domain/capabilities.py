@@ -30,6 +30,8 @@ CAPABILITIES = frozenset({
     # v9 (ADR 0049): the administrator's disposal - a proposal on an order, carried out only
     # when a second administrator approves. Never the case route's `document.dispose`.
     "document.dispose.by_order",
+    # v10 (ADR 0052): record a person on a case, or withdraw the record.
+    "case.people",
 })
 # What explore mode (development only) withholds from the administrator although it hands
 # out every other capability: acts the two-person rule guards. In explore mode the case

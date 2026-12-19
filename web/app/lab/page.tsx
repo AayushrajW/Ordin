@@ -10,21 +10,25 @@ import { Movements, STATE_LABEL } from "../components/Custody";
 import { IconClock, IconDoc, IconFlask, IconUpload } from "../components/icons";
 import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem } from "../lib/api";
+import { FULL_AADHAAR } from "../lib/refusals";
+import { loadLanguage, msg, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  input: "Choose a file, and say whether the seal was intact.",
-  notwithyou: "That item is no longer with this laboratory, so a report cannot be filed against it.",
-  toolarge: "The file is too large.",
-  unreadable: "The file could not be read. Send a PDF, an image or a Word document.",
-  badmove: "That is not possible for this item now.",
-  already: "Receipt of this item is already recorded.",
-  refused: "Not recorded.",
-  unreachable: "The server did not answer. Nothing was recorded.",
+  input: msg("Choose a file, and say whether the seal was intact."),
+  fullaadhaar: FULL_AADHAAR,
+  notwithyou: msg("That item is no longer with this laboratory, so a report cannot be filed against it."),
+  toolarge: msg("The file is too large."),
+  unreadable: msg("The file could not be read. Send a PDF, an image or a Word document."),
+  badmove: msg("That is not possible for this item now."),
+  already: msg("Receipt of this item is already recorded."),
+  refused: msg("Not recorded."),
+  unreachable: msg("The server did not answer. Nothing was recorded."),
 };
 
 export default async function LabPage({ searchParams }: { searchParams: Promise<{ error?: string; filed?: string }> }) {
+  await loadLanguage();
   const subject = await currentSubject();
   if (!subject) redirect("/login?next=/lab");
   const { error, filed } = await searchParams;
@@ -33,9 +37,9 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
   if (!lab) {
     return (
       <Shell subject={subject} returnTo="/lab" active="lab">
-        <PageHeader title={<AreaTitle tile="tile-lab" icon={<IconFlask className="h-6 w-6" />}>Laboratory</AreaTitle>} crumbs={[{ label: "Laboratory" }]} />
+        <PageHeader title={<AreaTitle tile="tile-lab" icon={<IconFlask className="h-6 w-6" />}>{tx("Laboratory")}</AreaTitle>} crumbs={[{ label: tx("Laboratory") }]} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-          <Empty title="Not for this post" icon={<IconFlask className="h-5 w-5" />}>This page is for a forensic laboratory&apos;s examiner.</Empty>
+          <Empty title={tx("Not for this post")} icon={<IconFlask className="h-5 w-5" />}>{tx("This page is for a forensic laboratory's examiner.")}</Empty>
         </div>
       </Shell>
     );
@@ -46,22 +50,22 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
 
   return (
     <Shell subject={subject} returnTo="/lab" active="lab">
-      <PageHeader eyebrow="Forensic examination" title={<AreaTitle tile="tile-lab" icon={<IconFlask className="h-6 w-6" />}>Items sent to this <span className="em">laboratory</span></AreaTitle>} crumbs={[{ label: "Laboratory" }]}
-        meta="You see the object, its seal and the number on its packet. Your report goes into the case; the case itself is not opened to you." />
+      <PageHeader eyebrow={tx("Forensic examination")} title={<AreaTitle tile="tile-lab" icon={<IconFlask className="h-6 w-6" />}>{rich("Items sent to this {0}", <span className="em">{tx("laboratory")}</span>)}</AreaTitle>} crumbs={[{ label: tx("Laboratory") }]}
+        meta={tx("You see the object, its seal and the number on its packet. Your report goes into the case; the case itself is not opened to you.")} />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
         {subject.exploring && (
-          <Notice tone="caution" title="Exploring: you see every station">
-            This page normally shows one post's slice. Development only; a deployment refuses explore mode.
+          <Notice tone="caution" title={tx("Exploring: you see every station")}>
+            {tx("This page normally shows one post's slice. Development only; a deployment refuses explore mode.")}
           </Notice>
         )}
-        {error && <Notice tone="danger" title="Not recorded">{ERRORS[error] ?? ERRORS.refused}</Notice>}
-        {filed && <Notice tone="verified" title="Report filed">It is in the case now, for the officers to read.</Notice>}
+        {error && <Notice tone="danger" title={tx("Not recorded")}>{tx(ERRORS[error] ?? ERRORS.refused)}</Notice>}
+        {filed && <Notice tone="verified" title={tx("Report filed")}>{tx("It is in the case now, for the officers to read.")}</Notice>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Sent to you" value={current.length - received} tile="tile bg-caution-100 text-caution-700" icon={<IconClock className="h-4 w-4" />} />
-          <Stat label="With you now" value={received} tile="tile-lab" icon={<IconFlask className="h-4 w-4" />} />
-          <Stat label="Sent here before" value={past.length} tile="tile-assurance" icon={<IconDoc className="h-4 w-4" />} />
+          <Stat label={tx("Sent to you")} value={current.length - received} tile="tile bg-caution-100 text-caution-700" icon={<IconClock className="h-4 w-4" />} />
+          <Stat label={tx("With you now")} value={received} tile="tile-lab" icon={<IconFlask className="h-4 w-4" />} />
+          <Stat label={tx("Sent here before")} value={past.length} tile="tile-assurance" icon={<IconDoc className="h-4 w-4" />} />
         </div>
-        {current.length === 0 && <Empty title="Nothing with you now" icon={<IconFlask className="h-5 w-5" />}>Items sent here by a station&apos;s Malkhana appear here.</Empty>}
+        {current.length === 0 && <Empty title={tx("Nothing with you now")} icon={<IconFlask className="h-5 w-5" />}>{tx("Items sent here by a station's Malkhana appear here.")}</Empty>}
         <ul className="space-y-3">
           {current.map((item) => {
             const acknowledged = item.movements.at(-1)?.kind === "lab_received";
@@ -73,13 +77,13 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                     <div className="min-w-0">
                       <p className="section-title">{item.description}</p>
                       <p className="mono mt-0.5 text-ink-500">
-                        {item.case_reference}{item.register_no ? ` · register ${item.register_no}` : ""}
-                        {item.seal_no ? ` · seal ${item.seal_no}` : ""}
+                        {item.case_reference}{item.register_no ? ` ${tx("· register {0}", item.register_no)}` : ""}
+                        {item.seal_no ? ` ${tx("· seal {0}", item.seal_no)}` : ""}
                       </p>
                     </div>
                   </div>
                   <span className={`${STATE_LABEL[item.state].tone}`}>
-                    {acknowledged ? "With you" : "Sent to you"}
+                    {acknowledged ? tx("With you") : tx("Sent to you")}
                   </span>
                 </div>
                 <div className="rounded-xl bg-paper-100 px-4 py-3">
@@ -92,19 +96,19 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                     <input type="hidden" name="kind" value="lab_received" />
                     <input type="hidden" name="next" value="/lab" />
                     <select name="seal_intact" required defaultValue="" className="field w-auto">
-                      <option value="" disabled>Seal on arrival?</option>
-                      <option value="true">Seal intact</option>
-                      <option value="false">Seal NOT intact</option>
+                      <option value="" disabled>{tx("Seal on arrival?")}</option>
+                      <option value="true">{tx("Seal intact")}</option>
+                      <option value="false">{tx("Seal NOT intact")}</option>
                     </select>
-                    <input name="remark" maxLength={500} placeholder="Remark (optional)" className="field w-auto min-w-[14rem]" />
-                    <button type="submit" className="btn-primary">Record receipt</button>
+                    <input name="remark" maxLength={500} placeholder={tx("Remark (optional)")} className="field w-auto min-w-[14rem]" />
+                    <button type="submit" className="btn-primary">{tx("Record receipt")}</button>
                   </form>
                 )}
                 <form method="post" action="/actions/lab-report" encType="multipart/form-data"
                       className="flex flex-wrap items-center gap-2 border-t border-paper-200 pt-3">
                   <input type="hidden" name="item_id" value={item.item_id} />
                   <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-[0.8125rem] text-ink-700 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-1.5 file:text-[0.8125rem] file:font-semibold file:text-teal-800 hover:file:bg-teal-100" />
-                  <button type="submit" className="btn-quiet"><IconUpload className="h-4 w-4" /> File the report into the case</button>
+                  <button type="submit" className="btn-quiet"><IconUpload className="h-4 w-4" />{" "}{tx("File the report into the case")}</button>
                 </form>
               </li>
             );
@@ -114,7 +118,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
           <details className="panel">
             <summary className="flex cursor-pointer items-center gap-3 px-5 py-4 transition hover:bg-paper-100">
               <span className="tile-assurance h-9 w-9"><IconDoc className="h-4 w-4" /></span>
-              <span className="section-title">Sent here before ({past.length})</span>
+              <span className="section-title">{rich("Sent here before ({0})", past.length)}</span>
             </summary>
             <ul className="divide-y divide-paper-200 border-t border-paper-200">
               {past.map((item) => (
@@ -126,7 +130,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                           className="flex flex-wrap items-center gap-2 pt-1">
                       <input type="hidden" name="item_id" value={item.item_id} />
                       <input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.txt" className="text-[0.8125rem] text-ink-700 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-1.5 file:text-[0.8125rem] file:font-semibold file:text-teal-800 hover:file:bg-teal-100" />
-                      <button type="submit" className="btn-quiet">File the report (within 30 days of return)</button>
+                      <button type="submit" className="btn-quiet">{tx("File the report (within 30 days of return)")}</button>
                     </form>
                   )}
                 </li>

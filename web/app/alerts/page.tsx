@@ -11,6 +11,8 @@ import { Empty, Notice, when } from "../components/ui";
 import { currentSubject, get, type AlertNotice, type IncomingTransfer } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
 import { isRegionalOnly, parseLanguage, pick, regional } from "../lib/i18n";
+import { loadLanguage, msg, rich, tx, language } from "../lib/tr";
+import { stateLabel } from "../lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +34,11 @@ const WHAT: Record<AlertNotice["kind"], { en: string; hi: string; mr: string; se
 };
 
 const RESULT: Record<string, { tone: "verified" | "danger"; text: string }> = {
-  "transfer-decline": { tone: "verified", text: "Declined. The case stays where it was, and they have been told." },
-  transferdone: { tone: "danger", text: "That request was already answered or withdrawn." },
-  refused: { tone: "danger", text: "That was refused. Nothing changed." },
-  viewingas: { tone: "danger", text: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes." },
-  postmaynot: { tone: "danger", text: "Your post does not take cases for this station. Nothing changed." },
+  "transfer-decline": { tone: "verified", text: msg("Declined. The case stays where it was, and they have been told.") },
+  transferdone: { tone: "danger", text: msg("That request was already answered or withdrawn.") },
+  refused: { tone: "danger", text: msg("That was refused. Nothing changed.") },
+  viewingas: { tone: "danger", text: msg("You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.") },
+  postmaynot: { tone: "danger", text: msg("Your post does not take cases for this station. Nothing changed.") },
 };
 
 /** The colour of the part of Ordin an alert belongs to; the words always say what it is. */
@@ -54,6 +56,7 @@ function look(kind: AlertNotice["kind"], serious: boolean): { tile: string; edge
 }
 
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+  await loadLanguage();
   const { done, error } = await searchParams;
   const result = RESULT[error ?? ""] ?? RESULT[done ?? ""] ?? (error ? RESULT.refused : null);
   const subject = await currentSubject();
@@ -71,7 +74,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       <PageHeader
         crumbs={[{ label: t("Alerts", "सूचनाएँ", "सूचना") }]}
         eyebrow={t("Sent to your post", "आपके पद हेतु", "तुमच्या पदासाठी")}
-        title={isRegionalOnly(lang) ? <span lang={regional(lang) ?? undefined}>{t("Alerts", "सूचनाएँ", "सूचना")}</span> : <>Your <span className="em">alerts</span></>}
+        title={isRegionalOnly(lang) ? <span lang={regional(lang) ?? undefined}>{t("Alerts", "सूचनाएँ", "सूचना")}</span> : <>{rich("Your {0}", <span className="em">{tx("alerts")}</span>)}</>}
         meta={t("Sent to your post. Whoever holds it reads them.", "आपके पद को भेजी गई सूचनाएँ।", "तुमच्या पदाला पाठवलेल्या सूचना. जे हे पद धारण करतात ते त्या वाचतात.")}
         actions={unseen > 0 ? (
           <form method="post" action="/actions/govern">
@@ -93,11 +96,10 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
               {incoming.map((x) => (
                 <li key={x.transfer_id} className="panel border-l-4 border-l-signal-500 px-6 py-5">
                   <p className="text-[0.9375rem] text-ink-800">
-                    <span className="font-mono font-semibold">{x.reference}</span> from <strong>{x.from_station}</strong>
-                    {x.sealed && <span className="chip-caution ml-2">sealed</span>}
+                    {rich("{0} from {1}{2}", <span className="font-mono font-semibold">{x.reference}</span>, <strong>{x.from_station}</strong>, x.sealed && <span className="chip-caution ml-2">{tx("sealed")}</span>)}
                   </p>
                   <p className="mt-0.5 text-[0.8125rem] text-ink-500">
-                    {x.requested_by}{x.requester_post ? `, ${x.requester_post}` : ""} · {when(x.requested_at)} · {x.documents} {x.documents === 1 ? "document" : "documents"} · {x.case_state.replace(/_/g, " ")}
+                    {x.requested_by}{x.requester_post ? `, ${x.requester_post}` : ""} · {when(x.requested_at, lang)} · {x.documents} {x.documents === 1 ? tx("document") : tx("documents")} · {stateLabel(x.case_state, language())}
                   </p>
                   <p className="mt-3 rounded-xl border border-paper-300 bg-paper-100 px-3.5 py-2.5 text-[0.8125rem] text-ink-700">{x.reason}</p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -111,7 +113,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                       <input type="hidden" name="intent" value="transfer-decline" />
                       <input type="hidden" name="transfer_id" value={x.transfer_id} />
                       <input type="hidden" name="next" value="/alerts" />
-                      <input name="remark" maxLength={500} placeholder={t("Why not (optional)", "कारण (वैकल्पिक)", "कारण (ऐच्छिक)")} className="field min-w-[12rem] flex-1" aria-label="Why the case is declined" />
+                      <input name="remark" maxLength={500} placeholder={t("Why not (optional)", "कारण (वैकल्पिक)", "कारण (ऐच्छिक)")} className="field min-w-[12rem] flex-1" aria-label={tx("Why the case is declined")} />
                       <button type="submit" className="btn-quiet">{t("Decline", "अस्वीकार", "नाकारा")}</button>
                     </form>
                   </div>
@@ -122,7 +124,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           </section>
         )}
         {notices === null ? (
-          <Empty title="Alerts could not be loaded">The server did not answer. This does not mean there are none.</Empty>
+          <Empty title={tx("Alerts could not be loaded")}>{tx("The server did not answer. This does not mean there are none.")}</Empty>
         ) : notices.length === 0 ? (
           <Empty title={t("Nothing to look at", "कोई सूचना नहीं", "कोणतीही सूचना नाही")}>
             {t("When someone you supervise opens a protected identity or breaks a seal, it appears here at once.", "जब आपके अधीन कोई संरक्षित पहचान खोलेगा, सूचना यहाँ आएगी।", "तुमच्या अधीनस्थांपैकी कोणी संरक्षित ओळख उघडल्यास किंवा सील तोडल्यास, सूचना लगेच येथे दिसेल.")}
@@ -144,8 +146,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                       {!n.seen && <span className="chip-caution ml-2">{t("new", "नया", "नवीन")}</span>}
                     </p>
                     <p className="mt-0.5 text-[0.8125rem] text-ink-500">
-                      {when(n.at)} · {n.station}{n.case_reference ? <> · <span className="font-mono">{n.case_reference}</span></> : null}
-                      {n.until ? ` · ${t("open until", "समाप्ति", "मुदत")} ${when(n.until)}` : ""}
+                      {when(n.at, lang)} · {n.station}{n.case_reference ? <> · <span className="font-mono">{n.case_reference}</span></> : null}
+                      {n.until ? ` · ${t("open until", "समाप्ति", "मुदत")} ${when(n.until, lang)}` : ""}
                     </p>
                     {n.reason && <p className="mt-2.5 rounded-xl border border-paper-300 bg-paper-100 px-3.5 py-2.5 text-[0.8125rem] text-ink-700">{n.reason}</p>}
                     {!n.case_id && n.kind === "transfer_requested" && (

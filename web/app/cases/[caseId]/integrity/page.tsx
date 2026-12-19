@@ -44,6 +44,9 @@ import {
   type Version,
 } from "../../../lib/api";
 import { isRegionalOnly, parseLanguage, regional } from "../../../lib/i18n";
+import { loadLanguage, tx, language } from "../../../lib/tr";
+import { actionLabel } from "../../../lib/actions";
+import { verificationDetail } from "../../../lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +92,7 @@ export default async function IntegrityRecordPage({
   params: Promise<{ caseId: string }>;
   searchParams: Promise<{ docId?: string }>;
 }) {
+  await loadLanguage();
   const { caseId } = await params;
   const { docId } = await searchParams;
 
@@ -162,7 +166,7 @@ export default async function IntegrityRecordPage({
     <Shell subject={subject} returnTo={`/cases/${caseId}/integrity`} active="cases">
       <PageHeader
         crumbs={[
-          { label: "Case files", href: "/" },
+          { label: tx("Case files"), href: "/" },
           { label: record.reference, href: `/cases/${caseId}` },
           { label: t("Integrity record", "अखंडता अभिलेख", "अखंडता अभिलेख") },
         ]}
@@ -214,15 +218,15 @@ export default async function IntegrityRecordPage({
                       ? rt(VERDICT[headline])
                       : headline === "VERIFIED"
                       ? countOf("DISPOSED_ANCHOR_ONLY") > 0
-                        ? "Every version below matches its anchored digest, or is disposed with its anchor retained."
-                        : "Every version below matches its anchored digest."
+                        ? tx("Every version below matches its anchored digest, or is disposed with its anchor retained.")
+                        : tx("Every version below matches its anchored digest.")
                       : headline === "DISPOSED_ANCHOR_ONLY"
-                      ? "Every version below is disposed, with its disposal recorded and its anchor retained."
+                      ? tx("Every version below is disposed, with its disposal recorded and its anchor retained.")
                       : headline === "MISMATCH"
-                      ? `${mismatches} ${mismatches === 1 ? "version does" : "versions do"} not match the anchored digest. Read each state below.`
+                      ? tx("{0} {1} not match the anchored digest. Read each state below.", mismatches, mismatches === 1 ? tx("version does") : tx("versions do"))
                       : headline === "PENDING"
-                      ? "At least one version below is not yet anchored. A pending anchor is a normal state, not a missing record."
-                      : "At least one version below could not be read, or returned no verdict."}
+                      ? tx("At least one version below is not yet anchored. A pending anchor is a normal state, not a missing record.")
+                      : tx("At least one version below could not be read, or returned no verdict.")}
                   </p>
                 </div>
               </div>
@@ -312,7 +316,7 @@ export default async function IntegrityRecordPage({
                                   : t(" · original", " · मूल", " · मूळ")}
                               </span>
                               <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${verdict?.tone ?? "text-caution-700"}`}>
-                                <span className={LOOK[integrity?.state ?? "UNAVAILABLE"].chip}>{integrity?.state ?? "UNAVAILABLE"}</span>
+                                <span className={LOOK[integrity?.state ?? "UNAVAILABLE"].chip}>{integrity?.state ?? tx("UNAVAILABLE")}</span>
                                 {integrity?.state === "VERIFIED" ? (
                                   <IconCheck className="mr-1 inline h-3.5 w-3.5" />
                                 ) : integrity?.state === "DISPOSED_ANCHOR_ONLY" ? (
@@ -327,7 +331,7 @@ export default async function IntegrityRecordPage({
                               {version.sha256}
                             </p>
                             {integrity?.detail && (
-                              <p className="mt-0.5 text-[0.75rem] text-ink-500">{integrity.detail}</p>
+                              <p className="mt-0.5 text-[0.75rem] text-ink-500">{verificationDetail(integrity.detail, lang)}</p>
                             )}
                           </li>
                         );
@@ -372,8 +376,8 @@ export default async function IntegrityRecordPage({
                 >
                   <span className="flex items-center gap-2.5">
                     <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
-                    <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
-                    <span className="text-ink-600"> {a.action.replace(/_/g, " ")}</span>
+                    <span className="font-semibold text-ink-800">{a.actor ?? tx("System")}</span>
+                    <span className="text-ink-600"> {actionLabel(a.action, language())}</span>
                   </span>
                   <span className="mono shrink-0 text-[0.75rem] text-ink-500">#{a.seq}</span>
                 </li>

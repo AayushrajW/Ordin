@@ -13,6 +13,8 @@ protection". This narrows it:
 
   minting a session     30 per minute per client address
   writes                120 per minute per session
+  upload chunks         600 per minute per session - 8 MiB each, bounded by the size an
+                        upload declared, so the writes limit would only slow a 2 GB file
   page renders          120 per minute per session — each one hashes, watermarks and
                         rasterises, so an unbounded loop is a cheap denial of service
                         and a bulk-exfiltration path at once
@@ -101,11 +103,12 @@ def _fingerprint(value: str) -> str:
 
 class SecurityMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, *, session_limit: int = 30, write_limit: int = 120,
-                 render_limit: int = 120, export_limit: int = 20) -> None:
+                 render_limit: int = 120, export_limit: int = 20, chunk_limit: int = 600) -> None:
         super().__init__(app)
         self.sessions = SlidingWindow(session_limit)
         self.writes = SlidingWindow(write_limit)
         self.renders = SlidingWindow(render_limit)
+        self.chunks = SlidingWindow(chunk_limit)
         # Tighter than a page render, and separate from it. An export is the one read
         # that both leaves the system with bytes in hand and builds an archive in
         # memory, so the two reasons to bound it - AR-17's exfiltration rate and the
@@ -129,6 +132,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                                  or path.startswith("/auth/passkeys/second-factor")
                                  or path in ("/auth/forgot", "/auth/reset", "/auth/password")):
             return self.sessions, f"addr:{client}"
+        if method == "PUT" and path.startswith("/uploads/"):
+            return self.chunks, who
         if method in {"POST", "PUT", "PATCH", "DELETE"}:
             return self.writes, who
         # **Export is a GET, so it fell through every bucket.** The most expensive
@@ -137,7 +142,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         # as the network allowed, and each case export builds a zip in memory. Matched
         # before the render bucket because neither path overlaps, and named explicitly
         # rather than by method, so a future GET does not inherit the limit by accident.
-        if path.endswith("/export"):
+        # An original leaves with bytes in hand too, up to two gigabytes of them.
+        if path.endswith(("/export", "/original")):
             return self.exports, who
         if path.endswith("/page.png"):
             return self.renders, who

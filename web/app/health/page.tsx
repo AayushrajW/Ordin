@@ -12,6 +12,7 @@ import { AreaTitle } from "../components/ui";
 import { currentSubject } from "../lib/api";
 import { cookies } from "next/headers";
 import { parseLanguage, regional, regionalText, type Text } from "../lib/i18n";
+import { loadLanguage, msg, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,9 @@ type Check = { name: string; status: "up" | "down"; latency_ms: number | null; r
 type HealthReport = { status: "healthy" | "unhealthy"; version: string; checks: Check[]; mail?: "off" | "configured" };
 
 const DESCRIBE: Record<string, string> = {
-  database: "Postgres reachable as the application role, which owns nothing",
-  migrations: "Schema at the head revision this checkout defines",
-  worker: "Worker heartbeat fresh — the process running OCR and the intake queue",
+  database: msg("Postgres reachable as the application role, which owns nothing"),
+  migrations: msg("Schema at the head revision this checkout defines"),
+  worker: msg("Worker heartbeat fresh — the process running OCR and the intake queue"),
 };
 
 async function fetchHealth(): Promise<HealthReport | null> {
@@ -37,6 +38,7 @@ async function fetchHealth(): Promise<HealthReport | null> {
 }
 
 export default async function HealthPage() {
+  await loadLanguage();
   // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
   const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const [report, subject] = await Promise.all([fetchHealth(), currentSubject()]);
@@ -61,10 +63,10 @@ export default async function HealthPage() {
   return (
     <Shell subject={subject} returnTo="/health" active="health" voice={{ briefing }}>
       <PageHeader
-        eyebrow="Operations"
-        title={<AreaTitle tile="tile-assurance" icon={<IconServer className="h-6 w-6" />}>System <span className="em">health</span></AreaTitle>}
+        eyebrow={tx("Operations")}
+        title={<AreaTitle tile="tile-assurance" icon={<IconServer className="h-6 w-6" />}>{rich("System {0}", <span className="em">{tx("health")}</span>)}</AreaTitle>}
         hindi={regionalText({ en: "System health", hi: "प्रणाली स्वास्थ्य", mr: "प्रणाली स्थिती" }, headerRegional)}
-        meta="Four containers on one machine, no network egress. This page renders health only and enforces nothing."
+        meta={tx("Four containers on one machine, no network egress. This page renders health only and enforces nothing.")}
       />
       <div className="mx-auto max-w-3xl space-y-6 px-6 py-6 lg:px-10">
         <section className="hero-ink rounded-3xl px-7 py-7 shadow-glow">
@@ -77,12 +79,12 @@ export default async function HealthPage() {
               {healthy ? <IconCheck className="h-8 w-8" /> : <IconX className="h-8 w-8" />}
             </span>
             <div className="min-w-0">
-              <p className="font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-ink-200">Status</p>
+              <p className="font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-ink-200">{tx("Status")}</p>
               <p className="mt-1 font-display text-[1.9rem] font-semibold leading-tight tracking-tight text-white">
-                {report === null ? "API unreachable" : healthy ? "All dependencies healthy" : "Degraded"}
+                {report === null ? tx("API unreachable") : healthy ? tx("All dependencies healthy") : tx("Degraded")}
               </p>
               <p className="mt-1 text-sm text-ink-100">
-                {report ? `Ordin API v${report.version}` : <>Start it with <span className="rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[0.72rem] text-white">python tasks.py up</span></>}
+                {report ? `Ordin API v${report.version}` : <>{rich("Start it with {0}", <span className="rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[0.72rem] text-white">{tx("python tasks.py up")}</span>)}</>}
               </p>
             </div>
             {report && (
@@ -91,7 +93,7 @@ export default async function HealthPage() {
                   <p className="num font-display text-[1.6rem] font-semibold leading-none text-white">
                     {report.checks.filter((c) => c.status === "up").length}<span className="text-base text-ink-200">/{report.checks.length}</span>
                   </p>
-                  <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">checks up</p>
+                  <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">{tx("checks up")}</p>
                 </div>
               </div>
             )}
@@ -107,10 +109,10 @@ export default async function HealthPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="mono font-semibold text-ink-900">{check.name}</p>
-                  <p className="text-[0.8125rem] text-ink-500">{DESCRIBE[check.name] ?? ""}</p>
+                  <p className="text-[0.8125rem] text-ink-500">{tx(DESCRIBE[check.name] ?? "")}</p>
                 </div>
                 {check.status === "up" && check.latency_ms !== null && (
-                  <span className="num text-[0.8125rem] text-ink-500">{check.latency_ms} ms</span>
+                  <span className="num text-[0.8125rem] text-ink-500">{rich("{0} ms", check.latency_ms)}</span>
                 )}
                 {check.reason && <span className="text-[0.8125rem] text-danger-700">{check.reason}</span>}
                 <span className={check.status === "up" ? "chip-verified" : "chip-danger"}>
@@ -124,14 +126,14 @@ export default async function HealthPage() {
                 <IconPulse className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="mono font-semibold text-ink-900">e-mail alerts</p>
+                <p className="mono font-semibold text-ink-900">{tx("e-mail alerts")}</p>
                 <p className="text-[0.8125rem] text-ink-500">
                   {report.mail === "configured"
-                    ? "A mail server is set: alerts are also e-mailed, saying nothing of the case."
-                    : "No mail server is set: alerts stay inside Ordin and nothing leaves this machine."}
+                    ? tx("A mail server is set: alerts are also e-mailed, saying nothing of the case.")
+                    : tx("No mail server is set: alerts stay inside Ordin and nothing leaves this machine.")}
                 </p>
               </div>
-              <span className="chip-draft">{report.mail === "configured" ? "configured" : "off"}</span>
+              <span className="chip-draft">{report.mail === "configured" ? tx("configured") : tx("off")}</span>
             </li>
           </ul>
         )}

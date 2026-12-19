@@ -14,6 +14,7 @@ import {
 
 import { CASE_REGISTRATION_ERRORS } from "../lib/caseErrors";
 import { Notice } from "../components/ui";
+import { loadLanguage, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function UploadPage({
 }: {
   searchParams: Promise<{ case_id?: string; uploaded?: string; error?: string }>;
 }) {
+  await loadLanguage();
   const { case_id: requestedCaseId, error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
@@ -70,9 +72,9 @@ export default async function UploadPage({
         // build does not implement, read aloud as fact. What it does is hash and
         // anchor, so that is what it now says.
         briefing: {
-          en: "Evidence intake. Choose a case, then upload a PDF. Each file is sanitised, hashed and queued for anchoring.",
-          hi: "साक्ष्य प्रविष्टि। एक मुक़दमा चुनें, फिर PDF अपलोड करें। हर फ़ाइल को साफ़ किया जाता है, उसका हैश बनाया जाता है और एंकर के लिए कतार में रखा जाता है।",
-          mr: "पुरावा नोंद. एक प्रकरण निवडा, मग PDF अपलोड करा. प्रत्येक फाइल स्वच्छ केली जाते, तिचा हॅश काढला जातो आणि अँकरसाठी रांगेत ठेवली जाते.",
+          en: "Evidence intake. Choose a case, then upload a file of up to two gigabytes. Each file is kept as it arrives, hashed and queued for anchoring.",
+          hi: "साक्ष्य प्रविष्टि। एक मुक़दमा चुनें, फिर दो गीगाबाइट तक की फ़ाइल अपलोड करें। हर फ़ाइल जैसी आती है वैसी रखी जाती है, उसका हैश बनाया जाता है और उसे एंकर के लिए कतार में रखा जाता है।",
+          mr: "पुरावा नोंद. एक प्रकरण निवडा, मग दोन गिगाबाइटपर्यंतची फाइल अपलोड करा. प्रत्येक फाइल जशी येते तशी जतन केली जाते, तिचा हॅश काढला जातो आणि ती अँकरसाठी रांगेत ठेवली जाते.",
         },
       }}
     >
@@ -82,12 +84,12 @@ export default async function UploadPage({
           { label: t("Upload evidence", "साक्ष्य अपलोड", "पुरावा अपलोड") },
         ]}
         eyebrow={t("Evidence intake", "साक्ष्य अंतर्ग्रहण", "पुरावा स्वीकृती")}
-        title={only ? t("", "साक्ष्य अपलोड", "पुरावा अपलोड") : <>Upload <span className="em">evidence</span></>}
+        title={only ? t("", "साक्ष्य अपलोड", "पुरावा अपलोड") : <>{rich("Upload {0}", <span className="em">{tx("evidence")}</span>)}</>}
         hindi={isPaired(lang) ? (r === "mr" ? "पुरावा स्वीकृती" : "साक्ष्य अंतर्ग्रहण") : undefined}
         meta={t(
-          "Each file is checked by content, stripped of active content, hashed, and queued for anchoring.",
-          "प्रत्येक संचिका सामग्री से जाँची, साफ़ की, हैश की और एंकर हेतु पंक्तिबद्ध की जाती है।",
-          "प्रत्येक फाइल मजकुरावरून तपासली जाते, तिच्यातील सक्रिय मजकूर काढला जातो, ती हॅश केली जाते आणि अँकरसाठी रांगेत ठेवली जाते.",
+          "Each file is kept as it arrives, checked by content, hashed, and queued for anchoring.",
+          "प्रत्येक संचिका जैसी आई वैसी रखी, सामग्री से जाँची, हैश की और एंकर हेतु पंक्तिबद्ध की जाती है।",
+          "प्रत्येक फाइल जशी आली तशी जतन केली जाते, मजकुरावरून तपासली जाते, हॅश केली जाते आणि अँकरसाठी रांगेत ठेवली जाते.",
         )}
       />
       {/* The new-case form here posts back to /upload: a refused registration says why. */}

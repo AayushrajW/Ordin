@@ -34,30 +34,31 @@ import {
   type Supervision,
   type IncomingTransfer,
 } from "./lib/api";
+import { loadLanguage, msg, rich, tx } from "./lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const PROMISES = [
   {
     icon: <IconLock className="h-4 w-4" />,
-    title: "Authorization inside every query",
+    title: msg("Authorization inside every query"),
     // "Seven dimensions, evaluated in the database" - purpose is the seventh, and no
     // predicate reads it: a grant admits on being unexpired, unrevoked and not
     // self-issued. Its purpose is stored and shown, not tested.
-    body: "Designation, organization, jurisdiction, clearance, seal and grant expiry are evaluated in the database; a grant's purpose is recorded and shown, not tested. A case you may not open is not in the list, the count, the search or the autocomplete.",
+    body: msg("Designation, organization, jurisdiction, clearance, seal and grant expiry are evaluated in the database; a grant's purpose is recorded and shown, not tested. A case you may not open is not in the list, the count, the search or the autocomplete."),
   },
   {
     icon: <IconRedact className="h-4 w-4" />,
-    title: "Redaction that destroys, not covers",
+    title: msg("Redaction that destroys, not covers"),
     // An absolute detection claim the detector disclaims (domain/pii.py, AR-6):
     // there is no entity recognition, so a name nobody recorded is not found.
-    body: "Every recorded party and labelled value, and any phone, ID or e-mail pattern, is found wherever it appears — including the narrative — and burned out of the page. A name nobody recorded is not found.",
+    body: msg("Every recorded party and labelled value, and any phone, ID or e-mail pattern, is found wherever it appears — including the narrative — and burned out of the page. A name nobody recorded is not found."),
   },
   {
     icon: <IconChain className="h-4 w-4" />,
-    title: "A hash-chained record of custody",
+    title: msg("A hash-chained record of custody"),
     // "Every view" was false: the OCR-text and field reads write no row.
-    body: "Uploads, rendered page views, field commits, exports, redactions and case changes each append an audit row that commits to the one before it.",
+    body: msg("Uploads, rendered page views, field commits, exports, redactions and case changes each append an audit row that commits to the one before it."),
   },
   {
     // Was "Statutory Admissibility (BSA § 63)" over "anchored to a cryptographic
@@ -66,8 +67,8 @@ const PROMISES = [
     // tree (the chain is linear), and "root" implied an external commitment that
     // does not exist. The five states below are the thing that is actually built.
     icon: <IconEye className="h-4 w-4" />,
-    title: "Verification returns a state, not a tick",
-    body: "VERIFIED, MISMATCH, PENDING, DISPOSED_ANCHOR_ONLY or UNAVAILABLE — because a disposed document is not a tampered one, and one awaiting its anchor is not missing.",
+    title: msg("Verification returns a state, not a tick"),
+    body: msg("VERIFIED, MISMATCH, PENDING, DISPOSED_ANCHOR_ONLY or UNAVAILABLE — because a disposed document is not a tampered one, and one awaiting its anchor is not missing."),
   },
 ];
 
@@ -98,6 +99,7 @@ function StatCard({
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  await loadLanguage();
   const { error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
@@ -168,7 +170,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
   }
   // A greeting by the hour on a station wall clock (IST).
   const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 12 ? tx("Good morning") : hour < 17 ? tx("Good afternoon") : tx("Good evening");
 
   const reachable = counted?.count ?? cases.length;
   // The signed-in officer's own name and post, as before: the reader is that person.
@@ -195,8 +197,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       voice={{
         briefing,
         commands: cases.slice(0, 3).map((c, i) => ({
-          phrase: i === 0 ? "open the case" : `open case ${i + 1}`,
-          aliases: i === 0 ? ["open first case"] : [],
+          phrase: i === 0 ? tx("open the case") : tx("open case {0}", i + 1),
+          aliases: i === 0 ? [tx("open first case")] : [],
           href: `/cases/${c.id}`,
           label: `Open ${c.reference}`,
         })),
@@ -282,10 +284,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
       {subject.exploring && (
         <div className="mx-auto max-w-[88rem] px-6 pt-6 lg:px-10">
-          <Notice tone="caution" title="Exploring: this administrator has every post's access">
-            Set by ORDIN_ADMIN_EXPLORE on this development machine so the whole product can be seen
-            from one account. What you open and change is recorded against your name. A deployment
-            refuses to start with it on, and there an administrator opens no case.
+          <Notice tone="caution" title={tx("Exploring: this administrator has every post's access")}>
+            {tx("Set by ORDIN_ADMIN_EXPLORE on this development machine so the whole product can be seen from one account. What you open and change is recorded against your name. A deployment refuses to start with it on, and there an administrator opens no case.")}
           </Notice>
         </div>
       )}
@@ -300,7 +300,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <div>
                 <p className="eyebrow">{r ? tr("प्रशासक", "प्रशासक") : "Administrator"}</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-ink-900">
-                  {r ? tr("आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।", "कोण पाहू शकेल हे तुम्ही ठरवता — तुम्ही स्वतः पाहत नाही.") : <>You decide who may look. You do <span className="em">not</span> look.</>}
+                  {r ? tr("आप तय करते हैं कि कौन देखे — स्वयं नहीं देखते।", "कोण पाहू शकेल हे तुम्ही ठरवता — तुम्ही स्वतः पाहत नाही.") : <>{rich("You decide who may look. You do {0} look.", <span className="em">{tx("not")}</span>)}</>}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-500">
                   {r
@@ -350,7 +350,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <a href="/sentinel" className="surface group relative flex flex-col justify-between overflow-hidden px-5 py-5 transition hover:-translate-y-0.5 hover:border-ink-200 hover:shadow-lift">
             <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-slate-200/50 blur-2xl" />
             <div className="relative flex items-start justify-between gap-3">
-              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{r ? tr("प्रहरी सुरक्षा सत्यापन", "प्रहरी सुरक्षा पडताळणी") : pairedWith ? "Sentinel · प्रहरी" : "Sentinel"}</p>
+              <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{r ? tr("प्रहरी सुरक्षा सत्यापन", "प्रहरी सुरक्षा पडताळणी") : pairedWith ? "Sentinel · प्रहरी" : tx("Sentinel")}</p>
               <span className="tile-assurance h-10 w-10"><IconPulse className="h-5 w-5" /></span>
             </div>
             <p className="relative mt-2 font-display text-[1.2rem] font-semibold text-ink-900">
@@ -373,7 +373,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <div>
                 <p className="eyebrow">{r ? tr("मुक़दमे की यात्रा", "प्रकरणाचा प्रवास") : "Case journey"}</p>
                 <h2 id="journey-heading" className="panel-title mt-1">
-                  {r ? tr("प्रत्येक चरण पर आपके मुक़दमे", "तुमची प्रकरणे कोणत्या टप्प्यावर आहेत") : <>Where your cases <span className="em">stand</span></>}
+                  {r ? tr("प्रत्येक चरण पर आपके मुक़दमे", "तुमची प्रकरणे कोणत्या टप्प्यावर आहेत") : <>{rich("Where your cases {0}", <span className="em">{tx("stand")}</span>)}</>}
                 </h2>
               </div>
               <span className="text-[0.75rem] text-ink-500">{r ? tr("सामान्य चरण", "सर्वसाधारण प्रक्रियात्मक टप्पे") : "Generic procedural stages"}</span>
@@ -409,8 +409,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
               <span>
                 <span className="font-semibold">
                   {incoming.length === 1
-                    ? `${incoming[0].from_station} has asked your station to take ${incoming[0].reference}.`
-                    : `${incoming.length} cases are waiting for your station to accept or decline.`}
+                    ? tx("{0} has asked your station to take {1}.", incoming[0].from_station, incoming[0].reference)
+                    : tx("{0} cases are waiting for your station to accept or decline.", incoming.length)}
                 </span>{" "}
                 {r ? tr("स्वीकार करने तक मुक़दमा नहीं खुलेगा।", "तुम्ही स्वीकारेपर्यंत प्रकरण त्यांच्याकडेच राहते.") : "It stays with them until you accept."}
               </span>
@@ -449,8 +449,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </section>
         )}
         {fetchedCases === null ? (
-          <Empty title="The case list could not be loaded">
-            The API did not answer. This says nothing about what you may open.
+          <Empty title={tx("The case list could not be loaded")}>
+            {tx("The API did not answer. This says nothing about what you may open.")}
           </Empty>
         ) : cases.length === 0 ? (
           may.has("case.create") ? (
@@ -468,8 +468,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           ) : (
             <Empty title={r ? tr("कोई मुक़दमा आपकी पहुँच में नहीं", "कोणतेही प्रकरण तुमच्यासाठी खुले नाही") : "No case is open to you"}>
               {supervision
-                ? "Your post sees the counts above. A single case opens only through a grant made to you for it."
-                : "Your post opens no case by itself. One opens here when a purpose-limited grant is made to you."}
+                ? tx("Your post sees the counts above. A single case opens only through a grant made to you for it.")
+                : tx("Your post opens no case by itself. One opens here when a purpose-limited grant is made to you.")}
             </Empty>
           )
         ) : (
@@ -519,11 +519,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </details>
         )}
 
-        <TechnicalDetails summary="How this list is authorised, and how its records are kept">
+        <TechnicalDetails summary={tx("How this list is authorised, and how its records are kept")}>
           <ul className="space-y-2">
             {PROMISES.map((p) => (
               <li key={p.title}>
-                <span className="font-semibold text-ink-700">{p.title}.</span> {p.body}
+                <span className="font-semibold text-ink-700">{tx(p.title)}.</span> {tx(p.body)}
               </li>
             ))}
           </ul>

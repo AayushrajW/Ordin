@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
+from api.written import no_full_aadhaar
 from domain.capabilities import OFFENCE_TAGS
 from domain.capabilities import RANKS
 from domain.enums import AuditAction
@@ -158,7 +159,7 @@ class LevelRequest(BaseModel):
     def _written(cls, value: str) -> str:
         if len(value.strip()) < 10:
             raise ValueError("write the reason, at least 10 characters")
-        return value.strip()
+        return no_full_aadhaar(value.strip())
 
 
 async def _change_level(conn, *, case_id: str, document_id: str, old: int, new: int,

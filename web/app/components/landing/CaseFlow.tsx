@@ -3,6 +3,7 @@
  * joined by a line. One true sentence each (ADR 0039, 0041).
  */
 import { IconCases, IconChecklist, IconLock, IconPen, IconSpark } from "../icons";
+import { msg, rich, tx } from "../../lib/tr";
 
 type Node = {
   step: string;
@@ -18,35 +19,35 @@ const NODES: Node[] = [
     name: "Police station",
     tile: "tile-cases",
     Icon: IconCases,
-    text: "The station registers the case, gathers its documents and files the chargesheet.",
+    text: msg("The station registers the case, gathers its documents and files the chargesheet."),
   },
   {
     step: "02",
     name: "Malkhana",
     tile: "tile-malkhana",
     Icon: IconLock,
-    text: "Seized property is kept against an append-only custody register.",
+    text: msg("Seized property is kept against an append-only custody register."),
   },
   {
     step: "03",
     name: "Forensic laboratory",
     tile: "tile-lab",
     Icon: IconSpark,
-    text: "The laboratory sees only the items sent to it, and files its report.",
+    text: msg("The laboratory sees only the items sent to it, and files its report."),
   },
   {
     step: "04",
     name: "Prosecutor",
     tile: "tile-review",
     Icon: IconChecklist,
-    text: "The prosecutor is given the case when the chargesheet is filed, for a purpose and until a date.",
+    text: msg("The prosecutor is given the case when the chargesheet is filed, for a purpose and until a date."),
   },
   {
     step: "05",
     name: "Court",
     tile: "tile-court",
     Icon: IconPen,
-    text: "The court reads only the frozen bundles sent to it.",
+    text: msg("The court reads only the frozen bundles sent to it."),
   },
 ];
 
@@ -64,9 +65,9 @@ export default function CaseFlow() {
             <Icon className="h-6 w-6" />
           </span>
           <div className="surface flex-1 p-4 md:mt-4 md:w-full">
-            <p className="font-mono text-[0.66rem] uppercase tracking-eyebrow text-ink-400">Step {step}</p>
-            <h3 className="mt-1 font-display text-[1.05rem] font-semibold tracking-tight text-ink-900">{name}</h3>
-            <p className="mt-1.5 text-[0.85rem] leading-relaxed text-ink-500">{text}</p>
+            <p className="font-mono text-[0.66rem] uppercase tracking-eyebrow text-ink-400">{rich("Step {0}", step)}</p>
+            <h3 className="mt-1 font-display text-[1.05rem] font-semibold tracking-tight text-ink-900">{tx(name)}</h3>
+            <p className="mt-1.5 text-[0.85rem] leading-relaxed text-ink-500">{tx(text)}</p>
           </div>
         </li>
       ))}

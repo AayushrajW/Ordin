@@ -6,6 +6,10 @@
  * with the platform's own `FormData`, so doing it here costs nothing and leaves the
  * API route taking a plain `application/pdf` body.
  *
+ * **This is the small form, for a browser with scripting off.** The uploader sends in
+ * pieces instead (start/, [uploadId]/), up to 2 GB; a whole form is held in memory here,
+ * so this stays at the size the API's ordinary route takes.
+ *
  * This handler does no validation beyond a cheap size guard: the sanitising, the
  * content sniffing and the authorization all happen at the API, inside
  * `Pipeline.run`, where no future caller can skip them. A check repeated here would
@@ -54,14 +58,14 @@ export async function POST(request: Request) {
 
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return back(target, "error", "input");
-  if (file.size > MAX_BYTES) return back(target, "error", "toolarge");
+  if (file.size > MAX_BYTES) return back(target, "error", "form_limit");
 
   // Checked against the same list the API and the database constraint use. A
   // value from a tampered form would be refused upstream anyway; refusing it here
   // keeps the failure a 303 back to the page rather than a 422 the user never sees.
-  const rawClass = form.get("doc_class");
-  const docClass =
-    typeof rawClass === "string" && DOC_CLASSES.includes(rawClass) ? rawClass : "other";
+  // The form's options are `class:row`, because several rows share a class.
+  const rawClass = String(form.get("doc_class") ?? "").split(":")[0];
+  const docClass = DOC_CLASSES.includes(rawClass) ? rawClass : "other";
 
   const rawLevel = form.get("level");
   const level = typeof rawLevel === "string" && /^[0-3]$/.test(rawLevel) ? `&level=${rawLevel}` : "";

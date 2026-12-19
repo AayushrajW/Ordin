@@ -32,7 +32,8 @@ import sqlalchemy as sa
 from domain.enums import AuditAction
 from infra.audit_log import append_audit
 from infra.crypto import DecryptionFailed
-from infra.blobstore import BlobStore
+from infra.blobstore import BlobStore, sha256_bytes
+from infra.vault import lock_address
 from domain.pii import FindingKind, KnownValue, detect, kind_for_field
 from infra.redact import Region, redact
 
@@ -236,6 +237,8 @@ async def create_redacted_version(
         return {"version_id": str(duplicate), "regions": len(regions), "created": False}
 
     result = redact(source, regions)
+    # Before the bytes: a disposal of identical ones, being finished now, must not take them.
+    await lock_address(conn, sha256_bytes(result.pdf_bytes))
     derivative_sha = blobs.put(result.pdf_bytes)
 
     # Same lock as `Pipeline._upsert_version`, and this is the other half of the pair

@@ -11,8 +11,10 @@
  * So this page talks about the address, never about a record.
  */
 import { IconArrowRight, IconSearch, Seal } from "./components/icons";
+import { loadLanguage, rich, tx } from "./lib/tr";
 
-export default function NotFound() {
+export default async function NotFound() {
+  await loadLanguage();
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden bg-paper px-6 py-12">
       <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-ink-100/80 blur-3xl" aria-hidden />
@@ -29,18 +31,16 @@ export default function NotFound() {
           <span className="tile-search mx-auto h-12 w-12">
             <IconSearch className="h-6 w-6" />
           </span>
-          <p className="eyebrow mt-5">Unknown address</p>
+          <p className="eyebrow mt-5">{tx("Unknown address")}</p>
           <h1 className="page-title mt-2 text-[1.9rem]">
-            There is <span className="em">nothing</span> at this address
+            {rich("There is {0} at this address", <span className="em">{tx("nothing")}</span>)}
           </h1>
           <p className="mt-4 text-[0.875rem] leading-relaxed text-ink-600">
-            The link may be mistyped or out of date. This says nothing about whether any
-            particular record exists — screens inside Ordin answer that, and they answer it
-            the same way whether a record is missing or simply not yours.
+            {tx("The link may be mistyped or out of date. This says nothing about whether any particular record exists — screens inside Ordin answer that, and they answer it the same way whether a record is missing or simply not yours.")}
           </p>
           <div className="mt-7">
             <a href="/" className="btn-primary">
-              Back to case files
+              {tx("Back to case files")}
               <IconArrowRight className="h-4 w-4" />
             </a>
           </div>

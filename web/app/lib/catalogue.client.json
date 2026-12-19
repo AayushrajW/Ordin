@@ -1,0 +1,398 @@
+{
+"1 - ordinary": [
+"1 - सामान्य",
+"1 - सामान्य"
+],
+"2 - elevated": [
+"2 - ऊँचा",
+"2 - वरचा"
+],
+"3 - sealed records": [
+"3 - सीलबंद अभिलेख",
+"3 - सीलबंद नोंदी"
+],
+"Add a passkey first.": [
+"पहले पासकी जोड़ें।",
+"आधी पासकी जोडा."
+],
+"Add passkey": [
+"पासकी जोड़ें",
+"पासकी जोडा"
+],
+"Application error": [
+"एप्लिकेशन में त्रुटि",
+"अ‍ॅप्लिकेशनमध्ये त्रुटी"
+],
+"Back to case files": [
+"मामला फ़ाइलों पर लौटें",
+"प्रकरण फाइलींवर परत जा"
+],
+"Backup codes": [
+"बैकअप कोड",
+"बॅकअप कोड"
+],
+"BrowserSpeechRecognition · maturity mvp · production adapter: an on-device recogniser.": [
+"BrowserSpeechRecognition · परिपक्वता mvp · वास्तविक विकल्प: उपकरण पर ही सुनने की सुविधा।",
+"BrowserSpeechRecognition · परिपक्वता mvp · प्रत्यक्ष पर्याय: साधनावरच ऐकण्याची सुविधा."
+],
+"Cancelled, or the device did not confirm your fingerprint.": [
+"रद्द हुआ, या उपकरण ने आपकी अंगुलि-छाप की पुष्टि नहीं की।",
+"रद्द झाले, किंवा साधनाने तुमच्या बोटाच्या ठशाची खात्री केली नाही."
+],
+"Check the date and the text: an entry is not dated ahead, and a correction says why in at least 10 characters.": [
+"तारीख और पाठ जाँचें: प्रविष्टि की तारीख आगे की नहीं होती, और सुधार का कारण कम से कम 10 अक्षरों में लिखा जाता है।",
+"तारीख आणि मजकूर तपासा: नोंदीची तारीख पुढची नसते, आणि दुरुस्तीचे कारण किमान 10 अक्षरांत लिहिले जाते."
+],
+"Choose a role": [
+"भूमिका चुनें",
+"भूमिका निवडा"
+],
+"Clearance": [
+"क्लीयरेंस",
+"क्लिअरन्स"
+],
+"Close voice assistant": [
+"आवाज़ सहायक बंद करें",
+"आवाज सहायक बंद करा"
+],
+"Confirm with fingerprint": [
+"अंगुलि-छाप से पुष्टि करें",
+"बोटाच्या ठशाने खात्री करा"
+],
+"Could not create backup codes. Try again.": [
+"बैकअप कोड नहीं बन सके। फिर कोशिश करें।",
+"बॅकअप कोड तयार झाले नाहीत. पुन्हा प्रयत्न करा."
+],
+"Create codes": [
+"कोड बनाएँ",
+"कोड तयार करा"
+],
+"Date of the entry": [
+"प्रविष्टि की तारीख",
+"नोंदीची तारीख"
+],
+"Device name": [
+"उपकरण का नाम",
+"साधनाचे नाव"
+],
+"Does not upload.": [
+"अपलोड नहीं करता।",
+"अपलोड करत नाही."
+],
+"Drop a file here, or {0}": [
+"फ़ाइल यहाँ छोड़ें, या {0}",
+"फाइल येथे सोडा, किंवा {0}"
+],
+"Each works once, in place of your fingerprint, if you lose your device. Keep them somewhere safe and offline.": [
+"उपकरण खो जाने पर अंगुलि-छाप की जगह हर कोड एक बार काम करता है। इन्हें सुरक्षित और ऑफ़लाइन रखें।",
+"साधन हरवल्यास बोटाच्या ठशाऐवजी प्रत्येक कोड एकदाच चालतो. ते सुरक्षित आणि ऑफलाइन ठेवा."
+],
+"Entry": [
+"प्रविष्टि",
+"नोंद"
+],
+"Hide": [
+"छिपाएँ",
+"लपवा"
+],
+"Hide password": [
+"पासवर्ड छिपाएँ",
+"पासवर्ड लपवा"
+],
+"I have saved them": [
+"मैंने इन्हें सहेज लिया है",
+"मी ते जतन केले आहेत"
+],
+"Idle": [
+"रुका हुआ",
+"थांबलेला"
+],
+"It never speaks names, numbers or addresses aloud, and it cannot commit a value or burn a redaction — those write evidence, and a misheard word must not. {0}": [
+"यह कभी नाम, संख्या या पते बोलकर नहीं सुनाता, और न विवरण की पुष्टि कर सकता है, न गोपन में कुछ मिटा सकता है — ये साक्ष्य लिखते हैं, और ग़लत सुना शब्द ऐसा नहीं कर सकता। {0}",
+"हा कधीही नावे, क्रमांक किंवा पत्ते बोलून दाखवत नाही, आणि तपशिलाची खात्री किंवा काळेकरणात मिटवणे करू शकत नाही — त्या गोष्टी पुरावा लिहितात, आणि चुकीचा ऐकलेला शब्द तसे करू शकत नाही. {0}"
+],
+"Keep current rank": [
+"वर्तमान रैंक रखें",
+"सध्याची रँक ठेवा"
+],
+"Kept with the correction, for good": [
+"सुधार के साथ हमेशा के लिए रखा जाता है",
+"दुरुस्तीसोबत कायमचे ठेवले जाते"
+],
+"Listen for commands": [
+"आदेश सुनें",
+"आज्ञा ऐका"
+],
+"Listening": [
+"सुन रहा है",
+"ऐकत आहे"
+],
+"Make new codes": [
+"नए कोड बनाएँ",
+"नवे कोड तयार करा"
+],
+"Name this device, e.g. My phone": [
+"इस उपकरण को नाम दें, जैसे मेरा फ़ोन",
+"या साधनाला नाव द्या, उदा. माझा फोन"
+],
+"No speech voices are installed for this browser, so nothing will be heard. On Windows: Settings › Time & language › Speech › Manage voices.": [
+"इस ब्राउज़र में बोलने की कोई आवाज़ नहीं है, इसलिए कुछ सुनाई नहीं देगा। Windows पर: Settings › Time & language › Speech › Manage voices।",
+"या ब्राउझरमध्ये बोलण्यासाठी आवाज नाही, त्यामुळे काहीही ऐकू येणार नाही. Windows वर: Settings › Time & language › Speech › Manage voices."
+],
+"No usable speech voice on this device.": [
+"इस उपकरण पर बोलने की कोई आवाज़ नहीं है।",
+"या साधनावर बोलण्यासाठी आवाज नाही."
+],
+"None yet. For a lost or broken phone.": [
+"अभी कोई नहीं। फ़ोन खोने या टूटने पर।",
+"अद्याप एकही नाही. फोन हरवल्यास किंवा तुटल्यास."
+],
+"Not a command: “{0}”": [
+"यह आदेश नहीं है: \"{0}\"",
+"ही आज्ञा नाही: \"{0}\""
+],
+"Off by default:": [
+"सामान्यतः बंद:",
+"सहसा बंद:"
+],
+"Only the person who wrote a draft changes it. Copy your text, then reload the page.": [
+"मसौदा केवल उसे लिखने वाला बदल सकता है। अपना पाठ कॉपी करें, फिर पृष्ठ दोबारा खोलें।",
+"मसुदा फक्त तो लिहिणाराच बदलू शकतो. तुमचा मजकूर कॉपी करा, मग पान पुन्हा उघडा."
+],
+"Ordin could not start this page": [
+"Ordin यह पृष्ठ शुरू नहीं कर सका",
+"Ordin हे पान सुरू करू शकले नाही"
+],
+"Organization": [
+"संगठन",
+"संघटना"
+],
+"Page error": [
+"पृष्ठ में त्रुटि",
+"पानात त्रुटी"
+],
+"Print the label": [
+"लेबल छापें",
+"लेबल छापा"
+],
+"Rank": [
+"रैंक",
+"रँक"
+],
+"Read this screen": [
+"यह स्क्रीन पढ़ें",
+"ही स्क्रीन वाचा"
+],
+"Reads and navigates": [
+"पढ़ता है और पृष्ठ खोलता है",
+"वाचतो आणि पाने उघडतो"
+],
+"Role": [
+"भूमिका",
+"भूमिका"
+],
+"Save these now - they will not be shown again.": [
+"इन्हें अभी सहेज लें - ये फिर नहीं दिखेंगे।",
+"हे आत्ताच जतन करा - ते पुन्हा दिसणार नाहीत."
+],
+"Saving...": [
+"सहेजा जा रहा है...",
+"जतन होत आहे..."
+],
+"Say": [
+"बोलें",
+"बोला"
+],
+"Show": [
+"दिखाएँ",
+"दाखवा"
+],
+"Show password": [
+"पासवर्ड दिखाएँ",
+"पासवर्ड दाखवा"
+],
+"Sign in with fingerprint or passkey": [
+"अंगुलि-छाप या पासकी से साइन इन करें",
+"बोटाच्या ठशाने किंवा पासकीने साइन इन करा"
+],
+"Something failed while assembling the page. Nothing was written, and no record was changed. The cause is in the server log; the reference below identifies it.": [
+"पृष्ठ बनाते समय कुछ विफल हुआ। कुछ लिखा नहीं गया, और कोई अभिलेख नहीं बदला। कारण सर्वर लॉग में है; नीचे का संदर्भ उसे पहचानता है।",
+"पान तयार करताना काहीतरी अयशस्वी झाले. काहीही लिहिले नाही, आणि कोणतीही नोंद बदलली नाही. कारण सर्व्हर लॉगमध्ये आहे; खालील संदर्भ ते ओळखतो."
+],
+"Speaking": [
+"बोल रहा है",
+"बोलत आहे"
+],
+"Start": [
+"शुरू करें",
+"सुरू करा"
+],
+"Stop": [
+"रोकें",
+"थांबवा"
+],
+"That device is already registered.": [
+"यह उपकरण पहले से दर्ज है।",
+"हे साधन आधीच नोंदलेले आहे."
+],
+"That did not work.": [
+"यह नहीं हो सका।",
+"हे झाले नाही."
+],
+"That did not work. Try again.": [
+"यह नहीं हो सका। फिर कोशिश करें।",
+"हे झाले नाही. पुन्हा प्रयत्न करा."
+],
+"That fingerprint or passkey was not accepted.": [
+"यह अंगुलि-छाप या पासकी स्वीकार नहीं हुई।",
+"हा बोटाचा ठसा किंवा पासकी स्वीकारली नाही."
+],
+"That took too long. Try again.": [
+"बहुत समय लग गया। फिर कोशिश करें।",
+"खूप वेळ लागला. पुन्हा प्रयत्न करा."
+],
+"That was refused. It may have been submitted, locked or corrected meanwhile: copy your text, then reload.": [
+"यह अस्वीकार हुआ। इस बीच इसे जमा, लॉक या सुधारा गया हो सकता है: अपना पाठ कॉपी करें, फिर पृष्ठ दोबारा खोलें।",
+"हे नाकारले गेले. दरम्यान ते सादर, लॉक किंवा दुरुस्त झाले असू शकते: तुमचा मजकूर कॉपी करा, मग पान पुन्हा उघडा."
+],
+"The application shell itself failed. Nothing was written and no record was changed. The cause is in the server log.": [
+"एप्लिकेशन का ढाँचा ही विफल हुआ। कुछ लिखा नहीं गया और कोई अभिलेख नहीं बदला। कारण सर्वर लॉग में है।",
+"अ‍ॅप्लिकेशनचा सांगाडाच अयशस्वी झाला. काहीही लिहिले नाही आणि कोणतीही नोंद बदलली नाही. कारण सर्व्हर लॉगमध्ये आहे."
+],
+"The microphone could not be opened.": [
+"माइक्रोफ़ोन नहीं खुल सका।",
+"मायक्रोफोन उघडता आला नाही."
+],
+"The server did not answer. Your text is still here: try again.": [
+"सर्वर ने उत्तर नहीं दिया। आपका पाठ अब भी यहाँ है: फिर कोशिश करें।",
+"सर्व्हरने उत्तर दिले नाही. तुमचा मजकूर अजूनही येथे आहे: पुन्हा प्रयत्न करा."
+],
+"The server did not respond.": [
+"सर्वर ने उत्तर नहीं दिया।",
+"सर्व्हरने उत्तर दिले नाही."
+],
+"The speech engine did not start.": [
+"बोलने की सुविधा शुरू नहीं हुई।",
+"बोलण्याची सुविधा सुरू झाली नाही."
+],
+"The time you opened this diary for has ended. Your text is still here: open the diary again with a reason in another tab, then save.": [
+"आपने जितने समय के लिए डायरी खोली थी वह समाप्त हो गया। आपका पाठ अब भी यहाँ है: दूसरे टैब में कारण देकर डायरी फिर खोलें, फिर सहेजें।",
+"तुम्ही ज्या वेळेसाठी डायरी उघडली होती ती संपली. तुमचा मजकूर अजूनही येथे आहे: दुसऱ्या टॅबमध्ये कारण देऊन डायरी पुन्हा उघडा, मग जतन करा."
+],
+"This account already has the maximum number of passkeys.": [
+"इस खाते में पासकी की अधिकतम संख्या हो चुकी है।",
+"या खात्यात पासकींची कमाल संख्या झाली आहे."
+],
+"This browser cannot speak.": [
+"यह ब्राउज़र बोल नहीं सकता।",
+"हा ब्राउझर बोलू शकत नाही."
+],
+"This browser has no installed voices. Windows: Settings › Time & language › Speech.": [
+"इस ब्राउज़र में कोई आवाज़ नहीं है। Windows: Settings › Time & language › Speech।",
+"या ब्राउझरमध्ये कोणताही आवाज नाही. Windows: Settings › Time & language › Speech."
+],
+"This browser has no speech recogniser. Reading aloud still works.": [
+"इस ब्राउज़र में सुनने की सुविधा नहीं है। पढ़कर सुनाना फिर भी काम करता है।",
+"या ब्राउझरमध्ये ऐकण्याची सुविधा नाही. वाचून दाखवणे तरीही चालते."
+],
+"This entry is no longer a draft. Copy your text, then reload the page.": [
+"यह प्रविष्टि अब मसौदा नहीं है। अपना पाठ कॉपी करें, फिर पृष्ठ दोबारा खोलें।",
+"ही नोंद आता मसुदा नाही. तुमचा मजकूर कॉपी करा, मग पान पुन्हा उघडा."
+],
+"This person will be able to place accounts and register cases within the area of this post. A second administrator must approve the placement before it takes effect.": [
+"यह व्यक्ति इस पद के क्षेत्र में खातों को पद दे सकेगा और मामले दर्ज कर सकेगा। लागू होने से पहले दूसरे प्रशासक को यह पदस्थापना मंज़ूर करनी होगी।",
+"ही व्यक्ती या पदाच्या क्षेत्रात खात्यांना पद देऊ शकेल आणि प्रकरणे नोंदवू शकेल. लागू होण्यापूर्वी दुसऱ्या प्रशासकाने ही पदस्थापना मंजूर करावी लागेल."
+],
+"This role cannot be given yet: config/structure.yaml names no {0} for it.": [
+"यह भूमिका अभी नहीं दी जा सकती: config/structure.yaml में इसके लिए कोई {0} नहीं है।",
+"ही भूमिका अद्याप देता येत नाही: config/structure.yaml मध्ये तिच्यासाठी {0} नाही."
+],
+"This screen could not be built": [
+"यह स्क्रीन नहीं बन सकी",
+"ही स्क्रीन तयार होऊ शकली नाही"
+],
+"Try again": [
+"फिर कोशिश करें",
+"पुन्हा प्रयत्न करा"
+],
+"Turn off the fingerprint requirement before removing your last passkey.": [
+"अंतिम पासकी हटाने से पहले अंगुलि-छाप की अनिवार्यता बंद करें।",
+"शेवटची पासकी काढण्यापूर्वी बोटाच्या ठशाचे बंधन बंद करा."
+],
+"Uploads documents.": [
+"दस्तावेज़ अपलोड करता है।",
+"दस्तऐवज अपलोड करतो."
+],
+"Voice assistant": [
+"आवाज़ सहायक",
+"आवाज सहायक"
+],
+"Waiting for your fingerprint…": [
+"आपकी अंगुलि-छाप की प्रतीक्षा है…",
+"तुमच्या बोटाच्या ठशाची प्रतीक्षा…"
+],
+"Waiting…": [
+"प्रतीक्षा करें…",
+"प्रतीक्षा करा…"
+],
+"Where": [
+"कहाँ",
+"कुठे"
+],
+"Why it is corrected": [
+"क्यों सुधारी जा रही है",
+"का दुरुस्त केली जात आहे"
+],
+"You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.": [
+"आप किसी और की दृष्टि से देख रहे हैं, जो केवल पढ़ने के लिए है। बदलाव करने के लिए देखना बंद करें (सबसे ऊपर की पट्टी)।",
+"तुम्ही दुसऱ्याच्या दृष्टीने पाहत आहात, जे फक्त वाचनासाठी आहे. बदल करण्यासाठी पाहणे थांबवा (सर्वात वरची पट्टी)."
+],
+"Your post does not write in the diary.": [
+"आपका पद डायरी में नहीं लिखता।",
+"तुमचे पद डायरीत लिहीत नाही."
+],
+"Your session has ended. Your text is still here: sign in again in another tab, then save.": [
+"आपका सत्र समाप्त हो गया है। आपका पाठ अब भी यहाँ है: दूसरे टैब में फिर साइन इन करें, फिर सहेजें।",
+"तुमचे सत्र संपले आहे. तुमचा मजकूर अजूनही येथे आहे: दुसऱ्या टॅबमध्ये पुन्हा साइन इन करा, मग जतन करा."
+],
+"Your text is saved as a draft, but it was not submitted. Reload the page and submit it.": [
+"आपका पाठ मसौदे के रूप में सहेजा गया है, पर जमा नहीं हुआ। पृष्ठ दोबारा खोलकर जमा करें।",
+"तुमचा मजकूर मसुदा म्हणून जतन झाला आहे, पण सादर झाला नाही. पान पुन्हा उघडून तो सादर करा."
+],
+"Your {0}": [
+"आपकी {0}",
+"तुमच्या {0}"
+],
+"browse": [
+"चुनें",
+"निवडा"
+],
+"cases": [
+"मामलों",
+"प्रकरणांवर"
+],
+"heard: {0}": [
+"सुना: {0}",
+"ऐकले: {0}"
+],
+"organization": [
+"संगठन",
+"संघटना"
+],
+"place": [
+"जगह",
+"ठिकाण"
+],
+"reference {0}": [
+"संदर्भ {0}",
+"संदर्भ {0}"
+],
+"{0} the browser's recogniser streams audio to its vendor, which the offline deployment forbids. Reading aloud is on-device and makes no network call.": [
+"{0} ब्राउज़र की सुनने की सुविधा आवाज़ अपनी कंपनी को भेजती है, जो ऑफ़लाइन स्थापना में मना है। पढ़कर सुनाना इसी उपकरण पर होता है और नेटवर्क का अनुरोध नहीं करता।",
+"{0} ब्राउझरची ऐकण्याची सुविधा आवाज तिच्या कंपनीला पाठवते, जे ऑफलाइन स्थापनेत मनाई आहे. वाचून दाखवणे याच साधनावर होते आणि नेटवर्क विनंती करत नाही."
+],
+"{0} unused. For a lost or broken phone.": [
+"{0} बाकी। फ़ोन खोने या टूटने पर।",
+"{0} शिल्लक. फोन हरवल्यास किंवा तुटल्यास."
+]
+}

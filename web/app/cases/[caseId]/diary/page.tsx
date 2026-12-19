@@ -16,30 +16,33 @@ import { Empty, Notice, when } from "../../../components/ui";
 import { currentSubject, get, type CaseRecord, type Diary, type DiaryVersion } from "../../../lib/api";
 import { LEVELS } from "../../../lib/levels";
 import { isRegionalOnly, parseLanguage, pick } from "../../../lib/i18n";
+import { FULL_AADHAAR } from "../../../lib/refusals";
+import { loadLanguage, msg, tx } from "../../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  input: "Check the entry: it needs a date that is not ahead, and some text. Nothing was saved.",
-  session: "Your session has ended. Sign in again.",
-  unreachable: "The server did not answer. Nothing was saved.",
-  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
-  postmaynot: "Your post does not do that in the diary. Nothing changed.",
-  author: "Only the person who wrote a draft changes it. Nothing changed.",
-  masked: "Open the diary first, with a reason. Nothing changed.",
-  diarystate: "The entry moved on before that reached the server. This is how it stands now.",
-  reason: "Write the reason, at least 20 characters. Nothing was opened.",
-  submitfailed: "The text is saved as a draft, but it was not submitted. Try again below.",
-  refused: "That was refused. Nothing changed.",
+  input: msg("Check the entry: it needs a date that is not ahead, and some text. Nothing was saved."),
+  session: msg("Your session has ended. Sign in again."),
+  unreachable: msg("The server did not answer. Nothing was saved."),
+  viewingas: msg("You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes."),
+  postmaynot: msg("Your post does not do that in the diary. Nothing changed."),
+  fullaadhaar: FULL_AADHAAR,
+  author: msg("Only the person who wrote a draft changes it. Nothing changed."),
+  masked: msg("Open the diary first, with a reason. Nothing changed."),
+  diarystate: msg("The entry moved on before that reached the server. This is how it stands now."),
+  reason: msg("Write the reason, at least 20 characters. Nothing was opened."),
+  submitfailed: msg("The text is saved as a draft, but it was not submitted. Try again below."),
+  refused: msg("That was refused. Nothing changed."),
 };
 const DONE: Record<string, string> = {
-  write: "Draft saved. Submit it when it is ready to be locked.",
-  edit: "Draft changed.",
-  submit: "Submitted. The station house officer has been told it is waiting.",
-  waiting: "Submitted. Nobody holds the station house officer's post yet, so it waits until somebody does.",
-  return: "Returned to its author with your remark.",
-  lock: "Locked and filed as a document of the case. It is being signed and anchored.",
-  correct: "Correction begun as a draft. The locked text is unchanged.",
+  write: msg("Draft saved. Submit it when it is ready to be locked."),
+  edit: msg("Draft changed."),
+  submit: msg("Submitted. The station house officer has been told it is waiting."),
+  waiting: msg("Submitted. Nobody holds the station house officer's post yet, so it waits until somebody does."),
+  return: msg("Returned to its author with your remark."),
+  lock: msg("Locked and filed as a document of the case. It is being signed and anchored."),
+  correct: msg("Correction begun as a draft. The locked text is unchanged."),
 };
 const STATE: Record<DiaryVersion["state"], { chip: string; en: string; hi: string; mr: string }> = {
   draft: { chip: "chip-draft", en: "Draft", hi: "प्रारूप", mr: "मसुदा" },
@@ -64,6 +67,7 @@ export default async function DiaryPage({ params, searchParams }: {
   params: Promise<{ caseId: string }>;
   searchParams: Promise<{ error?: string; done?: string }>;
 }) {
+  await loadLanguage();
   const { caseId } = await params;
   const { error, done } = await searchParams;
   const subject = await currentSubject();
@@ -82,10 +86,10 @@ export default async function DiaryPage({ params, searchParams }: {
   if (!record || !diary) {
     return (
       <Shell subject={subject} returnTo={here} active="cases">
-        <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
+        <PageHeader title={tx("Not available")} crumbs={[{ label: tx("Case files"), href: "/" }, { label: tx("Unavailable") }]} />
         <div className="mx-auto max-w-4xl px-6 py-6 lg:px-10">
-          <Empty title="There is no diary here for this identity">
-            The case does not exist, or its diary is not open to you. This screen cannot tell you which.
+          <Empty title={tx("There is no diary here for this identity")}>
+            {tx("The case does not exist, or its diary is not open to you. This screen cannot tell you which.")}
           </Empty>
         </div>
       </Shell>
@@ -122,8 +126,8 @@ export default async function DiaryPage({ params, searchParams }: {
         }
       />
       <div className="mx-auto max-w-4xl space-y-6 px-6 py-6 lg:px-10">
-        {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
-        {done && DONE[done] && <Notice tone="verified" title={DONE[done]} />}
+        {error && <Notice tone="danger" title={tx(ERRORS[error] ?? ERRORS.refused)} />}
+        {done && DONE[done] && <Notice tone="verified" title={tx(DONE[done])} />}
 
         {diary.masked && (
           <section className="panel border-l-4 border-l-rose-300 px-6 py-6" aria-labelledby="masked-heading">
@@ -137,8 +141,8 @@ export default async function DiaryPage({ params, searchParams }: {
           </section>
         )}
         {diary.unmasked_until && (
-          <Notice tone="caution" title={`Open to you until ${when(diary.unmasked_until)}`}>
-            The reason you gave is kept, and your supervising officer was told (the administrator, where nobody holds that post).
+          <Notice tone="caution" title={tx("Open to you until {0}", when(diary.unmasked_until, lang))}>
+            {tx("The reason you gave is kept, and your supervising officer was told (the administrator, where nobody holds that post).")}
           </Notice>
         )}
         {!diary.reads && (
@@ -174,12 +178,12 @@ export default async function DiaryPage({ params, searchParams }: {
                   <span className="flex items-center gap-1.5">
                     {i > 0 && v.state === "locked" && <span className="chip-draft">{t("Corrected above", "ऊपर संशोधित", "वर दुरुस्त केली")}</span>}
                     <span className={STATE[v.state].chip}>{pick(STATE[v.state], only)}</span>
-                    {v.integrity === "MISMATCH" && <span className="chip-danger">MISMATCH</span>}
+                    {v.integrity === "MISMATCH" && <span className="chip-danger">{tx("MISMATCH")}</span>}
                   </span>
                 </header>
                 <p className="mt-1.5 text-[0.75rem] text-ink-500">
                   {v.author}, {v.author_post}
-                  {v.locked_at ? ` · ${t("locked by", "लॉक", "लॉक करणारे")} ${v.locked_by}, ${when(v.locked_at)}` : v.submitted_at ? ` · ${t("submitted", "प्रस्तुत", "सादर")} ${when(v.submitted_at)}` : ""}
+                  {v.locked_at ? ` · ${t("locked by", "लॉक", "लॉक करणारे")} ${v.locked_by}, ${when(v.locked_at, lang)}` : v.submitted_at ? ` · ${t("submitted", "प्रस्तुत", "सादर")} ${when(v.submitted_at, lang)}` : ""}
                 </p>
                 {v.reason && <p className="mt-2 text-xs text-ink-600"><strong>{t("Why corrected:", "संशोधन का कारण:", "दुरुस्तीचे कारण:")}</strong> {v.reason}</p>}
                 {v.return_remark && (

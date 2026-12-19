@@ -169,7 +169,7 @@ async def test_the_anchor_matches_the_stored_digest(ran):
     conn, result = ran
     anchored = (
         await conn.execute(
-            sa.text("SELECT content_sha256 FROM anchor_record WHERE version_id = :v"),
+            sa.text("SELECT content_sha256 FROM anchor_record WHERE version_id = :v AND action = 'anchor'"),
             {"v": result.version_id},
         )
     ).scalar_one()

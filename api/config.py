@@ -52,6 +52,17 @@ class Settings(BaseSettings):
     # and the worker agree on one location without either of them owning it.
     ordin_blob_root: str = "var/blobs"
 
+    # Large originals (E1, ADR 0050). What may be uploaded and kept, in pieces.
+    ordin_upload_max_bytes: int = 2 * 1024 * 1024 * 1024
+    ordin_upload_max_open: int = 5
+    ordin_upload_ttl_hours: int = 24
+    # Never accept an upload that would leave the disk with less than this.
+    ordin_upload_min_free_bytes: int = 2 * 1024 * 1024 * 1024
+    # The largest PDF the worker makes a working copy of and reads. Above it the original
+    # is kept and anchored, not read. Measured against the worker's 512 MB (ADR 0050):
+    # raise it only together with that limit.
+    ordin_parse_max_bytes: int = 50 * 1024 * 1024
+
     # Wraps the per-blob data keys (infra/crypto.py). Base64, 32 bytes decoded.
     # Empty means blobs are written in plaintext, which is what a development
     # checkout does; `refuse_unsafe_production` makes a deployment configure one.

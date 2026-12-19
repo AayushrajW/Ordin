@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
+from api.written import Prose, no_full_aadhaar
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -50,7 +51,7 @@ def _written(value: str, least: int, what: str) -> str:
         raise ValueError(f"write {what}, at least {least} characters")
     if any(ord(c) < 32 and c not in "\n\t" for c in value):
         raise ValueError("not text")
-    return value
+    return no_full_aadhaar(value)
 
 
 # --- transfer -----------------------------------------------------------------------------
@@ -67,7 +68,7 @@ class TransferRequest(BaseModel):
 
 
 class Remark(BaseModel):
-    remark: str = Field(default="", max_length=500)
+    remark: Prose = Field(default="", max_length=500)
 
 
 async def _station_posts(conn, *, organization_id, jurisdiction_id) -> list[str]:

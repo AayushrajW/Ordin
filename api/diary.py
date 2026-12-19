@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
+from api.written import no_full_aadhaar
 from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
@@ -52,7 +53,7 @@ def _text(value: str, *, least: int, what: str) -> str:
         raise ValueError("not text")
     if value.count("\n") >= MAX_LINES:
         raise ValueError(f"no more than {MAX_LINES} lines")
-    return value
+    return no_full_aadhaar(value)
 
 
 class EntryIn(BaseModel):
@@ -424,7 +425,9 @@ async def lock_entry(
             f"SHA-256 of the text: {digest}",
             "", "-" * 60, "", v["body"],
         ])
-        pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
+        from api.documents import vault_of
+
+        pipeline = Pipeline(blobs=request.app.state.blobs, vault=vault_of(request), text_source=None, signer=None,
                             second_digest=request.app.state.settings.ordin_second_digest)
         # One title for every version of an entry, so a correction becomes a further
         # version of the same document. Uploads may not take a title of this shape.

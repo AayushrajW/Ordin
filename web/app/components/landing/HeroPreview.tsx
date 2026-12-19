@@ -3,17 +3,18 @@
  * screen: every value in it is a specimen and it says so, and it calls no API.
  */
 import { IconCheck, IconChain, IconClock, IconDoc, IconLock } from "../icons";
+import { msg, rich, tx } from "../../lib/tr";
 
 const ROWS = [
-  { name: "First information report", lvl: "L1", state: "Verified", chip: "chip-verified" },
-  { name: "Seizure memo, item 3", lvl: "L2", state: "Pending anchor", chip: "chip-signal" },
-  { name: "Statement of the complainant", lvl: "L3", state: "Masked", chip: "chip-ink" },
+  { name: msg("First information report"), lvl: "L1", state: msg("Verified"), chip: "chip-verified" },
+  { name: msg("Seizure memo, item 3"), lvl: "L2", state: msg("Pending anchor"), chip: "chip-signal" },
+  { name: msg("Statement of the complainant"), lvl: "L3", state: msg("Masked"), chip: "chip-ink" },
 ];
 
 const CUSTODY = [
-  { who: "Station", what: "Seized and registered", tile: "bg-ink-300" },
-  { who: "Malkhana", what: "Received into custody", tile: "bg-amber-400" },
-  { who: "Laboratory", what: "Sent for examination", tile: "bg-teal-400" },
+  { who: msg("Station"), what: msg("Seized and registered"), tile: "bg-ink-300" },
+  { who: msg("Malkhana"), what: msg("Received into custody"), tile: "bg-amber-400" },
+  { who: msg("Laboratory"), what: msg("Sent for examination"), tile: "bg-teal-400" },
 ];
 
 export default function HeroPreview() {
@@ -27,12 +28,12 @@ export default function HeroPreview() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="font-mono text-[0.66rem] uppercase tracking-eyebrow text-ink-400">
-              Case file · specimen
+              {tx("Case file · specimen")}
             </p>
             <p className="mt-1 font-display text-[1.25rem] font-semibold tracking-tight">
-              Crime no. 0000/26
+              {tx("Crime no. 0000/26")}
             </p>
-            <p className="text-[0.8rem] text-ink-500">Fictional station · under investigation</p>
+            <p className="text-[0.8rem] text-ink-500">{tx("Fictional station · under investigation")}</p>
           </div>
           <span className="tile-cases h-10 w-10">
             <IconLock className="h-5 w-5" />
@@ -49,12 +50,12 @@ export default function HeroPreview() {
                 <IconDoc className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.84rem] font-semibold">{r.name}</span>
+                <span className="block truncate text-[0.84rem] font-semibold">{tx(r.name)}</span>
                 <span className="font-mono text-[0.66rem] uppercase tracking-[0.12em] text-ink-400">
-                  Level {r.lvl}
+                  {rich("Level {0}", r.lvl)}
                 </span>
               </span>
-              <span className={r.chip}>{r.state}</span>
+              <span className={r.chip}>{tx(r.state)}</span>
             </li>
           ))}
         </ul>
@@ -62,18 +63,18 @@ export default function HeroPreview() {
         <div className="mt-5 rounded-2xl bg-ink-900 p-4 text-white">
           <div className="flex items-center justify-between">
             <p className="font-mono text-[0.66rem] uppercase tracking-eyebrow text-ink-200">
-              Custody
+              {tx("Custody")}
             </p>
             <span className="inline-flex items-center gap-1 text-[0.72rem] text-ink-100">
-              <IconChain className="h-3.5 w-3.5" /> append-only
+              <IconChain className="h-3.5 w-3.5" />{" "}{tx("append-only")}
             </span>
           </div>
           <ol className="mt-3 space-y-2.5">
             {CUSTODY.map((c) => (
               <li key={c.who} className="flex items-center gap-3 text-[0.8rem]">
                 <span className={`h-2.5 w-2.5 rounded-full ${c.tile}`} />
-                <span className="font-semibold">{c.who}</span>
-                <span className="text-ink-200">{c.what}</span>
+                <span className="font-semibold">{tx(c.who)}</span>
+                <span className="text-ink-200">{tx(c.what)}</span>
               </li>
             ))}
           </ol>
@@ -86,12 +87,12 @@ export default function HeroPreview() {
           <IconCheck className="h-4 w-4" />
         </span>
         <span>
-          <span className="block text-[0.74rem] font-semibold text-ink-900">Integrity: VERIFIED</span>
-          <span className="block font-mono text-[0.62rem] text-ink-400">sha256 matches anchor</span>
+          <span className="block text-[0.74rem] font-semibold text-ink-900">{tx("Integrity: VERIFIED")}</span>
+          <span className="block font-mono text-[0.62rem] text-ink-400">{tx("sha256 matches anchor")}</span>
         </span>
       </div>
       <div className="absolute -right-2 -top-4 hidden rotate-3 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[0.72rem] font-semibold text-ink-700 shadow-lift sm:flex">
-        <IconClock className="h-3.5 w-3.5 text-accent-600" /> Illustrative
+        <IconClock className="h-3.5 w-3.5 text-accent-600" />{" "}{tx("Illustrative")}
       </div>
     </div>
   );

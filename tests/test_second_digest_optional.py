@@ -52,7 +52,7 @@ async def test_with_it_off_a_version_records_sha256_only_and_still_verifies(live
             await conn.commit()
             sha256, sha3, anchored = (await conn.execute(sa.text(
                 "SELECT dv.sha256, dv.sha3_512, a.content_sha256 FROM document_version dv "
-                "JOIN anchor_record a ON a.version_id = dv.id WHERE dv.id = :v"), {"v": result.version_id})).one()
+                "JOIN anchor_record a ON a.version_id = dv.id AND a.action = 'anchor' WHERE dv.id = :v"), {"v": result.version_id})).one()
     finally:
         await owner.dispose()
     assert sha3 is None and sha256

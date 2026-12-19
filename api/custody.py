@@ -32,7 +32,8 @@ from sqlalchemy.exc import IntegrityError
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
 from api.postings import NOT_FOUND, _open_case
-from domain.custody import CustodyState, MovementRefused, next_state, state_of
+from api.written import no_full_aadhaar
+from domain.custody import SHELVING, CustodyState, MovementRefused, Place, next_state, place_of, state_of
 from domain.enums import AuditAction
 from domain.policy import Policy
 from domain.subject import Subject
@@ -53,7 +54,7 @@ def _text(value: str | None, least: int = 0) -> str | None:
         raise ValueError("not text")
     if len(value) < least:
         raise ValueError(f"at least {least} characters")
-    return value or None
+    return no_full_aadhaar(value) or None
 
 
 class Seizure(BaseModel):
@@ -86,7 +87,7 @@ class Seizure(BaseModel):
 
 
 class Movement(BaseModel):
-    kind: Literal["received", "sent_out", "returned", "released", "destroyed", "lab_received"]
+    kind: Literal["received", "placed", "sent_out", "returned", "released", "destroyed", "lab_received"]
     # Sent to a laboratory or court post chosen from `/custody/destinations` (P7): the lab
     # then sees the item. A typed `party` reaches nobody in Ordin.
     to_post_id: uuid.UUID | None = None
@@ -95,8 +96,12 @@ class Movement(BaseModel):
     reference: str | None = Field(default=None, max_length=200)
     seal_intact: bool | None = None
     remark: str | None = Field(default=None, max_length=500)
+    # Where it is put (phase E2): on receipt, on return, or by an entry of its own.
+    room: str | None = Field(default=None, max_length=40)
+    rack: str | None = Field(default=None, max_length=40)
+    shelf: str | None = Field(default=None, max_length=40)
 
-    @field_validator("register_no", "party", "reference", "remark")
+    @field_validator("register_no", "party", "reference", "remark", "room", "rack", "shelf")
     @classmethod
     def _clean(cls, value: str | None) -> str | None:
         return _text(value)
@@ -118,34 +123,57 @@ class Movement(BaseModel):
             raise ValueError("say to whom")
         if self.kind in ("released", "destroyed") and not (self.reference and len(self.reference) >= 2):
             raise ValueError("name the order it rests on")
+        if (self.rack and not self.room) or (self.shelf and not self.rack):
+            raise ValueError("a rack is in a room, and a shelf is on a rack")
+        if self.room and self.kind not in SHELVING:
+            raise ValueError("a place is given to what is being put on a shelf")
+        if self.kind == "placed" and not self.room:
+            raise ValueError("say which room")
         return self
 
 
-async def _items(conn, where: str, params: dict) -> list[dict]:
-    """Items and their movements, oldest movement first. `where` is the scope."""
+def _place(row) -> dict | None:
+    return {"room": row["room"], "rack": row["rack"], "shelf": row["shelf"]} if row["room"] else None
+
+
+async def _items(conn, where: str, params: dict, *, reader_organization: str) -> list[dict]:
+    """Items and their movements, oldest movement first. `where` is the scope.
+
+    Where an item is kept is read only for the organization that keeps it, decided in the
+    query: a laboratory or a prosecutor has no need of the shelf evidence sits on."""
     items = (await conn.execute(sa.text(
         "SELECT i.id, i.register_no, i.description, i.quantity, i.seal_no, i.seized_on, i.recorded_at, "
         "       u.display_name AS recorded_by, c.reference "
         "FROM custody_item i JOIN case_record c ON c.id = i.case_id JOIN app_user u ON u.id = i.recorded_by "
         f"WHERE {where} ORDER BY i.recorded_at, i.id"), params)).mappings().all()
     moves = (await conn.execute(sa.text(
-        "SELECT m.item_id, m.kind, m.party, m.reference, m.seal_intact, m.remark, m.at, u.display_name AS actor "
+        "SELECT m.item_id, m.kind, m.party, m.reference, m.seal_intact, m.remark, m.at, u.display_name AS actor, "
+        "       CASE WHEN c.organization_id = CAST(:org AS uuid) THEN m.room END AS room, "
+        "       CASE WHEN c.organization_id = CAST(:org AS uuid) THEN m.rack END AS rack, "
+        "       CASE WHEN c.organization_id = CAST(:org AS uuid) THEN m.shelf END AS shelf "
         "FROM custody_movement m JOIN app_user u ON u.id = m.actor_id "
+        "JOIN custody_item i ON i.id = m.item_id JOIN case_record c ON c.id = i.case_id "
         "WHERE m.item_id = ANY(CAST(:ids AS uuid[])) ORDER BY m.item_id, m.seq"),
-        {"ids": [str(i["id"]) for i in items]})).mappings().all()
+        {"ids": [str(i["id"]) for i in items], "org": reader_organization})).mappings().all()
     by_item: dict[str, list] = {}
     for m in moves:
         by_item.setdefault(str(m["item_id"]), []).append({
             "kind": m["kind"], "party": m["party"], "reference": m["reference"], "seal_intact": m["seal_intact"],
-            "remark": m["remark"], "at": m["at"].isoformat(), "by": m["actor"]})
+            "remark": m["remark"], "at": m["at"].isoformat(), "by": m["actor"], "place": _place(m)})
     return [{
         "item_id": str(i["id"]), "case_reference": i["reference"], "register_no": i["register_no"],
         "description": i["description"], "quantity": i["quantity"], "seal_no": i["seal_no"],
         "seized_on": i["seized_on"].isoformat(), "recorded_by": i["recorded_by"],
         "recorded_at": i["recorded_at"].isoformat(),
         "state": state_of([m["kind"] for m in by_item.get(str(i["id"]), [])]).value,
+        "place": _now_at(by_item.get(str(i["id"]), [])),
         "movements": by_item.get(str(i["id"]), []),
     } for i in items]
+
+
+def _now_at(movements: list[dict]) -> dict | None:
+    at = place_of([(m["kind"], Place(**m["place"]) if m["place"] else None) for m in movements])
+    return {"room": at.room, "rack": at.rack, "shelf": at.shelf} if at else None
 
 
 @router.get("/cases/{case_id}/custody")
@@ -157,7 +185,7 @@ async def case_custody(
     async with request.app.state.engine.connect() as conn:
         await _open_case(conn, policy, subject, case_id)
         await conn.commit()
-        return await _items(conn, "i.case_id = :c", {"c": case_id})
+        return await _items(conn, "i.case_id = :c", {"c": case_id}, reader_organization=subject.organization_id)
 
 
 @router.post("/cases/{case_id}/custody", status_code=201)
@@ -224,7 +252,8 @@ async def register(request: Request, station: uuid.UUID | None = None,
                 where = str((await conn.execute(sa.text(
                     "SELECT id FROM jurisdiction WHERE level = 'station' ORDER BY name LIMIT 1"))).scalar_one())
         items = await _items(conn, _REGISTER_VIEW, {"j": where, "o": subject.organization_id,
-                                                    "all": subject.exploring})
+                                                    "all": subject.exploring},
+                             reader_organization=subject.organization_id)
         name = (await conn.execute(sa.text("SELECT name FROM jurisdiction WHERE id = :j"),
                                    {"j": where})).scalar_one_or_none()
         # The stations to choose from, offered only in explore mode.
@@ -263,7 +292,7 @@ async def destinations(request: Request, subject: Subject = Depends(require_subj
 @router.post("/custody/{item_id}/movements", status_code=201)
 async def record_movement(item_id: uuid.UUID, body: Movement, request: Request,
                           subject: Subject = Depends(require_subject)):
-    """Receive, send out, take back, release or destroy. Never changes an earlier entry.
+    """Receive, shelve, send out, take back, release or destroy. Never changes an earlier entry.
 
     `lab_received` is the laboratory's own entry: only the post the item was last sent to,
     only while it is still out there. Everything else is the station's Malkhana."""
@@ -312,9 +341,11 @@ async def record_movement(item_id: uuid.UUID, body: Movement, request: Request,
                 raise HTTPException(status_code=409, detail="register_no_taken")
         await conn.execute(sa.text(
             "INSERT INTO custody_movement (id, item_id, seq, kind, party, reference, seal_intact, remark, actor_id, "
-            "to_post_id) VALUES (gen_random_uuid(), :i, :s, :k, :p, :r, :seal, :rem, :u, :to)"),
+            "to_post_id, room, rack, shelf) "
+            "VALUES (gen_random_uuid(), :i, :s, :k, :p, :r, :seal, :rem, :u, :to, :room, :rack, :shelf)"),
             {"i": item_id, "s": len(kinds) + 1, "k": body.kind, "p": party, "r": body.reference,
-             "seal": body.seal_intact, "rem": body.remark, "u": subject.user_id, "to": body.to_post_id})
+             "seal": body.seal_intact, "rem": body.remark, "u": subject.user_id, "to": body.to_post_id,
+             "room": body.room, "rack": body.rack, "shelf": body.shelf})
         await append_audit(conn, case_id=str(item["case_id"]), actor_id=subject.user_id,
                            action=AuditAction.CUSTODY_RECORDED, object_type="custody_item", object_id=str(item_id))
         if body.to_post_id is not None:
@@ -364,6 +395,10 @@ def _for_the_lab(item: dict) -> dict:
             cut = n
             break
     shown = moves[:cut] if cut else moves
+    # Not even an empty place: the laboratory is not told there is a shelf to ask about.
+    item.pop("place", None)
+    for m in shown:
+        m.pop("place", None)
     item["movements"] = [m if (n in mine or (mine and n > mine[-1])) else
                          {**m, "party": None, "reference": None, "remark": None}
                          for n, m in enumerate(shown, start=1)]
@@ -381,7 +416,8 @@ async def lab(request: Request, subject: Subject = Depends(require_subject)):
         # Explore mode (development only): everything sent to any laboratory or court.
         items = await _items(conn, f"(({_EVER_SENT_TO_ME}) OR (:all AND EXISTS (SELECT 1 FROM custody_movement x "
                                    "WHERE x.item_id = i.id AND x.kind = 'sent_out' AND x.to_post_id IS NOT NULL)))",
-                             {"me": subject.post_id, "all": subject.exploring})
+                             {"me": subject.post_id, "all": subject.exploring},
+                             reader_organization=subject.organization_id)
         with_me = {str(r[0]) for r in await conn.execute(sa.text(
             f"SELECT i.id FROM custody_item i WHERE {_WITH_ME}"), {"me": subject.post_id})}
         may_report = {str(r[0]) for r in await conn.execute(sa.text(

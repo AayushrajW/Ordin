@@ -276,3 +276,10 @@
     @apply bg-white text-ink-900 shadow-card ring-1 ring-paper-300/80;
   }
 }
+
+/* A packet label prints alone: none of the page around it. */
+@media print {
+  body:has(.label-sheet) * { visibility: hidden; }
+  .label-sheet, .label-sheet * { visibility: visible; }
+  .label-sheet { position: absolute; left: 0; top: 0; border: 0 !important; print-color-adjust: exact; }
+}

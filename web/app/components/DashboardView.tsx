@@ -14,9 +14,10 @@ import {
 import NewCase from "./NewCase";
 import { actionLabel } from "../lib/actions";
 import { SealedTag, StateRail, relative, stateLabel } from "./ui";
-import { isRegionalOnly, regional, regionalText, type Language, type Text } from "../lib/i18n";
+import { isRegionalOnly, regional, regionalText, type Language, type Text, pick } from "../lib/i18n";
 import { DOC_CLASS_LABEL as CLASS_LABEL, docClassOf as classOf, type DocClass as ExhibitClass } from "../lib/docClass";
 import type { CaseRecord, CaseSummary, Completeness, DocumentRecord, Activity, Subject } from "../lib/api";
+import { useTr } from "../lib/trClient";
 
 interface DashboardViewProps {
   cases: CaseRecord[];
@@ -52,6 +53,7 @@ export default function DashboardView({
   subject,
   lang = "en",
 }: DashboardViewProps) {
+  const { tx, rich } = useTr();
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [exhibitTab, setExhibitTab] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -144,7 +146,7 @@ export default function DashboardView({
           <div>
             <p className="eyebrow">{t("Case files", "मुक़दमा पंजिका", "प्रकरण फाइल्स")}</p>
             <h2 id="cases-heading" className="mt-1.5 font-display text-[1.6rem] font-semibold leading-tight tracking-tight text-ink-900">
-              {r ? t("Your cases", "आपके मुक़दमे", "तुमची प्रकरणे") : <>Your <span className="em">cases</span></>}
+              {r ? t("Your cases", "आपके मुक़दमे", "तुमची प्रकरणे") : <>{rich("Your {0}", <span className="em">{tx("cases")}</span>)}</>}
             </h2>
             <p className="mt-1 text-sm text-ink-500">
               {t(
@@ -255,7 +257,7 @@ export default function DashboardView({
                             <IconCases className="h-5 w-5" />
                           </span>
                           <div className="min-w-0">
-                            <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{stateLabel(c.state)}</p>
+                            <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-ink-400">{stateLabel(c.state, lang)}</p>
                             <p className="mt-0.5 truncate font-mono text-lg font-semibold tracking-tight text-ink-900 group-hover:text-accent-700">
                               {c.reference}
                             </p>
@@ -263,13 +265,14 @@ export default function DashboardView({
                           </div>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1.5">
-                          {c.access_class === "sealed" && <SealedTag />}
+                          {c.access_class === "sealed" && <SealedTag lang={lang} />}
                           {s?.route === "grant" && <span className="chip-signal">{t("Grant", "स्वीकृति", "परवानगी")}</span>}
                         </div>
                       </div>
 
                       <div className="mt-5 rounded-xl bg-paper-100 px-3 py-2.5 ring-1 ring-inset ring-paper-200">
-                        <StateRail state={c.state} compact />
+                        {""}
+                        <StateRail state={c.state} compact lang={lang} />
                       </div>
 
                       {/* A document checklist for reaching "filed" (a policy file, not
@@ -411,7 +414,7 @@ export default function DashboardView({
                     key={key}
                     style={{ width: `${(classCount[key] / allExhibits.length) * 100}%` }}
                     className={bar}
-                    title={`${CLASS_LABEL[key].en}: ${classCount[key]}`}
+                    title={`${pick(CLASS_LABEL[key], lang)}: ${classCount[key]}`}
                   />
                 ) : null,
               )}
@@ -568,7 +571,7 @@ export default function DashboardView({
                   </span>
                 </span>
                 <time dateTime={act.at} className="shrink-0 font-mono text-[0.72rem] text-ink-400">
-                  {relative(act.at)}
+                  {relative(act.at, lang)}
                 </time>
               </li>
             ))}

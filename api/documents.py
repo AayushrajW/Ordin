@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.deps import policy as get_policy
 from api.deps import require_capability, require_subject
+from api.written import Prose
 from domain.capabilities import PROTECTED_LEVEL
 from domain.enums import AuditAction
 from domain.policy import Policy
@@ -108,12 +109,27 @@ class DocumentOut(BaseModel):
     review_state: str | None = None
 
 
+class ReadingOut(BaseModel):
+    """Whether there is a working copy to read. `state`: ready | pending | not_read."""
+
+    state: str
+    # Enumerated, when not read: a `NotRead` or a sanitiser refusal's own code.
+    reason: str | None = None
+    message: str | None = None
+
+
 class VersionOut(BaseModel):
     id: str
     version_no: int
     sha256: str
     lifecycle_state: str
     is_derivative: bool
+    # The file as it arrived (ADR 0050). False, and nothing said of it, on a redacted copy
+    # and on a version filed before originals were kept.
+    original_kept: bool = False
+    original_size: int | None = None
+    original_kind: str | None = None
+    reading: ReadingOut = ReadingOut(state="ready")
 
 
 class FieldOut(BaseModel):
@@ -151,7 +167,7 @@ class FieldEntry(BaseModel):
     """A value a human typed. No span, and none is invented for it (ADR 0011)."""
 
     field_key: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
-    value: str = Field(min_length=1, max_length=512)
+    value: Prose = Field(min_length=1, max_length=512)
 
 
 class Box(BaseModel):
@@ -166,6 +182,31 @@ class SpanOut(BaseModel):
     page_width: float
     page_height: float
     boxes: list[Box]
+
+
+_NOT_READ = {
+    "audio_video": "Kept and anchored. Video and audio files are not read.",
+    "over_parse_limit": "Kept, anchored and downloadable, but not read: it is larger than this system reads.",
+    "reading_stopped": "Kept, anchored and downloadable, but not read: reading it kept failing.",
+    "encrypted_pdf": "Kept, anchored and downloadable, but not read: the PDF is password-protected.",
+    "exceeds_page_limit": "Kept, anchored and downloadable, but not read: it has more pages than this system reads.",
+}
+
+
+def reading_of(working_copy: str, reason: str | None) -> ReadingOut:
+    if working_copy == "ready":
+        return ReadingOut(state="ready")
+    if working_copy == "pending":
+        return ReadingOut(state="pending", message="Kept. A copy to read is still being prepared.")
+    return ReadingOut(state="not_read", reason=reason, message=_NOT_READ.get(
+        reason, "Kept, anchored and downloadable, but not read: the file could not be opened safely."))
+
+
+def vault_of(request: Request):
+    """The vault of originals: the configured one, or the one beside the blob store."""
+    from infra.vault import vault_beside
+
+    return getattr(request.app.state, "vault", None) or vault_beside(request.app.state.blobs)
 
 
 DocumentOut.model_rebuild()
@@ -396,7 +437,9 @@ async def _versions(conn, version_ids: list[str]) -> list[VersionOut]:
         await conn.execute(
             sa.text(
                 "SELECT id, version_no, sha256, lifecycle_state, "
-                "       derived_from_version_id IS NOT NULL AS is_derivative "
+                "       derived_from_version_id IS NOT NULL AS is_derivative, "
+                "       vault_sha256 IS NOT NULL AND lifecycle_state <> 'disposed' AS original_kept, "
+                "       original_size, original_kind, working_copy, not_read_reason "
                 "FROM document_version WHERE id IN :ids ORDER BY version_no"
             ).bindparams(sa.bindparam("ids", expanding=True)),
             {"ids": [uuid.UUID(v) for v in version_ids]},
@@ -409,6 +452,10 @@ async def _versions(conn, version_ids: list[str]) -> list[VersionOut]:
             sha256=r["sha256"],
             lifecycle_state=r["lifecycle_state"],
             is_derivative=r["is_derivative"],
+            original_kept=r["original_kept"],
+            original_size=r["original_size"],
+            original_kind=r["original_kind"],
+            reading=reading_of(r["working_copy"], r["not_read_reason"]),
         )
         for r in rows
     ]
@@ -837,6 +884,10 @@ def _watermark(page, *, viewer: str, stamp: str) -> None:
     )
 
 
+# Why a version that is all there has no page to show (ADR 0050).
+_NO_PAGES = {"pending": "working_copy_pending", "none": "kept_not_read"}
+
+
 @router.get("/versions/{version_id}/pages")
 async def version_pages(
     version_id: str,
@@ -869,7 +920,7 @@ async def version_pages(
         row = (
             await conn.execute(
                 sa.text(
-                    "SELECT sha256, lifecycle_state FROM document_version WHERE id = :v"
+                    "SELECT sha256, lifecycle_state, working_copy FROM document_version WHERE id = :v"
                 ),
                 {"v": version_id},
             )
@@ -879,6 +930,8 @@ async def version_pages(
     if row["lifecycle_state"] == "disposed":
         # Lawfully destroyed, so there are no bytes to count and that is not an error.
         return {"page_count": 0, "reason": "disposed"}
+    if row["working_copy"] != "ready":
+        return {"page_count": 0, "reason": _NO_PAGES[row["working_copy"]]}
 
     try:
         data = _read_blob(request.app.state.blobs, row["sha256"])
@@ -934,11 +987,15 @@ async def render_page(conn, blobs, *, subject: Subject, case_id, version_id: str
 
     from infra.blobstore import sha256_bytes
 
-    sha256 = (
+    sha256, working_copy, lifecycle = (
         await conn.execute(
-            sa.text("SELECT sha256 FROM document_version WHERE id = :v"), {"v": version_id}
+            sa.text("SELECT sha256, working_copy, lifecycle_state FROM document_version WHERE id = :v"),
+            {"v": version_id}
         )
-    ).scalar_one()
+    ).one()
+    if working_copy != "ready" and lifecycle != "disposed":
+        await conn.commit()
+        raise HTTPException(status_code=409, detail=_NO_PAGES[working_copy])
     viewer = (
         await conn.execute(
             sa.text(
@@ -996,45 +1053,27 @@ async def version_integrity(
 ):
     """The five-state verdict for one version, computed now (invariant 5).
 
-    Assembles `VersionFacts` from the version row, the anchor, the disposition record
-    and a fresh hash of the bytes on disk, and hands them to the pure `verify_version`.
+    Assembles `VersionFacts` from the version row, its anchors, the disposition record and
+    a fresh hash of the bytes on disk - the original's too, all of them, so a 2 GB video
+    takes seconds - and hands them to the pure `verify_version` (infra/verification.py).
     Never a boolean: a lawfully disposed document is not a tampered one, and a document
     waiting for its anchor is not a missing one.
     """
-    from domain.integrity import AnchorFacts, VersionFacts, verify_version
+    from infra.verification import check_version, version_record
 
     now = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
         await _resolve_version(conn, policy, subject, version_id, now)
         await conn.commit()
-        row = (
-            await conn.execute(
-                sa.text(
-                    "SELECT dv.sha256, dv.sha3_512, dv.lifecycle_state, a.content_sha256 AS anchored, "
-                    "       a.seq, a.utc_ts AS anchored_at, "
-                    "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
-                    "         AS disposed "
-                    "FROM document_version dv "
-                    "LEFT JOIN anchor_record a ON a.version_id = dv.id WHERE dv.id = :v"
-                ),
-                {"v": version_id},
-            )
-        ).mappings().one()
+        row = await version_record(conn, version_id)
 
-    live = request.app.state.blobs.digests_of_stored(row["sha256"])
-    verdict = verify_version(VersionFacts(
-        version_id=version_id,
-        lifecycle_state=row["lifecycle_state"],
-        recorded_sha256=row["sha256"],
-        anchor=AnchorFacts(row["anchored"]) if row["anchored"] else None,
-        live_sha256=live[0] if live else None,
-        disposition_recorded=bool(row["disposed"]),
-        recorded_sha3_512=row["sha3_512"],
-        live_sha3_512=live[1] if live else None,
-    ))
+    checked = await check_version(row, request.app.state.blobs, vault_of(request), request.app.state.engine)
     return {
-        "state": verdict.state.value,
-        "detail": verdict.detail,
+        "state": checked.verdict.state.value,
+        "detail": checked.verdict.detail,
+        # The file as it arrived: kept or not, and its own digest, anchor and state. The
+        # state above covers both (ADR 0050).
+        "original": checked.original,
         "sha256": row["sha256"],
         "sha3_512": row["sha3_512"],
         "anchor_seq": row["seq"],
@@ -1268,26 +1307,65 @@ async def file_document(request: Request, *, case_id: str, subject: Subject, dat
     now = datetime.now(timezone.utc)
     # No text source and no signer: `ingest` runs no stage, so it needs neither. An
     # api holding an OCR engine is the thing this split exists to avoid.
-    pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
+    pipeline = Pipeline(blobs=request.app.state.blobs, vault=vault_of(request), text_source=None, signer=None,
                         second_digest=request.app.state.settings.ordin_second_digest)
     async with request.app.state.engine.connect() as conn:
         try:
-            document_id, version_id, sha256, _source, created = await pipeline.ingest(
+            _document_id, version_id, _sha256, _source, created = await pipeline.ingest(
                 conn, case_id=case_id, filename=filename, data=data, doc_class=doc_class, level=level,
                 uploader=subject, adopt_existing=adopt_existing)
         except UploadRejected as rejected:
             await conn.rollback()
             # The enumerated code, never the parser's message.
             raise HTTPException(status_code=422, detail=rejected.code.value)
+        except Exception:
+            # The original is in the vault before the row that refers to it. If that row
+            # was never written, the file must not stay behind with nothing to explain it.
+            from infra.blobstore import sha256_bytes
+            from infra.vault import destroy_unshared
+
+            await conn.rollback()
+            await destroy_unshared(request.app.state.engine, request.app.state.blobs, vault_of(request),
+                                   sha256=None, vault_sha256=sha256_bytes(data))
+            raise
         await append_audit(conn, case_id=case_id, actor_id=subject.user_id, action=AuditAction.DOCUMENT_UPLOADED,
                            object_type="document_version", object_id=version_id)
-        # The class the document holds after this upload, which a repeat may not
-        # have changed (classify, never re-classify).
-        held_class, held_level = (await conn.execute(
-            sa.text("SELECT doc_class, level FROM document WHERE id = :d"), {"d": document_id})).one()
+        filed = await filed_document(conn, subject=subject, version_id=version_id, duplicate=not created)
         await conn.commit()
-    return {"document_id": document_id, "version_id": version_id, "sha256": sha256, "doc_class": held_class,
-            "level": held_level, "duplicate": not created}
+    return filed
+
+
+async def filed_document(conn, *, subject: Subject, version_id: str, duplicate: bool) -> dict:
+    """What the person who filed a document is told. The same for both upload routes."""
+    # The class and level the document holds now, which a repeat may not have changed
+    # (classify, never re-classify).
+    row = (await conn.execute(sa.text(
+        "SELECT d.id, d.doc_class, d.level, dv.sha256, dv.vault_sha256, dv.original_size, dv.original_kind, "
+        "       dv.working_copy, dv.not_read_reason "
+        "FROM document_version dv JOIN document d ON d.id = dv.document_id WHERE dv.id = :v"),
+        {"v": version_id})).mappings().one()
+    return {
+        "document_id": str(row["id"]),
+        "version_id": str(version_id),
+        "sha256": row["sha256"],
+        "doc_class": row["doc_class"],
+        "level": row["level"],
+        # A writer may file a statement and, at L2, not open it again. Said here, so the
+        # next screen is the case and not a "not found".
+        "readable_by_you": row["level"] <= subject.max_level,
+        # **Say when nothing new was stored.** Identical bytes return the version that
+        # already exists; the person was told "uploaded" either way.
+        "duplicate": duplicate,
+        "status": "already_held" if duplicate else "queued",
+        # False only for a duplicate of a version filed before originals were kept: it is
+        # not filled in afterwards (ADR 0050).
+        "original_kept": row["vault_sha256"] is not None,
+        "original_sha256": row["vault_sha256"],
+        "original_size": row["original_size"],
+        "original_kind": row["original_kind"],
+        "reading": reading_of(row["working_copy"], row["not_read_reason"]).model_dump(),
+        "note": "OCR, extraction, signing and anchoring run in the worker.",
+    }
 
 
 @router.post("/cases/{case_id}/documents", status_code=202)
@@ -1351,26 +1429,8 @@ async def upload_document(
 
     if doc_class not in DOC_CLASSES:
         raise HTTPException(status_code=422, detail="unknown_doc_class")
-    filed = await file_document(request, case_id=case_id, subject=subject, data=data,
-                                filename=_clean_filename(filename), doc_class=doc_class, level=level)
-    document_id, version_id, sha256 = filed["document_id"], filed["version_id"], filed["sha256"]
-    held_class, held_level, created = filed["doc_class"], filed["level"], not filed["duplicate"]
-
-    return {
-        "document_id": document_id,
-        "version_id": version_id,
-        "sha256": sha256,
-        "doc_class": held_class,
-        "level": held_level,
-        # A writer may file a statement and, at L2, not open it again. Said here, so the
-        # next screen is the case and not a "not found".
-        "readable_by_you": held_level <= subject.max_level,
-        # **Say when nothing new was stored.** Identical bytes return the version that
-        # already exists; the person was told "uploaded" either way.
-        "duplicate": not created,
-        "status": "queued" if created else "already_held",
-        "note": "OCR, extraction, signing and anchoring run in the worker.",
-    }
+    return await file_document(request, case_id=case_id, subject=subject, data=data,
+                               filename=_clean_filename(filename), doc_class=doc_class, level=level)
 
 
 class RedactRequest(BaseModel):
@@ -1627,11 +1687,12 @@ DISPOSAL_NOTE_UNDISCLOSED = (
 
 
 async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: str, basis: str,
-                          now: datetime) -> tuple[str, int, int]:
+                          now: datetime) -> tuple[str, str | None, int]:
     """The disposal itself, in the caller's transaction, for a caller that has ALREADY
     decided the subject may dispose of this version: the records officer's route and the
-    administrator's (api/admin.py). Returns (sha256, versions sharing the bytes anywhere,
-    versions sharing them in this case); the caller deletes the bytes after commit. The
+    administrator's (api/admin.py). Returns (the working copy's digest, the original's if one
+    is kept, versions sharing either in this case); after commit the caller destroys what
+    no other live version needs (`infra.vault.destroy_unshared`). The
     checks - not a locked diary entry, not already disposed, anchored first - live here,
     so neither route can skip them."""
     # The text of a locked diary entry lives in the diary too, where nothing may
@@ -1643,12 +1704,12 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
     row = (
         await conn.execute(
             sa.text(
-                "SELECT dv.sha256, dv.lifecycle_state, "
+                "SELECT dv.sha256, dv.vault_sha256, dv.lifecycle_state, "
                 "       a.content_sha256 IS NOT NULL AS anchored, "
                 "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
                 "         AS already "
                 "FROM document_version dv "
-                "LEFT JOIN anchor_record a ON a.version_id = dv.id "
+                "LEFT JOIN anchor_record a ON a.version_id = dv.id AND a.action <> 'anchor_original' "
                 "WHERE dv.id = :v"
             ),
             {"v": version_id},
@@ -1688,31 +1749,23 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
         await conn.execute(sa.text(statement), {"v": version_id})
 
     # Is any surviving version still backed by this address? **Two answers, used
-    # for two different things.** `shared` is system-wide and decides whether the
-    # file may be deleted: the store is content-addressed across every case, so
-    # the same bytes filed in another case are the same file, and deleting it
-    # would destroy that case's evidence. `shared_here` is scoped to this case and
+    # for two different things.** The system-wide one decides whether a file may be
+    # deleted: both stores are content-addressed across every case, so the same bytes
+    # filed in another case are the same file, and deleting it would destroy that
+    # case's evidence. It is asked by `destroy_unshared`, after this commits and under
+    # a lock a filing also takes. `shared_here` is scoped to this case and
     # decides only what the caller is TOLD - the caller can already read this
     # case, so a sharer in it is no disclosure. A sharer anywhere else is never
     # reported (see DISPOSAL_NOTE_UNDISCLOSED).
-    shared = (
-        await conn.execute(
-            sa.text(
-                "SELECT count(*) FROM document_version "
-                "WHERE sha256 = :h AND id <> :v AND lifecycle_state <> 'disposed'"
-            ),
-            {"h": sha256, "v": version_id},
-        )
-    ).scalar_one()
     shared_here = (
         await conn.execute(
             sa.text(
                 "SELECT count(*) FROM document_version dv "
                 "JOIN document d ON d.id = dv.document_id "
-                "WHERE dv.sha256 = :h AND dv.id <> :v "
+                "WHERE (dv.sha256 = :h OR dv.vault_sha256 = CAST(:o AS text)) AND dv.id <> :v "
                 "  AND dv.lifecycle_state <> 'disposed' AND d.case_id = :c"
             ),
-            {"h": sha256, "v": version_id, "c": case_id},
+            {"h": sha256, "o": row["vault_sha256"], "v": version_id, "c": case_id},
         )
     ).scalar_one()
 
@@ -1729,7 +1782,7 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
 # back, so it happens only after the record of it has committed: a disposal
 # recorded with the bytes still present is recoverable, and bytes destroyed with
 # no record is the failure this ordering exists to avoid.
-    return sha256, shared, shared_here
+    return sha256, row["vault_sha256"], shared_here
 
 
 @router.post("/versions/{version_id}/dispose", status_code=200)
@@ -1756,6 +1809,9 @@ async def dispose_version(
     derived text, and a disposal that left the OCR of a destroyed document sitting in
     `ocr_text` - searchable - would be a disposal in name only. The words, the word
     boxes and the extracted fields are deleted in the same transaction.
+
+    **The original goes too.** The file as it arrived is kept in the vault (ADR 0050), and
+    a disposal that left it there would be one in name only.
 
     **The bytes go only if nothing else needs them.** The store is content-addressed,
     so one file can back several versions. The address is deleted only when no
@@ -1784,12 +1840,13 @@ async def dispose_version(
         # replaces a document with a new version and never removes one.
         await require_capability(conn, subject, "document.dispose", resource_id=case_id)
 
-        sha256, shared, shared_here = await record_disposal(
+        sha256, vault_sha256, shared_here = await record_disposal(
             conn, subject=subject, case_id=case_id, version_id=version_id, basis=body.basis, now=now)
 
-    bytes_destroyed = False
-    if not shared:
-        bytes_destroyed = blobs.delete(sha256)
+    from infra.vault import destroy_unshared
+
+    bytes_destroyed = await destroy_unshared(engine, blobs, vault_of(request), sha256=sha256,
+                                             vault_sha256=vault_sha256)
 
     log.info(
         "version disposed",

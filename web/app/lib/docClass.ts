@@ -9,18 +9,18 @@
  *
  * Names only - no section numbers, which nobody on this build has a citation for.
  */
-import { isRegionalOnly, regional, regionalText, type Language } from "./i18n";
+import { pick, type Language } from "./i18n";
 
 export type DocClass = "fir" | "statement" | "forensic_report" | "charge_sheet" | "court_order" | "case_diary" | "cdr" | "other";
 
 export const DOC_CLASS_LABEL: Record<DocClass, { en: string; hi: string; mr: string; short: string }> = {
-  fir: { en: "First Information Report", hi: "प्राथमिकी (प्र.सू.रि.)", mr: "प्रथम खबरी अहवाल (प्र.ख.अ.)", short: "FIR" },
+  fir: { en: "First Information Report", hi: "प्राथमिकी (FIR)", mr: "प्रथम खबरी अहवाल (FIR)", short: "FIR" },
   statement: { en: "Statement", hi: "बयान", mr: "जबाब", short: "Statement" },
-  forensic_report: { en: "Forensic Report", hi: "विधि विज्ञान आख्या", mr: "न्यायसहायक वैज्ञानिक अहवाल", short: "Forensic" },
+  forensic_report: { en: "Forensic Report", hi: "फ़ॉरेंसिक रिपोर्ट", mr: "न्यायवैद्यक अहवाल", short: "Forensic" },
   charge_sheet: { en: "Charge Sheet", hi: "आरोप पत्र", mr: "दोषारोपपत्र", short: "Charge sheet" },
-  court_order: { en: "Court Order", hi: "न्यायालय आदेश", mr: "न्यायालयाचा आदेश", short: "Court order" },
+  court_order: { en: "Court Order", hi: "न्यायालय का आदेश", mr: "न्यायालयाचा आदेश", short: "Court order" },
   case_diary: { en: "Case Diary", hi: "केस डायरी", mr: "केस डायरी", short: "Case diary" },
-  cdr: { en: "Call Detail Records", hi: "कॉल विवरण", mr: "कॉल तपशील नोंदी", short: "CDR" },
+  cdr: { en: "Call Detail Records", hi: "कॉल रिकॉर्ड (CDR)", mr: "कॉल नोंदी (CDR)", short: "CDR" },
   other: { en: "Other", hi: "अन्य", mr: "इतर", short: "Other" },
 };
 
@@ -29,10 +29,8 @@ export function docClassOf(d: { doc_class?: string | null }): DocClass {
   return (k in DOC_CLASS_LABEL ? k : "other") as DocClass;
 }
 
-/** The regional name alone for a regional-only reader; otherwise English (paired readers too). */
+/** The class in the reader's language; both, joined, for a paired reader. `short` shortens the English. */
 export function docClassLabel(d: { doc_class?: string | null }, lang: Language = "en", short = false): string {
   const entry = DOC_CLASS_LABEL[docClassOf(d)];
-  const r = regional(lang);
-  if (r && isRegionalOnly(lang)) return regionalText(entry, r);
-  return short ? entry.short : entry.en;
+  return pick(short ? { ...entry, en: entry.short } : entry, lang);
 }

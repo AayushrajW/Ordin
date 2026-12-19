@@ -43,6 +43,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { IconAlert, IconCheck, IconEye, IconMic, IconX } from "./icons";
 import { isRegionalOnly, pick, regional, type Language, type Text } from "../lib/i18n";
+import { useTr } from "../lib/trClient";
 
 export type VoiceCommand = {
   /** What to say. Matched case-insensitively against the normalised transcript. */
@@ -145,6 +146,7 @@ const normalise = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
 export default function VoiceAssistant({ briefing, commands, lang = "en" }: Props) {
+  const { tx, rich } = useTr();
   // The language the reader hears: Hindi or Marathi for a reader who chose it alone, else English.
   const readerSpeech: Speech = isRegionalOnly(lang) ? regional(lang) ?? "en" : "en";
   const [open, setOpen] = useState(false);
@@ -152,7 +154,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
   const [heard, setHeard] = useState("");
   const [status, setStatus] = useState<{ tone: "ok" | "warn" | "off"; text: string }>({
     tone: "off",
-    text: "Idle",
+    text: tx("Idle"),
   });
   const [canListen, setCanListen] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
@@ -178,7 +180,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
   const say = useCallback(
     (spoken: Spoken) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        setStatus({ tone: "warn", text: "This browser cannot speak." });
+        setStatus({ tone: "warn", text: tx("This browser cannot speak.") });
         return;
       }
       // The reader's language, in an on-device voice of that language; failing either,
@@ -199,7 +201,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
       if (!voice) {
         // No on-device voice at all: read nothing rather than let the browser fall back to
         // its default, which may be a network voice (invariant 11).
-        setStatus({ tone: "warn", text: voices.length ? pick(NO_ENGLISH_VOICE, lang, " / ") : "This browser has no installed voices. Windows: Settings › Time & language › Speech." });
+        setStatus({ tone: "warn", text: voices.length ? pick(NO_ENGLISH_VOICE, lang, " / ") : tx("This browser has no installed voices. Windows: Settings › Time & language › Speech.") });
         return;
       }
       const utterance = new SpeechSynthesisUtterance(text ?? "");
@@ -214,20 +216,20 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
       let started = false;
       utterance.onstart = () => {
         started = true;
-        setStatus({ tone: notice ? "warn" : "ok", text: notice ?? "Speaking" });
+        setStatus({ tone: notice ? "warn" : "ok", text: notice ?? tx("Speaking") });
       };
       // The notice outlives the reading: it is why the reader heard English.
-      utterance.onend = () => setStatus(notice ? { tone: "warn", text: notice } : { tone: "off", text: "Idle" });
+      utterance.onend = () => setStatus(notice ? { tone: "warn", text: notice } : { tone: "off", text: tx("Idle") });
       utterance.onerror = () =>
-        setStatus({ tone: "warn", text: "No usable speech voice on this device." });
+        setStatus({ tone: "warn", text: tx("No usable speech voice on this device.") });
       window.speechSynthesis.speak(utterance);
       window.setTimeout(() => {
         if (!started) {
           setStatus({
             tone: "warn",
             text: voices.length
-              ? "The speech engine did not start."
-              : "This browser has no installed voices. Windows: Settings › Time & language › Speech.",
+              ? tx("The speech engine did not start.")
+              : tx("This browser has no installed voices. Windows: Settings › Time & language › Speech."),
           });
         }
       }, 900);
@@ -256,7 +258,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
         }
         return;
       }
-      setStatus({ tone: "warn", text: `Not a command: “${transcript.trim()}”` });
+      setStatus({ tone: "warn", text: tx("Not a command: “{0}”", transcript.trim()) });
       say(NOT_A_COMMAND);
     },
     [commands, say],
@@ -266,7 +268,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
     wanted.current = false;
     engine.current?.stop();
     setListening(false);
-    setStatus({ tone: "off", text: "Idle" });
+    setStatus({ tone: "off", text: tx("Idle") });
   }, []);
 
   const start = useCallback(() => {
@@ -305,9 +307,9 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
     try {
       machine.start();
       setListening(true);
-      setStatus({ tone: "ok", text: "Listening" });
+      setStatus({ tone: "ok", text: tx("Listening") });
     } catch {
-      setStatus({ tone: "warn", text: "The microphone could not be opened." });
+      setStatus({ tone: "warn", text: tx("The microphone could not be opened.") });
     }
   }, [run]);
 
@@ -339,12 +341,12 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
               </span>
               <div>
                 <p className="font-mono text-[0.68rem] font-medium uppercase tracking-eyebrow text-accent-200">
-                  Voice assistant
+                  {tx("Voice assistant")}
                 </p>
-                <p className="font-display text-[1.05rem] font-semibold tracking-tight text-white">Reads and navigates</p>
+                <p className="font-display text-[1.05rem] font-semibold tracking-tight text-white">{tx("Reads and navigates")}</p>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="Close voice assistant"
+            <button onClick={() => setOpen(false)} aria-label={tx("Close voice assistant")}
                     className="btn relative px-2 py-1 text-ink-200 hover:bg-white/10 hover:text-white">
               <IconX className="h-4 w-4" />
             </button>
@@ -352,13 +354,12 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
 
           <div className="space-y-3 px-5 py-4">
             <button onClick={() => say(briefing)} disabled={!canSpeak} className="btn-primary w-full">
-              <IconEye className="h-4 w-4" /> Read this screen
+              <IconEye className="h-4 w-4" />{" "}{tx("Read this screen")}
             </button>
             {canSpeak && voices.length === 0 && (
               <p className="flex gap-2 rounded-xl border border-caution-100 bg-caution-50 px-3 py-2 text-[0.8125rem] leading-snug text-caution-800">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                No speech voices are installed for this browser, so nothing will be heard.
-                On Windows: Settings › Time &amp; language › Speech › Manage voices.
+                {tx("No speech voices are installed for this browser, so nothing will be heard. On Windows: Settings › Time & language › Speech › Manage voices.")}
               </p>
             )}
             {canSpeak && voices.length > 0 && readerSpeech !== "en" && !voiceFor(voices, readerSpeech) && (
@@ -370,7 +371,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
 
             <div className="rounded-2xl border border-paper-300 bg-paper-100 px-3.5 py-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[0.8125rem] font-semibold text-ink-900">Listen for commands</span>
+                <span className="text-[0.8125rem] font-semibold text-ink-900">{tx("Listen for commands")}</span>
                 <button
                   onClick={() => (listening ? stop() : start())}
                   disabled={!canListen}
@@ -379,19 +380,17 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
                     listening ? "bg-danger-500 text-white" : "border border-paper-400 bg-white text-ink-800 hover:border-accent-300 hover:bg-accent-50"
                   } disabled:opacity-40`}
                 >
-                  {listening ? "Stop" : "Start"}
+                  {listening ? tx("Stop") : tx("Start")}
                 </button>
               </div>
               <p className="mt-2 flex gap-2 text-[0.75rem] leading-snug text-caution-800">
                 <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caution-600" />
                 {canListen ? (
                   <span>
-                    <span className="font-semibold">Off by default:</span> the browser&apos;s
-                    recogniser streams audio to its vendor, which the offline deployment
-                    forbids. Reading aloud is on-device and makes no network call.
+                    {rich("{0} the browser's recogniser streams audio to its vendor, which the offline deployment forbids. Reading aloud is on-device and makes no network call.", <span className="font-semibold">{tx("Off by default:")}</span>)}
                   </span>
                 ) : (
-                  <span>This browser has no speech recogniser. Reading aloud still works.</span>
+                  <span>{tx("This browser has no speech recogniser. Reading aloud still works.")}</span>
                 )}
               </p>
             </div>
@@ -399,12 +398,12 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
             <div className="flex items-center gap-2 text-[0.75rem]">
               <span className={`dot ${status.tone === "ok" ? "bg-verified-500 animate-pulse-ring" : status.tone === "warn" ? "bg-caution-500" : "bg-ink-300"}`} />
               <span role="status" aria-live="polite" className={status.tone === "warn" ? "text-caution-700" : "text-ink-600"}>{status.text}</span>
-              {heard && <span className="ml-auto truncate text-ink-400">heard: {heard}</span>}
+              {heard && <span className="ml-auto truncate text-ink-400">{rich("heard: {0}", heard)}</span>}
             </div>
 
             <div>
               <p className="font-mono text-[0.68rem] font-medium uppercase tracking-[0.12em] text-ink-500">
-                Say
+                {tx("Say")}
               </p>
               <ul className="mt-1.5 space-y-1">
                 {commands.map((c) => (
@@ -419,10 +418,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
             </div>
 
             <p className="border-t border-paper-300 pt-2.5 text-[0.72rem] leading-snug text-ink-500">
-              It never speaks names, numbers or addresses aloud, and it cannot commit a
-              value or burn a redaction — those write evidence, and a misheard word must
-              not. <span className="text-ink-400">BrowserSpeechRecognition · maturity mvp ·
-              production adapter: an on-device recogniser.</span>
+              {rich("It never speaks names, numbers or addresses aloud, and it cannot commit a value or burn a redaction — those write evidence, and a misheard word must not. {0}", <span className="text-ink-400">{tx("BrowserSpeechRecognition · maturity mvp · production adapter: an on-device recogniser.")}</span>)}
             </p>
           </div>
         </div>
@@ -430,7 +426,7 @@ export default function VoiceAssistant({ briefing, commands, lang = "en" }: Prop
 
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Voice assistant"
+        aria-label={tx("Voice assistant")}
         className={`group relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-accent-400 via-accent-500 to-accent-700 text-white shadow-seal ring-4 ring-white/80 transition duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
           listening ? "animate-pulse-ring" : ""
         }`}

@@ -19,6 +19,7 @@ import { AreaTitle, Notice } from "../components/ui";
 import { currentSubject, get, post } from "../lib/api";
 import { cookies } from "next/headers";
 import { parseLanguage, regional, regionalText, type Text } from "../lib/i18n";
+import { loadLanguage, msg, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -36,17 +37,17 @@ type Run = { ran_at: string; passing: number; total: number; results: Result[] }
 type Claim = Pick<Result, "id" | "invariant" | "setup" | "expected" | "severity">;
 
 const FAMILY: Record<string, string> = {
-  AUTHZ: "Authorization",
-  REDACT: "Redaction & disclosure",
-  VERIFY: "Human commit",
-  AUDIT: "Audit chain",
-  INTEG: "Integrity",
-  SEC: "Transport & headers",
-  SEARCH: "Search",
-  CRYPT: "Encryption",
-  SEAL: "Sealed records",
-  EXPORT: "Export",
-  DISPOSE: "Disposal",
+  AUTHZ: msg("Authorization"),
+  REDACT: msg("Redaction & disclosure"),
+  VERIFY: msg("Human commit"),
+  AUDIT: msg("Audit chain"),
+  INTEG: msg("Integrity"),
+  SEC: msg("Transport & headers"),
+  SEARCH: msg("Search"),
+  CRYPT: msg("Encryption"),
+  SEAL: msg("Sealed records"),
+  EXPORT: msg("Export"),
+  DISPOSE: msg("Disposal"),
 };
 
 /** Severity as the briefing speaks it to a Hindi or Marathi reader. */
@@ -81,7 +82,7 @@ function Ring({ passing, total }: { passing: number; total: number }) {
           <p className="num font-display text-[2.1rem] font-semibold leading-none text-white">
             {passing}<span className="text-lg text-ink-200">/{total}</span>
           </p>
-          <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">holding</p>
+          <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-eyebrow text-ink-200">{tx("holding")}</p>
         </div>
       </div>
     </div>
@@ -89,6 +90,7 @@ function Ring({ passing, total }: { passing: number; total: number }) {
 }
 
 export default async function SentinelPage() {
+  await loadLanguage();
   // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
   const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const subject = await currentSubject();
@@ -154,19 +156,19 @@ export default async function SentinelPage() {
     <Shell subject={subject} returnTo="/sentinel" active="sentinel"
            voice={{ briefing }}>
       <PageHeader
-        eyebrow="Live security verification"
-        title={<AreaTitle tile="tile-search" icon={<IconBolt className="h-6 w-6" />}><span className="em">Sentinel</span></AreaTitle>}
+        eyebrow={tx("Live security verification")}
+        title={<AreaTitle tile="tile-search" icon={<IconBolt className="h-6 w-6" />}><span className="em">{tx("Sentinel")}</span></AreaTitle>}
         hindi={regionalText({ en: "Sentinel", hi: "प्रहरी", mr: "प्रहरी" }, headerRegional)}
         meta={
           runnable
-            ? "Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load."
-            : "Each claim this system makes, expressed as something that can visibly go red. On a system holding real records the scenarios run in the separate test database."
+            ? tx("Each row is a claim this system makes, expressed as something that can visibly go red — and run against the live application on every load.")
+            : tx("Each claim this system makes, expressed as something that can visibly go red. On a system holding real records the scenarios run in the separate test database.")
         }
         // No "Run again" where nothing can run: it would reload the same refusal.
         actions={
           runnable ? (
             <a href="/sentinel?run=1" className="btn-primary">
-              <IconPulse className="h-4 w-4" /> Run again
+              <IconPulse className="h-4 w-4" />{" "}{tx("Run again")}
             </a>
           ) : undefined
         }
@@ -174,15 +176,12 @@ export default async function SentinelPage() {
 
       <div className="mx-auto max-w-[88rem] space-y-8 px-6 py-6 lg:px-10">
         {!subject || !run ? (
-          <Notice tone="signal" title="Authenticate as an officer first">
-            Sentinel exercises authorization boundaries, so it is not reachable without an active session.
+          <Notice tone="signal" title={tx("Authenticate as an officer first")}>
+            {tx("Sentinel exercises authorization boundaries, so it is not reachable without an active session.")}
           </Notice>
         ) : !run.ok && run.code === "sentinel_needs_specimen_seed" ? (
-          <Notice tone="signal" title="Sentinel runs on the specimen case file, not on this system's records">
-            Its scenarios are written about the specimen officers and cases, and several
-            register cases and documents of their own, so running them here would write
-            test records into real ones. Nothing was run and nothing was written. Run{" "}
-            <code>python tasks.py sentinel</code> to execute them in the separate test database.
+          <Notice tone="signal" title={tx("Sentinel runs on the specimen case file, not on this system's records")}>
+            {rich("Its scenarios are written about the specimen officers and cases, and several register cases and documents of their own, so running them here would write test records into real ones. Nothing was run and nothing was written. Run {0} to execute them in the separate test database.", <code>{tx("python tasks.py sentinel")}</code>)}
           </Notice>
         ) : null}
 
@@ -193,9 +192,9 @@ export default async function SentinelPage() {
                 <div className="panel-head">
                   <h2 id={`claims-${family}`} className="panel-title flex items-center gap-3">
                     <span className="tile-assurance h-8 w-8"><IconPulse className="h-4 w-4" /></span>
-                    {FAMILY[family] ?? family}
+                    {tx(FAMILY[family] ?? family)}
                   </h2>
-                  <span className="chip-draft">Not run here · {rows.length}</span>
+                  <span className="chip-draft">{rich("Not run here · {0}", rows.length)}</span>
                 </div>
                 <ul className="divide-y divide-paper-200">
                   {rows.map((c) => (
@@ -206,7 +205,7 @@ export default async function SentinelPage() {
                         <span className="mt-0.5 block text-[0.8125rem] text-ink-500">{c.setup}</span>
                       </span>
                       <span className="text-[0.8125rem] text-ink-600">
-                        <span className="font-semibold text-ink-700">Expected: </span>
+                        <span className="font-semibold text-ink-700">{tx("Expected:")}{" "}</span>
                         {c.expected}
                       </span>
                       <span className="md:text-right">
@@ -221,8 +220,8 @@ export default async function SentinelPage() {
         )}
 
         {!subject || !run || (!run.ok && run.code === "sentinel_needs_specimen_seed") ? null : !run.ok ? (
-          <Notice tone="danger" title="The scenarios did not run">
-            {run.reason} The runner is restricted to the development environment (ADR 0015).
+          <Notice tone="danger" title={tx("The scenarios did not run")}>
+            {rich("{0} The runner is restricted to the development environment (ADR 0015).", run.reason)}
           </Notice>
         ) : (
           <>
@@ -239,7 +238,7 @@ export default async function SentinelPage() {
                         : "bg-caution-400/15 text-caution-100 ring-caution-300/30"}`}>
                     <span className={`dot ${failing.length === 0 ? "bg-verified-300" : refuted.length ? "bg-danger-300" : "bg-caution-300"}`} />
                     {failing.length === 0
-                      ? "All claims holding"
+                      ? tx("All claims holding")
                       : [
                           refuted.length ? `${refuted.length} claim${refuted.length === 1 ? "" : "s"} not holding` : null,
                           broken.length ? `${broken.length} scenario${broken.length === 1 ? "" : "s"} could not run` : null,
@@ -247,14 +246,13 @@ export default async function SentinelPage() {
                   </p>
                   <p className="mt-3 max-w-2xl font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-white">
                     {failing.length === 0
-                      ? "Every security claim held against the running system."
+                      ? tx("Every security claim held against the running system.")
                       : refuted.length
-                        ? "Something this system promises is not currently true."
-                        : "Some claims went untested: their scenarios broke before deciding anything."}
+                        ? tx("Something this system promises is not currently true.")
+                        : tx("Some claims went untested: their scenarios broke before deciding anything.")}
                   </p>
                   <p className="mt-3 text-[0.875rem] text-ink-100">
-                    Ran {new Date(run.data.ran_at).toLocaleTimeString("en-IN", { hour12: false })} ·{" "}
-                    {critical} critical scenarios · nothing stored, nothing cached
+                    {rich("Ran {0} · {1} critical scenarios · nothing stored, nothing cached", new Date(run.data.ran_at).toLocaleTimeString("en-IN", { hour12: false }), critical)}
                   </p>
                 </div>
               </div>
@@ -271,11 +269,11 @@ export default async function SentinelPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <dt className="truncate text-[0.8125rem] font-semibold text-ink-700">
-                        {FAMILY[family] ?? family}
+                        {tx(FAMILY[family] ?? family)}
                       </dt>
                       <dd className="num mt-0.5 flex items-baseline gap-1 font-display text-xl font-semibold text-ink-900">
                         <span className={clean ? "text-verified-700" : "text-danger-700"}>{ok}</span>
-                        <span className="text-[0.8125rem] font-normal text-ink-500">/ {rows.length} holding</span>
+                        <span className="text-[0.8125rem] font-normal text-ink-500">{rich("/ {0} holding", rows.length)}</span>
                       </dd>
                     </div>
                   </div>
@@ -290,10 +288,10 @@ export default async function SentinelPage() {
                     <span className={`tile h-8 w-8 ${rows.every((r) => r.outcome === "pass") ? "bg-verified-100 text-verified-700" : "bg-danger-100 text-danger-700"}`}>
                       {rows.every((r) => r.outcome === "pass") ? <IconCheck className="h-4 w-4" /> : <IconX className="h-4 w-4" />}
                     </span>
-                    {FAMILY[family] ?? family}
+                    {tx(FAMILY[family] ?? family)}
                   </h2>
                   <p className="text-[0.8125rem] text-ink-500">
-                    {rows.filter((r) => r.outcome === "pass").length} of {rows.length} holding
+                    {rich("{0} of {1} holding", rows.filter((r) => r.outcome === "pass").length, rows.length)}
                   </p>
                 </div>
                 <ul className="panel divide-y divide-paper-200">
@@ -314,25 +312,25 @@ export default async function SentinelPage() {
                         </summary>
                         <div className="grid gap-4 border-t border-paper-200 bg-paper-100 px-5 py-4 md:grid-cols-4">
                           <div>
-                            <p className="text-[0.75rem] font-semibold text-ink-500">Setup · attack</p>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">{tx("Setup · attack")}</p>
                             <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-700">{r.setup}</p>
                           </div>
                           <div>
-                            <p className="text-[0.75rem] font-semibold text-ink-500">Expected</p>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">{tx("Expected")}</p>
                             <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-700">{r.expected}</p>
                           </div>
                           <div>
-                            <p className="flex items-center gap-1 text-[0.75rem] font-semibold text-ink-500">Actual <IconArrowRight className="h-3 w-3" /></p>
+                            <p className="flex items-center gap-1 text-[0.75rem] font-semibold text-ink-500">{tx("Actual")}{" "}<IconArrowRight className="h-3 w-3" /></p>
                             <p className={`mt-1 text-[0.8125rem] font-medium leading-relaxed ${r.outcome === "pass" ? "text-verified-700" : "text-danger-700"}`}>
                               {r.actual}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[0.75rem] font-semibold text-ink-500">Verdict</p>
+                            <p className="text-[0.75rem] font-semibold text-ink-500">{tx("Verdict")}</p>
                             <p className={`mt-1 text-[0.875rem] font-semibold capitalize ${r.outcome === "pass" ? "text-verified-700" : r.outcome === "fail" ? "text-danger-700" : "text-caution-700"}`}>
                               {r.outcome}
                             </p>
-                            <p className="mt-1 text-[0.75rem] text-ink-500">Live against this process. Nothing cached.</p>
+                            <p className="mt-1 text-[0.75rem] text-ink-500">{tx("Live against this process. Nothing cached.")}</p>
                           </div>
                         </div>
                       </details>
@@ -343,9 +341,7 @@ export default async function SentinelPage() {
             ))}
 
             <p className="text-[0.8125rem] text-ink-500">
-              An error row means the scenario itself broke and proved nothing; it is never
-              counted as a pass. Green means these specific claims held just now — not that
-              the system is secure. The accepted risks in the threat model are not covered here.
+              {tx("An error row means the scenario itself broke and proved nothing; it is never counted as a pass. Green means these specific claims held just now — not that the system is secure. The accepted risks in the threat model are not covered here.")}
             </p>
           </>
         )}

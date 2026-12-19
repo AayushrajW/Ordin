@@ -35,6 +35,17 @@ Researched against the real systems (2026-12-19):
 Every statutory reference in code cites its source in a comment. Where the exact text is
 not yet verified against India Code or the Gazette, it is marked so, and never guessed.
 
+## Progress
+
+| Phase | State (2026-12-19) |
+|---|---|
+| E1 | Being built |
+| E2 | Built (ADR 0051, 0052; migrations 0033-0034): people on a case, with at most the last four Aadhaar digits; five case questions answered from its records, with no AI; room, rack and shelf for each seized object; a barcode label for its packet; the full-Aadhaar guard. Left: a photograph of the seal at each hand-over, and an acknowledgement by the person handing over |
+| E3 | Built: library, pages, search, links from documents. English only, **as enacted** in December 2023, from the Gazette copies the Home Ministry publishes: India Code's direct links no longer serve the files. Amendments still to add. Hindi is linked to the official PDFs, whose text cannot be read by machine |
+| E5 | Part A of the certificate is drafted in `domain/certificate.py`, from the Schedule's own wording. It has no screen, and needs E1's originals |
+| E7 | `docs/SECURITY-CHECKLIST.md`: eight gaps to close before real data goes online |
+| E8 | `docs/LICENSING.md`: every component and its terms |
+
 ## Phases
 
 ### E1 — Large evidence: original vault, resumable uploads, live progress

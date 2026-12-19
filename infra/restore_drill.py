@@ -61,11 +61,22 @@ def blob_addresses(archive: Path) -> set[str]:
         return {Path(m.name).name for m in tar.getmembers() if m.isfile()}
 
 
+def original_addresses(archive: Path) -> set[str]:
+    """The originals present in full or in part: each is a folder named by its digest,
+    and a folder without its manifest is not one (infra/vault.py)."""
+    if not archive.exists():
+        return set()
+    with tarfile.open(archive, "r:gz") as tar:
+        return {Path(m.name).parent.name for m in tar.getmembers()
+                if m.isfile() and "vault" in Path(m.name).parts and Path(m.name).name == "manifest.json"}
+
+
 def _docker(*args: str, input_bytes: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["docker", *args], input=input_bytes, capture_output=True, check=check)
 
 
-async def _inspect(port: int, password: str, report: DrillReport, archive_addresses: set[str]) -> None:
+async def _inspect(port: int, password: str, report: DrillReport, archive_addresses: set[str],
+                   originals: set[str]) -> None:
     import sqlalchemy as sa
     from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -113,11 +124,18 @@ async def _inspect(port: int, password: str, report: DrillReport, archive_addres
 
             versions = (
                 await conn.execute(
-                    sa.text("SELECT id, sha256 FROM document_version WHERE lifecycle_state <> 'disposed'")
+                    # Read through jsonb, so a backup taken before originals were kept
+                    # (migration 0032), which has no such columns, can still be drilled.
+                    sa.text("SELECT id, sha256, to_jsonb(v) ->> 'vault_sha256' AS original, "
+                            "  coalesce(to_jsonb(v) ->> 'working_copy', 'ready') = 'ready' AS has_copy "
+                            "FROM document_version v WHERE lifecycle_state <> 'disposed'")
                 )
             ).mappings().all()
             report.versions_checked = len(versions)
-            report.missing_blobs = [str(v["id"]) for v in versions if v["sha256"] not in archive_addresses]
+            report.missing_blobs = [
+                str(v["id"]) for v in versions
+                if (v["has_copy"] and v["sha256"] not in archive_addresses)
+                or (v["original"] and v["original"] not in originals)]
     finally:
         await engine.dispose()
 
@@ -156,7 +174,8 @@ def run_drill(backup: Path) -> DrillReport:
             return report
 
         port = int(_docker("port", name, "5432").stdout.decode().strip().rsplit(":", 1)[-1])
-        asyncio.run(_inspect(port, password, report, blob_addresses(backup / "blobs.tar.gz")))
+        asyncio.run(_inspect(port, password, report, blob_addresses(backup / "blobs.tar.gz"),
+                             original_addresses(backup / "blobs.tar.gz")))
         return report
     finally:
         _docker("rm", "-f", name, check=False)

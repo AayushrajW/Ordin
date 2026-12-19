@@ -84,12 +84,15 @@ async def claim_unprocessed(conn) -> list[dict]:
                 "WHERE dv.derived_from_version_id IS NULL "
                 "  AND dv.lifecycle_state = 'active' "
                 # work is still owed: some stage has no successful job
-                "  AND EXISTS ( "
+                # - a large PDF still awaiting its working copy owes that first, and a file
+                # kept without one owes no reading at all (infra.pipeline.stages_owed)
+                "  AND (dv.working_copy = 'pending' OR EXISTS ( "
                 "        SELECT 1 FROM unnest(:stages ::text[]) AS s(stage) "
-                "        WHERE NOT EXISTS ( "
+                "        WHERE NOT (dv.working_copy = 'none' AND s.stage IN ('ocr', 'extract')) "
+                "          AND NOT EXISTS ( "
                 "                SELECT 1 FROM processing_job j "
                 "                WHERE j.document_version_id = dv.id "
-                "                  AND j.stage = s.stage AND j.status = 'succeeded')) "
+                "                  AND j.stage = s.stage AND j.status = 'succeeded'))) "
                 # and nothing has been given up on. ANY exhausted stage retires the
                 # version, because `process_version` runs the stages in order and stops
                 # at the first failure - so once one is out of attempts the later ones
@@ -99,7 +102,10 @@ async def claim_unprocessed(conn) -> list[dict]:
                 "        SELECT 1 FROM processing_job j "
                 "        WHERE j.document_version_id = dv.id AND j.attempts >= :cap) "
                 "ORDER BY dv.created_at "
-                "LIMIT :n FOR UPDATE OF dv SKIP LOCKED"
+                # NO KEY: still one worker per version, but the progress row, written on
+                # another connection, can take the key share its foreign key needs. Plain
+                # FOR UPDATE would leave the worker waiting on itself.
+                "LIMIT :n FOR NO KEY UPDATE OF dv SKIP LOCKED"
             ),
             {"n": BATCH, "cap": MAX_STAGE_ATTEMPTS, "stages": STAGES},
         )

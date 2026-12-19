@@ -79,11 +79,30 @@ class JobStage(StrEnum):
     """
 
     VALIDATE = "validate"
+    # E1: making the sanitised copy of a large PDF, which the worker does from disk.
+    WORKING_COPY = "working_copy"
     OCR = "ocr"
     EXTRACT = "extract"
     SIGN = "sign"
     ANCHOR = "anchor"
     REDACT = "redact"
+
+
+class WorkingCopy(StrEnum):
+    """Whether a version has a sanitised copy to read, beside its original (ADR 0050)."""
+
+    READY = "ready"
+    PENDING = "pending"   # a large PDF the worker has not prepared yet
+    NONE = "none"         # kept, hashed and anchored, but not read; a reason says why
+
+
+class NotRead(StrEnum):
+    """Why an original is kept but not read. A PDF the sanitiser refused carries the
+    refusal's own code instead (`infra.intake.RejectionCode`)."""
+
+    AUDIO_VIDEO = "audio_video"
+    OVER_PARSE_LIMIT = "over_parse_limit"
+    READING_STOPPED = "reading_stopped"
 
 
 class JobStatus(StrEnum):
@@ -155,3 +174,13 @@ class AuditAction(StrEnum):
     PROPOSAL_MADE = "proposal_made"
     PROPOSAL_APPROVED = "proposal_approved"
     PROPOSAL_WITHDRAWN = "proposal_withdrawn"
+    # E1 (ADR 0050): a large upload begun, given up or left to expire (its completion is
+    # `document_uploaded`), and an original handed over as it arrived. Ids only.
+    UPLOAD_STARTED = "upload_started"
+    UPLOAD_CANCELLED = "upload_cancelled"
+    UPLOAD_EXPIRED = "upload_expired"
+    ORIGINAL_DOWNLOADED = "original_downloaded"
+    # ADR 0052: a person recorded on a case, or that record withdrawn. The row carries an
+    # id; the name stays in `party`.
+    PERSON_RECORDED = "person_recorded"
+    PERSON_WITHDRAWN = "person_withdrawn"

@@ -2,6 +2,8 @@
  * Case export archive, proxied. Same discipline as the version export route.
  */
 import { cookies } from "next/headers";
+import { txIn } from "../../../lib/tr";
+import { parseLanguage } from "../../../lib/i18n";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,15 +31,16 @@ export async function GET(
     } catch {
       detail = "";
     }
+    const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
     const reason = detail === "nothing_to_export"
-      ? "There is nothing in this case that you may receive a copy of."
+      ? txIn("There is nothing in this case that you may receive a copy of.", lang)
       : detail.startsWith("too_many_documents")
-      ? "This case holds more documents than one archive can carry. Export the documents individually."
+      ? txIn("This case holds more documents than one archive can carry. Export the documents individually.", lang)
       : detail.startsWith("too_large")
-      ? "This case is larger than one archive can carry. Export the documents individually."
+      ? txIn("This case is larger than one archive can carry. Export the documents individually.", lang)
       : upstream.status === 404
-      ? "Not available to you."
-      : "The export was refused.";
+      ? txIn("Not available to you.", lang)
+      : txIn("The export was refused.", lang);
     return new Response(reason, {
       status: upstream.status,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },

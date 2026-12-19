@@ -40,6 +40,12 @@ GENESIS_HASH = "0" * 64
 _ANCHOR_CHAIN_LOCK_KEY = 8_713_302
 
 
+# What an anchor attests to. A version's stored (working) copy, or the file as it arrived
+# (ADR 0050). Carried in `action`, so the row stays exactly invariant 4's seven fields.
+ANCHOR = "anchor"
+ANCHOR_ORIGINAL = "anchor_original"
+
+
 @dataclass(frozen=True)
 class AnchorRow:
     case_id: str
@@ -99,14 +105,14 @@ class LocalAnchorStore:
         content_sha256: str,
         actor_id: str,
         at: datetime,
-        action: str = "anchor",
+        action: str = ANCHOR,
     ) -> str:
         """Append one anchor and return its hash.
 
-        Idempotent per version: anchoring twice returns the existing anchor rather
-        than writing a second one. A retry must not produce a second anchor
-        (reliability invariant), and the UNIQUE constraint on version_id is what
-        actually enforces it.
+        Idempotent per version and action: anchoring twice returns the existing anchor
+        rather than writing a second one. A retry must not produce a second anchor
+        (reliability invariant), and the UNIQUE constraint on (version_id, action) is
+        what actually enforces it.
         """
         # **Serialise appenders, for the reason `infra/audit_log.py` already gives.**
         #
@@ -133,9 +139,9 @@ class LocalAnchorStore:
         existing = (
             await conn.execute(
                 sa.text(
-                    "SELECT row_hash FROM anchor_record WHERE version_id = :v"
+                    "SELECT row_hash FROM anchor_record WHERE version_id = :v AND action = :a"
                 ),
-                {"v": version_id},
+                {"v": version_id, "a": action},
             )
         ).scalar_one_or_none()
         if existing:
@@ -175,14 +181,14 @@ class LocalAnchorStore:
         )
         return row_hash
 
-    async def for_version(self, conn, version_id: str) -> dict | None:
+    async def for_version(self, conn, version_id: str, *, action: str = ANCHOR) -> dict | None:
         row = (
             await conn.execute(
                 sa.text(
                     "SELECT content_sha256, row_hash, prev_row_hash, utc_ts "
-                    "FROM anchor_record WHERE version_id = :v"
+                    "FROM anchor_record WHERE version_id = :v AND action = :a"
                 ),
-                {"v": version_id},
+                {"v": version_id, "a": action},
             )
         ).mappings().one_or_none()
         return dict(row) if row else None

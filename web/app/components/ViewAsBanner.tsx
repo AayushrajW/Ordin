@@ -4,6 +4,7 @@
  */
 import type { Subject } from "../lib/api";
 import { IconEye } from "./icons";
+import { rich, tx } from "../lib/tr";
 
 export default function ViewAsBanner({ subject }: { subject: Subject | null }) {
   const viewing = subject?.viewing_as;
@@ -16,13 +17,12 @@ export default function ViewAsBanner({ subject }: { subject: Subject | null }) {
           <IconEye className="h-4 w-4" />
         </span>
         <span>
-          <strong>Viewing as {viewing.display_name}</strong> ({viewing.title}). Read-only: nothing can be changed,
-          and every page you open is recorded against you. Development only.
+          {rich("{0} ({1}). Read-only: nothing can be changed, and every page you open is recorded against you. Development only.", <strong>{rich("Viewing as {0}", viewing.display_name)}</strong>, viewing.title)}
         </span>
       </span>
       <form method="post" action="/actions/view-as">
         <input type="hidden" name="intent" value="stop" />
-        <button type="submit" className="btn-quiet rounded-full py-1.5 text-[0.8125rem]">Stop viewing</button>
+        <button type="submit" className="btn-quiet rounded-full py-1.5 text-[0.8125rem]">{tx("Stop viewing")}</button>
       </form>
     </div>
   );

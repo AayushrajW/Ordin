@@ -46,13 +46,15 @@ from api.documents import (
     _clean_filename,
     _read_blob,
     _resolve_version,
+    vault_of,
 )
-from domain.enums import AuditAction
-from domain.integrity import AnchorFacts, VersionFacts, VerificationState, verify_version
+from domain.enums import AuditAction, WorkingCopy
+from domain.integrity import VerificationState
 from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
 from infra.disclosure import Disclosure, effective_disclosure, readable_version_ids
+from infra.verification import check_version, version_record
 
 router = APIRouter(tags=["export"])
 
@@ -103,36 +105,10 @@ async def _record_export(
     return record_id
 
 
-async def _verdict(conn, blobs, version_id: str) -> tuple[VerificationState, dict]:
+async def _verdict(conn, engine, blobs, vault, version_id: str) -> tuple[VerificationState, dict]:
     """The five-state verdict for one version, and the row it was computed from."""
-    row = (
-        await conn.execute(
-            sa.text(
-                "SELECT dv.id, dv.document_id, dv.version_no, dv.sha256, dv.sha3_512, "
-                "       dv.lifecycle_state, d.title, "
-                "       a.content_sha256 AS anchored, "
-                "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
-                "         AS disposed "
-                "FROM document_version dv "
-                "JOIN document d ON d.id = dv.document_id "
-                "LEFT JOIN anchor_record a ON a.version_id = dv.id "
-                "WHERE dv.id = :v"
-            ),
-            {"v": version_id},
-        )
-    ).mappings().one()
-    live = blobs.digests_of_stored(row["sha256"])
-    verdict = verify_version(VersionFacts(
-        version_id=str(row["id"]),
-        lifecycle_state=row["lifecycle_state"],
-        recorded_sha256=row["sha256"],
-        anchor=AnchorFacts(row["anchored"]) if row["anchored"] else None,
-        live_sha256=live[0] if live else None,
-        disposition_recorded=bool(row["disposed"]),
-        recorded_sha3_512=row["sha3_512"],
-        live_sha3_512=live[1] if live else None,
-    ))
-    return verdict.state, dict(row)
+    row = await version_record(conn, version_id)
+    return (await check_version(row, blobs, vault, engine)).verdict.state, row
 
 
 @router.get("/versions/{version_id}/export")
@@ -156,7 +132,11 @@ async def export_version(
         _, case_id, disclosure = await _resolve_version(
             conn, policy, subject, version_id, now
         )
-        state, row = await _verdict(conn, blobs, version_id)
+        state, row = await _verdict(conn, engine, blobs, vault_of(request), version_id)
+        if row["working_copy"] != WorkingCopy.READY and state is VerificationState.VERIFIED:
+            # Kept and not read: there is no working copy. The file itself is at
+            # /versions/{id}/original, for readers of originals.
+            raise HTTPException(status_code=409, detail="kept_not_read")
         if state is not VerificationState.VERIFIED:
             # Sentinel INTEG-01: an altered document is refused, never handed over as
             # evidence. A disposed one has no bytes by design, which is a different
@@ -274,9 +254,9 @@ async def export_case(
         seen: dict[str, int] = {}
 
         for version_id in version_ids:
-            state, row = await _verdict(conn, blobs, version_id)
+            state, row = await _verdict(conn, engine, blobs, vault_of(request), version_id)
             name = _clean_filename(f"{row['title']}-v{row['version_no']}.pdf")
-            included = state is VerificationState.VERIFIED
+            included = state is VerificationState.VERIFIED and row["working_copy"] == WorkingCopy.READY
 
             data = None
             if included:
@@ -317,6 +297,10 @@ async def export_case(
                 "sha256": row["sha256"],
                 "integrity": state.value,
                 "included": included,
+                # The file as it arrived, which this archive does not carry: it is
+                # downloaded on its own (/versions/{id}/original).
+                "original_sha256": row["vault_sha256"],
+                "not_read": row["not_read_reason"],
             })
 
         record_id = await _record_export(
@@ -346,7 +330,9 @@ async def export_case(
             "Digests are of the exported bytes. Each file in this archive should hash "
             "to the sha256 recorded against it. Entries marked included=false were "
             "listed but not enclosed: their stored bytes did not match the anchored "
-            "digest, or were not retained. `withheld_protected_identity` counts documents "
+            "digest, or were not retained, or - where `not_read` gives a reason - the "
+            "file is kept only as it arrived and is downloaded on its own. "
+            "`original_sha256` is the digest of the file as it was received. `withheld_protected_identity` counts documents "
             "left out because the identity in them was not opened by "
             "the person exporting."
         ),

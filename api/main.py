@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from pathlib import Path
 
 from api.admin import router as admin_router
+from api.ask import router as ask_router
 from api.auth import router as auth_router
 from api.cases import router as cases_router
 from api.config import Settings
@@ -25,21 +26,26 @@ from api.documents import router as documents_router
 from api.export import router as export_router
 from api.health import build_report
 from api.logging import CorrelationIdMiddleware, configure_logging
+from api.originals import router as originals_router
 from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
 from api.identity import router as identity_router
+from api.people import router as people_router
+from api.brief import router as brief_router
 from api.postings import router as postings_router
 from api.transfers import router as transfers_router
 from api.custody import router as custody_router
 from api.bundles import router as bundles_router
 from api.audit import router as audit_router
+from api.law import router as law_router  # noqa: E402
 from api.ocr_training import router as ocr_training_router  # noqa: E402
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
 from api.account import router as account_router
 from api.security import SecurityMiddleware
 from api.session import router as session_router
+from api.uploads import router as uploads_router
 from domain.completeness import load_completeness_policy
 from domain.policy import latest_policy_path, load_policy
 from infra.blobstore import LocalBlobStore
@@ -112,6 +118,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
     app.state.completeness = load_completeness_policy(policies / "completeness.v1.yaml")
+    # Which values a document of each class usually holds (ADR 0053). Configuration, not law.
+    from api.documents import DOC_CLASSES
+    from domain.brief import load_brief_policy
+
+    app.state.document_brief = load_brief_policy(
+        latest_policy_path(policies, "document_brief"), classes=DOC_CLASSES)
+    # The law library (phase E3). A file with a missing section stops the process: an
+    # incomplete Act shown as a whole one is worse than no library.
+    from domain.law import LawLibrary
+
+    app.state.law = LawLibrary.load(policies.parent / "config" / "law")
     # What the worker signs with, held here to publish its public key and to verify
     # stored signatures (slice 12, A2). The HMAC stand-in is kept for signatures made
     # before a signing key existed, which only it can check.
@@ -135,6 +152,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.ordin_master_key.get_secret_value()
         ),
     )
+
+    # The vault of originals sits beside the blobs, under the same root and key (ADR 0050);
+    # `api.documents.vault_of` finds it there unless one is configured here.
+    app.state.vault = None
 
     # **No OCR engine here, on purpose.** docker/python.Dockerfile gives the api image
     # no Tesseract, because an api that could run OCR invites somebody to call it
@@ -172,6 +193,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(session_router)
     app.include_router(cases_router)
     app.include_router(documents_router)
+    app.include_router(uploads_router)
+    app.include_router(originals_router)
     app.include_router(export_router)
     app.include_router(search_router)
     app.include_router(sentinel_router)
@@ -181,9 +204,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(diary_router)
     app.include_router(transfers_router)
     app.include_router(custody_router)
+    app.include_router(ask_router)
+    app.include_router(people_router)
+    app.include_router(brief_router)
     app.include_router(bundles_router)
     app.include_router(audit_router)
     app.include_router(ocr_training_router)
+    app.include_router(law_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
 

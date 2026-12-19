@@ -1,3 +1,4 @@
+import { tx } from "./lib/tr";
 /**
  * Shown while a server component is still fetching.
  *
@@ -13,6 +14,10 @@
  *
  * `aria-busy` with a live region, so a screen reader is told the page is loading rather
  * than being read an empty document.
+ *
+ * **Scripting off.** The finished page arrives after this, in a hidden block that a script
+ * puts in place; without one this skeleton stayed for good and no form could be reached.
+ * The `noscript` rule shows that block (React names them `S:`) and drops the skeleton.
  */
 function Bar({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-full bg-paper-200 ${className}`} />;
@@ -24,9 +29,12 @@ function Card({ children }: { children: React.ReactNode }) {
 
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-paper" aria-busy="true">
+    <div className="loading-skeleton min-h-screen bg-paper" aria-busy="true">
+      <noscript>
+        <style>{'.loading-skeleton{display:none!important}div[hidden][id^="S:"]{display:block!important}'}</style>
+      </noscript>
       <span role="status" className="sr-only">
-        Loading
+        {tx("Loading")}
       </span>
 
       <div className="hero-ink h-14">
