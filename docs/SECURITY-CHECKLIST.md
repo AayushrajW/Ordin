@@ -17,7 +17,7 @@ a certificate. Ordin has had no independent security audit.
 | 4 | **Keys in hardware.** The master key and the signing key are environment variables on the server (AR-5). | OPEN | An HSM or key service, and per-officer Digital Signature Certificates |
 | 5 | **An outside witness.** Whoever controls the server could rewrite the audit chain and its checkpoints together (AR-4). | OPEN | RFC 3161 time-stamps on the signed checkpoints; later, a ledger shared with courts or laboratories |
 | 6 | **Malware scanning.** The scanner is a declared stub and never reports a file clean (AR-12). | OPEN | A real scanner behind the `MalwareScanner` interface |
-| 7 | **Second factor for everyone.** Passkeys exist, but nothing makes a post use one. | PARTLY | Require one for administrators first, then for all; single sign-on if the department has it |
+| 7 | **Second factor for everyone.** Passkeys exist, and a second step can be required on an individual account. No rule makes it mandatory. | PARTLY | Require one for administrators first, then for all; single sign-on if the department has it |
 | 8 | **Incident reporting.** The same CERT-In directions ask for specified incidents to be reported within six hours of noticing them. | SITE | A named contact, a rehearsed procedure, and out-of-hours cover |
 
 ## In place
