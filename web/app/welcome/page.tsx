@@ -30,11 +30,11 @@ import {
   Seal,
 } from "../components/icons";
 import { parseLanguage, regional, regionalText } from "../lib/i18n";
-import { loadLanguage, msg, rich, tx } from "../lib/tr";
+import { loadLanguage, msg, rich, tx, txIn } from "../lib/tr";
 
-export const metadata: Metadata = {
-  title: msg("Ordin · The case record for police, prosecution, laboratories and courts"),
-};
+export async function generateMetadata() {
+  return { title: txIn("Ordin · The case record for police, prosecution, laboratories and courts", parseLanguage((await cookies()).get("ordin_lang")?.value)) };
+}
 
 type IconT = (p: { className?: string }) => React.ReactNode;
 
@@ -147,14 +147,14 @@ export default async function WelcomePage() {
             </div>
             <dl className="mt-12 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
               {[
-                ["5", "integrity states"],
-                ["L0–L3", "document levels"],
-                ["0", "external calls by default"],
+                ["5", msg("integrity states")],
+                ["L0–L3", msg("document levels")],
+                ["0", msg("external calls by default")],
               ].map(([n, l]) => (
                 <div key={l}>
-                  <dt className="sr-only">{l}</dt>
+                  <dt className="sr-only">{tx(l)}</dt>
                   <dd className="font-display text-[1.7rem] font-semibold leading-none text-white">{n}</dd>
-                  <dd className="mt-1.5 text-[0.78rem] leading-snug text-ink-200">{l}</dd>
+                  <dd className="mt-1.5 text-[0.78rem] leading-snug text-ink-200">{tx(l)}</dd>
                 </div>
               ))}
             </dl>

@@ -46,6 +46,7 @@ import {
 import { isRegionalOnly, parseLanguage, regional } from "../../../lib/i18n";
 import { loadLanguage, tx, language } from "../../../lib/tr";
 import { actionLabel } from "../../../lib/actions";
+import { verificationDetail } from "../../../lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -330,7 +331,7 @@ export default async function IntegrityRecordPage({
                               {version.sha256}
                             </p>
                             {integrity?.detail && (
-                              <p className="mt-0.5 text-[0.75rem] text-ink-500">{integrity.detail}</p>
+                              <p className="mt-0.5 text-[0.75rem] text-ink-500">{verificationDetail(integrity.detail, lang)}</p>
                             )}
                           </li>
                         );

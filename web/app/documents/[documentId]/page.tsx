@@ -66,7 +66,7 @@ import { actionLabel } from "../../lib/actions";
 import { FULL_AADHAAR } from "../../lib/refusals";
 import LawLink from "../../law/LawLink";
 import { language, loadLanguage, msg, rich, tx } from "../../lib/tr";
-import { fieldLabel } from "../../lib/labels";
+import { fieldLabel, verificationDetail, apiSentence, anomalyText } from "../../lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -326,7 +326,7 @@ function FieldCard({
       {!verified && warnings.map((a) => (
         <div key={a.code} className="border-l-4 border-t border-caution-100 border-l-caution-400 bg-caution-50/70 px-5 py-3">
           <p className="flex gap-2 text-[0.8125rem] leading-relaxed text-caution-800">
-            <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {a.message}
+            <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {anomalyText(a, language())}
           </p>
           {a.suggestion && (
             <form method="post" action="/actions/field" className="mt-2">
@@ -345,7 +345,7 @@ function FieldCard({
       ))}
       {!verified && infos.map((a) => (
         <p key={a.code} className="border-l-4 border-t border-signal-100 border-l-signal-400 bg-signal-50/70 px-5 py-3 text-[0.8125rem] leading-relaxed text-signal-700">
-          {a.message}
+          {anomalyText(a, language())}
         </p>
       ))}
 
@@ -502,7 +502,7 @@ function IntegrityCard({ integrity, version }: { integrity: Integrity; version: 
           <p className="font-display text-[1.45rem] font-semibold leading-tight tracking-tight">{tx(INTEGRITY[integrity.state].title)}</p>
         </div>
       </div>
-      <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{integrity.detail}.</p>
+      <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{verificationDetail(integrity.detail, lang)}.</p>
       <dl className="relative mt-3 space-y-1.5 border-t border-white/15 pt-3 text-[0.8125rem]">
         <div className="flex justify-between gap-2">
           <dt className="opacity-70">SHA-256</dt>
@@ -534,7 +534,7 @@ function IntegrityCard({ integrity, version }: { integrity: Integrity; version: 
           </div>
         )}
       </dl>
-      <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{integrity.note}</p>
+      <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{apiSentence(integrity.note, lang)}</p>
       <p className="mono relative mt-2 break-all rounded-lg bg-black/15 px-2.5 py-1.5 text-[0.72rem] text-white/90">{integrity.sha256}</p>
       {/* CLAUDE.md, by name: "The local hash-chain is not a blockchain...
           only the Fabric adapter may use ledger or chain vocabulary." This
@@ -805,7 +805,7 @@ export default async function DocumentPage({
   // access decision on the screen ever authorised.
   const flags = open
     .flatMap((f) => f.anomalies.filter((a) => a.severity === "warning").map((a) => ({ f, a })))
-    .map(({ f, a }) => `${humanKey(f.field_key).toLowerCase()}: ${a.message}`);
+    .map(({ f, a }) => `${humanKey(f.field_key).toLowerCase()}: ${anomalyText(a, language())}`);
   // The integrity state spoken in the reader's language. The flag messages come from the
   // API in English, so a Hindi or Marathi briefing gives their count and leaves the
   // wording to the screen rather than reading English words in a regional voice.

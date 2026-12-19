@@ -65,6 +65,7 @@ import {
 import { uploadErrorText } from "../../lib/uploadErrors";
 import { FULL_AADHAAR } from "../../lib/refusals";
 import { loadLanguage, msg, rich, tx } from "../../lib/tr";
+import { checklistLabel } from "../../lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -1037,7 +1038,7 @@ export default async function CasePage({
                   {completeness.satisfied.map((label) => (
                     <li key={label} className="flex items-center gap-2 rounded-lg border border-verified-200/60 bg-verified-50/60 px-2.5 py-1.5 text-xs text-verified-700">
                       <IconCheck className="h-3.5 w-3.5 shrink-0 text-verified-600" />
-                      <span className="font-medium">{label}</span>
+                      <span className="font-medium">{checklistLabel(label, lang)}</span>
                     </li>
                   ))}
                   {completeness.shortfalls.map((s) => (
@@ -1053,7 +1054,7 @@ export default async function CasePage({
                       <div>
                         <span className="font-medium">
                           {s.blocking ? t("Expected: ", "अपेक्षित: ", "अपेक्षित: ") : t("Optional: ", "वैकल्पिक: ", "पर्यायी: ")}
-                          {s.label} {t("missing", "अनुपस्थित", "उपलब्ध नाही")}
+                          {checklistLabel(s.label, lang)} {t("missing", "अनुपस्थित", "उपलब्ध नाही")}
                         </span>
                         <span className="block text-[0.75rem] text-ink-500">
                           {/* "mandatory" read as a legal mandate; the flag is the policy

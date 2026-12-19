@@ -6,6 +6,7 @@ import { when } from "./ui";
 import { IconBox, IconLock } from "./icons";
 import type { CustodyItem, CustodyPlace, Destination } from "../lib/api";
 import { language, msg, rich, tx } from "../lib/tr";
+import { custodyPlaceText } from "../lib/labels";
 
 const field = "field mt-1 text-xs";
 const caption = "block text-xs font-semibold text-ink-700";
@@ -29,7 +30,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export function placeText(p: CustodyPlace): string {
-  return [p.room, p.rack && `rack ${p.rack}`, p.shelf && `shelf ${p.shelf}`].filter(Boolean).join(" · ");
+  return custodyPlaceText(p, language());
 }
 
 /** Where it is now. Said to be unrecorded rather than left out: the question is the point. */

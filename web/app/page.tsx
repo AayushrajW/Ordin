@@ -523,7 +523,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <ul className="space-y-2">
             {PROMISES.map((p) => (
               <li key={p.title}>
-                <span className="font-semibold text-ink-700">{p.title}.</span> {p.body}
+                <span className="font-semibold text-ink-700">{tx(p.title)}.</span> {tx(p.body)}
               </li>
             ))}
           </ul>

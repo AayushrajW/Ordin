@@ -6,9 +6,9 @@ import { IconCheck, IconChain, IconClock, IconDoc, IconLock } from "../icons";
 import { msg, rich, tx } from "../../lib/tr";
 
 const ROWS = [
-  { name: "First information report", lvl: "L1", state: msg("Verified"), chip: "chip-verified" },
-  { name: "Seizure memo, item 3", lvl: "L2", state: msg("Pending anchor"), chip: "chip-signal" },
-  { name: "Statement of the complainant", lvl: "L3", state: msg("Masked"), chip: "chip-ink" },
+  { name: msg("First information report"), lvl: "L1", state: msg("Verified"), chip: "chip-verified" },
+  { name: msg("Seizure memo, item 3"), lvl: "L2", state: msg("Pending anchor"), chip: "chip-signal" },
+  { name: msg("Statement of the complainant"), lvl: "L3", state: msg("Masked"), chip: "chip-ink" },
 ];
 
 const CUSTODY = [
