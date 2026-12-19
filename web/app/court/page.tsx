@@ -3,6 +3,9 @@
  * frozen, read-only. A protected or over-level document is listed by its class and never
  * shown. `?open=<bundle>:<version>` shows that version's pages.
  */
+import { cookies } from "next/headers";
+import { NoPagesHere } from "../components/Originals";
+import { parseLanguage } from "../lib/i18n";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../components/Shell";
@@ -32,6 +35,7 @@ export default async function CourtPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const [openBundle, openVersion] = (open ?? "").split(":");
   const viewing = UUID.test(openBundle ?? "") && UUID.test(openVersion ?? "")
     ? bundles.find((b) => b.bundle_id === openBundle)?.documents.find((d) => d.version_id === openVersion && !d.masked)
@@ -101,6 +105,7 @@ export default async function CourtPage({ searchParams }: { searchParams: Promis
               <span className="tile-court h-9 w-9"><IconEye className="h-4 w-4" /></span>
               <p className="section-title">{viewing.title}</p>
             </div>
+            {pages === 0 && <NoPagesHere lang={lang} />}
             {Array.from({ length: Math.min(pages, 50) }, (_, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={i} src={`/court-scan/${openBundle}/${openVersion}?page=${i}`} alt={`Page ${i + 1}`}

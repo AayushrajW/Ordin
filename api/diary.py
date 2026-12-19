@@ -424,7 +424,9 @@ async def lock_entry(
             f"SHA-256 of the text: {digest}",
             "", "-" * 60, "", v["body"],
         ])
-        pipeline = Pipeline(blobs=request.app.state.blobs, text_source=None, signer=None,
+        from api.documents import vault_of
+
+        pipeline = Pipeline(blobs=request.app.state.blobs, vault=vault_of(request), text_source=None, signer=None,
                             second_digest=request.app.state.settings.ordin_second_digest)
         # One title for every version of an entry, so a correction becomes a further
         # version of the same document. Uploads may not take a title of this shape.

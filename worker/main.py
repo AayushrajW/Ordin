@@ -15,6 +15,7 @@ Configuration and logging are imported from `api/` rather than duplicated. They 
 process-agnostic wiring, and a second copy drifts.
 """
 import asyncio
+import contextlib
 import logging
 import signal
 import sys
@@ -29,6 +30,7 @@ if str(ROOT) not in sys.path:
 
 from api.config import Settings  # noqa: E402
 from api.logging import configure_logging  # noqa: E402
+from infra.uploads import clean_up  # noqa: E402
 from worker.intake_queue import process_pending  # noqa: E402
 
 log = logging.getLogger("ordin.worker")
@@ -52,6 +54,44 @@ async def beat(engine) -> None:
         )
 
 
+@contextlib.asynccontextmanager
+async def _beating(engine):
+    """Keep the heartbeat going through a long document. Reading 200 pages takes minutes,
+    and a worker busy for that long is not a worker that is down."""
+    async def keep() -> None:
+        while True:
+            await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
+            try:
+                await beat(engine)
+            except Exception as exc:  # noqa: BLE001 - type only (invariant 12)
+                log.warning("heartbeat failed", extra={"error_type": type(exc).__name__})
+
+    task = asyncio.create_task(keep())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+def _remove_stale_plaintext() -> None:
+    """A worker killed while sanitising a large PDF leaves it on its own disk. Any older
+    than a run could be is removed, every tick (ADR 0050)."""
+    import shutil
+    import tempfile
+    import time
+
+    from infra.pipeline import PARSE_PREFIX
+
+    for left in Path(tempfile.gettempdir()).glob(f"{PARSE_PREFIX}*"):
+        try:
+            if time.time() - left.stat().st_mtime > 1800:
+                shutil.rmtree(left, ignore_errors=True)
+        except OSError:
+            continue
+
+
 async def run() -> int:
     settings = Settings()
     configure_logging(settings.ordin_log_level)
@@ -63,7 +103,8 @@ async def run() -> int:
                "interval_s": HEARTBEAT_INTERVAL_SECONDS},
     )
 
-    pipeline = _build_pipeline(settings)
+    pipeline = _build_pipeline(settings, engine)
+    blobs, vault = _stores(settings)
     actor_id = None
     # Alerts by e-mail only when an operator configured a mail server (P8): NoMail otherwise.
     from infra.mail import mail_provider, send_pending_notices
@@ -87,12 +128,21 @@ async def run() -> int:
                     extra={"error_type": type(exc).__name__, "consecutive": failures},
                 )
             done_this_tick = 0
+            _remove_stale_plaintext()
+            # Whether or not this worker can read: abandoned uploads are evidence-sized.
+            try:
+                if actor_id is None:
+                    actor_id = await _system_actor(engine)
+                if actor_id is not None:
+                    await clean_up(engine, blobs, vault, actor_id=actor_id)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("upload cleanup failed", extra={"error_type": type(exc).__name__})
             if pipeline is not None:
                 try:
                     if actor_id is None:
                         actor_id = await _system_actor(engine)
                     if actor_id is not None:
-                        async with engine.connect() as conn:
+                        async with _beating(engine), engine.connect() as conn:
                             done = await process_pending(conn, pipeline, actor_id=actor_id)
                             await conn.commit()
                         if done:
@@ -189,7 +239,24 @@ def _var_root(settings) -> Path:
     return blob_root.parent
 
 
-def _build_pipeline(settings):
+def _stores(settings):
+    """The blob store and the vault beside it, under the same key as the api's.
+
+    A worker writing plaintext while the api writes envelopes would leave half the store
+    readable and nothing would look wrong until somebody copied the disk."""
+    from infra.blobstore import LocalBlobStore
+    from infra.crypto import EnvironmentMasterKey
+    from infra.vault import vault_beside
+
+    blob_root = Path(settings.ordin_blob_root)
+    if not blob_root.is_absolute():
+        blob_root = ROOT / blob_root
+    blobs = LocalBlobStore(
+        blob_root, master=EnvironmentMasterKey.from_setting(settings.ordin_master_key.get_secret_value()))
+    return blobs, vault_beside(blobs)
+
+
+def _build_pipeline(settings, engine=None):
     """The pipeline the worker runs, or None if it cannot.
 
     A missing OCR engine is reported once at startup and the worker keeps its
@@ -198,15 +265,10 @@ def _build_pipeline(settings):
     it OCR (ADR 0012).
     """
     from infra.anchor import LocalAnchorStore
-    from infra.blobstore import LocalBlobStore
-    from infra.crypto import EnvironmentMasterKey
     from infra.signing import build_signer
     from infra.pipeline import Pipeline
+    from infra.progress import ProgressRecorder
     from infra.textsource import TesseractOcr
-
-    blob_root = Path(settings.ordin_blob_root)
-    if not blob_root.is_absolute():
-        blob_root = ROOT / blob_root
 
     source = _ocr_engine(settings, TesseractOcr)
     if not source.available():
@@ -215,16 +277,12 @@ def _build_pipeline(settings):
             extra={"component": COMPONENT},
         )
         return None
+    blobs, vault = _stores(settings)
     return Pipeline(
-        # Same key as the api, from the same setting. A worker writing plaintext
-        # while the api writes envelopes would leave half the store readable and
-        # nothing would look wrong until somebody copied the disk.
-        blobs=LocalBlobStore(
-            blob_root,
-            master=EnvironmentMasterKey.from_setting(
-                settings.ordin_master_key.get_secret_value()
-            ),
-        ),
+        blobs=blobs,
+        vault=vault,
+        progress=ProgressRecorder(engine) if engine is not None else None,
+        parse_max_bytes=settings.ordin_parse_max_bytes,
         text_source=source,
         signer=build_signer(settings),
         second_digest=settings.ordin_second_digest,

@@ -70,8 +70,13 @@ async def counts(conn, version_id) -> dict:
         "fields": await one(
             "SELECT count(*) FROM extracted_field WHERE version_id = :v", v=version_id
         ),
+        # One for the working copy, one for the file as it arrived (ADR 0050).
         "anchors": await one(
-            "SELECT count(*) FROM anchor_record WHERE version_id = :v", v=version_id
+            "SELECT count(*) FROM anchor_record WHERE version_id = :v AND action = 'anchor'", v=version_id
+        ),
+        "original_anchors": await one(
+            "SELECT count(*) FROM anchor_record WHERE version_id = :v AND action = 'anchor_original'",
+            v=version_id
         ),
         "jobs": await one(
             "SELECT count(*) FROM processing_job WHERE document_version_id = :v", v=version_id
@@ -108,6 +113,7 @@ async def test_running_twice_yields_exactly_one_of_everything(ctx):
     assert after_second["versions"] == 1
     assert after_second["ocr_text"] == 1
     assert after_second["anchors"] == 1
+    assert after_second["original_anchors"] == 1
     assert after_second["fields"] >= 1
 
 
@@ -134,7 +140,7 @@ async def test_running_three_times_is_still_one_of_everything(ctx):
                                     filename="c.pdf", data=data, at=NOW)
         await conn.commit()
     final = await counts(conn, result.version_id)
-    assert final["ocr_text"] == 1 and final["anchors"] == 1
+    assert final["ocr_text"] == 1 and final["anchors"] == 1 and final["original_anchors"] == 1
 
 
 # --- the key itself, per ADR 0004 ----------------------------------------------
@@ -307,7 +313,7 @@ async def test_a_failed_stage_is_retried_and_the_attempt_is_counted(ctx):
 
     # And the retry still produced exactly one of everything.
     final = await counts(conn, broken.version_id)
-    assert final["ocr_text"] == 1 and final["anchors"] == 1
+    assert final["ocr_text"] == 1 and final["anchors"] == 1 and final["original_anchors"] == 1
 
 
 async def test_nothing_in_the_pipeline_writes_verified(ctx):

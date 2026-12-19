@@ -24,6 +24,7 @@ import logging
 import shutil
 import subprocess
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -111,12 +112,34 @@ def _break_line(chunks: list[str]) -> int:
     return 1
 
 
+OnPage = Callable[[int, int], None]
+
+
+def _run_expendable(command: list[str], *, timeout: int) -> subprocess.CompletedProcess:
+    """Run Tesseract so that, if memory runs out, it is the process killed and not the
+    worker waiting for it. Measured (ADR 0050): a page of pure noise needs more than the
+    worker's limit, and what died was the worker - with no record of the attempt."""
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          encoding="utf-8") as child:
+        try:
+            Path(f"/proc/{child.pid}/oom_score_adj").write_text("1000")
+        except OSError:
+            pass  # not Linux, or it has already finished
+        try:
+            out, err = child.communicate(timeout=timeout)
+        except BaseException:
+            child.kill()
+            raise
+    return subprocess.CompletedProcess(command, child.returncode, out, err)
+
+
 class TextSource(ABC):
     method: str
     maturity = "mvp"
 
     @abstractmethod
-    def extract(self, pdf_bytes: bytes) -> TextResult: ...
+    def extract(self, pdf_bytes: bytes, on_page: OnPage | None = None) -> TextResult:
+        """`on_page(done, total)` is told before the first page and after every page."""
 
 
 class TesseractOcr(TextSource):
@@ -189,7 +212,7 @@ class TesseractOcr(TextSource):
         first = (out.stdout or out.stderr or "").splitlines()
         return first[0].strip() if first else "tesseract"
 
-    def extract(self, pdf_bytes: bytes) -> TextResult:
+    def extract(self, pdf_bytes: bytes, on_page: OnPage | None = None) -> TextResult:
         binary = self._binary()
         import tempfile
 
@@ -199,6 +222,8 @@ class TesseractOcr(TextSource):
         confidences: list[float] = []
 
         with fitz.open(stream=pdf_bytes, filetype="pdf") as doc, tempfile.TemporaryDirectory() as tmp:
+            if on_page:
+                on_page(0, doc.page_count)
             for page_no, page in enumerate(doc):
                 image_path = Path(tmp) / f"p{page_no}.png"
                 # The configured density, capped for an oversized page (see
@@ -206,12 +231,12 @@ class TesseractOcr(TextSource):
                 dpi = min(self.dpi, raster_dpi(page.rect.width, page.rect.height))
                 page.get_pixmap(dpi=dpi).save(str(image_path))
 
-                result = subprocess.run(
+                result = _run_expendable(
                     [binary, str(image_path), "stdout",
                      *(["--tessdata-dir", tessdata] if (tessdata := self._tessdata()) else []),
-                     "-l", self.languages, "--psm", "6", "tsv"],
-                    capture_output=True, text=True, encoding="utf-8", timeout=180,
-                )
+                     "-l", self.languages, "--psm", "6", "tsv"], timeout=180)
+                # One page's raster at a time: 200 kept would fill the worker's disk.
+                image_path.unlink(missing_ok=True)
                 if result.returncode != 0:
                     raise TextSourceUnavailable(
                         f"tesseract exited {result.returncode} on page {page_no}"
@@ -269,6 +294,8 @@ class TesseractOcr(TextSource):
 
                 chunks.append("\n")
                 cursor += 1
+                if on_page:
+                    on_page(page_no + 1, doc.page_count)
 
         mean = sum(confidences) / len(confidences) if confidences else None
         return TextResult(
@@ -298,12 +325,14 @@ class EmbeddedTextLayer(TextSource):
     method = "embedded_text_layer"
     production_adapter = "unchanged"
 
-    def extract(self, pdf_bytes: bytes) -> TextResult:
+    def extract(self, pdf_bytes: bytes, on_page: OnPage | None = None) -> TextResult:
         words: list[Word] = []
         chunks: list[str] = []
         cursor = 0
 
         with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+            if on_page:
+                on_page(0, doc.page_count)
             for page_no, page in enumerate(doc):
                 previous_line: tuple[int, int] | None = None
                 # get_text("words") yields (x0,y0,x1,y1, text, block, line, word).
@@ -327,6 +356,8 @@ class EmbeddedTextLayer(TextSource):
                     cursor += 1
                 chunks.append("\n")
                 cursor += 1
+                if on_page:
+                    on_page(page_no + 1, doc.page_count)
 
         return TextResult(
             text="".join(chunks),

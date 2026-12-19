@@ -39,6 +39,15 @@ class AnchorFacts:
 
 
 @dataclass(frozen=True)
+class OriginalFacts:
+    """The file as it arrived, kept in the vault with an anchor of its own (ADR 0050)."""
+
+    recorded_sha256: str
+    anchor: AnchorFacts | None
+    live_sha256: str | None
+
+
+@dataclass(frozen=True)
 class VersionFacts:
     """What we know about the version being verified, gathered by the caller."""
 
@@ -53,6 +62,9 @@ class VersionFacts:
     # not carry to the other. None on versions recorded before it existed.
     recorded_sha3_512: str | None = None
     live_sha3_512: str | None = None
+    # None on a version filed before originals were kept, and on a redacted derivative.
+    # That is not a missing file: nothing was promised, so nothing can be absent.
+    original: OriginalFacts | None = None
 
 
 @dataclass(frozen=True)
@@ -63,8 +75,44 @@ class Verification:
     """A short, enumerated-ish explanation. Never a driver message, never content."""
 
 
+def verify_original(version_id: str, facts: OriginalFacts) -> Verification:
+    """The state of the original alone.
+
+    Compared with its recorded digest before the anchor is asked for: the digest was
+    taken when the file arrived, so an original that no longer matches it is altered
+    whether or not the anchor has been written yet.
+    """
+    def verdict(state: VerificationState, detail: str) -> Verification:
+        return Verification(state, version_id, detail)
+
+    if facts.live_sha256 is not None and facts.live_sha256 != facts.recorded_sha256:
+        return verdict(VerificationState.MISMATCH, "the original file does not match its recorded digest")
+    if facts.anchor is not None and facts.anchor.content_sha256 != facts.recorded_sha256:
+        return verdict(VerificationState.MISMATCH, "the original's record does not match its anchor")
+    if facts.live_sha256 is None:
+        return verdict(VerificationState.UNAVAILABLE, "the original file could not be read")
+    if facts.anchor is None:
+        return verdict(VerificationState.PENDING, "original kept; its anchor is not yet written")
+    return verdict(VerificationState.VERIFIED, "the original file matches its anchored digest")
+
+
+# When the working copy and the original disagree, the version is as bad as the worse.
+_WORST_FIRST = (VerificationState.MISMATCH, VerificationState.UNAVAILABLE,
+                VerificationState.PENDING, VerificationState.VERIFIED)
+
+
 def verify_version(facts: VersionFacts) -> Verification:
-    """Decide the state. Order matters and is the whole design.
+    """Decide the state, over the working copy and the original both."""
+    working = _verify_working_copy(facts)
+    if facts.original is None or working.state is VerificationState.DISPOSED_ANCHOR_ONLY \
+            or facts.lifecycle_state == "disposed":
+        return working
+    original = verify_original(facts.version_id, facts.original)
+    return min((working, original), key=lambda v: _WORST_FIRST.index(v.state))
+
+
+def _verify_working_copy(facts: VersionFacts) -> Verification:
+    """Order matters and is the whole design.
 
     Disposal is checked **before** the bytes, because a disposed document has no bytes
     by design and checking them first would report MISMATCH for a lawful disposal —

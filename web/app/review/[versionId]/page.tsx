@@ -7,12 +7,15 @@
  *
  * Plain form posts, so it works with scripting off like the rest of the app.
  */
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import Shell, { PageHeader } from "../../components/Shell";
 import { IconAlert, IconCheck, IconChain, IconChecklist, IconClock, IconDoc, IconEye, IconLock, IconX } from "../../components/icons";
 import { Empty, Notice, relative, when } from "../../components/ui";
+import { NoPagesHere } from "../../components/Originals";
 import { docClassLabel } from "../../lib/docClass";
+import { parseLanguage } from "../../lib/i18n";
 import { authStatus, currentSubject, get, type ReviewDetail } from "../../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +54,7 @@ export default async function ReviewDocumentPage({
 }) {
   const { versionId } = await params;
   const { page: rawPage, error } = await searchParams;
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const subject = await currentSubject();
   if (!subject) {
     const status = await authStatus();
@@ -119,6 +123,8 @@ export default async function ReviewDocumentPage({
                     <span aria-hidden className="tile-alerts h-14 w-14 rounded-2xl"><IconX className="h-7 w-7" /></span> Page withheld - {detail.integrity.detail}
                   </p>
                 </div>
+              ) : detail.page_count === 0 ? (
+                <NoPagesHere lang={lang} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={`/review-scan/${versionId}?page=${pageNo}`} alt={`Page ${pageNo + 1} of ${detail.title}`} className="block w-full" />

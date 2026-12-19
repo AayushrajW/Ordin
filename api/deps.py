@@ -103,7 +103,7 @@ async def require_subject(request: Request) -> Subject:
             raise HTTPException(status_code=403, detail="viewing_as_read_only")
         # Exports are GETs that hand over bytes and write an export record in the reader's
         # name: not a thing to do as somebody else.
-        if request.url.path.endswith("/export"):
+        if request.url.path.endswith(("/export", "/original")):
             raise HTTPException(status_code=403, detail="viewing_as_read_only")
         from infra.acting import acting_viewer
 

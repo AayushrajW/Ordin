@@ -1865,9 +1865,10 @@ async def approve_proposal(proposal_id: uuid.UUID, request: Request, subject: Su
     route would have run it. The proposer cannot approve (policy rule `second-person`, and
     a check constraint beneath it); an expired proposal cannot be approved."""
     from api.deps import require_capability
-    from api.documents import record_disposal
+    from api.documents import record_disposal, vault_of
+    from infra.vault import destroy_unshared
 
-    sha256 = shared = None
+    sha256 = vault_sha256 = None
     async with request.app.state.engine.begin() as conn:
         row = (await conn.execute(sa.text(
             "SELECT kind, payload, order_reference, proposed_by, status, expires_at <= now() AS expired "
@@ -1909,7 +1910,7 @@ async def approve_proposal(proposal_id: uuid.UUID, request: Request, subject: Su
                 raise HTTPException(status_code=404, detail="not_found")
             case_id, place = found
             await require_capability(conn, subject, "document.dispose.by_order", resource_id=case_id)
-            sha256, shared, _ = await record_disposal(
+            sha256, vault_sha256, _ = await record_disposal(
                 conn, subject=subject, case_id=case_id, version_id=payload["version_id"],
                 basis=payload["basis"], now=datetime.now(timezone.utc))
             await record_order(conn, kind="disposal", reference=row["order_reference"],
@@ -1923,8 +1924,11 @@ async def approve_proposal(proposal_id: uuid.UUID, request: Request, subject: Su
         await append_audit(conn, case_id=audit_case, actor_id=subject.user_id,
                            action=AuditAction.PROPOSAL_APPROVED, object_type="administrative_proposal",
                            object_id=str(proposal_id))
-    if sha256 is not None and not shared:
-        result["bytes_destroyed"] = request.app.state.blobs.delete(sha256)
+    if sha256 is not None:
+        # Absent when another live version still needs the bytes, as before.
+        if await destroy_unshared(request.app.state.engine, request.app.state.blobs, vault_of(request),
+                                  sha256=sha256, vault_sha256=vault_sha256):
+            result["bytes_destroyed"] = True
     log.info("proposal approved", extra={"actor": subject.user_id, "proposal_id": str(proposal_id),
                                          "kind": kind})
     return {"approved": True, "proposal_id": str(proposal_id), **result}

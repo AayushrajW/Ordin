@@ -33,6 +33,7 @@ What this does NOT do: scan for malware. That is `MalwareScanner`, a declared st
 are a phishing page passes here, correctly — it carries no executable content.
 """
 import asyncio
+import hashlib
 import html
 import io
 import logging
@@ -110,6 +111,8 @@ class RejectionCode(StrEnum):
     # Named so the officer is told what to do instead, not just "not a PDF".
     UNSUPPORTED_IMAGE = "unsupported_image_format"
     UNSUPPORTED_OFFICE = "unsupported_office_format"
+    # The separate sanitiser process died or ran out of time on this file (E1).
+    PARSER_STOPPED = "parser_stopped"
 
 
 class UploadRejected(ValueError):
@@ -620,20 +623,24 @@ def active_constructs(data: bytes) -> list[str]:
     """
     import fitz
 
-    found: set[str] = set()
     try:
         with fitz.open(stream=data, filetype="pdf") as doc:
-            for xref in range(1, doc.xref_length()):
-                try:
-                    body = doc.xref_object(xref, compressed=False)
-                except Exception:  # noqa: BLE001 - a broken object is not a finding
-                    continue
-                body = _NULLED_KEY.sub("", body)
-                for marker in ACTIVE_CONSTRUCTS:
-                    if marker in body:
-                        found.add(marker)
+            return _constructs_in(doc)
     except Exception as exc:  # noqa: BLE001
         raise UploadRejected(RejectionCode.UNREADABLE) from exc
+
+
+def _constructs_in(doc) -> list[str]:
+    found: set[str] = set()
+    for xref in range(1, doc.xref_length()):
+        try:
+            body = doc.xref_object(xref, compressed=False)
+        except Exception:  # noqa: BLE001 - a broken object is not a finding
+            continue
+        body = _NULLED_KEY.sub("", body)
+        for marker in ACTIVE_CONSTRUCTS:
+            if marker in body:
+                found.add(marker)
     return sorted(found)
 
 
@@ -741,37 +748,7 @@ def sanitise(data: bytes) -> Intake:
             raise UploadRejected(RejectionCode.TOO_MANY_PAGES)
 
         removed = active_constructs(data)
-
-        catalog = doc.pdf_catalog()
-        for key in ("OpenAction", "AA", "Names", "AcroForm", "OCProperties"):
-            try:
-                doc.xref_set_key(catalog, key, "null")
-            except Exception:  # noqa: BLE001 - absent keys are the normal case
-                pass
-
-        for page in doc:
-            # Annotations and links are where per-object actions live. They carry no
-            # evidentiary content in this system — the text and the pixels do — so
-            # they go wholesale rather than being inspected one at a time.
-            for annot in list(page.annots()):
-                page.delete_annot(annot)
-            for index in range(len(page.get_links()) - 1, -1, -1):
-                page.delete_link(page.get_links()[index])
-            try:
-                doc.xref_set_key(page.xref, "AA", "null")
-            except Exception:  # noqa: BLE001
-                pass
-
-        for name in list(
-            doc.embfile_names() if hasattr(doc, "embfile_names") else []
-        ):
-            try:
-                doc.embfile_del(name)
-            except Exception:  # noqa: BLE001
-                pass
-
-        doc.set_metadata({})
-        doc.del_xml_metadata()
+        _strip(doc)
 
         # **Determinism, and it is load-bearing.** mupdf writes a fresh random second
         # half of the trailer /ID on every save, so sanitising the same file twice
@@ -807,6 +784,151 @@ def sanitise(data: bytes) -> Intake:
         original_sha256=original_sha256,
         removed=removed,
     )
+
+
+def _strip(doc) -> None:
+    """Take out everything in an open PDF that acts rather than says."""
+    catalog = doc.pdf_catalog()
+    for key in ("OpenAction", "AA", "Names", "AcroForm", "OCProperties"):
+        try:
+            doc.xref_set_key(catalog, key, "null")
+        except Exception:  # noqa: BLE001 - absent keys are the normal case
+            pass
+
+    for page in doc:
+        # Annotations and links are where per-object actions live. They carry no
+        # evidentiary content in this system — the text and the pixels do — so
+        # they go wholesale rather than being inspected one at a time.
+        for annot in list(page.annots()):
+            page.delete_annot(annot)
+        for index in range(len(page.get_links()) - 1, -1, -1):
+            page.delete_link(page.get_links()[index])
+        try:
+            doc.xref_set_key(page.xref, "AA", "null")
+        except Exception:  # noqa: BLE001
+            pass
+
+    for name in list(
+        doc.embfile_names() if hasattr(doc, "embfile_names") else []
+    ):
+        try:
+            doc.embfile_del(name)
+        except Exception:  # noqa: BLE001
+            pass
+
+    doc.set_metadata({})
+    doc.del_xml_metadata()
+
+
+# --- large PDFs, from a file to a file (E1, ADR 0050) ----------------------------------
+
+
+def sanitise_file(source: str, target: str) -> int:
+    """`sanitise` for a PDF too large to hold in memory: same stripping, same re-check,
+    same refusals, file to file. Returns the page count. Call `sanitise_file_off_loop`."""
+    import fitz
+
+    try:
+        doc = fitz.open(source, filetype="pdf")
+    except Exception as exc:  # noqa: BLE001
+        raise UploadRejected(RejectionCode.UNREADABLE) from exc
+    try:
+        if doc.needs_pass or doc.is_encrypted:
+            raise UploadRejected(RejectionCode.ENCRYPTED)
+        if doc.page_count > MAX_PAGES:
+            raise UploadRejected(RejectionCode.TOO_MANY_PAGES)
+        _strip(doc)
+        doc.save(target, garbage=4, deflate=True, clean=True)
+    finally:
+        doc.close()
+    _fix_trailer_id_in_file(target)
+    with fitz.open(target, filetype="pdf") as out:
+        if _constructs_in(out):
+            raise UploadRejected(RejectionCode.SANITISATION_FAILED)
+        return out.page_count
+
+
+def _fix_trailer_id_in_file(path: str) -> None:
+    """`_fix_trailer_id` on the trailer alone, for a file nothing should load whole. The
+    identifier is the digest of the file with its own /ID zeroed, as there."""
+    tail_bytes = 64 * 1024
+    with open(path, "r+b") as handle:
+        size = handle.seek(0, 2)
+        start = max(0, size - tail_bytes)
+        handle.seek(start)
+        tail = handle.read()
+        at = tail.rfind(b"trailer")
+        if at < 0:
+            raise UploadRejected(RejectionCode.SANITISATION_FAILED)
+        start, trailer = start + at, tail[at:]
+        neutral, count = _TRAILER_ID.subn(b"/ID[<" + _NEUTRAL_ID + b"><" + _NEUTRAL_ID + b">]", trailer)
+        if count == 0:
+            if _ANY_TRAILER_ID.search(trailer):
+                raise UploadRejected(RejectionCode.SANITISATION_FAILED)
+            return
+        digest = hashlib.sha256()
+        handle.seek(0)
+        left = start
+        while left:
+            block = handle.read(min(left, 1 << 20))
+            digest.update(block)
+            left -= len(block)
+        digest.update(neutral)
+        identifier = digest.hexdigest()[:32].upper().encode("ascii")
+        handle.seek(start)
+        handle.write(_TRAILER_ID.sub(b"/ID[<" + identifier + b"><" + identifier + b">]", neutral))
+        handle.truncate()
+
+
+SANITISE_FILE_SECONDS = 600
+
+
+def _sanitise_file_child(source: str, target: str, answer) -> None:
+    try:
+        # If memory runs out, this process is the one to go, not the worker waiting on it.
+        with open("/proc/self/oom_score_adj", "w") as handle:
+            handle.write("1000")
+    except OSError:
+        pass
+    try:
+        answer.send(("pages", sanitise_file(source, target)))
+    except UploadRejected as refused:
+        answer.send(("refused", refused.code.value))
+    except Exception as exc:  # noqa: BLE001 - the type only, never a parser's message
+        answer.send(("failed", type(exc).__name__))
+    finally:
+        answer.close()
+
+
+def _run_sanitise_file(source: str, target: str) -> int:
+    context = multiprocessing.get_context("spawn")
+    receive, send = context.Pipe(duplex=False)
+    child = context.Process(target=_sanitise_file_child, args=(source, target, send), daemon=True)
+    child.start()
+    send.close()
+    try:
+        # A child that dies closes its end, which ends the wait at once (EOFError).
+        what, value = receive.recv() if receive.poll(SANITISE_FILE_SECONDS) else ("died", None)
+    except EOFError:
+        what, value = "died", None
+    finally:
+        receive.close()
+        child.join(5)
+        if child.is_alive():
+            child.kill()
+            child.join()
+    if what == "pages":
+        return value
+    if what == "refused":
+        raise UploadRejected(RejectionCode(value))
+    log.warning("sanitiser process stopped", extra={"error_type": value or "died"})
+    raise UploadRejected(RejectionCode.PARSER_STOPPED if what == "died" else RejectionCode.UNREADABLE)
+
+
+async def sanitise_file_off_loop(source: str, target: str) -> int:
+    """`sanitise_file` in a process of its own, used once and gone: whatever mupdf held
+    for a large file is returned to the machine before OCR starts."""
+    return await asyncio.to_thread(_run_sanitise_file, source, target)
 
 
 # --- off the event loop ------------------------------------------------------------

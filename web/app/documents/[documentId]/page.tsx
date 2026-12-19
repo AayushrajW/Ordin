@@ -17,6 +17,7 @@
  * it; the system proposes and a person commits (invariant 9). The page works with
  * scripting disabled: selection and mode live in the URL.
  */
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import Shell, { PageHeader } from "../../components/Shell";
 import {
@@ -51,10 +52,14 @@ import {
   type PlanFinding,
   type RedactionPlan,
   type SpanBoxes,
+  type Version,
+  type VersionProgress,
 } from "../../lib/api";
 import { LEVELS } from "../../lib/levels";
 import UnmaskForm from "../../components/UnmaskForm";
 import AutoRefresh from "../../components/AutoRefresh";
+import ProcessingPanel from "../../components/ProcessingPanel";
+import { DownloadOriginal, NoPages, OriginalCard } from "../../components/Originals";
 import { actionLabel } from "../../lib/actions";
 
 export const dynamic = "force-dynamic";
@@ -129,6 +134,7 @@ const ACTIONS: Record<string, { label: string; icon: React.ReactNode }> = {
   document_uploaded: { label: "filed the document", icon: <IconUpload className="h-3.5 w-3.5" /> },
   version_created: { label: "produced a redacted derivative", icon: <IconRedact className="h-3.5 w-3.5" /> },
   document_exported: { label: "exported a copy", icon: <IconEye className="h-3.5 w-3.5" /> },
+  original_downloaded: { label: "downloaded the original file", icon: <IconDoc className="h-3.5 w-3.5" /> },
   // Not "lawful": a disposal is one officer choosing a basis from a list, checked
   // against nothing. Lawfulness is a legal finding, like admissibility.
   disposal_recorded: { label: "recorded a disposal", icon: <IconLock className="h-3.5 w-3.5" /> },
@@ -166,6 +172,7 @@ const INTEGRITY_SPOKEN: Record<"hi" | "mr", Record<string, string>> = {
     PENDING: "एंकर लंबित",
     UNAVAILABLE: "उपलब्ध नहीं",
     unknown: "अज्ञात",
+    checking: "अभी जाँची जा रही है",
   },
   mr: {
     VERIFIED: "सत्यापित",
@@ -174,6 +181,7 @@ const INTEGRITY_SPOKEN: Record<"hi" | "mr", Record<string, string>> = {
     PENDING: "अँकर प्रलंबित",
     UNAVAILABLE: "उपलब्ध नाही",
     unknown: "अज्ञात",
+    checking: "अजून तपासली जात आहे",
   },
 };
 
@@ -478,15 +486,126 @@ function PlanPanel({ plan, versionId, here }: { plan: RedactionPlan | null; vers
   );
 }
 
+/** Above this the verdict is drawn when it arrives instead of holding the page back. */
+const CHECK_WITH_PAGE_BYTES = 25 * 1024 * 1024;
+
+function IntegrityCard({ integrity, version }: { integrity: Integrity; version: Version }) {
+  return (
+    <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br px-5 py-5 text-white shadow-lift ${INTEGRITY_CARD[integrity.state]}`}>
+      <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+      <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+      <div className="relative flex items-center gap-3">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">{INTEGRITY[integrity.state].icon}</span>
+        <div className="min-w-0">
+          <p className="font-mono text-[0.66rem] font-medium uppercase tracking-[0.14em] text-white/80">Integrity · checked now</p>
+          <p className="font-display text-[1.45rem] font-semibold leading-tight tracking-tight">{INTEGRITY[integrity.state].title}</p>
+        </div>
+      </div>
+      <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{integrity.detail}.</p>
+      <dl className="relative mt-3 space-y-1.5 border-t border-white/15 pt-3 text-[0.8125rem]">
+        <div className="flex justify-between gap-2">
+          <dt className="opacity-70">SHA-256</dt>
+          <dd className="mono font-semibold">{integrity.sha256.slice(0, 16)}…</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="opacity-70">Version</dt>
+          <dd className="font-semibold">v{version.version_no} ({version.is_derivative ? "Redacted" : "Original"})</dd>
+        </div>
+        {/* "Ledger anchor: TX-0000042" dressed a row number in a
+            distributed-ledger costume. `anchor_seq` is a bigint identity
+            column in `anchor_record` in this system's own Postgres; calling
+            it a transaction id invites the reader to believe a second party
+            witnessed it. Shown as what it is. */}
+        <div className="flex justify-between gap-2">
+          <dt className="opacity-70">Anchor row</dt>
+          <dd className="mono font-semibold">
+            {integrity.anchor_seq ? `#${integrity.anchor_seq}` : "Pending"}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="opacity-70">Status</dt>
+          <dd className="font-semibold">{integrity.state === "VERIFIED" ? "Verified" : integrity.state}</dd>
+        </div>
+        {integrity.anchored_at && (
+          <div className="flex justify-between gap-2">
+            <dt className="opacity-70">Anchored</dt>
+            <dd>{relative(integrity.anchored_at)}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{integrity.note}</p>
+      <p className="mono relative mt-2 break-all rounded-lg bg-black/15 px-2.5 py-1.5 text-[0.72rem] text-white/90">{integrity.sha256}</p>
+      {/* CLAUDE.md, by name: "The local hash-chain is not a blockchain...
+          only the Fabric adapter may use ledger or chain vocabulary." This
+          read "anchored to the immutable ledger" two lines under
+          {'{'}integrity.note{'}'}, which is the API saying the opposite - that the
+          anchor store is hash-chained in the same database as the records it
+          attests to and is not an independent attestation (AR-4). The panel
+          contradicted itself, and the more impressive half was the false one. */}
+      <div className="relative mt-3 rounded-xl bg-white/10 px-3 py-2 text-[0.75rem] leading-relaxed text-white/90 ring-1 ring-white/15">
+        Document bytes are never placed on the anchor store; it holds digests,
+        identifiers and timestamps only. The store is a hash chain in this
+        system&rsquo;s own database, so it detects alteration after the fact —
+        it does not prevent it, and it is not witnessed by anyone else.
+      </div>
+    </div>
+  );
+}
+
+type LateVerdict = { verdict: Promise<Integrity | null>; version: Version; allowed: boolean; lang: Language };
+
+/** Said when a check was asked for and no answer came: nothing is known, so nothing is claimed. */
+function NotChecked({ lang }: { lang: Language }) {
+  return (
+    <Notice tone="caution" title={tr(lang, "The check could not be made just now", "जाँच अभी नहीं हो सकी", "तपासणी आत्ता होऊ शकली नाही")}>
+      {tr(lang, "Reload to try again.", "फिर प्रयास हेतु पृष्ठ दोबारा खोलें।", "पुन्हा प्रयत्न करण्यासाठी पान पुन्हा उघडा.")}
+    </Notice>
+  );
+}
+
+async function IntegrityLater({ verdict, version, allowed, lang }: LateVerdict) {
+  const integrity = await verdict;
+  if (!integrity) return <NotChecked lang={lang} />;
+  return (
+    <>
+      <IntegrityCard integrity={integrity} version={version} />
+      <OriginalCard version={version} integrity={integrity} allowed={allowed} lang={lang} />
+    </>
+  );
+}
+
+async function DownloadLater({ verdict, ...rest }: LateVerdict) {
+  return <DownloadOriginal {...rest} integrity={await verdict} />;
+}
+
+function Checking({ lang, here }: { lang: Language; here: string }) {
+  return (
+    <div className="text-[0.8125rem] leading-relaxed text-ink-600" role="status">
+      <p className="flex items-center gap-2 font-semibold text-ink-800">
+        <IconClock className="h-4 w-4 text-accent-600" />
+        {pick({ en: "Checking every byte now", hi: "हर बाइट की जाँच हो रही है", mr: "प्रत्येक बाइटची तपासणी सुरू आहे" }, lang)}
+      </p>
+      <p className="mt-1">
+        {tr(lang, "A large file takes a little longer. The result appears here.", "बड़ी फ़ाइल में थोड़ा अधिक समय लगता है। परिणाम यहीं दिखेगा।", "मोठ्या फाइलला थोडा जास्त वेळ लागतो. निकाल येथे दिसेल.")}
+      </p>
+      <noscript>
+        <a className="font-semibold text-accent-700 underline" href={`${here}&check=1`}>
+          {tr(lang, "Show the result", "परिणाम दिखाएँ", "निकाल दाखवा")}
+        </a>
+      </noscript>
+    </div>
+  );
+}
+
 export default async function DocumentPage({
   params,
   searchParams,
 }: {
   params: Promise<{ documentId: string }>;
-  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; reprocessing?: string; redacted?: string; compare?: string; disposed?: string; page?: string }>;
+  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; reprocessing?: string; redacted?: string; compare?: string; disposed?: string; page?: string; check?: string }>;
 }) {
   const { documentId } = await params;
-  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, page: wantedPage } = await searchParams;
+  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, page: wantedPage, check } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = parseLanguage(jar.get("ordin_lang")?.value);
@@ -602,15 +721,26 @@ export default async function DocumentPage({
   const original = document.disclosure === "original";
   // What this post may do; a reader of derivatives may do nothing to a document.
   const may = new Set(original ? subject?.capabilities ?? [] : []);
-  const mode = rawMode === "redact" && may.has("document.redact") && !version.is_derivative ? "redact" : "review";
+  // Kept but not read (video, audio, too large), or not read yet: there are no pages.
+  const reading = version.reading ?? { state: "ready" as const, reason: null, message: null };
+  const readable = reading.state === "ready" || version.lifecycle_state === "disposed";
+  const mayDownload = original && !subject?.viewing_as;
+  const mode = rawMode === "redact" && may.has("document.redact") && !version.is_derivative && readable ? "redact" : "review";
 
-  const [fields, ocr, integrity, activity, processing] = await Promise.all([
+  // **A check re-reads every stored byte**, so for a large original it takes seconds. The
+  // page does not wait for it: the verdict arrives in its own card. `?check=1` waits, for
+  // a browser with scripting off, where a late card would never be put in place.
+  const verdict = get<Integrity>(`/versions/${version.id}/integrity`);
+  const verdictLater = !check && version.lifecycle_state !== "disposed" && (version.original_size ?? 0) > CHECK_WITH_PAGE_BYTES;
+  const [fields, ocr, integrity, activity, processing, progress] = await Promise.all([
     get<ExtractedField[]>(`/versions/${version.id}/fields`).then((f) => f ?? []),
     get<OcrText>(`/versions/${version.id}/text`),
-    get<Integrity>(`/versions/${version.id}/integrity`),
+    verdictLater ? Promise.resolve(null) : verdict,
     original ? get<Activity[]>(`/documents/${documentId}/activity`).then((a) => a ?? []) : Promise.resolve([] as Activity[]),
     original && !version.is_derivative ? get<Processing>(`/versions/${version.id}/processing`) : Promise.resolve(null),
+    version.is_derivative ? Promise.resolve(null) : get<VersionProgress>(`/versions/${version.id}/progress`),
   ]);
+  const working = progress !== null && progress.status !== "done" && progress.status !== "failed";
   // The stage that stopped the pipeline, if it ran out of attempts.
   const stalled = processing?.exhausted
     ? processing.stages.find((st) => st.status !== "succeeded" && st.attempts > 0) ??
@@ -679,8 +809,8 @@ export default async function DocumentPage({
   // The integrity state spoken in the reader's language. The flag messages come from the
   // API in English, so a Hindi or Marathi briefing gives their count and leaves the
   // wording to the screen rather than reading English words in a regional voice.
-  const integrityState = integrity?.state ?? "unknown";
-  const integritySpoken = (r: "hi" | "mr") => INTEGRITY_SPOKEN[r][integrityState] ?? integrityState;
+  const integrityState = integrity?.state ?? (verdictLater ? "still being checked" : "unknown");
+  const integritySpoken = (r: "hi" | "mr") => INTEGRITY_SPOKEN[r][verdictLater ? "checking" : integrityState] ?? integrityState;
   const mentions = plan?.findings.length ?? 0;
   const regions = plan?.findings.reduce((n, f) => n + f.boxes.length, 0) ?? 0;
   const unlabelled = plan?.findings.filter((f) => !f.labelled).length ?? 0;
@@ -819,11 +949,13 @@ export default async function DocumentPage({
                 {tr(lang, "Authenticity review", "प्रामाणिकता समीक्षा", "सत्यतेचे पुनरावलोकन")}
               </a>
             )}
-            <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
+            {readable && <a href={`/takeaway/version/${version.id}`} className="btn-quiet">
               <IconUpload className="h-4 w-4 text-ink-500" />
               {isPaired(lang) ? pick({ en: "Export Version", hi: "संचिका निर्यात", mr: "आवृत्ती निर्यात" }, lang) : tr(lang, "Export this version", "यह संस्करण निर्यात करें", "ही आवृत्ती निर्यात करा")}
-            </a>
-            {may.has("document.redact") && !version.is_derivative ? (
+            </a>}
+            {!readable ? (
+              <span className="chip-draft"><IconLock className="h-3 w-3" /> {reading.state === "pending" ? tr(lang, "Copy being prepared", "प्रति तैयार हो रही है", "प्रत तयार होत आहे") : tr(lang, "Kept, not read", "रखी गई, पढ़ी नहीं गई", "जतन केली, वाचली नाही")}</span>
+            ) : may.has("document.redact") && !version.is_derivative ? (
               <nav className="flex rounded-xl bg-paper-200 p-1 ring-1 ring-inset ring-paper-300/70" aria-label="Mode">
                 <a href={`${base}`} className={`rounded-lg px-3.5 py-1.5 text-[0.8125rem] font-semibold transition ${mode === "review" ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-800"}`}>
                   {isPaired(lang) ? pick({ en: "Review Fields", hi: "क्षेत्र सत्यापन", mr: "नोंदींची पडताळणी" }, lang) : tr(lang, "Review fields", "क्षेत्र सत्यापन", "नोंदींची पडताळणी")}{drafts ? ` · ${drafts}` : ""}
@@ -855,14 +987,17 @@ export default async function DocumentPage({
               <strong>{docClassLabel(document, lang)}</strong>.
             </Notice>
           ) : uploaded && (
-            <Notice tone="signal" title="Filed and queued">
-              The document was sanitised and versioned. The worker runs OCR, extraction,
-              signing and anchoring within a few seconds — reload to see the fields.
+            <Notice tone="signal" title={tr(lang, "Filed", "दाखिल हुआ", "दाखल झाले")}>
+              {tr(lang,
+                "The file is kept exactly as it arrived, and its digest is recorded.",
+                "फ़ाइल जैसी आई वैसी ही रखी गई है और उसका डाइजेस्ट दर्ज है।",
+                "फाइल जशी आली तशी जतन केली आहे आणि तिचा डायजेस्ट नोंदवला आहे.")}
             </Notice>
           )}
+          {working && <ProcessingPanel key={version.id} versionId={version.id} initial={progress} lang={lang} />}
           {reprocessing && !processing?.exhausted && (
             <Notice tone="signal" title="Queued for another attempt">
-              The worker picks it up within a few seconds. Reload to see the fields.
+              The worker picks it up within a few seconds.
             </Notice>
           )}
           {document.unmasked_until && (
@@ -1007,7 +1142,15 @@ export default async function DocumentPage({
                     </form>
                   </div>
                 )}
-                {fields.length === 0 && !ocr?.requires_manual_entry && !processing?.exhausted && (() => {
+                {reading.state === "not_read" && fields.length === 0 && (
+                  <p className="surface-quiet px-4 py-3 text-[0.8125rem] leading-relaxed text-ink-600">
+                    {tr(lang,
+                      "This file was not read, so there are no machine-read values. This is not a finding about what it holds.",
+                      "यह फ़ाइल पढ़ी नहीं गई, इसलिए कोई मशीन-पठित मान नहीं है। यह उसकी सामग्री के बारे में निष्कर्ष नहीं है।",
+                      "ही फाइल वाचलेली नाही, म्हणून यंत्राने वाचलेली मूल्ये नाहीत. हा तिच्यातील मजकुराबद्दलचा निष्कर्ष नाही.")}
+                  </p>
+                )}
+                {reading.state !== "not_read" && fields.length === 0 && !ocr?.requires_manual_entry && !processing?.exhausted && (() => {
                   // "Read, nothing found" only once extraction has actually run; a
                   // queued version said it before the worker had touched it.
                   const extracted = processing
@@ -1016,7 +1159,7 @@ export default async function DocumentPage({
                   return (
                     <Empty title={extracted ? tr(lang, "No fields extracted", "कोई क्षेत्र नहीं मिला", "कोणतीही नोंद सापडली नाही") : tr(lang, "Processing", "प्रक्रिया जारी", "प्रक्रिया सुरू आहे")}>
                       {extracted ? "No labelled value was found on this page." : "The worker is reading this version. This page updates by itself."}
-                      {!extracted && <AutoRefresh />}
+                      {!extracted && !working && <AutoRefresh />}
                     </Empty>
                   );
                 })()}
@@ -1050,7 +1193,7 @@ export default async function DocumentPage({
           {/* ---- centre ------------------------------------------------------- */}
           <section className="relative min-w-0 overflow-hidden rounded-3xl border border-paper-300/80 bg-gradient-to-b from-paper-200 to-paper-300/60 p-4 shadow-card lg:p-6">
             <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-sky-200/30 blur-3xl" />
-            <div className="relative mb-4 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-ink-600">
+            {readable && <div className="relative mb-4 flex flex-wrap items-center justify-between gap-2 text-[0.8125rem] text-ink-600">
               <span className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 shadow-card ring-1 ring-paper-300/70">
                 <span className={`dot ${mode === "redact" ? "bg-danger-500" : "bg-accent-500"}`} />
                 {mode === "redact"
@@ -1062,12 +1205,12 @@ export default async function DocumentPage({
                     : "Select a field to see where it was read from"}
               </span>
               <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 shadow-card ring-1 ring-paper-300/70"><IconEye className="h-3.5 w-3.5 text-sky-700" /> watermarked to you · view logged</span>
-            </div>
+            </div>}
             <div className="relative mx-auto max-w-[52rem]">
-              <p className="mb-2 text-center font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-ink-500">
+              {readable && <p className="mb-2 text-center font-mono text-[0.72rem] font-medium uppercase tracking-[0.14em] text-ink-500">
                 {/* The page on screen, not the selected field's span page. */}
                 Page · पृष्ठ {(pageNo + 1).toString().padStart(2, "0")}
-              </p>
+              </p>}
               <div className="relative overflow-hidden rounded-lg border border-paper-300 bg-white shadow-page ring-1 ring-black/5">
                 {integrity?.state === "MISMATCH" ? (
                   <div className="grid aspect-[595/842] place-items-center bg-danger-50 text-danger-700">
@@ -1081,6 +1224,14 @@ export default async function DocumentPage({
                       <p className="mt-1 text-[0.8125rem] text-ink-500">Anchor and reason remain.</p>
                     </div>
                   </div>
+                ) : reading.state !== "ready" ? (
+                  <NoPages state={reading.state} reason={reading.reason} lang={lang}>
+                    {reading.state === "not_read" && (
+                      <Suspense fallback={<Checking lang={lang} here={here} />}>
+                        <DownloadLater verdict={verdict} version={version} allowed={mayDownload} lang={lang} />
+                      </Suspense>
+                    )}
+                  </NoPages>
                 ) : (
                   <>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1142,65 +1293,15 @@ export default async function DocumentPage({
 
           {/* ---- right -------------------------------------------------------- */}
           <aside className="grid min-w-0 content-start items-start gap-4 md:grid-cols-2 xl:col-span-2 2xl:col-span-1 2xl:grid-cols-1">
-            {integrity && (
-              <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br px-5 py-5 text-white shadow-lift ${INTEGRITY_CARD[integrity.state]}`}>
-                <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
-                <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-                <div className="relative flex items-center gap-3">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">{INTEGRITY[integrity.state].icon}</span>
-                  <div className="min-w-0">
-                    <p className="font-mono text-[0.66rem] font-medium uppercase tracking-[0.14em] text-white/80">Integrity · checked now</p>
-                    <p className="font-display text-[1.45rem] font-semibold leading-tight tracking-tight">{INTEGRITY[integrity.state].title}</p>
-                  </div>
-                </div>
-                <p className="relative mt-3 text-[0.8125rem] leading-relaxed text-white/90">{integrity.detail}.</p>
-                <dl className="relative mt-3 space-y-1.5 border-t border-white/15 pt-3 text-[0.8125rem]">
-                  <div className="flex justify-between gap-2">
-                    <dt className="opacity-70">SHA-256</dt>
-                    <dd className="mono font-semibold">{integrity.sha256.slice(0, 16)}…</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="opacity-70">Version</dt>
-                    <dd className="font-semibold">v{version.version_no} ({version.is_derivative ? "Redacted" : "Original"})</dd>
-                  </div>
-                  {/* "Ledger anchor: TX-0000042" dressed a row number in a
-                      distributed-ledger costume. `anchor_seq` is a bigint identity
-                      column in `anchor_record` in this system's own Postgres; calling
-                      it a transaction id invites the reader to believe a second party
-                      witnessed it. Shown as what it is. */}
-                  <div className="flex justify-between gap-2">
-                    <dt className="opacity-70">Anchor row</dt>
-                    <dd className="mono font-semibold">
-                      {integrity.anchor_seq ? `#${integrity.anchor_seq}` : "Pending"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="opacity-70">Status</dt>
-                    <dd className="font-semibold">{integrity.state === "VERIFIED" ? "Verified" : integrity.state}</dd>
-                  </div>
-                  {integrity.anchored_at && (
-                    <div className="flex justify-between gap-2">
-                      <dt className="opacity-70">Anchored</dt>
-                      <dd>{relative(integrity.anchored_at)}</dd>
-                    </div>
-                  )}
-                </dl>
-                <p className="relative mt-2 text-[0.75rem] leading-snug text-white/85">{integrity.note}</p>
-                <p className="mono relative mt-2 break-all rounded-lg bg-black/15 px-2.5 py-1.5 text-[0.72rem] text-white/90">{integrity.sha256}</p>
-                {/* CLAUDE.md, by name: "The local hash-chain is not a blockchain...
-                    only the Fabric adapter may use ledger or chain vocabulary." This
-                    read "anchored to the immutable ledger" two lines under
-                    {'{'}integrity.note{'}'}, which is the API saying the opposite - that the
-                    anchor store is hash-chained in the same database as the records it
-                    attests to and is not an independent attestation (AR-4). The panel
-                    contradicted itself, and the more impressive half was the false one. */}
-                <div className="relative mt-3 rounded-xl bg-white/10 px-3 py-2 text-[0.75rem] leading-relaxed text-white/90 ring-1 ring-white/15">
-                  Document bytes are never placed on the anchor store; it holds digests,
-                  identifiers and timestamps only. The store is a hash chain in this
-                  system&rsquo;s own database, so it detects alteration after the fact —
-                  it does not prevent it, and it is not witnessed by anyone else.
-                </div>
-              </div>
+            {integrity ? (
+              <>
+                <IntegrityCard integrity={integrity} version={version} />
+                <OriginalCard version={version} integrity={integrity} allowed={mayDownload} lang={lang} />
+              </>
+            ) : verdictLater && (
+              <Suspense fallback={<div className="surface px-5 py-4"><Checking lang={lang} here={here} /></div>}>
+                <IntegrityLater verdict={verdict} version={version} allowed={mayDownload} lang={lang} />
+              </Suspense>
             )}
 
             <div className="surface px-5 py-4">
@@ -1251,7 +1352,9 @@ export default async function DocumentPage({
               <p className="mt-3 text-[0.875rem] font-semibold text-ink-900">
                 {version.is_derivative
                   ? "None — a rasterised derivative has no text layer"
-                  : ocr?.method === "tesseract_ocr"
+                  : reading.state === "not_read"
+                    ? tr(lang, "None: this file is kept and not read", "कोई नहीं: फ़ाइल रखी गई है, पढ़ी नहीं गई", "नाही: ही फाइल जतन केली आहे, वाचलेली नाही")
+                    : ocr?.method === "tesseract_ocr"
                     ? "Tesseract OCR over the rendered page"
                     : ocr?.method ?? "Queued for the worker"}
               </p>

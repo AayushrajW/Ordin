@@ -458,6 +458,28 @@ export type Version = {
   sha256: string;
   lifecycle_state: string;
   is_derivative: boolean;
+  /** The file as it arrived (ADR 0050). Nothing is said of it on a redacted copy. */
+  original_kept?: boolean;
+  original_size?: number | null;
+  original_kind?: string | null;
+  reading?: Reading;
+};
+
+/** Whether there is a working copy to read. `reason` is an enumerated code. */
+export type Reading = { state: "ready" | "pending" | "not_read"; reason: string | null; message: string | null };
+
+/** GET /versions/{id}/progress. Null wherever the worker does not know yet. */
+export type VersionProgress = {
+  version_id: string;
+  status: "queued" | "running" | "interrupted" | "done" | "failed";
+  stage: "queued" | "working_copy" | "ocr" | "extract" | "sign" | "anchor" | "done";
+  pages_done: number | null;
+  pages_total: number | null;
+  percent: number | null;
+  seconds_left: number | null;
+  started_at: string | null;
+  updated_at: string | null;
+  reading: Reading;
 };
 
 export type DocumentRecord = {
@@ -518,6 +540,17 @@ export type Integrity = {
   checked_at: string;
   anchor_store: string;
   note: string;
+  /** The file as it arrived: its own digest, anchor and state. `state` above covers both. */
+  original?: {
+    kept: boolean;
+    state?: Integrity["state"];
+    sha256?: string;
+    size?: number | null;
+    kind?: string | null;
+    anchor_seq?: number | null;
+    anchored_at?: string | null;
+    note: string | null;
+  };
 };
 
 export type Activity = {

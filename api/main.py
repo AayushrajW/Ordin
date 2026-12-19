@@ -25,6 +25,7 @@ from api.documents import router as documents_router
 from api.export import router as export_router
 from api.health import build_report
 from api.logging import CorrelationIdMiddleware, configure_logging
+from api.originals import router as originals_router
 from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
@@ -40,6 +41,7 @@ from api.passkeys import router as passkeys_router
 from api.account import router as account_router
 from api.security import SecurityMiddleware
 from api.session import router as session_router
+from api.uploads import router as uploads_router
 from domain.completeness import load_completeness_policy
 from domain.policy import latest_policy_path, load_policy
 from infra.blobstore import LocalBlobStore
@@ -136,6 +138,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ),
     )
 
+    # The vault of originals sits beside the blobs, under the same root and key (ADR 0050);
+    # `api.documents.vault_of` finds it there unless one is configured here.
+    app.state.vault = None
+
     # **No OCR engine here, on purpose.** docker/python.Dockerfile gives the api image
     # no Tesseract, because an api that could run OCR invites somebody to call it
     # synchronously on a request. The upload route validates and versions; the worker
@@ -172,6 +178,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(session_router)
     app.include_router(cases_router)
     app.include_router(documents_router)
+    app.include_router(uploads_router)
+    app.include_router(originals_router)
     app.include_router(export_router)
     app.include_router(search_router)
     app.include_router(sentinel_router)

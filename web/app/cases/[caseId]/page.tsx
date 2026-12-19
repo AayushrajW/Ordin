@@ -57,6 +57,7 @@ import {
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
+import { uploadErrorText } from "../../lib/uploadErrors";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,7 @@ const UPLOAD_ERRORS: Record<string, string> = {
   notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx. The content decides, not the extension.",
   unsupportedimage: "That photo could not be decoded. Export it from the phone as JPEG, then upload that.",
   unsupportedoffice: "Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF.",
-  toolarge: "That file is over the size limit and was not read.",
+  toolarge: "That file is over a limit (200 pages, or 80 megapixels for an image) and was not filed.",
   encrypted: "That PDF is encrypted. It is refused rather than guessed at.",
   unreadable: "That PDF could not be parsed and was refused.",
   unsafe: "Active content survived sanitisation, so the file was refused rather than stored.",
@@ -257,7 +258,7 @@ export default async function CasePage({
       <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
         <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
         <div className="mx-auto max-w-[88rem] space-y-4 px-6 py-6 lg:px-10">
-          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
+          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : "The request was refused.")} />}
           <Empty title="There is no case here for this identity">
             It does not exist, or you may not open it — and this screen deliberately cannot
             tell you which. Saying "not permitted" would confirm the case exists.
@@ -544,7 +545,7 @@ export default async function CasePage({
 
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">
         <section className="min-w-0 space-y-4">
-          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? "The request was refused."} />}
+          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : "The request was refused.")} />}
           {created && (
             <Notice tone="verified" title="Case registered">
               Add its first document below. Its registration is on the case's audit chain.

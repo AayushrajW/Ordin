@@ -6,7 +6,7 @@ restore-drill`); these keep its two pure helpers honest.
 import io
 import tarfile
 
-from infra.restore_drill import DrillReport, blob_addresses, latest_backup
+from infra.restore_drill import DrillReport, blob_addresses, latest_backup, original_addresses
 
 
 def test_the_newest_backup_with_a_dump_is_chosen(tmp_path):
@@ -31,6 +31,16 @@ def test_addresses_are_read_from_the_file_names_in_the_archive(tmp_path):
         tar.addfile(info, io.BytesIO(data))
     assert blob_addresses(archive) == {address}
     assert blob_addresses(tmp_path / "missing.tar.gz") == set()
+
+
+def test_originals_are_read_from_the_vault_folders_that_have_a_manifest(tmp_path):
+    archive = tmp_path / "blobs.tar.gz"
+    whole, partial = "ab" * 32, "cd" * 32
+    with tarfile.open(archive, "w:gz") as tar:
+        for name in (f"./vault/ab/ab/{whole}/00000000.chunk", f"./vault/ab/ab/{whole}/manifest.json",
+                     f"./vault/cd/cd/{partial}/00000000.chunk"):
+            tar.addfile(tarfile.TarInfo(name), io.BytesIO(b""))
+    assert original_addresses(archive) == {whole}
 
 
 def test_a_report_with_any_gap_is_not_restorable():

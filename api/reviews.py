@@ -154,7 +154,8 @@ async def review_queue(request: Request, subject: Subject = Depends(require_subj
 async def review_detail(version_id: str, request: Request, subject: Subject = Depends(require_subject)):
     """Everything a reviewer needs beside the page: provenance, both digests, integrity, history."""
     from api.documents import _read_blob, IntegrityMismatch  # noqa: F401
-    from domain.integrity import AnchorFacts, VersionFacts, verify_version
+    from api.documents import vault_of
+    from infra.verification import check_version, version_record
 
     at = datetime.now(timezone.utc)
     async with request.app.state.engine.connect() as conn:
@@ -164,9 +165,7 @@ async def review_detail(version_id: str, request: Request, subject: Subject = De
             "SELECT u.display_name || ' (' || coalesce(p.title, '-') || ')' FROM app_user u "
             "LEFT JOIN post p ON p.id = u.post_id WHERE u.id = ANY(:ids)"),
             {"ids": [uuid.UUID(u) for u in uploaders]})] if uploaders else []
-        anchor = (await conn.execute(sa.text(
-            "SELECT a.content_sha256, EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = :v) "
-            "FROM anchor_record a WHERE a.version_id = :v"), {"v": version_id})).one_or_none()
+        record = await version_record(conn, version_id)
         signature = (await conn.execute(sa.text(
             "SELECT algorithm FROM version_signature WHERE version_id = :v"), {"v": version_id})).scalar_one_or_none()
         history = (await conn.execute(sa.text(
@@ -177,13 +176,7 @@ async def review_detail(version_id: str, request: Request, subject: Subject = De
             "ORDER BY r.reviewed_at DESC"), {"v": version_id})).mappings().all()
         await conn.commit()
 
-    live = request.app.state.blobs.digests_of_stored(row["sha256"])
-    verdict = verify_version(VersionFacts(
-        version_id=version_id, lifecycle_state=row["lifecycle_state"], recorded_sha256=row["sha256"],
-        anchor=AnchorFacts(anchor[0]) if anchor else None, live_sha256=live[0] if live else None,
-        disposition_recorded=bool(anchor[1]) if anchor else False,
-        recorded_sha3_512=row["sha3_512"], live_sha3_512=live[1] if live else None,
-    ))
+    verdict = (await check_version(record, request.app.state.blobs, vault_of(request))).verdict
     pages = 0
     data = None
     try:

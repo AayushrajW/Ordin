@@ -23,25 +23,39 @@ produces a new key rather than returning the flawed derivative.
 Invariant 9 holds throughout: nothing here writes `status='verified'`. Extraction
 produces drafts. The database refuses anything else (ck_verified_names_a_human).
 """
+import asyncio
 import hashlib
 import json
+import os
+import tempfile
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 
 import sqlalchemy as sa
 
-from domain.enums import JobStage, JobStatus
+from domain.enums import JobStage, JobStatus, NotRead, WorkingCopy
 from domain.subject import Subject
 from domain.extraction import extract_fields, extract_statutory_references
 from infra.authz import classification_policy
-from infra.anchor import LocalAnchorStore
+from infra.anchor import ANCHOR_ORIGINAL, LocalAnchorStore
 from infra.blobstore import BlobStore, sha256_bytes
 from infra.disclosure import UNMASKED_SQL, unmask_params
 from infra.esign import SimulatedESignProvider
-from infra.intake import RejectionCode, UploadRejected, sanitise_off_loop
+from infra.intake import (
+    MAX_BYTES,
+    RejectionCode,
+    UploadRejected,
+    sanitise_file_off_loop,
+    sanitise_off_loop,
+)
 from infra.malware import MalwareScanner, NoOpMalwareScanner
+from infra.media import HEAD_BYTES, MEDIA_KINDS, known_head, media_kind
+from infra.progress import ProgressRecorder
 from infra.textsource import TextSource, TextSourceUnavailable
+from infra.vault import OriginalVault, lock_address, vault_beside
 
 # How many times a stage may fail before the pipeline stops offering it.
 #
@@ -53,6 +67,38 @@ from infra.textsource import TextSource, TextSourceUnavailable
 # within a minute. `worker/intake_queue.py` reads the same constant to exclude
 # exhausted versions from the ready set - one number, two places, no drift.
 MAX_STAGE_ATTEMPTS = 5
+
+# The largest PDF a working copy is made of. `Settings.ordin_parse_max_bytes` is the
+# same number and what a deployment changes; this is the default without one.
+PARSE_MAX_BYTES = 50 * 1024 * 1024
+
+PARSE_PREFIX = "ordin-parse-"
+
+
+def stages_owed(working_copy: str) -> list[str]:
+    """What a version must go through, given what there is of it to read.
+
+    An original kept without a working copy owes a signature and its anchors and nothing
+    else: an OCR stage that could never run would leave it unfinished for ever.
+    """
+    stages = [JobStage.SIGN, JobStage.ANCHOR]
+    if working_copy != WorkingCopy.NONE:
+        stages = [JobStage.OCR, JobStage.EXTRACT, *stages]
+    if working_copy == WorkingCopy.PENDING:
+        stages = [JobStage.WORKING_COPY, *stages]
+    return [s.value for s in stages]
+
+
+@dataclass(frozen=True)
+class Original:
+    """A file as it arrived, complete and hashed. `keep` puts it in the vault, and is
+    called only once it is known that a version will refer to it."""
+
+    sha256: str
+    size: int
+    kind: str
+    sha3_512: str | None
+    keep: Callable[[], object] = field(repr=False)
 
 
 def idempotency_key(
@@ -130,9 +176,19 @@ class Pipeline:
         anchors: LocalAnchorStore | None = None,
         scanner: MalwareScanner | None = None,
         second_digest: bool = True,
+        vault: OriginalVault | None = None,
+        progress: ProgressRecorder | None = None,
+        parse_max_bytes: int = PARSE_MAX_BYTES,
     ) -> None:
         self.second_digest = second_digest
         self.blobs = blobs
+        # Where the file as it arrived is kept (ADR 0050). Beside the blobs unless told
+        # otherwise, so no caller can file a version and forget its original.
+        self.vault = vault or vault_beside(blobs)
+        # The worker's, and only the worker's: recording progress also moves OCR off the
+        # event loop, which is safe in a process that does nothing else with PyMuPDF.
+        self.progress = progress
+        self.parse_max_bytes = parse_max_bytes
         self.text_source = text_source
         self.signer = signer
         self.anchors = anchors or LocalAnchorStore()
@@ -228,9 +284,13 @@ class Pipeline:
         filename: str,
         data: bytes,
         doc_class: str = "other", level: int | None = None, uploader: Subject | None = None,
-        adopt_existing: bool = True,
+        adopt_existing: bool = True, original: Original | None = None,
     ) -> tuple[str, str, str, str, bool]:
         """Validate and version, without running a single stage.
+
+        `original` is given when the bytes already came in through the vault's staging
+        (a resumed upload); otherwise they are kept from `data`. Either way the file as it
+        arrived is kept as well as the sanitised copy made here (ADR 0050).
 
         Split out from `run` so the api can accept an upload **without needing an OCR
         engine**. `docker/python.Dockerfile` states the reason plainly: the api target
@@ -259,7 +319,22 @@ class Pipeline:
         # The guarantee above is unchanged - the helper returns what `sanitise`
         # returned or raises, falling back to in-process if the pool cannot start, and
         # never hands back the bytes it was given.
-        intake = await sanitise_off_loop(data)
+        #
+        # Video and audio go no further than their first bytes: kept, never parsed.
+        kind = media_kind(data[:HEAD_BYTES])
+        if kind is None:
+            intake = await sanitise_off_loop(data)
+            kind = known_head(data[:HEAD_BYTES]) or "text"
+            kind = "docx" if kind == "zip" else kind
+        elif len(data) > MAX_BYTES:
+            raise UploadRejected(RejectionCode.TOO_LARGE)
+        original = original or Original(
+            sha256=sha256_bytes(data), size=len(data), kind=kind,
+            sha3_512=second_digest(data, enabled=True), keep=lambda: self.vault.put(data))
+        if kind in MEDIA_KINDS:
+            return await self.keep_original(
+                conn, case_id=case_id, filename=filename, original=original, doc_class=doc_class,
+                level=level, uploader=uploader, adopt_existing=adopt_existing)
 
         # The malware seam. `NoOpMalwareScanner` returns NOT_SCANNED and never CLEAN,
         # so nothing downstream can mistake a verdict for clearance - AR-12: "Ordin
@@ -283,11 +358,36 @@ class Pipeline:
             conn, case_id=case_id, filename=filename, data=intake.data,
             content_sha256=intake.sha256, source_sha256=intake.original_sha256,
             doc_class=doc_class, level=level, uploader=uploader, adopt_existing=adopt_existing,
+            original=original,
         )
         return (
             str(document_id), str(version_id), intake.sha256, intake.original_sha256,
             created,
         )
+
+    async def keep_original(
+        self, conn, *, case_id: str, filename: str, original: Original, doc_class: str = "other",
+        level: int | None = None, uploader: Subject | None = None, adopt_existing: bool = True,
+    ) -> tuple[str, str, str, str, bool]:
+        """File an original that is not read here: media, or more than an api should parse.
+
+        A PDF within the worker's limit is left `pending`, for the worker to make a working
+        copy of. Everything else is kept, signed and anchored, and says why it is not read.
+        Nothing has scanned it for malware (there is no scanner, AR-12) and nothing has
+        sanitised it: it leaves this system only as a download, never on a screen.
+        """
+        if original.kind in MEDIA_KINDS:
+            reason = NotRead.AUDIO_VIDEO.value
+        elif original.kind == "pdf" and original.size <= self.parse_max_bytes:
+            reason = None
+        else:
+            reason = NotRead.OVER_PARSE_LIMIT.value
+        document_id, version_id, created = await self._upsert_version(
+            conn, case_id=case_id, filename=filename, data=None, content_sha256=original.sha256,
+            source_sha256=original.sha256, doc_class=doc_class, level=level, uploader=uploader,
+            adopt_existing=adopt_existing, original=original,
+            working_copy=WorkingCopy.NONE if reason else WorkingCopy.PENDING, not_read_reason=reason)
+        return str(document_id), str(version_id), original.sha256, original.sha256, created
 
     async def run(
         self, conn, *, case_id: str, actor_id: str, filename: str, data: bytes,
@@ -331,22 +431,29 @@ class Pipeline:
         # beside a burned region. The worker's claim already excludes derivatives;
         # this is the same rule at the one door every caller goes through, so a
         # derivative handed here directly gets no job, no ocr_text and no field.
-        derived_from = (
-            await conn.execute(
-                sa.text("SELECT derived_from_version_id FROM document_version WHERE id = :v"),
-                {"v": str(version_id)},
-            )
-        ).scalar_one_or_none()
-        if derived_from is not None:
+        row = await self._what_there_is(conn, version_id)
+        if row.derived_from_version_id is not None:
             result.refused = "derivative_not_processed"
             return result
 
-        for stage, runner in (
-            (JobStage.OCR, self._stage_ocr),
-            (JobStage.EXTRACT, self._stage_extract),
-            (JobStage.SIGN, self._stage_sign),
-            (JobStage.ANCHOR, self._stage_anchor),
-        ):
+        if self.progress:
+            starts = await self.progress.begin(str(version_id))
+            if starts > MAX_STAGE_ATTEMPTS:
+                # The worker has died on this one that many times. Its transaction died
+                # with it, so no job row ever counted an attempt: without this it would be
+                # claimed again for ever, and take the worker down every time.
+                await self._stop_reading(conn, version_id, row.working_copy, case_id, source_sha256)
+                row = await self._what_there_is(conn, version_id)
+
+        runners = {
+            JobStage.WORKING_COPY: self._stage_working_copy, JobStage.OCR: self._stage_ocr,
+            JobStage.EXTRACT: self._stage_extract, JobStage.SIGN: self._stage_sign,
+            JobStage.ANCHOR: self._stage_anchor,
+        }
+        left = [JobStage(s) for s in stages_owed(row.working_copy)]
+        while left:
+            stage = left.pop(0)
+            runner = runners[stage]
             key = idempotency_key(
                 case_id=str(case_id), content_sha256=source_sha256, operation=stage.value,
                 version_id=str(version_id),
@@ -368,6 +475,8 @@ class Pipeline:
                                  output_ref=existing)
                 )
                 continue
+            if self.progress:
+                await self.progress.stage(str(version_id), stage.value)
             try:
                 output_ref, provider, maturity = await runner(
                     conn, case_id=case_id, document_id=document_id, version_id=version_id,
@@ -396,8 +505,35 @@ class Pipeline:
                                provider=provider, maturity=maturity)
             result.stages.append(StageOutcome(stage.value, JobStatus.SUCCEEDED,
                                               output_ref=output_ref))
+            if stage is JobStage.WORKING_COPY:
+                # There is now a copy with a digest of its own - or there will never be
+                # one, and then nothing is left to read.
+                row = await self._what_there_is(conn, version_id)
+                result.content_sha256 = content_sha256 = row.sha256
+                left = [JobStage(s) for s in stages_owed(row.working_copy)]
 
+        if self.progress:
+            await self.progress.end(str(version_id))
         return result
+
+    @staticmethod
+    async def _what_there_is(conn, version_id):
+        return (await conn.execute(sa.text(
+            "SELECT derived_from_version_id, working_copy, sha256 FROM document_version WHERE id = :v"),
+            {"v": str(version_id)})).one()
+
+    async def _stop_reading(self, conn, version_id, working_copy, case_id, source_sha256) -> None:
+        if working_copy == WorkingCopy.PENDING:
+            await self._not_read(conn, version_id, NotRead.READING_STOPPED.value)
+            return
+        key = idempotency_key(case_id=str(case_id), content_sha256=source_sha256,
+                              operation=JobStage.OCR.value, version_id=str(version_id))
+        await conn.execute(sa.text(
+            "INSERT INTO processing_job (id, document_version_id, stage, status, idempotency_key, attempts, "
+            "  error_code) VALUES (:id, :v, 'ocr', 'failed', :key, :n, 'reading_stopped') "
+            "ON CONFLICT (idempotency_key) DO UPDATE SET attempts = :n, status = 'failed', "
+            "  error_code = 'reading_stopped' WHERE processing_job.status <> 'succeeded'"),
+            {"id": uuid.uuid4(), "v": version_id, "key": key, "n": MAX_STAGE_ATTEMPTS})
 
     @staticmethod
     async def _classify_if_unclassified(conn, document_id, doc_class: str) -> None:
@@ -427,6 +563,7 @@ class Pipeline:
     async def _upsert_version(
         self, conn, *, case_id, filename, data, content_sha256, source_sha256=None,
         doc_class="other", level=None, uploader=None, adopt_existing=True,
+        original: Original, working_copy=WorkingCopy.READY, not_read_reason=None,
     ):
         """Store the bytes and find-or-create the version.
 
@@ -460,6 +597,9 @@ class Pipeline:
             )
         ).scalar_one_or_none()
         filed_level = classification_policy().resolve(doc_class, tags, level)
+        # Held to commit: a disposal of the same content elsewhere must not delete bytes
+        # this filing is about to rely on, nor two filings of one file both be the first.
+        await lock_address(conn, original.sha256)
 
         existing = (
             await conn.execute(
@@ -491,7 +631,11 @@ class Pipeline:
                 await self._raise_level(conn, existing["document_id"], filed_level)
             return existing["document_id"], existing["id"], False
 
-        self.blobs.put(data)
+        await asyncio.to_thread(original.keep)
+        if data is not None:
+            if content_sha256 != original.sha256:
+                await lock_address(conn, content_sha256)
+            self.blobs.put(data)
 
         document_id = (
             await conn.execute(
@@ -539,24 +683,81 @@ class Pipeline:
         await conn.execute(
             sa.text(
                 "INSERT INTO document_version "
-                "(id, document_id, version_no, sha256, source_sha256, sha3_512) "
-                "VALUES (:i,:d,:n,:h,:src,:h3)"
+                "(id, document_id, version_no, sha256, source_sha256, sha3_512, "
+                " vault_sha256, original_size, original_kind, working_copy, not_read_reason) "
+                "VALUES (:i,:d,:n,:h,:src,:h3,:src,:size,:kind,:wc,:why)"
             ),
             # SHA3-512 of the same stored bytes: a second, independent digest that
             # integrity checks alongside the anchored SHA-256 (slice 12, A1).
             {"i": version_id, "d": document_id, "n": next_no, "h": content_sha256,
              "src": source_sha256 or content_sha256,
-             "h3": second_digest(data, enabled=self.second_digest)},
+             # With nothing to read, those bytes are the original's; while a working copy
+             # is awaited there are none yet.
+             "h3": (second_digest(data, enabled=self.second_digest) if data is not None
+                    else original.sha3_512 if self.second_digest and working_copy == WorkingCopy.NONE else None),
+             "size": original.size, "kind": original.kind, "wc": working_copy.value, "why": not_read_reason},
         )
         return document_id, version_id, True
 
     # --- stages ---------------------------------------------------------------
 
+    async def _stage_working_copy(self, conn, *, version_id, **_):
+        """Sanitise a large PDF from disk, in a process of its own (ADR 0050).
+
+        The parser needs a file, so the plaintext is on the worker's own disk while this
+        runs - never on the evidence volume - and is deleted when it ends.
+        """
+        row = (await conn.execute(sa.text(
+            "SELECT vault_sha256, original_size FROM document_version WHERE id = :v"), {"v": version_id})).one()
+        if row.original_size > self.parse_max_bytes:
+            return await self._not_read(conn, version_id, NotRead.OVER_PARSE_LIMIT.value)
+        with tempfile.TemporaryDirectory(prefix=PARSE_PREFIX) as tmp:
+            source, target = Path(tmp) / "original", Path(tmp) / "working"
+            await asyncio.to_thread(self.vault.write_to, row.vault_sha256, source)
+            try:
+                await sanitise_file_off_loop(str(source), str(target))
+            except UploadRejected as refused:
+                # It is evidence that arrived, so it is kept; it only cannot be read.
+                return await self._not_read(conn, version_id, refused.code.value)
+            source.unlink()
+            if os.path.getsize(target) > self.parse_max_bytes:
+                return await self._not_read(conn, version_id, NotRead.OVER_PARSE_LIMIT.value)
+            data = target.read_bytes()
+        if not self.scanner.scan(data).may_store:
+            return await self._not_read(conn, version_id, RejectionCode.SANITISATION_FAILED.value)
+        address = sha256_bytes(data)
+        await lock_address(conn, address)
+        self.blobs.put(data)
+        await conn.execute(sa.text(
+            "UPDATE document_version SET sha256 = :h, sha3_512 = :h3, working_copy = 'ready' "
+            "WHERE id = :v AND working_copy = 'pending'"),
+            {"h": address, "h3": second_digest(data, enabled=self.second_digest), "v": version_id})
+        return f"working_copy:{version_id}", "pymupdf", "mvp"
+
+    async def _not_read(self, conn, version_id, reason: str):
+        """Settle that an original is kept and not read. It is then signed and anchored
+        under its own digest like any other."""
+        await conn.execute(sa.text(
+            "UPDATE document_version SET working_copy = 'none', not_read_reason = :r "
+            "WHERE id = :v AND working_copy = 'pending'"), {"r": reason, "v": version_id})
+        return f"not_read:{reason}", "pymupdf", "mvp"
+
+    async def _read_pages(self, version_id, data: bytes):
+        if self.progress is None:
+            return self.text_source.extract(data)
+        loop = asyncio.get_running_loop()
+
+        def on_page(done: int, total: int) -> None:
+            asyncio.run_coroutine_threadsafe(
+                self.progress.pages(str(version_id), done, total), loop).result(timeout=60)
+
+        return await asyncio.to_thread(self.text_source.extract, data, on_page)
+
     async def _stage_ocr(self, conn, *, version_id, content_sha256, **_):
         data = self.blobs.get(content_sha256)
         if data is None:
             raise FileNotFoundError("blob missing")
-        outcome = self.text_source.extract(data)
+        outcome = await self._read_pages(version_id, data)
 
         await conn.execute(
             sa.text(
@@ -678,4 +879,12 @@ class Pipeline:
             conn, case_id=case_id, document_id=document_id, version_id=version_id,
             content_sha256=content_sha256, actor_id=actor_id, at=at,
         )
+        # The file as it arrived has an anchor of its own (ADR 0050), in the same
+        # transaction: the seven fields of invariant 4, told apart by `action`.
+        original = (await conn.execute(sa.text(
+            "SELECT vault_sha256 FROM document_version WHERE id = :v"), {"v": version_id})).scalar_one_or_none()
+        if original:
+            await self.anchors.anchor(
+                conn, case_id=case_id, document_id=document_id, version_id=version_id,
+                content_sha256=original, actor_id=actor_id, at=at, action=ANCHOR_ORIGINAL)
         return f"anchor:{row_hash[:16]}", "LocalAnchorStore", "mvp"

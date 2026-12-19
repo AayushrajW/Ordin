@@ -7,6 +7,8 @@
  */
 import { cookies } from "next/headers";
 
+import { parseLanguage, pick } from "../../../lib/i18n";
+
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,6 +30,11 @@ export async function GET(
   // nothing at all. The upstream `detail` is an enumerated code, so it can be mapped
   // to a sentence without relaying an upstream body to the client.
   if (!upstream.ok) {
+    const READ_INSTEAD = pick({
+      en: "This file is kept as it arrived and was not read, so there is no working copy to export. Download the original from its page.",
+      hi: "यह फ़ाइल जैसी आई वैसी रखी है और पढ़ी नहीं गई, इसलिए निर्यात हेतु कार्य प्रति नहीं है। मूल फ़ाइल उसके पृष्ठ से डाउनलोड करें।",
+      mr: "ही फाइल जशी आली तशी जतन केली आहे आणि वाचलेली नाही, म्हणून निर्यातीसाठी कार्यप्रत नाही. मूळ फाइल तिच्या पानावरून डाउनलोड करा.",
+    }, parseLanguage((await cookies()).get("ordin_lang")?.value));
     let detail = "";
     try {
       detail = String(((await upstream.json()) as { detail?: unknown }).detail ?? "");
@@ -42,6 +49,8 @@ export async function GET(
       ? "This version is not anchored yet. Export is available once its anchor is written."
       : detail.startsWith("not_exportable:")
       ? "This version could not be verified, so it was not exported."
+      : detail === "kept_not_read"
+      ? READ_INSTEAD
       : upstream.status === 404
       ? "Not available to you."
       : "The export was refused.";
