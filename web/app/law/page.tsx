@@ -45,9 +45,9 @@ export default async function LawPage({ searchParams }: { searchParams: Promise<
         title={<>What the <span className="em">law</span> says</>}
         hindi={regionalText({ en: "Law library", hi: "विधि पुस्तकालय", mr: "कायदा ग्रंथालय" }, regional(lang) ?? "hi")}
         meta={t(
-          "The Bharatiya Nyaya Sanhita, Nagarik Suraksha Sanhita and Sakshya Adhiniyam, section by section.",
-          "भारतीय न्याय संहिता, नागरिक सुरक्षा संहिता और साक्ष्य अधिनियम, धारा दर धारा।",
-          "भारतीय न्याय संहिता, नागरिक सुरक्षा संहिता आणि साक्ष्य अधिनियम, कलमवार.",
+          "The three criminal laws of 2023, section by section, as printed in the Gazette.",
+          "2023 की तीनों आपराधिक विधियाँ, धारा दर धारा, राजपत्र में छपे रूप में।",
+          "2023 चे तिन्ही फौजदारी कायदे, कलमवार, राजपत्रात छापल्याप्रमाणे.",
         )}
       />
       <div className="mx-auto max-w-[88rem] space-y-6 px-6 py-6 lg:px-10">
