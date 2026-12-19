@@ -7,6 +7,7 @@
 import { cookies } from "next/headers";
 
 import { isCrossSite, refuse } from "../../lib/guard";
+import { typedRefusal } from "../../lib/refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   }
   if (upstream.status === 401) return back(`${base}?error=session`);
   if (upstream.status === 404) return back("/review?error=refused");
+  if (upstream.status === 422) return back(`${base}?error=${await typedRefusal(upstream, "refused")}`);
   if (!upstream.ok) {
     const detail = String(((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail ?? "");
     return back(`${base}?error=${CODES.has(detail) ? detail : "refused"}`);

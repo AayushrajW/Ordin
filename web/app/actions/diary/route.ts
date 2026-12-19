@@ -5,6 +5,7 @@
 import { cookies } from "next/headers";
 
 import { isCrossSite, refuse } from "../../lib/guard";
+import { typedRefusal } from "../../lib/refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   if (upstream.ok && intent === "submit") return submitted(upstream);
   if (upstream.ok) return go(here, "done", intent);
   if (upstream.status === 401) return go(here, "error", "session");
-  if (upstream.status === 422) return go(here, "error", "input");
+  if (upstream.status === 422) return go(here, "error", await typedRefusal(upstream, "input"));
   if (upstream.status === 403) {
     const detail = String(((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail ?? "");
     return go(here, "error", detail === "identity_masked" ? "masked" : detail === "not_the_author" ? "author" : detail === "viewing_as_read_only" ? "viewingas" : "postmaynot");

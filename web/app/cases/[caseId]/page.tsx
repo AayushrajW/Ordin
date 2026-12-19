@@ -26,6 +26,7 @@ import {
   IconLock,
   IconPen,
   IconRedact,
+  IconSearch,
   IconPulse,
   IconUpload,
   IconUser,
@@ -38,6 +39,7 @@ import { LEVELS } from "../../lib/levels";
 import { OFFENCE_TAGS } from "../../components/NewCase";
 import { AccessPanel, TransferPanel } from "../../components/CrossStation";
 import { SeizedProperty } from "../../components/Custody";
+import { PeoplePanel } from "../../components/People";
 import { CourtBundlePanel } from "../../components/CourtBundle";
 import {
   apiAnswers,
@@ -52,12 +54,14 @@ import {
   type CaseAccess,
   type CaseTransfer,
   type CustodyItem,
+  type CasePeople,
   type CaseBundles,
   type Candidate,
   type Completeness,
   type DocumentRecord,
 } from "../../lib/api";
 import { uploadErrorText } from "../../lib/uploadErrors";
+import { FULL_AADHAAR } from "../../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -82,9 +86,11 @@ const UPLOAD_ERRORS: Record<string, string> = {
   badmove: "That move is not permitted from the case's current stage. Nothing changed.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that in this case. Nothing changed.",
+  fullaadhaar: FULL_AADHAAR,
   nobundle: "Tick at least one document to send.",
   rankbelowassist: "Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed.",
   rankbelow: "An IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Take officers below that rank off the case first, or choose an Inspector. Nothing changed.",
+  person: "Say who the person is in the case and their name. Of an Aadhaar number, only the last four digits.",
   seizure: "Say what the object is (at least 3 characters) and the date it was seized.",
   masked: "Open the protected identity first, with a reason. Nothing changed.",
   reason: "Write the reason, at least 20 characters. Nothing changed.",
@@ -321,6 +327,7 @@ export default async function CasePage({
   const may = new Set(summary?.may ?? []);
   const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
   const custody = original ? (await get<CustodyItem[]>(`/cases/${caseId}/custody`)) ?? [] : null;
+  const people = original ? await get<CasePeople>(`/cases/${caseId}/people`) : null;
   const bundles = original && ["filed", "in_trial", "closed"].includes(record.state)
     ? await get<CaseBundles>(`/cases/${caseId}/bundles`) : null;
   const transfer = may.has("case.transfer") ? await get<CaseTransfer>(`/cases/${caseId}/transfer`) : null;
@@ -468,6 +475,12 @@ export default async function CasePage({
               {pick({ en: "Integrity record", hi: "अखंडता अभिलेख", mr: "अखंडता नोंद" }, lang)}
             </a>
             {original && (
+              <a href={`/cases/${caseId}/ask`} className="btn-quiet">
+                <IconSearch className="h-3.5 w-3.5 text-ink-500" />
+                {t("Ask about this case", "इस मामले के बारे में पूछें", "या प्रकरणाबद्दल विचारा")}
+              </a>
+            )}
+            {original && (
               <a href={`/cases/${caseId}/diary`} className="btn-quiet">
                 <IconPen className="h-3.5 w-3.5 text-ink-500" />
                 {t("Case diary", "केस डायरी", "केस डायरी")}
@@ -571,6 +584,7 @@ export default async function CasePage({
 
           <nav className="jump-nav" aria-label="On this page">
             <a href="#documents">{t("Documents", "दस्तावेज़ पंजिका", "दस्तऐवज नोंदवही")}</a>
+            {people && <a href="#people">{t("People", "लोग", "व्यक्ती")}</a>}
             <a href="#custody">{t("Custody", "साक्ष्य अभिरक्षा", "पुरावा ताबा")}</a>
             <a href="#access">{t("Access", "पहुँच का आधार", "प्रवेशाचा आधार")}</a>
             {completeness && <a href="#completeness">{t("Completeness", "जाँच सूची", "तपासणी सूची")}</a>}
@@ -1063,6 +1077,7 @@ export default async function CasePage({
             </div>
           )}
 
+          {people && (people.people.length > 0 || people.may_write) && <PeoplePanel caseId={caseId} people={people} lang={lang} />}
           {custody && (custody.length > 0 || may.has("custody.seize")) && (
             <SeizedProperty caseId={caseId} items={custody} maySeize={may.has("custody.seize")} />
           )}

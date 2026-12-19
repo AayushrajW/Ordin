@@ -10,11 +10,13 @@ import { Movements, STATE_LABEL } from "../components/Custody";
 import { IconClock, IconDoc, IconFlask, IconUpload } from "../components/icons";
 import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem } from "../lib/api";
+import { FULL_AADHAAR } from "../lib/refusals";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
   input: "Choose a file, and say whether the seal was intact.",
+  fullaadhaar: FULL_AADHAAR,
   notwithyou: "That item is no longer with this laboratory, so a report cannot be filed against it.",
   toolarge: "The file is too large.",
   unreadable: "The file could not be read. Send a PDF, an image or a Word document.",

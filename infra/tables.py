@@ -89,6 +89,7 @@ party = sa.Table(
     sa.Column("case_id", sa.Uuid()),
     sa.Column("role", sa.Text()),
     sa.Column("display_name", sa.Text()),
+    sa.Column("withdrawn_at", sa.DateTime(timezone=True)),
 )
 
 # The declared exception to a seal (migration 0013). The `justification` column is

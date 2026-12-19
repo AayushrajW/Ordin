@@ -180,3 +180,7 @@ class AuditAction(StrEnum):
     UPLOAD_CANCELLED = "upload_cancelled"
     UPLOAD_EXPIRED = "upload_expired"
     ORIGINAL_DOWNLOADED = "original_downloaded"
+    # ADR 0052: a person recorded on a case, or that record withdrawn. The row carries an
+    # id; the name stays in `party`.
+    PERSON_RECORDED = "person_recorded"
+    PERSON_WITHDRAWN = "person_withdrawn"

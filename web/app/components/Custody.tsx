@@ -3,8 +3,8 @@
  * rows. Server-rendered forms; the API decides every one of them again.
  */
 import { when } from "./ui";
-import { IconLock } from "./icons";
-import type { CustodyItem, Destination } from "../lib/api";
+import { IconBox, IconLock } from "./icons";
+import type { CustodyItem, CustodyPlace, Destination } from "../lib/api";
 
 const field = "field mt-1 text-xs";
 const caption = "block text-xs font-semibold text-ink-700";
@@ -19,12 +19,29 @@ export const STATE_LABEL: Record<CustodyItem["state"], { en: string; tone: strin
 
 const KIND_LABEL: Record<string, string> = {
   received: "Received into the Malkhana",
+  placed: "Placed",
   sent_out: "Sent out",
   lab_received: "Received at the laboratory",
   returned: "Returned",
   released: "Released",
   destroyed: "Destroyed",
 };
+
+export function placeText(p: CustodyPlace): string {
+  return [p.room, p.rack && `rack ${p.rack}`, p.shelf && `shelf ${p.shelf}`].filter(Boolean).join(" · ");
+}
+
+/** Where it is now. Said to be unrecorded rather than left out: the question is the point. */
+export function Whereabouts({ item }: { item: CustodyItem }) {
+  if (item.state !== "in_custody") return null;
+  return item.place ? (
+    <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-ink-800">
+      <IconBox className="h-3.5 w-3.5 text-amber-700" /> {placeText(item.place)}
+    </p>
+  ) : (
+    <p className="text-[0.8125rem] text-ink-500">Place in the Malkhana not recorded</p>
+  );
+}
 
 export function Movements({ item }: { item: CustodyItem }) {
   if (item.movements.length === 0) {
@@ -37,6 +54,7 @@ export function Movements({ item }: { item: CustodyItem }) {
         <li key={i}>
           <strong className="text-ink-800">{KIND_LABEL[m.kind] ?? m.kind}</strong>
           {m.party ? ` - ${m.party}` : ""}{m.reference ? ` (${m.reference})` : ""}
+          {m.place ? ` - ${placeText(m.place)}` : ""}
           {m.seal_intact === false && <span className="font-semibold text-danger-700"> · seal not intact</span>}
           {m.seal_intact === true && " · seal intact"}
           {" · "}{m.by}, {when(m.at)}
@@ -45,6 +63,12 @@ export function Movements({ item }: { item: CustodyItem }) {
       ))}
     </ol>
   );
+}
+
+/** On the case: only when it is known. A reader outside the police is never told, and cannot
+ *  tell "not recorded" from "not yours", so the page does not guess which. */
+function CaseWhereabouts({ item }: { item: CustodyItem }) {
+  return item.place ? <Whereabouts item={item} /> : null;
 }
 
 export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; items: CustodyItem[]; maySeize: boolean }) {
@@ -74,6 +98,7 @@ export function SeizedProperty({ caseId, items, maySeize }: { caseId: string; it
               {item.register_no ? `Register ${item.register_no}` : "No register number yet"}
               {item.seal_no ? ` · seal ${item.seal_no}` : ""}{item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
             </p>
+            <CaseWhereabouts item={item} />
             <Movements item={item} />
           </div>
         ))}
@@ -137,6 +162,15 @@ export function NextMovement({ item, destinations = [] }: { item: CustodyItem; d
     </label>
   );
   const remark = <input name="remark" maxLength={500} placeholder="Remark (optional)" className={field} />;
+  const place = (needed: boolean) => (
+    <fieldset className="grid grid-cols-3 gap-2 sm:col-span-full">
+      <legend className="sr-only">Where it is put</legend>
+      <input name="room" required={needed} maxLength={40} defaultValue={needed ? item.place?.room : undefined} aria-label="Room"
+             placeholder={needed ? "Room" : "Room (optional)"} className="field text-xs" />
+      <input name="rack" maxLength={40} aria-label="Rack" placeholder="Rack" className="field text-xs" />
+      <input name="shelf" maxLength={40} aria-label="Shelf" placeholder="Shelf" className="field text-xs" />
+    </fieldset>
+  );
 
   if (item.state === "awaiting") {
     return (
@@ -146,6 +180,7 @@ export function NextMovement({ item, destinations = [] }: { item: CustodyItem; d
         <input name="register_no" required maxLength={40} placeholder="Malkhana register no., e.g. M-117/2026" className="field text-xs" />
         {seal}
         <button type="submit" className="btn-primary text-xs">Receive</button>
+        {place(false)}
       </form>
     );
   }
@@ -157,11 +192,22 @@ export function NextMovement({ item, destinations = [] }: { item: CustodyItem; d
         <input name="party" maxLength={200} placeholder="Returned by" className="field text-xs" />
         {seal}
         <button type="submit" className="btn-primary text-xs">Take back</button>
+        {place(false)}
       </form>
     );
   }
   if (item.state === "in_custody") {
     return (
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+      <details className="text-xs">
+        <summary className="cursor-pointer font-semibold text-ink-800">{item.place ? "Move to another shelf" : "Say where it is"}</summary>
+        <form method="post" action="/actions/govern" className="mt-2 grid gap-2">
+          {hidden}
+          <input type="hidden" name="kind" value="placed" />
+          {place(true)}
+          <button type="submit" className="btn-primary text-xs">Record the place</button>
+        </form>
+      </details>
       <details className="text-xs">
         <summary className="cursor-pointer font-semibold text-ink-800">Record a movement</summary>
         <form method="post" action="/actions/govern" className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -183,6 +229,7 @@ export function NextMovement({ item, destinations = [] }: { item: CustodyItem; d
           <button type="submit" className="btn-primary text-xs sm:col-span-2">Record</button>
         </form>
       </details>
+      </div>
     );
   }
   return null;

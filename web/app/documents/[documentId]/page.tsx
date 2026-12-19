@@ -61,6 +61,8 @@ import AutoRefresh from "../../components/AutoRefresh";
 import ProcessingPanel from "../../components/ProcessingPanel";
 import { DownloadOriginal, NoPages, OriginalCard } from "../../components/Originals";
 import { actionLabel } from "../../lib/actions";
+import { FULL_AADHAAR } from "../../lib/refusals";
+import LawLink from "../../law/LawLink";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +88,7 @@ const ERRORS: Record<string, string> = {
   alreadydisposed: "This version was already disposed. Nothing was changed.",
   viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
   postmaynot: "Your post does not do that here. Nothing was changed.",
+  fullaadhaar: FULL_AADHAAR,
   reason: "Write the reason: at least 10 characters for a level, 20 to open an identity. Nothing was changed.",
   masked: "Open the protected identity first, with a reason. Nothing was changed.",
   belowfloor: "This kind of document, in this case, cannot be held at that level. Nothing was changed.",
@@ -308,6 +311,7 @@ function FieldCard({
         <p className={`mt-1.5 break-words font-display text-[1.35rem] font-semibold leading-snug tracking-tight ${flagged ? "text-caution-700" : "text-ink-900"}`}>
           {f.value}
         </p>
+        {f.field_key.startsWith("statutory_reference") && <LawLink value={f.value} lang={lang} />}
         <div className="mt-1.5">
           {f.source === "human" ? (
             <span className="flex items-center gap-1 text-[0.75rem] text-ink-500"><IconPen className="h-3 w-3" /> {tr(lang, "Entered by a person", "व्यक्ति द्वारा प्रविष्ट", "व्यक्तीने नोंदवलेले")}</span>

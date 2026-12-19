@@ -29,8 +29,10 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
-COPY pyproject.toml ./
-RUN pip install --upgrade pip && pip install .
+# Exact versions, each checked against its SHA-256 (scripts/lock_dependencies.py). Installing
+# from pyproject.toml's ranges shipped 20 packages the tests had never run on.
+COPY requirements.lock ./
+RUN pip install --no-deps --only-binary :all: --require-hashes -r requirements.lock
 
 # Application source. Add a directory here the moment the application imports it.
 COPY api/ ./api/

@@ -19,6 +19,7 @@
  * API spent effort removing.
  */
 import { cookies } from "next/headers";
+import { typedRefusal } from "./refusals";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 export const SESSION_COOKIE = "ordin_session";
@@ -271,7 +272,10 @@ export type CourtBundle = {
 };
 
 /** One seized object and every movement it has made (slice 14, P6). */
+/** Inside the Malkhana. Null when nobody has said, or when it is not this reader's to know. */
+export type CustodyPlace = { room: string; rack: string | null; shelf: string | null };
 export type CustodyItem = {
+  place: CustodyPlace | null;
   item_id: string;
   case_reference: string;
   register_no: string | null;
@@ -283,7 +287,8 @@ export type CustodyItem = {
   recorded_at: string;
   state: "awaiting" | "in_custody" | "out" | "released" | "destroyed";
   movements: {
-    kind: "received" | "sent_out" | "returned" | "released" | "destroyed" | "lab_received";
+    kind: "received" | "placed" | "sent_out" | "returned" | "released" | "destroyed" | "lab_received";
+    place: CustodyPlace | null;
     party: string | null;
     reference: string | null;
     seal_intact: boolean | null;
@@ -671,10 +676,14 @@ const NAMED_REFUSALS = [
   // policies/admin.v3: an act on an administrator's account is proposed, never done alone.
   "second_administrator_required",
   "no_such_role",
+  "full_aadhaar",
 ] as const;
 export type NamedRefusal = (typeof NAMED_REFUSALS)[number];
 
 async function namedRefusal(response: Response): Promise<NamedRefusal | undefined> {
+  if (response.status === 422) {
+    return (await typedRefusal(response, "")) === "fullaadhaar" ? "full_aadhaar" : undefined;
+  }
   if (response.status !== 400 && response.status !== 403 && response.status !== 409) return undefined;
   try {
     const body = (await response.json()) as { detail?: unknown };
@@ -780,3 +789,40 @@ export async function authStatus(): Promise<AuthStatus | null> {
 export async function apiOrigin(): Promise<string> {
   return API_ORIGIN;
 }
+
+/** The law library (phase E3). `includes_amendments` is false for every act: say so on screen. */
+export type LawAct = {
+  code: string; title: string; act_no: string; section_count: number;
+  source: string; source_url: string; hindi_url: string; text_as_of: string; includes_amendments: boolean;
+};
+export type LawContents = { act: LawAct; chapters: { chapter: string; title: string; sections: { number: number; title: string }[] }[] };
+export type LawSection = { act: LawAct; number: number; title: string; chapter: string; chapter_title: string; paragraphs: string[] };
+export type LawHit = { code: string; number: number; title: string; snippet: string };
+
+/** One fixed question about a case, answered from its own records (api/ask.py). */
+export type CaseAnswer = {
+  question: "who" | "missing" | "where" | "people";
+  withheld: "level" | "names" | null;
+  policy: string | null;
+  officers: { display_name: string; title: string; since: string }[];
+  stages: {
+    target_state: string; percent: number | null; satisfied: number;
+    missing: { doc_class: string; label: string; required: number; present: number; blocking: boolean }[];
+  }[];
+  items: {
+    item_id: string; description: string; register_no: string | null; state: CustodyItem["state"];
+    place: CustodyPlace | null; last_party: string | null;
+  }[];
+  people: { role: string; display_name: string; documents: { document_id: string; title: string; times: number }[] }[];
+  searched: number; unread: number; not_opened: number; not_reached: number;
+};
+
+/** The people recorded on a case. Null fields are ones this reader may not have. */
+export type CasePeople = {
+  people: {
+    person_id: string; role: string; display_name: string | null; aadhaar_last4: string | null;
+    ncrb_reference: string | null; external_reference: string | null;
+  }[];
+  names_withheld: boolean;
+  may_write: boolean;
+};

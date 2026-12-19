@@ -90,7 +90,7 @@ async def test_the_in_charge_sees_item_and_movement_metadata_only(world):  # noq
     assert row["case_reference"] == "MUM-COL/2026/0001"
     # Nothing of the case beyond its number: no documents, no people, no state.
     assert set(row) <= {"item_id", "case_reference", "register_no", "description", "quantity", "seal_no",
-                        "seized_on", "recorded_by", "recorded_at", "state", "movements"}
+                        "seized_on", "recorded_by", "recorded_at", "state", "movements", "place"}
     # And the case itself stays closed to the in-charge, on every path.
     assert "MUM-COL/2026/0001" not in await world.references("malkhana")
     assert (await keeper.get(f"/cases/{world.ids['case']}")).status_code == 404

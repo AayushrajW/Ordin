@@ -46,6 +46,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from api.deps import authorize_admin_act, require_admin
+from api.written import Prose
 from domain.capabilities import RANK_LABELS, RANKS
 from domain.enums import AuditAction
 from domain.subject import AdminTarget, Subject
@@ -288,7 +289,7 @@ class AssignmentRequest(BaseModel):
 class GrantRequest(BaseModel):
     grantee_id: str
     case_id: str
-    purpose: str = Field(min_length=3, max_length=200)
+    purpose: Prose = Field(min_length=3, max_length=200)
     days: int = Field(ge=1, le=MAX_GRANT_DAYS)
     order_reference: str | None = None
 
