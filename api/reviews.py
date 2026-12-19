@@ -176,7 +176,8 @@ async def review_detail(version_id: str, request: Request, subject: Subject = De
             "ORDER BY r.reviewed_at DESC"), {"v": version_id})).mappings().all()
         await conn.commit()
 
-    verdict = (await check_version(record, request.app.state.blobs, vault_of(request))).verdict
+    verdict = (await check_version(
+        record, request.app.state.blobs, vault_of(request), request.app.state.engine)).verdict
     pages = 0
     data = None
     try:

@@ -24,7 +24,7 @@ from domain.policy import Policy
 from domain.subject import Subject
 from infra.audit_log import append_audit
 from infra.pipeline import MAX_STAGE_ATTEMPTS, stages_owed
-from infra.vault import VaultDamaged
+from infra.vault import VaultUnreadable
 from infra.verification import check_original, version_record
 
 log = logging.getLogger("ordin.api.originals")
@@ -55,7 +55,7 @@ async def download_original(version_id: str, request: Request, subject: Subject 
         raise HTTPException(status_code=409, detail=f"not_exportable:{VerificationState.DISPOSED_ANCHOR_ONLY.value}")
     if row["vault_sha256"] is None:
         raise HTTPException(status_code=409, detail="original_not_kept")
-    verdict = await check_original(row, vault)
+    verdict = await check_original(row, vault, engine)
     if verdict.state is not VerificationState.VERIFIED:
         raise HTTPException(status_code=409, detail=f"not_exportable:{verdict.state.value}")
 
@@ -69,7 +69,7 @@ async def download_original(version_id: str, request: Request, subject: Subject 
                            object_type="document_version", object_id=version_id)
     try:
         blocks = vault.open_stream(row["vault_sha256"])
-    except VaultDamaged:
+    except VaultUnreadable:
         blocks = None
     if blocks is None:
         raise HTTPException(status_code=409, detail="bytes_unavailable")

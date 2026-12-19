@@ -1,15 +1,7 @@
-"""End-to-end tests for the evidence upload flow (including zero-case onboarding).
+"""Registering a case, then filing a document in it, end to end through the API.
 
-Covers two layers:
-1. Web/UI contracts ensuring `/upload` always renders a working upload button and
-   inline docket creation form even when the database has zero cases.
-2. Live FastAPI + PostgreSQL integration tests (against the isolated `ordin_test`
-   database via `live_settings`) verifying docket creation, PDF upload, SHA-256
-   verification, audit logging, default creator assignment on `/admin/cases`, and
-   proper rejection of invalid/unauthenticated uploads.
+What the upload screen itself must do is in tests/test_web_uploads.py.
 """
-from pathlib import Path
-import re
 import uuid
 
 import httpx
@@ -21,9 +13,6 @@ from api.main import create_app
 from domain.enums import AuditAction
 from infra.blobstore import LocalBlobStore
 from infra.tables import app_user
-
-ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / "web" / "app"
 
 
 def _make_pdf_bytes(text: str = "FIR No. 101/2026 - Evidence Exhibit") -> bytes:
@@ -40,54 +29,7 @@ def _ref() -> str:
     return f"VRN-{uuid.uuid4().hex[:8].upper()}"
 
 
-# --- 1. Static / UI regressions for /upload ------------------------------------
-
-
-def test_upload_page_always_renders_workbench_without_gating_on_existing_cases():
-    text = (WEB / "upload" / "page.tsx").read_text(encoding="utf-8")
-    assert "<CaseUploaderWorkbench" in text
-    assert 'targetCase?.id ?? "new"' in text
-    assert "No cases accessible" not in text
-
-
-def test_workbench_always_renders_evidence_uploader_even_with_zero_cases():
-    text = (WEB / "upload" / "CaseUploaderWorkbench.tsx").read_text(encoding="utf-8")
-    assert "<EvidenceUploader" in text
-    # Must NOT hide EvidenceUploader inside `{selectedCase && (`
-    marker = "Main Evidence Uploader Component"
-    idx = text.find(marker)
-    assert idx != -1
-    section = text[idx : idx + 900]
-    uploader_idx = section.find("<EvidenceUploader")
-    assert uploader_idx != -1
-    # Verify the uploader wrapper itself is never gated on selectedCase.
-    assert "EvidenceUploader" in section
-    assert "{selectedCase && (\n        <div" not in section
-    assert "+ New Docket" in text
-    assert "isNewDocket={isCreatingNew}" in text
-
-
-def test_evidence_uploader_has_submit_button_and_handles_error_redirects():
-    text = (WEB / "components" / "EvidenceUploader.tsx").read_text(encoding="utf-8")
-    assert 'type="submit"' in text
-    assert "Upload & File Evidence" in text
-    assert 'name="case_reference"' in text
-    # Error redirects must be checked BEFORE treating res.redirected as success.
-    err_pos = text.find('finalUrl.includes("error=")')
-    ok_pos = text.find('if (res.redirected && finalUrl.includes("/documents/"))')
-    assert err_pos != -1 and ok_pos != -1 and err_pos < ok_pos
-
-
-def test_upload_route_supports_inline_docket_creation():
-    text = (WEB / "actions" / "upload" / "route.ts").read_text(encoding="utf-8")
-    # Cross-site guard remains first statement.
-    assert "if (isCrossSite(request)) return refuse();" in text
-    assert 'form.get("case_reference")' in text
-    assert "`${API_ORIGIN}/cases`" in text
-    assert 'reference_already_used' in text
-
-
-# --- 2. Live API + DB upload pipeline ------------------------------------------
+# --- Live API + DB upload pipeline ------------------------------------------
 
 
 @pytest.fixture

@@ -55,15 +55,48 @@ def _original_facts(row: dict, live: tuple | None) -> OriginalFacts:
         live_sha256=live[0] if live else None)
 
 
-async def check_original(row: dict, vault) -> Verification:
+async def _disposed_meanwhile(engine, row: dict) -> dict | None:
+    """The version's row now, if it was disposed of since `row` was read.
+
+    Hashing gigabytes takes seconds and a disposal can land in them. Its record commits
+    before a byte goes, so whoever found bytes missing finds the reason here: a lawfully
+    disposed document is never reported as altered or lost (invariant 5).
+    """
+    async with engine.connect() as conn:
+        now = await version_record(conn, str(row["id"]))
+    return now if now["lifecycle_state"] == "disposed" else None
+
+
+async def check_original(row: dict, vault, engine) -> Verification:
     """The original alone, re-read in full. For the route that hands it over."""
     live = await asyncio.to_thread(vault.digests_of_stored, row["vault_sha256"], second=False)
-    return verify_original(str(row["id"]), _original_facts(row, live))
+    verdict = verify_original(str(row["id"]), _original_facts(row, live))
+    if verdict.state is not VerificationState.VERIFIED:
+        disposed = await _disposed_meanwhile(engine, row)
+        if disposed:
+            return (await check_version(disposed, None, vault, engine)).verdict
+    return verdict
 
 
-async def check_version(row: dict, blobs, vault) -> Checked:
+def _working_digests(blobs, address: str) -> tuple | None:
+    try:
+        return blobs.digests_of_stored(address)
+    except OSError:  # gone since it was looked for, or a store that cannot be read
+        return None
+
+
+async def check_version(row: dict, blobs, vault, engine) -> Checked:
     """Re-read every stored byte of a version and decide. In a thread: an original can be
     gigabytes, and hashing it must not hold up every other request."""
+    checked = await _check(row, blobs, vault)
+    if row["lifecycle_state"] != "disposed" and checked.verdict.state is not VerificationState.VERIFIED:
+        disposed = await _disposed_meanwhile(engine, row)
+        if disposed:
+            return await _check(disposed, blobs, vault)
+    return checked
+
+
+async def _check(row: dict, blobs, vault) -> Checked:
     disposed = row["lifecycle_state"] == "disposed"
     has_original = row["vault_sha256"] is not None
     unread = row["working_copy"] != WorkingCopy.READY
@@ -74,7 +107,7 @@ async def check_version(row: dict, blobs, vault) -> Checked:
                 vault.digests_of_stored, row["vault_sha256"], second=unread and row["sha3_512"] is not None)
         # With no working copy, the version's own digest IS the original's.
         working_live = original_live if unread else await asyncio.to_thread(
-            blobs.digests_of_stored, row["sha256"])
+            _working_digests, blobs, row["sha256"])
     facts = _original_facts(row, original_live) if has_original else None
     verdict = verify_version(VersionFacts(
         version_id=str(row["id"]),

@@ -1066,7 +1066,7 @@ async def version_integrity(
         await conn.commit()
         row = await version_record(conn, version_id)
 
-    checked = await check_version(row, request.app.state.blobs, vault_of(request))
+    checked = await check_version(row, request.app.state.blobs, vault_of(request), request.app.state.engine)
     return {
         "state": checked.verdict.state.value,
         "detail": checked.verdict.detail,

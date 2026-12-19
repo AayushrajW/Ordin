@@ -68,6 +68,11 @@ def media_kind(head: bytes) -> str | None:
     return None
 
 
+# Counted one at a time by `str.count`, which runs in C: a generator over the characters
+# held the interpreter for most of a second per 8 MiB.
+_CONTROLS = [chr(c) for c in range(1, 32) if chr(c) not in "\t\n\r\f"]
+
+
 def reads_as_text(blocks: Iterable[bytes]) -> bool:
     """`intake._looks_like_text`, over a stream: the same rule, one block in memory."""
     decoder = None
@@ -84,7 +89,7 @@ def reads_as_text(blocks: Iterable[bytes]) -> bool:
         if "\x00" in text:
             return False
         total += len(text)
-        controls += sum(1 for ch in text if ch < " " and ch not in "\t\n\r\f")
+        controls += sum(text.count(ch) for ch in _CONTROLS)
     return decoder is not None and controls <= max(2, total // 200)
 
 

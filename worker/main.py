@@ -19,6 +19,7 @@ import contextlib
 import logging
 import signal
 import sys
+import time
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -31,12 +32,15 @@ if str(ROOT) not in sys.path:
 from api.config import Settings  # noqa: E402
 from api.logging import configure_logging  # noqa: E402
 from infra.uploads import clean_up  # noqa: E402
+from infra.vault import finish_destruction  # noqa: E402
 from worker.intake_queue import process_pending  # noqa: E402
 
 log = logging.getLogger("ordin.worker")
 
 COMPONENT = "worker"
 HEARTBEAT_INTERVAL_SECONDS = 10.0
+# It looks for every address ever disposed of, so not on every tick.
+FINISH_DESTRUCTION_SECONDS = 600.0
 
 _shutdown = asyncio.Event()
 
@@ -80,7 +84,6 @@ def _remove_stale_plaintext() -> None:
     than a run could be is removed, every tick (ADR 0050)."""
     import shutil
     import tempfile
-    import time
 
     from infra.pipeline import PARSE_PREFIX
 
@@ -112,6 +115,7 @@ async def run() -> int:
     mailer = mail_provider(settings)
 
     failures = 0
+    finish_at = 0.0  # at once: a restart is what interrupts a destruction
     try:
         while not _shutdown.is_set():
             try:
@@ -137,6 +141,14 @@ async def run() -> int:
                     await clean_up(engine, blobs, vault, actor_id=actor_id)
             except Exception as exc:  # noqa: BLE001
                 log.warning("upload cleanup failed", extra={"error_type": type(exc).__name__})
+            if time.monotonic() >= finish_at:
+                finish_at = time.monotonic() + FINISH_DESTRUCTION_SECONDS
+                try:
+                    finished = await finish_destruction(engine, blobs, vault)
+                    if finished:
+                        log.info("interrupted destruction finished", extra={"count": finished})
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("finishing destruction failed", extra={"error_type": type(exc).__name__})
             if pipeline is not None:
                 try:
                     if actor_id is None:
