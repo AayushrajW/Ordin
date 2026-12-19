@@ -13,7 +13,7 @@ a certificate. Ordin has had no independent security audit.
 |---|---|---|---|
 | 1 | **Independent audit and penetration test** | OPEN | A CERT-In-empanelled auditor, then fixing what they find |
 | 2 | **Logs kept for 180 days.** The CERT-In directions of 28 April 2022 ask for a rolling 180 days, within India. Production keeps at most 50 MB a container (`docker-compose.prod.yml`) and then overwrites. The audit chain in the database is separate, and is never deleted. | OPEN | Send container logs to a log store on the government network, with 180-day retention and alerts |
-| 3 | **Locked dependencies.** `pyproject.toml` gives ranges and base images are tags, so two builds can differ (AR-10). The web app does have a lock file. | OPEN | A hashed Python lock file, images pinned by digest, and a vulnerability scan on each build |
+| 3 | **Supply chain** (AR-10). Python packages are locked by version and SHA-256 (`requirements.lock`), and the web app has its own lock file. Base images are still tags, so they can change under the same name, and nothing scans for known vulnerabilities. | PARTLY | Images pinned by digest, and a vulnerability scan on each build |
 | 4 | **Keys in hardware.** The master key and the signing key are environment variables on the server (AR-5). | OPEN | An HSM or key service, and per-officer Digital Signature Certificates |
 | 5 | **An outside witness.** Whoever controls the server could rewrite the audit chain and its checkpoints together (AR-4). | OPEN | RFC 3161 time-stamps on the signed checkpoints; later, a ledger shared with courts or laboratories |
 | 6 | **Malware scanning.** The scanner is a declared stub and never reports a file clean (AR-12). | OPEN | A real scanner behind the `MalwareScanner` interface |
