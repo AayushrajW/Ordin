@@ -25,10 +25,10 @@ const ERRORS: Record<string, string> = {
 
 const ORDER: CustodyItem["state"][] = ["awaiting", "out", "in_custody", "released", "destroyed"];
 
-export default async function MalkhanaPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; station?: string }> }) {
+export default async function MalkhanaPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; station?: string; find?: string }> }) {
   const subject = await currentSubject();
   if (!subject) redirect("/login?next=/malkhana");
-  const { error, show, station } = await searchParams;
+  const { error, show, station, find } = await searchParams;
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const register = await get<{ station: string | null; station_id: string; items: CustodyItem[]; exploring: boolean;
                                stations: { jurisdiction_id: string; name: string }[] }>(
@@ -47,8 +47,11 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
   }
 
   const closed = show === "all";
+  // A scanner types the number and presses Enter. Exact, and released items are found too.
+  const number = (find ?? "").trim().toLowerCase().slice(0, 40);
   const items = register.items
-    .filter((i) => closed || (i.state !== "released" && i.state !== "destroyed"))
+    .filter((i) => !number || i.register_no?.toLowerCase() === number)
+    .filter((i) => number || closed || (i.state !== "released" && i.state !== "destroyed"))
     .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
   const count = (s: CustodyItem["state"]) => register.items.filter((i) => i.state === s).length;
 
@@ -92,13 +95,18 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="eyebrow">{closed ? "Every item in the register" : "Items held or in motion"}</p>
+          <p className="eyebrow">{number ? `Register number ${find}` : closed ? "Every item in the register" : "Items held or in motion"}</p>
+          <form method="get" action="/malkhana" role="search" className="flex items-center gap-2">
+            <input name="find" defaultValue={find ?? ""} maxLength={40} autoComplete="off" className="field w-56 text-xs"
+                   aria-label="Find an item by its register number" placeholder="Scan a label, or type its number" />
+            <button type="submit" className="btn-quiet">Find</button>
+          </form>
           <a href={closed ? "/malkhana" : "/malkhana?show=all"} className="btn-quiet">
             {closed ? "Hide released and destroyed" : "Show released and destroyed"}
           </a>
         </div>
         {items.length === 0 ? (
-          <Empty title="Nothing here" icon={<IconBox className="h-5 w-5" />}>When an officer records a seized object in one of this station&apos;s cases, it appears here to be received.</Empty>
+          <Empty title={number ? "No item has that register number here" : "Nothing here"} icon={<IconBox className="h-5 w-5" />}>{number ? "The number is looked for in this station's register only. " : ""}When an officer records a seized object in one of this station&apos;s cases, it appears here to be received.</Empty>
         ) : (
           <ul className="space-y-4">
             {items.map((item) => (
@@ -123,6 +131,9 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
                 <div className="rounded-xl bg-paper-100 px-4 py-3">
                   <Movements item={item} />
                 </div>
+                {item.register_no && item.state !== "released" && item.state !== "destroyed" && !register.exploring && (
+                  <a href={`/malkhana/label/${item.item_id}`} className="inline-block text-xs font-semibold text-accent-700 underline-offset-2 hover:underline">Print a label</a>
+                )}
                 <NextMovement item={item} destinations={destinations} />
               </li>
             ))}
