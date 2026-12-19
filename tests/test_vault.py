@@ -1,14 +1,16 @@
 """The original vault (E1, ADR 0050): bit for bit, in pieces, and nothing altered verifies."""
+import errno
 import hashlib
 import json
 import os
+from pathlib import Path
 
 import pytest
 
 from infra.crypto import MAGIC, EnvironmentMasterKey
 from infra.media import kind_of, media_kind, reads_as_text
 from infra.intake import RejectionCode, UploadRejected
-from infra.vault import LocalVault, VaultDamaged
+from infra.vault import LocalVault, VaultDamaged, VaultUnavailable
 
 CHUNK = 1024
 DATA = os.urandom(CHUNK * 3 + 17)
@@ -127,6 +129,60 @@ def test_an_interrupted_write_leaves_no_original(vault):
     assert not vault.exists(DIGEST) and not list((vault.root / "uploads").iterdir())
 
 
+def _reading_hits(monkeypatch, name, act):
+    """The moment `name` is about to be read, `act` happens."""
+    real = Path.read_bytes
+
+    def read(self):
+        if self.name == name:
+            act()
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", read)
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "00000002.chunk"])
+def test_an_original_destroyed_while_it_is_read_is_absent_not_altered(vault, monkeypatch, name):
+    vault.put(DATA)
+    _reading_hits(monkeypatch, name, lambda: vault.delete(DIGEST))
+    assert vault.digest_of_stored(DIGEST) is None
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "00000002.chunk"])
+@pytest.mark.parametrize("code", [errno.EIO, errno.EMFILE, errno.EACCES])
+def test_a_store_that_cannot_be_read_is_unavailable_and_accuses_nobody(vault, monkeypatch, name, code):
+    vault.put(DATA)
+
+    def fail():
+        raise OSError(code, "not now")
+
+    _reading_hits(monkeypatch, name, fail)
+    assert vault.digest_of_stored(DIGEST) is None
+    with pytest.raises(VaultUnavailable):
+        list(vault.open_stream(DIGEST))
+    with pytest.raises(VaultUnavailable):
+        vault.held(DIGEST)
+    monkeypatch.undo()
+    assert vault.digest_of_stored(DIGEST) == DIGEST
+
+
+def test_a_deletion_that_stopped_half_way_is_finished_later(vault, monkeypatch):
+    vault.put(DATA)
+
+    def stopped(path, *_, **__):
+        (path / "00000000.chunk").unlink()
+        raise OSError("the container was restarted")
+
+    with monkeypatch.context() as m:
+        m.setattr("infra.vault.shutil.rmtree", stopped)
+        with pytest.raises(OSError):
+            vault.delete(DIGEST)
+    assert not vault.exists(DIGEST) and [p for p in vault.root.rglob("*.chunk")]
+    vault.finish_deletions()
+    assert not [p for p in vault.root.rglob("*") if p.is_file()]
+    vault.finish_deletions()
+
+
 def test_delete_destroys_all_of_it(vault):
     vault.put(DATA)
     assert vault.delete(DIGEST) is True and vault.delete(DIGEST) is False
@@ -193,3 +249,28 @@ def test_kind_of_a_stored_original(vault):
             kind(vault, data)
         assert refused.value.code is code
     assert not reads_as_text([b"abc\x00def"])
+
+
+def test_the_text_rule_is_unchanged_by_how_it_counts():
+    """The same answer as the rule small files are judged by, at its edges."""
+    from infra.intake import _looks_like_text
+
+    for controls in (0, 2, 3, 5, 6):
+        for char in ("\x01", "\x0b", "\x1f", "\t", "\r", "\x7f", "\x85"):
+            for body in ("a" * 1000, "यह " * 333, ""):
+                text = body + char * controls
+                for data in (text.encode(), b"\xff\xfe" + text.encode("utf-16-le")):
+                    if data:
+                        assert reads_as_text([data]) is _looks_like_text(data), (char, controls, body[:3])
+
+
+def test_a_whole_chunk_of_text_is_judged_quickly():
+    import time
+
+    line = "2026-12-19,SPECIMEN,0000000000,12\r\n"
+    for text in (line, "यह एक नमूना है।\n"):
+        block = (text * (8 * 1024 * 1024 // len(text.encode()))).encode()
+        before = time.perf_counter()
+        assert reads_as_text([block])
+        # Counting a character at a time took 0.7 s of interpreter time for this.
+        assert time.perf_counter() - before < 0.35

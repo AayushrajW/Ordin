@@ -45,7 +45,7 @@ from infra.intake import MAX_BYTES, UploadRejected
 from infra.media import MEDIA_KINDS, kind_of, refuse_first_chunk
 from infra.pipeline import Original, Pipeline
 from infra.uploads import close_session
-from infra.vault import VaultDamaged, chunk_count, chunk_length, is_digest
+from infra.vault import VaultDamaged, VaultUnreadable, chunk_count, chunk_length, destroy_unshared, is_digest
 
 log = logging.getLogger("ordin.api.uploads")
 router = APIRouter(tags=["uploads"])
@@ -217,6 +217,9 @@ async def put_chunk(upload_id: uuid.UUID, index: int, request: Request,
     vault, engine = vault_of(request), request.app.state.engine
     async with engine.connect() as conn:
         row = await _mine(conn, policy, subject, upload_id)
+        already = (await conn.execute(sa.text(
+            "SELECT sha256 FROM upload_chunk WHERE session_id = :s AND idx = :i"),
+            {"s": upload_id, "i": index})).scalar_one_or_none() if index == 0 else None
         await conn.commit()
     _must_be_open(row)
     if not 0 <= index < chunk_count(row["size"], row["chunk_size"]):
@@ -244,9 +247,9 @@ async def put_chunk(upload_id: uuid.UUID, index: int, request: Request,
         raise _no(422, "wrong_chunk_length")
     if hashlib.sha256(data).hexdigest() != claimed:
         raise _no(422, "chunk_digest_mismatch")
-    if index == 0:
+    if index == 0 and already != claimed:  # these exact bytes have not passed before
         try:
-            refuse_first_chunk(data)
+            await asyncio.to_thread(refuse_first_chunk, data)
         except UploadRejected as rejected:
             raise _no(422, rejected.code.value) from None
     try:
@@ -287,7 +290,16 @@ async def cancel_upload(upload_id: uuid.UUID, request: Request, subject: Subject
                                action=AuditAction.UPLOAD_CANCELLED, object_type="upload_session",
                                object_id=str(upload_id))
     vault_of(request).discard(str(upload_id))
+    await _forget_kept(request, row)
     return {"upload_id": str(upload_id), "status": "cancelled" if row["status"] == "open" else row["status"]}
+
+
+async def _forget_kept(request: Request, row: dict) -> None:
+    """An upload that ended without a version: if a completion that died had already moved
+    the whole file into the vault, remove it, unless a version needs the same bytes."""
+    if row["content_sha256"]:
+        await destroy_unshared(request.app.state.engine, request.app.state.blobs, vault_of(request),
+                               sha256=None, vault_sha256=row["content_sha256"])
 
 
 @router.post("/uploads/{upload_id}/complete", status_code=202)
@@ -352,8 +364,9 @@ async def complete_upload(upload_id: uuid.UUID, request: Request, body: Complete
             await _mine(conn, policy, subject, upload_id, lock="UPDATE")
             await close_session(conn, upload_id, "refused", refusal=rejected.code.value)
         vault.discard(str(upload_id))
+        await _forget_kept(request, {"content_sha256": held.sha256})
         raise _no(422, rejected.code.value) from None
-    except VaultDamaged:
+    except VaultUnreadable:
         raise _no(409, "upload_damaged") from None
     vault.discard(str(upload_id))  # already renamed away, unless the case held these bytes
     return answer
@@ -365,5 +378,5 @@ async def _kept_by_an_earlier_attempt(vault, row: dict):
         return None
     try:
         return await asyncio.to_thread(vault.held, row["content_sha256"])
-    except VaultDamaged:
+    except VaultUnreadable:
         return None

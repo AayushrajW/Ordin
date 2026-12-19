@@ -105,10 +105,10 @@ async def _record_export(
     return record_id
 
 
-async def _verdict(conn, blobs, vault, version_id: str) -> tuple[VerificationState, dict]:
+async def _verdict(conn, engine, blobs, vault, version_id: str) -> tuple[VerificationState, dict]:
     """The five-state verdict for one version, and the row it was computed from."""
     row = await version_record(conn, version_id)
-    return (await check_version(row, blobs, vault)).verdict.state, row
+    return (await check_version(row, blobs, vault, engine)).verdict.state, row
 
 
 @router.get("/versions/{version_id}/export")
@@ -132,7 +132,7 @@ async def export_version(
         _, case_id, disclosure = await _resolve_version(
             conn, policy, subject, version_id, now
         )
-        state, row = await _verdict(conn, blobs, vault_of(request), version_id)
+        state, row = await _verdict(conn, engine, blobs, vault_of(request), version_id)
         if row["working_copy"] != WorkingCopy.READY and state is VerificationState.VERIFIED:
             # Kept and not read: there is no working copy. The file itself is at
             # /versions/{id}/original, for readers of originals.
@@ -254,7 +254,7 @@ async def export_case(
         seen: dict[str, int] = {}
 
         for version_id in version_ids:
-            state, row = await _verdict(conn, blobs, vault_of(request), version_id)
+            state, row = await _verdict(conn, engine, blobs, vault_of(request), version_id)
             name = _clean_filename(f"{row['title']}-v{row['version_no']}.pdf")
             included = state is VerificationState.VERIFIED and row["working_copy"] == WorkingCopy.READY
 

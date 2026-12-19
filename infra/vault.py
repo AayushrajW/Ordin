@@ -21,6 +21,7 @@ Nothing here holds more than one chunk in memory (and its ciphertext while seali
 Chunks of an unfinished upload wait under `<blob root>/uploads/<id>/` in the same format,
 so finishing a 2 GB upload is a rename and never a second copy.
 """
+import asyncio
 import hashlib
 import json
 import os
@@ -41,8 +42,17 @@ MANIFEST = "manifest.json"
 _HEX = set("0123456789abcdef")
 
 
-class VaultDamaged(Exception):
-    """What is held is not what was stored. Carries no path, name or digest."""
+class VaultUnreadable(Exception):
+    """An original that did not read back. Carries no path, name or digest."""
+
+
+class VaultDamaged(VaultUnreadable):
+    """What is held is not what was stored."""
+
+
+class VaultUnavailable(VaultUnreadable):
+    """The store could not be read, or the original went while it was being read. That
+    says nothing against the file, so it is never reported as a mismatch (invariant 5)."""
 
 
 def is_digest(value: str) -> bool:
@@ -114,6 +124,23 @@ class HeldOriginal:
             self._keep()
 
 
+def _read_file(directory: Path, name: str) -> bytes:
+    """One file of an original. Only a file missing from an original that is still there
+    is damage; a disposal renames the whole directory away in one step."""
+    try:
+        return (directory / name).read_bytes()
+    except FileNotFoundError:
+        try:
+            still_here = directory.is_dir()
+        except OSError:
+            still_here = False
+        if still_here:
+            raise VaultDamaged("part missing") from None
+    except OSError:
+        pass
+    raise VaultUnavailable("could not be read") from None
+
+
 class _Reader:
     """Chunks in a directory, read back and checked one at a time against a manifest."""
 
@@ -121,10 +148,7 @@ class _Reader:
         self.directory, self.manifest, self.master = directory, manifest, master
 
     def chunk(self, index: int) -> bytes:
-        try:
-            raw = (self.directory / f"{index:08d}.chunk").read_bytes()
-        except OSError:
-            raise VaultDamaged("chunk missing") from None
+        raw = _read_file(self.directory, f"{index:08d}.chunk")
         if self.manifest.sealed:
             if self.master is None:
                 raise VaultDamaged("sealed and no master key is configured")
@@ -175,15 +199,16 @@ class OriginalVault(ABC):
     @abstractmethod
     def open_stream(self, address: str) -> Iterator[bytes] | None:
         """Plaintext chunks, each checked as it is read; None if there is no such original.
-        Raises `VaultDamaged` rather than yield a wrong byte."""
+        Raises `VaultDamaged` rather than yield a wrong byte, and `VaultUnavailable` when
+        the store cannot be read."""
 
     @abstractmethod
     def exists(self, address: str) -> bool: ...
 
     @abstractmethod
     def digests_of_stored(self, address: str, *, second: bool = True) -> tuple[str, str | None] | None:
-        """SHA-256 (and SHA3-512) recomputed from what is on disk now. None if absent;
-        a digest that cannot match when anything about it is wrong."""
+        """SHA-256 (and SHA3-512) recomputed from what is on disk now. None if absent
+        or unreadable just now; a digest that cannot match when what is there is wrong."""
 
     def digest_of_stored(self, address: str) -> str | None:
         found = self.digests_of_stored(address, second=False)
@@ -244,7 +269,11 @@ class LocalVault(OriginalVault):
             raise VaultDamaged("pieces missing")
         reader = _Reader(directory, draft, self.master)
         for index in range(len(chunks)):
-            block = reader.chunk(index)
+            try:
+                block = reader.chunk(index)
+            except VaultUnavailable:
+                # Still arriving, so sending the piece again is the cure whatever the cause.
+                raise VaultDamaged("piece unreadable") from None
             whole.update(block)
             second.update(block)
         manifest = Manifest(size, chunk_size, whole.hexdigest(), tuple(chunks), draft.sealed)
@@ -317,16 +346,19 @@ class LocalVault(OriginalVault):
 
     def _reader(self, address: str) -> _Reader | None:
         home = self._home(address)
-        if not home.is_dir():
-            return None
         try:
-            raw = (home / MANIFEST).read_bytes()
-            if is_sealed(raw):
-                if self.master is None:
-                    raise VaultDamaged("sealed and no master key is configured")
+            if not home.is_dir():
+                return None
+        except OSError:
+            raise VaultUnavailable("could not be read") from None
+        raw = _read_file(home, MANIFEST)
+        if is_sealed(raw):
+            if self.master is None:
+                raise VaultDamaged("sealed and no master key is configured")
+            try:
                 raw = unseal(raw, self.master)
-        except (OSError, DecryptionFailed):
-            raise VaultDamaged("manifest unreadable") from None
+            except DecryptionFailed:
+                raise VaultDamaged("manifest unreadable") from None
         manifest = Manifest.from_bytes(raw)
         if manifest.sha256 != address:
             raise VaultDamaged("manifest names another file")
@@ -342,7 +374,9 @@ class LocalVault(OriginalVault):
         if reader is None:
             return None
         digests = self.digests_of_stored(address)
-        if digests is None or digests[0] != address:
+        if digests is None:
+            raise VaultUnavailable("could not be read")
+        if digests[0] != address:
             raise VaultDamaged("stored original altered")
         return HeldOriginal(address, digests[1], reader.manifest.size, reader)
 
@@ -362,6 +396,8 @@ class LocalVault(OriginalVault):
         except VaultDamaged:
             wrong = _damaged_digest(address)
             return wrong, (wrong * 2 if second else None)
+        except VaultUnavailable:
+            return None
         return whole.hexdigest(), (other.hexdigest() if second else None)
 
     def write_to(self, address: str, path: Path) -> None:
@@ -377,11 +413,33 @@ class LocalVault(OriginalVault):
         home = self._home(address)
         if not home.is_dir():
             return False
-        # Renamed first, so a crash half-way leaves debris and never half an original.
-        doomed = home.with_name(f"{address}.{uuid.uuid4().hex}.destroyed")
+        # Moved out first, so a crash half-way never leaves half an original - and into one
+        # place, so what a crash does leave is found (`finish_deletions`).
+        self._doomed.mkdir(parents=True, exist_ok=True)
+        doomed = self._doomed / uuid.uuid4().hex
         os.rename(home, doomed)
-        shutil.rmtree(doomed)
+        self._remove(doomed)
         return True
+
+    @property
+    def _doomed(self) -> Path:
+        return self.root / "destroyed"
+
+    @staticmethod
+    def _remove(directory: Path) -> None:
+        """All of it, or an error. The worker may be finishing this same deletion, so a
+        file that has already gone is not a failure."""
+        def unless_gone(_function, _path, error) -> None:
+            if not isinstance(error[1], FileNotFoundError):
+                raise error[1]
+
+        shutil.rmtree(directory, onerror=unless_gone)
+
+    def finish_deletions(self) -> None:
+        """Remove what an interrupted `delete` left. Nothing in there is an original."""
+        if self._doomed.is_dir():
+            for left in list(self._doomed.iterdir()):
+                self._remove(left)
 
 
 def vault_beside(blobs: BlobStore) -> LocalVault:
@@ -422,3 +480,28 @@ async def destroy_unshared(engine, blobs: BlobStore, vault: OriginalVault, *, sh
             if not needed:
                 gone = store.delete(address) or gone
     return gone
+
+
+async def finish_destruction(engine, blobs: BlobStore, vault: LocalVault) -> int:
+    """Finish what was recorded as destroyed and was not: a process that stopped, or a disk
+    that failed, after the record committed. Run by the worker now and then. Returns how
+    many were finished.
+
+    Only addresses on record as ended are considered, never "a file nobody knows": two
+    databases can share one blob root. `destroy_unshared` then decides, as ever.
+    """
+    await asyncio.to_thread(vault.finish_deletions)
+    async with engine.connect() as conn:
+        rows = [(r.sha256, r.original) for r in await conn.execute(sa.text(
+            "SELECT DISTINCT sha256, vault_sha256 AS original FROM document_version "
+            "WHERE lifecycle_state = 'disposed' "
+            "UNION SELECT NULL, content_sha256 FROM upload_session "
+            "WHERE status IN ('cancelled', 'refused', 'expired') AND content_sha256 IS NOT NULL"))]
+
+    def still_held() -> list:
+        return [(w, o) for w, o in rows if (w and blobs.exists(w)) or (o and vault.exists(o))]
+
+    finished = 0
+    for working, original in await asyncio.to_thread(still_held):
+        finished += await destroy_unshared(engine, blobs, vault, sha256=working, vault_sha256=original)
+    return finished

@@ -38,4 +38,11 @@ Uploads stopped at 25 MB, held whole in memory, so video and large scans could n
 - A version awaiting its working copy carries the original's digest as `sha256`; the worker
   replaces it once, before anything is signed or anchored.
 - Disposal destroys the original too, under a lock filings share, unless a live version needs it.
+  One interrupted after its record committed is finished by the worker, at start and every ten
+  minutes; the same for an upload that ended after its file was kept.
+- The working copy is committed before it is read, so no copy is ever on disk unrecorded. A
+  document that then stops the worker five times while being *read* is marked failed, like a
+  small one, and is signed and anchored only once someone tries it again and it succeeds.
+- Bytes that cannot be read just now are UNAVAILABLE, never MISMATCH; and a check that does not
+  verify reads the record again, so a disposal that overtook it is reported as a disposal.
 - The laboratory's report route still takes 25 MB.

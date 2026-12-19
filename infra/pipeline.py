@@ -55,7 +55,7 @@ from infra.malware import MalwareScanner, NoOpMalwareScanner
 from infra.media import HEAD_BYTES, MEDIA_KINDS, known_head, media_kind
 from infra.progress import ProgressRecorder
 from infra.textsource import TextSource, TextSourceUnavailable
-from infra.vault import OriginalVault, lock_address, vault_beside
+from infra.vault import OriginalVault, VaultDamaged, lock_address, vault_beside
 
 # How many times a stage may fail before the pipeline stops offering it.
 #
@@ -511,6 +511,12 @@ class Pipeline:
                 row = await self._what_there_is(conn, version_id)
                 result.content_sha256 = content_sha256 = row.sha256
                 left = [JobStage(s) for s in stages_owed(row.working_copy)]
+                if row.working_copy == WorkingCopy.READY:
+                    # Stop here, so the caller commits: the copy is on disk and only this
+                    # transaction names it. Reading it can kill the worker, and a rolled
+                    # back row would leave a readable copy no disposal knows of. The next
+                    # claim finds the version ready and reads it.
+                    break
 
         if self.progress:
             await self.progress.end(str(version_id))
@@ -632,6 +638,10 @@ class Pipeline:
             return existing["document_id"], existing["id"], False
 
         await asyncio.to_thread(original.keep)
+        # An upload resumed after its first completion died was kept back then, with no
+        # version and no lock to protect it. Under the lock now, what is there will stay.
+        if not await asyncio.to_thread(self.vault.exists, original.sha256):
+            raise VaultDamaged("original gone before it was filed")
         if data is not None:
             if content_sha256 != original.sha256:
                 await lock_address(conn, content_sha256)

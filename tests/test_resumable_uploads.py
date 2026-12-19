@@ -1,4 +1,6 @@
 """Large uploads in pieces, and what becomes of them (E1, ADR 0050)."""
+import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -19,7 +21,7 @@ from infra.anchor import LocalAnchorStore
 from infra.blobstore import LocalBlobStore
 from infra.crypto import EnvironmentMasterKey
 from infra.esign import SimulatedESignProvider
-from infra.pipeline import Pipeline
+from infra.pipeline import MAX_STAGE_ATTEMPTS, Pipeline
 from infra.progress import ProgressRecorder
 from infra.system_actor import ensure_system_actor
 from infra.textsource import EmbeddedTextLayer
@@ -301,11 +303,21 @@ async def test_an_abandoned_upload_expires_and_the_worker_cleans_it_up(world):
     assert (await world.get(f"/uploads/{upload}")).json()["status"] == "expired"
 
 
+async def die_after_keeping(world, upload, data=VIDEO):
+    """What a completion killed between its two transactions leaves."""
+    chunks = [sha(data[i:i + CHUNK]) for i in range(0, len(data), CHUNK)]
+    world.vault.check_staged(upload, chunks, len(data), CHUNK).keep()
+    await world.sql("UPDATE upload_session SET content_sha256 = :h WHERE id = :s", h=sha(data), s=upload)
+
+
 async def test_a_completion_that_died_after_keeping_the_file_is_resumed_or_cleaned(world):
     async def die(upload):
-        chunks = [sha(VIDEO[i * CHUNK:(i + 1) * CHUNK]) for i in range(3)]
-        world.vault.check_staged(upload, chunks, len(VIDEO), CHUNK).keep()
-        await world.sql("UPDATE upload_session SET content_sha256 = :h WHERE id = :s", h=sha(VIDEO), s=upload)
+        await die_after_keeping(world, upload)
+
+    cancelled = await world.send()
+    await die(cancelled)
+    assert (await world.client.delete(f"/uploads/{cancelled}")).json()["status"] == "cancelled"
+    assert not world.vault.exists(sha(VIDEO)), "cancelled, and the whole file is still held"
 
     await die(await world.send())
     await world.as_owner(EXPIRE)
@@ -316,6 +328,58 @@ async def test_a_completion_that_died_after_keeping_the_file_is_resumed_or_clean
     await die(upload)
     assert (await world.client.post(f"/uploads/{upload}/complete")).status_code == 202
     assert world.vault.digest_of_stored(sha(VIDEO)) == sha(VIDEO)
+
+
+async def test_cancelling_never_takes_an_original_a_version_needs(world):
+    version = (await world.file())["version_id"]
+    again = await world.send()
+    await world.sql("UPDATE upload_session SET content_sha256 = :h WHERE id = :s", h=sha(VIDEO), s=again)
+    assert (await world.client.delete(f"/uploads/{again}")).status_code == 200
+    await world.work()
+    assert (await world.get(f"/versions/{version}/integrity")).json()["state"] == "VERIFIED"
+
+
+async def test_a_refusal_after_the_file_was_kept_does_not_keep_it(world):
+    data = b"%PDF-1.7\n" + os.urandom(3000)
+    upload = await world.send(data)
+    await die_after_keeping(world, upload, data)
+    assert answer(await world.client.post(f"/uploads/{upload}/complete")) == (422, "pdf_could_not_be_parsed")
+    assert not world.vault.exists(sha(data))
+
+
+async def test_a_resumed_completion_never_files_a_version_whose_original_has_gone(world, monkeypatch):
+    """The last other user of the same bytes goes while the resumed filing is sanitising."""
+    import infra.pipeline as pipeline
+    from infra.vault import destroy_unshared
+
+    upload = await world.send(PDF)
+    await die_after_keeping(world, upload, PDF)
+    real = pipeline.sanitise_off_loop
+
+    async def overtaken(data):
+        assert await destroy_unshared(world.engine, world.blobs, world.vault, sha256=None, vault_sha256=sha(PDF))
+        return await real(data)
+
+    with monkeypatch.context() as m:
+        m.setattr(pipeline, "sanitise_off_loop", overtaken)
+        assert answer(await world.client.post(f"/uploads/{upload}/complete")) == (409, "upload_damaged")
+    assert not await world.sql("SELECT 1 FROM document_version")
+    for i in range(0, len(PDF), CHUNK):  # what the browser does with that answer
+        assert (await world.put(upload, i // CHUNK, PDF[i:i + CHUNK])).status_code == 200
+    assert (await world.client.post(f"/uploads/{upload}/complete")).status_code == 202
+    assert world.vault.digest_of_stored(sha(PDF)) == sha(PDF)
+
+
+async def test_the_first_chunk_is_judged_off_the_event_loop_and_only_once(world, monkeypatch):
+    import threading
+
+    real, where = api.uploads.refuse_first_chunk, []
+    monkeypatch.setattr(api.uploads, "refuse_first_chunk",
+                        lambda data: (where.append(threading.current_thread()), real(data))[1])
+    data = b"SPECIMEN text\n" * 3000
+    upload = await world.send(data, indexes=[0])
+    assert (await world.put(upload, 0, data[:CHUNK])).json()["already_held"]
+    assert len(where) == 1 and where[0] is not threading.main_thread()
 
 
 # --- who ------------------------------------------------------------------------------
@@ -467,6 +531,38 @@ async def test_a_large_pdf_that_cannot_be_read_is_still_evidence(world, large):
     assert (await world.get(f"/versions/{filed['version_id']}/original")).content == data
 
 
+async def test_a_worker_that_dies_reading_leaves_no_copy_the_record_does_not_name(world, large):
+    """A killed worker rolls back. What was on disk by then must already be on record, or
+    the disposal that follows cannot destroy it."""
+    class Killed(BaseException):
+        pass
+
+    class Kills(EmbeddedTextLayer):
+        def extract(self, *_, **__):
+            raise Killed
+
+    def held():
+        return {p.name for p in world.blobs.root.rglob("*")
+                if p.is_file() and not {"vault", "uploads"} & set(p.relative_to(world.blobs.root).parts)}
+
+    version = (await world.file(PDF))["version_id"]
+    for _ in range(MAX_STAGE_ATTEMPTS + 1):
+        with contextlib.suppress(Killed):
+            await world.work(Kills())
+        row = (await world.sql("SELECT sha256, working_copy FROM document_version"))[0]
+        assert held() <= {row["sha256"]}, "a readable copy is on disk and no row names it"
+    assert row["working_copy"] == "ready" and held()
+    assert (await world.get(f"/versions/{version}/progress")).json()["status"] == "failed"
+
+    assert (await world.client.post(f"/versions/{version}/reprocess")).status_code == 200
+    await world.work()
+    assert (await world.get(f"/versions/{version}/integrity")).json()["state"] == "VERIFIED"
+    await world.sign_in("records")
+    gone = await world.client.post(f"/versions/{version}/dispose", json={"basis": "court_order"})
+    assert gone.status_code == 200, gone.text
+    assert not held() and not world.vault.exists(sha(PDF))
+
+
 def test_the_file_sanitiser_strips_and_is_deterministic(tmp_path):
     import fitz
 
@@ -599,6 +695,73 @@ async def test_disposal_destroys_the_original_unless_another_live_version_needs_
             basis="court_order", now=datetime.now(timezone.utc))
     assert await destroy_unshared(world.engine, world.blobs, world.vault, sha256=working, vault_sha256=original)
     assert not world.vault.exists(sha(VIDEO))
+
+
+@pytest.mark.parametrize("path", ["integrity", "original", "export"])
+async def test_a_check_overtaken_by_a_disposal_says_disposed_and_never_altered(world, monkeypatch, path):
+    """The row was read as active, and the file went while it was being hashed."""
+    from api.documents import record_disposal
+    from infra.vault import destroy_unshared
+
+    version = (await world.file(PDF))["version_id"]
+    await world.work()
+    real, due = LocalVault.digests_of_stored, []
+
+    def overtaken(self, address, **how):
+        if not due:
+            due.append(1)
+            asyncio.run_coroutine_threadsafe(dispose(), loop).result(30)
+        return real(self, address, **how)
+
+    async def dispose():
+        async with world.engine.begin() as conn:
+            working, original, _ = await record_disposal(
+                conn, subject=SimpleNamespace(user_id=world.ids["records"]), case_id=world.ids["case"],
+                version_id=version, basis="court_order", now=datetime.now(timezone.utc))
+        await destroy_unshared(world.engine, world.blobs, world.vault, sha256=working, vault_sha256=original)
+
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr(LocalVault, "digests_of_stored", overtaken)
+    got = await world.get(f"/versions/{version}/{path}")
+    assert due
+    if path == "integrity":
+        assert got.json()["state"] == "DISPOSED_ANCHOR_ONLY" and got.json()["original"]["kept"] is False
+    else:
+        assert answer(got) == (409, "not_exportable:DISPOSED_ANCHOR_ONLY")
+
+
+async def test_a_disposal_that_stopped_before_the_files_went_is_finished(world):
+    from api.documents import record_disposal
+    from infra.vault import finish_destruction
+
+    version = (await world.file(PDF))["version_id"]
+    kept = (await world.file())["version_id"]
+    abandoned = os.urandom(50)
+    upload = await world.send(MEDIA["mp4"] + abandoned)
+    await world.work()
+    async with world.engine.begin() as conn:
+        await record_disposal(conn, subject=SimpleNamespace(user_id=world.ids["records"]),
+                              case_id=world.ids["case"], version_id=version, basis="court_order",
+                              now=datetime.now(timezone.utc))
+    # A cancellation that stopped in the same place.
+    await die_after_keeping(world, upload, MEDIA["mp4"] + abandoned)
+    await world.sql("UPDATE upload_session SET status = 'cancelled', filename = NULL WHERE id = :s", s=upload)
+
+    working = (await world.sql("SELECT sha256 FROM document_version WHERE id = :v", v=version))[0]["sha256"]
+    assert world.vault.exists(sha(PDF)) and world.blobs.exists(working)
+    assert await finish_destruction(world.engine, world.blobs, world.vault) == 2, "one version, one upload"
+    assert not world.vault.exists(sha(PDF)) and not world.blobs.exists(working)
+    assert not world.vault.exists(sha(MEDIA["mp4"] + abandoned))
+    assert (await world.get(f"/versions/{kept}/integrity")).json()["state"] == "VERIFIED"
+    assert await finish_destruction(world.engine, world.blobs, world.vault) == 0
+
+
+def test_the_worker_finishes_interrupted_destruction():
+    import inspect
+
+    import worker.main
+
+    assert "finish_destruction(" in inspect.getsource(worker.main.run)
 
 
 async def test_the_app_role_has_the_least_it_needs(world):
