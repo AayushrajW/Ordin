@@ -22,6 +22,7 @@ class ActOut(BaseModel):
     section_count: int
     source: str
     source_url: str
+    hindi_url: str
     text_as_of: str
     includes_amendments: bool
 
@@ -64,7 +65,7 @@ def _library(request: Request) -> LawLibrary:
 
 def _act_out(act: Act) -> ActOut:
     return ActOut(code=act.code, title=act.title, act_no=act.act_no, section_count=len(act.sections),
-                  source=act.source, source_url=act.source_url, text_as_of=act.text_as_of,
+                  source=act.source, source_url=act.source_url, hindi_url=act.hindi_url, text_as_of=act.text_as_of,
                   includes_amendments=act.includes_amendments)
 
 

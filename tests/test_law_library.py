@@ -62,6 +62,8 @@ def test_every_act_says_which_text_it_is(library):
     for act in library.acts():
         assert act.includes_amendments is False and act.text_as_of == "2023-12-25"
         assert act.source_url.startswith("https://www.mha.gov.in/") and len(act.source_sha256) == 64
+    # Linked rather than imported: the Hindi PDFs hold no readable text, and law is not OCR'd.
+    assert [a.hindi_url.rsplit("/", 1)[1] for a in library.acts()] == ["H2023-45.pdf", "H2023-46.pdf", "H2023-47.pdf"]
 
 
 @pytest.mark.parametrize("text, expected", [

@@ -41,7 +41,7 @@ not yet verified against India Code or the Gazette, it is marked so, and never g
 |---|---|
 | E1 | Being built |
 | E2 | The full-Aadhaar guard is built (`api/written.py`). The rest waits for E1 |
-| E3 | Built: library, pages, search, links from documents. English only, **as enacted** in December 2023, from the Gazette copies the Home Ministry publishes: India Code's direct links no longer serve the files. Amendments and Hindi still to add |
+| E3 | Built: library, pages, search, links from documents. English only, **as enacted** in December 2023, from the Gazette copies the Home Ministry publishes: India Code's direct links no longer serve the files. Amendments still to add. Hindi is linked to the official PDFs, whose text cannot be read by machine |
 | E5 | Part A of the certificate is drafted in `domain/certificate.py`, from the Schedule's own wording. It has no screen, and needs E1's originals |
 | E7 | `docs/SECURITY-CHECKLIST.md`: eight gaps to close before real data goes online |
 | E8 | `docs/LICENSING.md`: every component and its terms |

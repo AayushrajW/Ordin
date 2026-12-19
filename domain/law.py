@@ -47,6 +47,7 @@ class Act:
     source: str
     source_url: str
     source_sha256: str
+    hindi_url: str
     text_as_of: str
     includes_amendments: bool
     sections: tuple[Section, ...]
@@ -77,7 +78,7 @@ def _act(raw: dict) -> Act:
     if not all(s.title and s.paragraphs for s in sections):
         raise LawUnavailable(f"{code}: a section has no title or no text")
     parts = raw.get("schedule", {}).get("parts", ())
-    return Act(code, raw["title"], raw["act_no"], raw["source"], raw["source_url"], raw["source_sha256"],
+    return Act(code, raw["title"], raw["act_no"], raw["source"], raw["source_url"], raw["source_sha256"], raw["hindi_url"],
                raw["text_as_of"], bool(raw["includes_amendments"]), sections,
                tuple(CertificatePart(p["part"], tuple(p["lines"])) for p in parts))
 

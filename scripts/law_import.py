@@ -11,6 +11,10 @@ text is 10 pt in one column, a section opens with its number in bold, and its ti
 8 pt note in the margin beside it. The PDFs drop some spaces between words; they are put
 back only where the letters are measurably apart, never because a word "looks wrong".
 
+**Hindi is linked, not imported.** The official Hindi PDFs (BPR&D, Ministry of Home Affairs)
+draw their letters with no Unicode behind them, so text could only come from OCR, and one
+misread word can change what a section says. Each act carries the official file's address.
+
 It fails rather than guess: every section from 1 to the Act's last must be found exactly
 once, in order, with text and a title.
 """
@@ -24,16 +28,19 @@ ACTS = {
     "bns": {
         "code": "BNS", "title": "Bharatiya Nyaya Sanhita, 2023", "act_no": "45 of 2023", "sections": 358,
         "source_url": "https://www.mha.gov.in/files/documents/250883_english01042024.pdf",
+        "hindi_url": "https://bprd.mha.gov.in/uploads/pdf/H2023-45.pdf",
         "sha256": "c9da896e7a16c481a46235789f74f545b7a9ed7f3a5c8049d0b1b9252c6731f4",
     },
     "bnss": {
         "code": "BNSS", "title": "Bharatiya Nagarik Suraksha Sanhita, 2023", "act_no": "46 of 2023", "sections": 531,
         "source_url": "https://www.mha.gov.in/files/documents/250884_2_english_01042024.pdf",
+        "hindi_url": "https://bprd.mha.gov.in/uploads/pdf/H2023-46.pdf",
         "sha256": "5e60e2afe30d0fe7eca4f8126301146b76c86a444e690581f81eb564843517fe",
     },
     "bsa": {
         "code": "BSA", "title": "Bharatiya Sakshya Adhiniyam, 2023", "act_no": "47 of 2023", "sections": 170,
         "source_url": "https://www.mha.gov.in/files/documents/250882_english_01042024_0.pdf",
+        "hindi_url": "https://bprd.mha.gov.in/uploads/pdf/H2023-47.pdf",
         "sha256": "13e2b6eb66add222c7262ccaa0b08d58e48ca22cdf0953f6541123ef039de239",
     },
 }
@@ -184,7 +191,7 @@ def main(folder: str) -> int:
         record = {
             "code": act["code"], "title": act["title"], "act_no": act["act_no"],
             "source": "Gazette of India, as published by the Ministry of Home Affairs",
-            "source_url": act["source_url"], "source_sha256": act["sha256"],
+            "source_url": act["source_url"], "source_sha256": act["sha256"], "hindi_url": act["hindi_url"],
             "text_as_of": "2023-12-25", "includes_amendments": False, "language": "en",
             "sections": sections,
         }

@@ -20,6 +20,10 @@ export default function WhichText({ act, lang }: { act?: LawAct; lang: Language 
             <a href={act.source_url} rel="noreferrer noopener" target="_blank" className="font-semibold underline underline-offset-2">
               {pick({ en: "Gazette of India copy", hi: "भारत के राजपत्र की प्रति", mr: "भारताच्या राजपत्राची प्रत" }, lang)}
             </a>
+            {" · "}
+            <a href={act.hindi_url} rel="noreferrer noopener" target="_blank" className="font-semibold underline underline-offset-2">
+              {pick({ en: "Official Hindi text (large PDF)", hi: "आधिकारिक हिंदी पाठ (बड़ी PDF)", mr: "अधिकृत हिंदी मजकूर (मोठी PDF)" }, lang)}
+            </a>
           </>
         )}
       </p>
