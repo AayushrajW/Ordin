@@ -56,22 +56,16 @@ async def _elsewhere(ctx) -> tuple[str, str, str]:
     slice_id=SLICE,
 )
 async def an_administrator_stays_in_its_area(ctx) -> str:
-    from api.config import Settings
-
-    # Explore mode (development only, ADR 0037) lists everything by definition; it acts
-    # under the same rules, so only the listing half depends on it.
-    exploring = Settings().ordin_admin_explore
+    # Explore mode changes nothing here: it belongs to named accounts, and this
+    # administrator is a new one (ADR 0056).
     officer, far_case, far_station = await _elsewhere(ctx)
     async with _administrator(ctx) as admin:
         await _sign_in(ctx, "_unit_admin")
         users = {u["user_id"] for u in (await ctx.client.get("/admin/users")).json()}
         cases = {c["case_id"] for c in (await ctx.client.get("/admin/cases")).json()}
         assert ctx.ids["primary_case"] in cases, "the station's own case was not listed, so this proves nothing"
-        if exploring:
-            assert officer in users and far_case in cases, "explore mode hid part of the system"
-        else:
-            assert officer not in users, "an account beyond the station was listed"
-            assert far_case not in cases, "a case beyond the station was listed"
+        assert officer not in users, "an account beyond the station was listed"
+        assert far_case not in cases, "a case beyond the station was listed"
 
         beyond = [
             (f"/admin/users/{officer}/rank", {"rank": "inspector"}),
@@ -100,8 +94,7 @@ async def an_administrator_stays_in_its_area(ctx) -> str:
     assert active, "the officer beyond the area was suspended"
     async with ctx.engine.begin() as conn:
         await conn.execute(sa.text("UPDATE app_user SET is_active = false WHERE id = :u"), {"u": officer})
-    listed = "explore mode listed everything" if exploring else "nothing listed beyond"
-    return f"{len(beyond)} act(s) beyond the station refused, {len(itself)} on itself refused, {listed}"
+    return f"{len(beyond)} act(s) beyond the station refused, {len(itself)} on itself refused, nothing listed beyond"
 
 
 @scenario(
