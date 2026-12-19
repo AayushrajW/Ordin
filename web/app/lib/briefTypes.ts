@@ -53,10 +53,13 @@ export type CaseBriefData = {
   };
   timeline: BriefEvent[]; timeline_total: number;
   facts: VerifiedFact[]; facts_total: number;
+  /** The documents' own words, a few sentences each. */
+  story: { document_id: string; version_id: string; title: string; doc_class: string; passages: string[] }[];
+  story_documents: number;
 };
 
 export type Why = {
-  kind: "person" | "object" | "section" | "reference" | "date";
+  kind: "person" | "object" | "section" | "reference" | "date" | "account";
   written: string; char_start: number; char_end: number;
   display_name: string | null; role: string | null; item: string | null;
 };
@@ -83,7 +86,8 @@ export type DocumentBriefData = {
   policy: string; usually_found: number;
   /** Each entry is a set of keys, any one of which would have done. */
   not_found: string[][];
-  people: { person_id: string; role: string; display_name: string; times: number; char_start: number; page: number | null }[];
+  /** `person_id` null: named on the page and not recorded on the case. */
+  people: { person_id: string | null; role: string; display_name: string; times: number; char_start: number; page: number | null }[];
   /** `code` and `number` are set only when the law library holds the section. */
   sections: { written: string; times: number; char_start: number; page: number | null; code: string | null; number: number | null }[];
   passages: KeyPassage[]; characters_not_searched: number;

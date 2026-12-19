@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from domain.case import ALLOWED_TRANSITIONS
+from domain.enums import CaseState
 
 
 class CompletenessPolicyError(Exception):
@@ -238,3 +240,12 @@ def assess(
         satisfied=tuple(satisfied),
         shortfalls=tuple(shortfalls),
     )
+
+
+def stages_ahead(policy, state: CaseState) -> list[CaseState]:
+    """The stages a case may move to next that have a checklist. Where none has, the first
+    later one that does: "nothing is asked" would hide how far the file is from it."""
+    order = list(CaseState)
+    ahead = sorted(ALLOWED_TRANSITIONS.get(state, frozenset()), key=order.index)
+    known = [s for s in ahead if policy.knows(s.value)]
+    return known or [s for s in order[order.index(state) + 1:] if policy.knows(s.value)][:1]

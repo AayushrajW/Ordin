@@ -29,10 +29,9 @@ from api.documents import ReadingOut, _require_original, _resolve_version, readi
 from api.identity import safe_to_show
 from api.people import names_protected
 from api.postings import _open_case
-from domain.brief import FIELD_KEYS, STATUTORY_KEY, KnownObject, find_marks, is_system_key, key_passages
+from domain.brief import FIELD_KEYS, STATUTORY_KEY, KnownObject, bare_name, find_marks, is_system_key, key_passages
 from domain.capabilities import MAX_LEVEL
-from domain.case import ALLOWED_TRANSITIONS
-from domain.completeness import assess
+from domain.completeness import assess, stages_ahead
 from domain.custody import CustodyState
 from domain.enums import CaseState
 from domain.pii import FindingKind, KnownValue
@@ -150,6 +149,14 @@ class VerifiedFact(BaseModel):
     verified_at: datetime | None
 
 
+class StoryPart(BaseModel):
+    document_id: str
+    version_id: str
+    title: str
+    doc_class: str
+    passages: list[str]
+
+
 class CaseBrief(BaseModel):
     case_id: str
     reference: str
@@ -169,6 +176,9 @@ class CaseBrief(BaseModel):
     timeline_total: int
     facts: list[VerifiedFact]
     facts_total: int
+    # What the documents say, in their own words. Empty where names are withheld.
+    story: list[StoryPart]
+    story_documents: int
 
 
 @router.get("/cases/{case_id}/brief")
@@ -193,6 +203,7 @@ async def case_brief(case_id: str, request: Request, subject: Subject = Depends(
             "FROM party WHERE case_id = :c AND withdrawn_at IS NULL ORDER BY role, recorded_at NULLS FIRST, id"),
             scope)).mappings().all()
         timeline, timeline_total = await _timeline(conn, scope, state)
+        story, story_documents = ([], 0) if withheld else await _story(conn, scope)
         facts, facts_total = await _facts(conn, scope, case["reference"], withheld)
         return CaseBrief(
             case_id=case_id, reference=case["reference"], state=state.value,
@@ -204,7 +215,39 @@ async def case_brief(case_id: str, request: Request, subject: Subject = Depends(
             officers=(await _who(conn, case_id)).officers,
             objects=await _objects(conn, case_id, subject, str(case["organization_id"])),
             waiting=await _waiting(conn, scope),
-            timeline=timeline, timeline_total=timeline_total, facts=facts, facts_total=facts_total)
+            timeline=timeline, timeline_total=timeline_total, facts=facts, facts_total=facts_total,
+            story=story, story_documents=story_documents)
+
+
+# Told in the order an investigation is: the complaint, what was said, what was found.
+_STORY_ORDER = ("fir", "statement", "forensic_report", "charge_sheet", "court_order", "other")
+MOST_STORY_DOCUMENTS = 8
+STORY_PASSAGES = 2
+STORY_TEXT = 20_000
+
+
+async def _story(conn, scope: dict) -> tuple[list[StoryPart], int]:
+    """The first things each document tells, word for word, and how many documents there are
+    to tell them. One text at a time, and only its beginning: this is a page's summary."""
+    rows = (await conn.execute(sa.text(
+        "SELECT DISTINCT ON (array_position(CAST(:order AS text[]), d.doc_class), d.id) "
+        "  d.id AS document_id, d.title, d.doc_class, dv.id AS version_id, count(*) OVER () AS total "
+        "FROM document d JOIN document_version dv ON dv.document_id = d.id JOIN ocr_text o ON o.version_id = dv.id "
+        f"WHERE d.case_id = :c AND d.level <= :lvl AND {UNMASKED_SQL} AND d.doc_class = ANY(:order) "
+        "  AND dv.derived_from_version_id IS NULL AND dv.lifecycle_state = 'active' "
+        "ORDER BY array_position(CAST(:order AS text[]), d.doc_class), d.id, dv.version_no DESC"),
+        {**scope, "order": list(_STORY_ORDER)})).mappings().all()
+    story = []
+    for r in rows[:MOST_STORY_DOCUMENTS]:
+        text = (await conn.execute(sa.text("SELECT left(text, :n) FROM ocr_text WHERE version_id = :v"),
+                                   {"n": STORY_TEXT, "v": r["version_id"]})).scalar_one()
+        told = await to_thread.run_sync(_look, text, [], [])
+        passages = [text[p.start:p.end] + (" \u2026" if p.cut else "") for p in told[1]
+                    if any(m.kind == "account" for m in p.marks)][:STORY_PASSAGES]
+        if passages:
+            story.append(StoryPart(document_id=str(r["document_id"]), version_id=str(r["version_id"]), title=r["title"],
+                                   doc_class=r["doc_class"], passages=passages))
+    return story, len(rows)
 
 
 async def _completeness(conn, case_id: str, state: CaseState, subject: Subject, policy) -> Completeness:
@@ -213,9 +256,7 @@ async def _completeness(conn, case_id: str, state: CaseState, subject: Subject, 
         return Completeness(withheld="level", policy=policy.policy_id)
     counts = await _class_counts(conn, case_id)
     stages = []
-    for target in sorted(ALLOWED_TRANSITIONS.get(state, frozenset()), key=list(CaseState).index):
-        if not policy.knows(target.value):
-            continue
+    for target in stages_ahead(policy, state):
         report = assess(policy, target_state=target.value, counts=counts)
         stages.append(NextStage(
             target_state=target.value, percent=report.percent, satisfied=len(report.satisfied),
@@ -349,6 +390,10 @@ async def _facts(conn, scope: dict, reference: str, withheld: bool) -> tuple[lis
     return facts, rows[0]["total"] if rows else 0
 
 
+NAME_ROLES = {"complainant_name": "complainant", "victim_name": "victim", "witness_name": "witness",
+              "accused_name": "accused"}
+
+
 # --- one document ---------------------------------------------------------------------
 
 
@@ -381,7 +426,8 @@ class SectionMention(BaseModel):
 
 
 class PersonMention(BaseModel):
-    person_id: str
+    # None: named on the page and not recorded on the case.
+    person_id: str | None
     role: str
     display_name: str
     times: int
@@ -390,7 +436,7 @@ class PersonMention(BaseModel):
 
 
 class Why(BaseModel):
-    kind: str  # person | object | section | reference | date
+    kind: str  # person | object | section | reference | date | account
     # The words in the passage that gave the reason, and where they stand in the text.
     written: str
     char_start: int
@@ -478,6 +524,13 @@ async def document_brief(version_id: str, request: Request, subject: Subject = D
                 "SELECT id, description, register_no, seal_no FROM custody_item WHERE case_id = :c ORDER BY id"),
                 {"c": case_id})).mappings()}
 
+            # A name the form itself gives is a person too, whether or not the case holds them.
+            held = {bare_name(p["display_name"]) for p in people.values()}
+            for f in fields:
+                if f["field_key"] in NAME_ROLES and bare_name(f["value"]) not in held | {()}:
+                    held.add(bare_name(f["value"]))
+                    people[f"field:{f['id']}"] = {"display_name": f["value"], "role": NAME_ROLES[f["field_key"]]}
+
     def page_at(start: int | None) -> int | None:
         return None if start is None else next((p for p, first, last in pages if first <= start < last), None)
 
@@ -509,7 +562,7 @@ async def document_brief(version_id: str, request: Request, subject: Subject = D
         if m.key in mentions:
             mentions[m.key].times += 1
         else:
-            mentions[m.key] = PersonMention(person_id=m.key, role=people[m.key]["role"], times=1, char_start=m.start,
+            mentions[m.key] = PersonMention(person_id=None if m.key.startswith("field:") else m.key, role=people[m.key]["role"], times=1, char_start=m.start,
                                             display_name=people[m.key]["display_name"], page=page_at(m.start))
 
     def why(m) -> Why:

@@ -94,6 +94,28 @@ export function CaseBrief({ brief, lang }: { brief: CaseBriefData; lang: Languag
           )}
         </div>
 
+        {brief.story.length > 0 && (
+          <div>
+            <Heading>{t("What the documents say", "दस्तावेज़ क्या कहते हैं", "दस्तऐवज काय सांगतात")}</Heading>
+            <ul className="mt-2 space-y-3">
+              {brief.story.map((d) => (
+                <li key={d.version_id} className="border-l-2 border-sky-300 pl-4">
+                  <Link href={`/documents/${d.document_id}?version=${d.version_id}`} className={`text-[0.8125rem] ${link}`}>
+                    {docClassLabel(d, lang)} · {d.title}
+                  </Link>
+                  {d.passages.map((p, i) => <blockquote key={i} className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-ink-800">{p}</blockquote>)}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[0.75rem] text-ink-500">
+              {t("The first sentences of each document, word for word as they were read. Open the document for the rest.",
+                 "हर दस्तावेज़ के पहले वाक्य, जैसे पढ़े गए वैसे ही शब्दशः। बाकी के लिए दस्तावेज़ खोलें।",
+                 "प्रत्येक दस्तऐवजातील पहिली वाक्ये, वाचली तशीच शब्दशः. उरलेल्यासाठी दस्तऐवज उघडा.")}
+            </p>
+            <Capped shown={brief.story.length} total={brief.story_documents} t={t} />
+          </div>
+        )}
+
         <Stages brief={brief} t={t} lang={lang} at={at} />
 
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">

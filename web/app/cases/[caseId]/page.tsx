@@ -40,6 +40,8 @@ import { OFFENCE_TAGS } from "../../components/NewCase";
 import { AccessPanel, TransferPanel } from "../../components/CrossStation";
 import { SeizedProperty } from "../../components/Custody";
 import { PeoplePanel } from "../../components/People";
+import { CaseBrief } from "../../components/CaseBrief";
+import type { CaseBriefData } from "../../lib/briefTypes";
 import { CourtBundlePanel } from "../../components/CourtBundle";
 import {
   apiAnswers,
@@ -327,6 +329,7 @@ export default async function CasePage({
   const may = new Set(summary?.may ?? []);
   const officers = may.has("case.assign") ? await get<CaseOfficers>(`/cases/${caseId}/officers`) : null;
   const custody = original ? (await get<CustodyItem[]>(`/cases/${caseId}/custody`)) ?? [] : null;
+  const brief = original ? await get<CaseBriefData>(`/cases/${caseId}/brief`) : null;
   const people = original ? await get<CasePeople>(`/cases/${caseId}/people`) : null;
   const bundles = original && ["filed", "in_trial", "closed"].includes(record.state)
     ? await get<CaseBundles>(`/cases/${caseId}/bundles`) : null;
@@ -581,6 +584,8 @@ export default async function CasePage({
               The change is on the case's audit chain, attributed to you.
             </Notice>
           )}
+
+          {brief && <CaseBrief brief={brief} lang={lang} />}
 
           <nav className="jump-nav" aria-label="On this page">
             <a href="#documents">{t("Documents", "दस्तावेज़ पंजिका", "दस्तऐवज नोंदवही")}</a>

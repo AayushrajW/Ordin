@@ -22,8 +22,7 @@ from api.people import names_protected
 from api.postings import _open_case
 from domain.ask import Question, match
 from domain.capabilities import MAX_LEVEL
-from domain.case import ALLOWED_TRANSITIONS
-from domain.completeness import assess
+from domain.completeness import assess, stages_ahead
 from domain.enums import CaseState
 from domain.pii import FindingKind, KnownValue, detect
 from domain.policy import Policy
@@ -143,9 +142,7 @@ async def _missing(conn, case_id: str, subject: Subject, completeness) -> Answer
         sa.text("SELECT state FROM case_record WHERE id = :c"), {"c": case_id})).scalar_one())
     counts = await _class_counts(conn, case_id)
     stages = []
-    for target in sorted(ALLOWED_TRANSITIONS.get(state, frozenset()), key=list(CaseState).index):
-        if not completeness.knows(target.value):
-            continue
+    for target in stages_ahead(completeness, state):
         report = assess(completeness, target_state=target.value, counts=counts)
         stages.append(Stage(
             target_state=target.value, percent=report.percent, satisfied=len(report.satisfied),

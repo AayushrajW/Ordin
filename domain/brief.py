@@ -84,14 +84,14 @@ class KnownObject:
 class Mark:
     """Something in the text worth a reader's eye. `key` says which person, object or date."""
 
-    kind: str  # person | object | section | reference | date
+    kind: str  # person | object | section | reference | date | account
     key: str
     start: int
     end: int
 
 
 # A passage is worth the sum of what it adds, so people and objects come first.
-WEIGHT = {"person": 3, "object": 3, "section": 2, "reference": 1, "date": 1}
+WEIGHT = {"person": 3, "object": 3, "section": 2, "reference": 1, "date": 1, "account": 1}
 
 _D = "[0-9०-९]"
 _MONTH = (
@@ -126,6 +126,11 @@ def _object_patterns(item: KnownObject) -> list[re.Pattern]:
         wanted.append(name)
     return [re.compile(r"(?<![\w\-/])" + r"\s+".join(map(re.escape, w.split())) + r"(?![\w\-/])", re.IGNORECASE)
             for w in wanted]
+
+
+def bare_name(value: str) -> tuple[str, ...]:
+    """A name to compare by: without "Ms" or "Shri", spacing or case."""
+    return tuple(t.folded for t in tokenize(value or "") if t.folded not in HONORIFICS)
 
 
 def find_people(text: str, people: list[KnownValue]) -> list[Mark]:
@@ -181,6 +186,9 @@ def _plain(written: str) -> str:
 # --- where a sentence begins and ends -------------------------------------------------
 
 
+# An account is told in sentences: several words and a full stop. A heading, a stamp or a
+# table row has no full stop, and a form line is shown as the value it holds.
+_TOLD = re.compile(r"[.!?।॥][\"')\]”’]*$")
 _BREAK = re.compile(r"[ \t]*\n[ \t]*\n\s*|(?<=[.!?।॥])[\"')\]”’]*\s+|\n")
 # "Name: value". Lines of a form are each their own sentence; other line ends are only
 # where the page was narrow.
@@ -211,7 +219,9 @@ def sentences(text: str, marks: list[Mark] = ()) -> list[tuple[int, int]]:
         gap = b.group()
         if gap.count("\n") < 2 and _ABBREVIATION.search(text[max(0, b.start() - 12):b.start()]):
             continue
-        if gap == "\n" and not (_FORM_LINE.match(text, text.rfind("\n", 0, b.start()) + 1)
+        # A full stop at the end of a line ends the sentence; any other line end is the page's.
+        ended = _TOLD.search(text[max(0, b.start() - 4):b.start()]) is not None
+        if gap == "\n" and not ended and not (_FORM_LINE.match(text, text.rfind("\n", 0, b.start()) + 1)
                                 or _FORM_LINE.match(text, b.end())):
             continue
         found.append((begin, b.start() if gap.isspace() else b.end()))
@@ -225,6 +235,19 @@ def sentences(text: str, marks: list[Mark] = ()) -> list[tuple[int, int]]:
         if start < end:
             trimmed.append((start, end))
     return trimmed
+
+
+SHORTEST_ACCOUNT = 5
+
+
+def _is_form_line(text: str, start: int) -> bool:
+    return _FORM_LINE.match(text, start) is not None
+
+
+def is_account(text: str, start: int, end: int) -> bool:
+    body = text[start:end]
+    return (not _is_form_line(text, start) and _TOLD.search(body) is not None
+            and len(body.split()) >= SHORTEST_ACCOUNT)
 
 
 # --- choosing -------------------------------------------------------------------------
@@ -260,8 +283,9 @@ def _windows(text: str, start: int, end: int, marks: list[Mark]) -> list[Passage
 def key_passages(text: str, marks: list[Mark], limit: int = MOST_PASSAGES) -> list[Passage]:
     """At most `limit` passages, in reading order. The same text and records, the same answer.
 
-    Each step takes the passage that adds most not yet shown (WEIGHT), then the one that
-    holds most, then the earliest. Once everything has been shown, only a passage holding
+    What the document tells counts even where it names nobody on record: without that, the
+    summary of a complaint was its reference number. Each step takes the passage that adds
+    most not yet shown (WEIGHT), then the one that holds most, then the earliest. Once everything has been shown, only a passage holding
     two different things is still worth the space.
     """
     candidates, at = [], 0
@@ -271,6 +295,12 @@ def key_passages(text: str, marks: list[Mark], limit: int = MOST_PASSAGES) -> li
             if marks[at].start >= start and marks[at].end <= end:
                 held.append(marks[at])
             at += 1
+        if is_account(text, start, end):
+            # Its first word stands for the sentence, so a long one is still cut to size.
+            first = next(i for i in range(start, end + 1) if i == end or text[i].isspace())
+            held.insert(0, Mark("account", str(start), start, first))
+        elif _is_form_line(text, start) and all(m.kind in ("reference", "date", "person") for m in held):
+            continue  # "Witness Name: ..." is already shown as the value it is
         if held:
             candidates += _windows(text, start, end, held)
 

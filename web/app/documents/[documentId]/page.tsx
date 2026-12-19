@@ -56,6 +56,8 @@ import {
   type VersionProgress,
 } from "../../lib/api";
 import { LEVELS, levelHint, levelLabel } from "../../lib/levels";
+import { DocumentBrief } from "../../components/DocumentBrief";
+import type { DocumentBriefData } from "../../lib/briefTypes";
 import UnmaskForm from "../../components/UnmaskForm";
 import AutoRefresh from "../../components/AutoRefresh";
 import ProcessingPanel from "../../components/ProcessingPanel";
@@ -736,13 +738,14 @@ export default async function DocumentPage({
   // a browser with scripting off, where a late card would never be put in place.
   const verdict = get<Integrity>(`/versions/${version.id}/integrity`);
   const verdictLater = !check && version.lifecycle_state !== "disposed" && (version.original_size ?? 0) > CHECK_WITH_PAGE_BYTES;
-  const [fields, ocr, integrity, activity, processing, progress] = await Promise.all([
+  const [fields, ocr, integrity, activity, processing, progress, brief] = await Promise.all([
     get<ExtractedField[]>(`/versions/${version.id}/fields`).then((f) => f ?? []),
     get<OcrText>(`/versions/${version.id}/text`),
     verdictLater ? Promise.resolve(null) : verdict,
     original ? get<Activity[]>(`/documents/${documentId}/activity`).then((a) => a ?? []) : Promise.resolve([] as Activity[]),
     original && !version.is_derivative ? get<Processing>(`/versions/${version.id}/processing`) : Promise.resolve(null),
     version.is_derivative ? Promise.resolve(null) : get<VersionProgress>(`/versions/${version.id}/progress`),
+    original && !version.is_derivative ? get<DocumentBriefData>(`/versions/${version.id}/brief`) : Promise.resolve(null),
   ]);
   const working = progress !== null && progress.status !== "done" && progress.status !== "failed";
   // The stage that stopped the pipeline, if it ran out of attempts.
@@ -1076,6 +1079,8 @@ export default async function DocumentPage({
             )}
           </section>
         )}
+
+        {brief && mode !== "redact" && <DocumentBrief brief={brief} lang={lang} />}
 
         <div className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[20rem_minmax(0,1fr)_18rem]">
           {/* ---- left ---------------------------------------------------------- */}

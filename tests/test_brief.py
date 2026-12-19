@@ -266,7 +266,7 @@ async def test_a_document_at_a_glance(world, live_settings):  # noqa: F811
         assert p["text"] == TEXT[p["char_start"]:p["char_end"]] and p["why"]
         assert all(y["written"] == TEXT[y["char_start"]:y["char_end"]] for y in p["why"])
     [knife] = [p for p in got["passages"] if "knife" in p["text"]]
-    assert {y["kind"] for y in knife["why"]} == {"person", "object", "date"} and knife["page"] == 1
+    assert {y["kind"] for y in knife["why"]} == {"account", "person", "object", "date"} and knife["page"] == 1
     assert "It rained." not in {p["text"] for p in got["passages"]}
 
 
@@ -329,3 +329,29 @@ async def test_nothing_of_the_text_or_the_names_is_logged(world, live_settings, 
     written = "".join(str(r.__dict__) for r in caplog.records if r.name.startswith("ordin"))
     assert "Bhosle" not in written and "knife" not in written
 
+
+
+@pytest.mark.requires_db
+async def test_the_case_tells_what_its_documents_say(world, live_settings):  # noqa: F811
+    from tests.test_ask import file
+
+    w = world
+    await file(w, live_settings, "Reference: A/1/2\nShe was followed home from the bus stand.", doc_class="fir")
+    brief = (await (await w.as_("io")).get(f"/cases/{w.ids['case']}/brief")).json()
+    assert [p["passages"] for p in brief["story"]] == [["She was followed home from the bus stand."]]
+    # The percentage is always of something, even when the very next stage asks for nothing.
+    assert brief["completeness"]["stages"] and brief["completeness"]["stages"][0]["total"] > 0
+
+
+@pytest.mark.requires_db
+async def test_a_protected_case_tells_nothing(world, live_settings):  # noqa: F811
+    from tests.test_ask import file
+    from tests.test_people import as_owner
+    from infra.authz import classification_policy
+
+    w = world
+    await file(w, live_settings, "Zubeida was followed home from the bus stand.")
+    await as_owner(live_settings, "UPDATE case_record SET offence_tags = ARRAY[:t] WHERE id = :c",
+                   t=sorted(classification_policy().protected_tags)[0], c=w.ids["case"])
+    answered = await (await w.as_("io")).get(f"/cases/{w.ids['case']}/brief")
+    assert answered.json()["story"] == [] and "Zubeida" not in answered.text
