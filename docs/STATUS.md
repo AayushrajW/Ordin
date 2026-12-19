@@ -33,8 +33,18 @@ migrations 0030-0031; `policies/admin.v3.yaml`, `capabilities.v9.yaml`). 2026-12
 - Spoken briefings in Hindi and Marathi, on-device voices only.
 - `.dockerignore` added: the web build was sending over 1 GB of local node_modules and .next.
 
-**Next: phase E1** of `docs/PLAN-EVIDENCE-PLATFORM.md` (E1-E8, approved 2026-12-19): the
-original vault, resumable uploads to 2 GB, live progress.
+**The evidence platform, E1-E3** (`docs/PLAN-EVIDENCE-PLATFORM.md` holds the state of every
+phase). 2026-12-19:
+
+- **E1** (ADR 0050, migration 0032): the file as it arrived is kept bit for bit in a vault,
+  uploads to 2 GB resume after a dropped connection, and progress survives a refresh.
+- **E2** (ADR 0051, 0052, migrations 0033-0034, `capabilities.v10.yaml`): people on a case,
+  "Ask about this case" (`domain/ask.py`, `api/ask.py`), where each seized object is kept,
+  barcode labels, and refusal of a full Aadhaar number in any text box.
+- **E3**: the law library (`config/law`, `scripts/law_import.py`), as enacted, English.
+- Images build from `requirements.lock`, by hash (`scripts/lock_dependencies.py`).
+
+**Next:** the s.63(4) certificate draft on a screen (E5), then translation (E4).
 
 **Marathi: interface, OCR and a fine-tuning path** (`docs/PLAN-MARATHI.md`, ADR 0045,
 ADR 0046, migration 0029, `policies/capabilities.v8.yaml`). 2026-12-18, the builder's
