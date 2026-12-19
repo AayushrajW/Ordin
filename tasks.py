@@ -951,6 +951,14 @@ def cmd_down() -> int:
     return 0
 
 
+def cmd_showcase() -> int:
+    """Demonstration stations, people and cases beside whatever is here (ADR 0055). Deletes
+    nothing. Needs Ordin running, because the cases are filed through it. Then switch
+    between the roles from the administrator's header, or open /demo."""
+    api = _published("api", 8000, os.environ.get("ORDIN_API_PORT", "8001"))
+    return run([PY, "showcase.py", api], check=False).returncode
+
+
 def cmd_start() -> int:
     """A working system: all four containers, your structure, your administrator.
 
@@ -1183,6 +1191,7 @@ def cmd_test() -> int:
 COMMANDS = {
     "doctor": cmd_doctor,
     "start": cmd_start,
+    "showcase": cmd_showcase,
     "up": cmd_up,
     "down": cmd_down,
     "fresh": cmd_fresh,

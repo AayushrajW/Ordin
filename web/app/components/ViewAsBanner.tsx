@@ -4,11 +4,27 @@
  */
 import type { Subject } from "../lib/api";
 import { IconEye } from "./icons";
-import { rich, tx } from "../lib/tr";
+import { postTitle } from "../lib/labels";
+import { language, rich, tx } from "../lib/tr";
 
 export default function ViewAsBanner({ subject }: { subject: Subject | null }) {
   const viewing = subject?.viewing_as;
   if (!viewing) return null;
+  if (viewing.demo) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-accent-200 bg-gradient-to-r from-accent-50 to-caution-50 px-6 py-2 text-[0.8125rem] text-ink-900" role="status">
+        <span className="flex min-w-0 items-center gap-3">
+          <IconEye className="h-4 w-4 shrink-0 text-accent-600" />
+          <span>{rich("Demonstration: you are {0}, {1}. Use it freely; what you do is recorded against you.", <strong>{viewing.display_name}</strong>, postTitle(viewing.title, language()))}</span>
+        </span>
+        <form method="post" action="/actions/view-as">
+          <input type="hidden" name="intent" value="stop" />
+          <input type="hidden" name="next" value="/demo" />
+          <button type="submit" className="btn-quiet rounded-full py-1.5 text-[0.8125rem]">{tx("Back to administrator")}</button>
+        </form>
+      </div>
+    );
+  }
   return (
     <div className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden border-b border-caution-200 bg-gradient-to-r from-caution-50 via-caution-50 to-accent-50 px-6 py-2.5 text-[0.8125rem] text-caution-900"
          role="status">

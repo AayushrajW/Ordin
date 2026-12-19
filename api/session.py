@@ -153,8 +153,13 @@ async def start_viewing_as(body: ViewAsRequest, request: Request, response: Resp
 
     if not request.app.state.settings.ordin_admin_explore:
         raise HTTPException(status_code=404, detail="not_found")
-    admin = await require_subject(request)
-    if not admin.post_is_administrative or admin.user_id == body.user_id:
+    from infra.acting import acting_viewer
+
+    now = await require_subject(request)
+    # From one role straight to another: while viewing, the administrator is the one
+    # `require_subject` found behind the session, and it has just checked that they are one.
+    admin_id = acting_viewer.get() or (now.user_id if now.post_is_administrative else None)
+    if admin_id is None or admin_id == body.user_id:
         raise HTTPException(status_code=404, detail="not_found")
     try:
         _uuid.UUID(body.user_id)
@@ -164,10 +169,32 @@ async def start_viewing_as(body: ViewAsRequest, request: Request, response: Resp
         target = await load_subject(conn, body.user_id)
         if target is None or not target.is_active or target.post_is_administrative:
             raise HTTPException(status_code=404, detail="no_such_person")
-        await append_audit(conn, case_id="-", actor_id=admin.user_id, action=AuditAction.VIEW_AS_STARTED,
+        await append_audit(conn, case_id="-", actor_id=admin_id, action=AuditAction.VIEW_AS_STARTED,
                            object_type="app_user", object_id=body.user_id)
-    _set_session_cookie(request, response, provider(request).issue(admin.user_id, view_as=body.user_id))
+    _set_session_cookie(request, response, provider(request).issue(admin_id, view_as=body.user_id))
     return {"viewing_as": body.user_id}
+
+
+@router.get("/demo/roles")
+async def demo_roles(request: Request, subject: Subject = Depends(require_subject)):
+    """The demonstration accounts an administrator can step into, one per kind of post.
+
+    404 outside explore mode and to anybody else, like the act itself."""
+    from infra.acting import acting_viewer
+
+    if not request.app.state.settings.ordin_admin_explore or not (
+            acting_viewer.get() or subject.post_is_administrative):
+        raise HTTPException(status_code=404, detail="not_found")
+    async with request.app.state.engine.connect() as conn:
+        rows = (await conn.execute(sa.text(
+            "SELECT u.id, u.display_name, p.title, p.kind, p.is_reviewer, j.name AS place, o.name AS organization "
+            "FROM app_user u JOIN post p ON p.id = u.post_id JOIN jurisdiction j ON j.id = p.jurisdiction_id "
+            "JOIN organization o ON o.id = p.organization_id "
+            "WHERE u.is_demo AND u.is_active AND NOT p.is_administrative ORDER BY u.display_name"))).mappings().all()
+    return {"acting_as": subject.user_id if acting_viewer.get() else None,
+            "roles": [{"user_id": str(r["id"]), "display_name": r["display_name"], "title": r["title"],
+                       "kind": "reviewer" if r["is_reviewer"] else r["kind"], "place": r["place"],
+                       "organization": r["organization"]} for r in rows]}
 
 
 @router.delete("/session/view-as")
@@ -241,6 +268,7 @@ async def _viewing_as(request: Request, subject: Subject) -> dict | None:
         return None
     async with request.app.state.engine.connect() as conn:
         row = (await conn.execute(sa.text(
-            "SELECT u.display_name, p.title FROM app_user u JOIN post p ON p.id = u.post_id WHERE u.id = :u"),
+            "SELECT u.display_name, u.is_demo, p.title FROM app_user u JOIN post p ON p.id = u.post_id WHERE u.id = :u"),
             {"u": subject.user_id})).one()
-    return {"user_id": subject.user_id, "display_name": row.display_name, "title": row.title}
+    return {"user_id": subject.user_id, "display_name": row.display_name, "title": row.title,
+            "demo": row.is_demo}

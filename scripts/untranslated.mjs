@@ -83,7 +83,7 @@ const VISIBLE = new Set([
   "description", "note", "message", "sub", "body", "lead", "confirm", "content", "word", "detail",
 ]);
 /** Attributes and properties whose strings are never read by a person. */
-const SILENT = /^(className|class|href|src|key|id|name|type|value|action|method|tone|tile|icon|returnTo|next|rel|target|role|lang|style|d|viewBox|fill|stroke\w*|transform|inputMode|pattern|accept|phrase|aliases|autoComplete|encType|htmlFor|htmlLang|color|card|chip|edge|ring|dot|bar|bg|tone\w*|border|href\w*|field|kind|method|headers|cache|credentials|permissions|runtime|dynamic|source|provider|styles?|variant|size|form|data-\w+|cache-control|content-type|aria-(live|hidden|current|labelledby|describedby|controls|expanded|haspopup|atomic|pressed|busy|valuenow|valuemin|valuemax|invalid|orientation|modal|selected))$/;
+const SILENT = /^(className|class|href|src|key|id|name|type|value|action|method|tone|tile|icon|returnTo|next|rel|target|role|lang|style|d|viewBox|fill|stroke\w*|transform|inputMode|pattern|accept|phrase|aliases|place|autoComplete|encType|htmlFor|htmlLang|color|card|chip|edge|ring|dot|bar|bg|tone\w*|border|href\w*|field|kind|method|headers|cache|credentials|permissions|runtime|dynamic|source|provider|styles?|variant|size|form|data-\w+|cache-control|content-type|aria-(live|hidden|current|labelledby|describedby|controls|expanded|haspopup|atomic|pressed|busy|valuenow|valuemin|valuemax|invalid|orientation|modal|selected))$/;
 const ENGLISH_KEYS = new Set(["en", "label", "word", "title", "short", "name", "heading"]);
 
 function loadTypescript() {

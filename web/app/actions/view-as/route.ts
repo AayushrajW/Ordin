@@ -15,11 +15,16 @@ function seeOther(path: string): Response {
   return new Response(null, { status: 303, headers: { location: path } });
 }
 
+/** Only the pages a role starts at: a form does not choose where else to send anyone. */
+const HOMES = new Set(["/", "/malkhana", "/lab", "/court", "/audit", "/review", "/demo", "/admin/people"]);
+
 export async function POST(request: Request) {
   if (isCrossSite(request)) return refuse();
   const form = await request.formData();
   const start = form.get("intent") === "start";
   const userId = form.get("user_id");
+  const asked = String(form.get("next") ?? "");
+  const next = HOMES.has(asked) ? asked : start ? "/" : "/admin/people";
   if (start && (typeof userId !== "string" || !UUID.test(userId))) return seeOther("/admin/people?error=refused");
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
@@ -43,5 +48,5 @@ export async function POST(request: Request) {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 8 * 60 * 60, path: "/",
     });
   }
-  return seeOther(start ? "/" : "/admin/people");
+  return seeOther(next);
 }

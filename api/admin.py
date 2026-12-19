@@ -1488,7 +1488,7 @@ async def oversight(request: Request, subject: Subject = Depends(require_admin))
             "  (SELECT count(*) FROM access_grant g WHERE g.grantee_id = u.id AND g.post_id = u.post_id "
             "     AND g.revoked_at IS NULL AND g.expires_at > now()) AS grants "
             f"FROM app_user u WHERE u.id <> :system AND u.is_active AND {in_area_post} "
-            "  AND (u.last_login_at IS NULL OR u.last_login_at < now() - make_interval(days => :days)) "
+            "  AND NOT u.is_demo AND (u.last_login_at IS NULL OR u.last_login_at < now() - make_interval(days => :days)) "
             "ORDER BY u.last_login_at NULLS FIRST, u.display_name",
             {"days": DORMANT_AFTER_DAYS},
         )

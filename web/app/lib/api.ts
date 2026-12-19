@@ -41,7 +41,7 @@ export type Subject = {
   /** ORDIN_ADMIN_EXPLORE is on: this administrator has every access (ADR 0037). */
   exploring?: boolean;
   /** Explore mode only (ADR 0043): whom the administrator is viewing as. */
-  viewing_as?: { user_id: string; display_name: string; title: string } | null;
+  viewing_as?: { user_id: string; display_name: string; title: string; demo: boolean } | null;
   provider: string;
   maturity: string;
 }
@@ -825,4 +825,10 @@ export type CasePeople = {
   }[];
   names_withheld: boolean;
   may_write: boolean;
+};
+
+/** GET /demo/roles: the demonstration accounts an administrator may step into (ADR 0055). */
+export type DemoRoles = {
+  acting_as: string | null;
+  roles: { user_id: string; display_name: string; title: string; kind: string; place: string; organization: string }[];
 };

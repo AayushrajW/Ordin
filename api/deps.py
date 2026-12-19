@@ -17,6 +17,7 @@ watching them be ignored.
 import logging
 from datetime import datetime, timezone
 
+import sqlalchemy as sa
 from fastapi import HTTPException, Request
 
 from domain.policy import Policy
@@ -86,6 +87,9 @@ async def require_subject(request: Request) -> Subject:
         await require_current_session(conn, request, user_id, token)
         subject = await load_subject(conn, user_id)
         target = await load_subject(conn, viewed) if viewed else None
+        # A demonstration account (ADR 0055), flagged when it was made and never since.
+        demo = bool(viewed) and bool((await conn.execute(
+            sa.text("SELECT is_demo FROM app_user WHERE id = CAST(:u AS uuid)"), {"u": viewed})).scalar())
 
     if subject is None or not subject.is_active:
         # A deleted or suspended account presents a valid signature and no subject.
@@ -98,12 +102,16 @@ async def require_subject(request: Request) -> Subject:
                 and target is not None and target.is_active and not target.post_is_administrative):
             raise HTTPException(status_code=401, detail="session_required")
         # Read-only: showing what someone sees changes nothing in their name or anyone's.
-        if request.method not in ("GET", "HEAD") and not (
-                request.method == "DELETE" and request.url.path == "/session/view-as"):
+        # A demonstration account is nobody, and showing how a post works means doing its
+        # work: there, everything its post may do is allowed but its sign-in settings. The
+        # audit chain and every decision still name the administrator (infra/acting).
+        writes = request.method not in ("GET", "HEAD")
+        if writes and request.url.path != "/session/view-as" and (
+                not demo or request.url.path.startswith(("/auth", "/admin"))):
             raise HTTPException(status_code=403, detail="viewing_as_read_only")
         # Exports are GETs that hand over bytes and write an export record in the reader's
         # name: not a thing to do as somebody else.
-        if request.url.path.endswith(("/export", "/original")):
+        if not demo and request.url.path.endswith(("/export", "/original")):
             raise HTTPException(status_code=403, detail="viewing_as_read_only")
         from infra.acting import acting_viewer
 

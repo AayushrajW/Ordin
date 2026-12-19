@@ -20,6 +20,8 @@ import { cookies } from "next/headers";
 import { get, type Subject } from "../lib/api";
 import { getDictionaryTerm, isPaired, isRegionalOnly, parseLanguage, regional, regionalText, type Language, type Text } from "../lib/i18n";
 import VoiceAssistant, { type Spoken, type VoiceCommand } from "./VoiceAssistant";
+import RoleSwitch from "./RoleSwitch";
+import type { DemoRoles } from "../lib/api";
 import ViewAsBanner from "./ViewAsBanner";
 import {
   IconCases,
@@ -277,6 +279,8 @@ export default async function Shell({
   // Set only for a reader who chose Hindi or Marathi alone; `tr` picks which.
   const r = isRegionalOnly(lang) ? regional(lang) : null;
   const tr = (hi: string, mr: string) => (r === "mr" ? mr : hi);
+  // Explore mode only (ADR 0055): asked for only where the answer can be anything but 404.
+  const demo = subject && (subject.viewing_as || (subject.exploring && subject.is_administrative)) ? await get<DemoRoles>("/demo/roles") : null;
   const unseen = subject ? (await get<{ unseen: number }>("/notices/count"))?.unseen ?? 0 : 0;
 
   // Search is offered to posts that read cases; the others would only ever find nothing.
@@ -339,6 +343,7 @@ export default async function Shell({
           )}
 
           <div className="ml-auto flex items-center gap-1">
+            {demo && <RoleSwitch demo={demo} />}
             {subject && (
               <a href="/alerts" className="topbar-link relative" aria-label={`${r ? tr("सूचनाएँ", "सूचना") : "Alerts"}${unseen ? tx(", {0} new", unseen) : ""}`}>
                 <IconClock className="h-[1.1rem] w-[1.1rem]" />
