@@ -35,7 +35,7 @@ import { Empty, Notice, SealedTag, STATES, TechnicalDetails, TrustStrip, relativ
 import { isPaired, isRegionalOnly, parseLanguage, pick, regional, regionalText, type Language, type Text } from "../../lib/i18n";
 import { docClassLabel } from "../../lib/docClass";
 import { actionLabel } from "../../lib/actions";
-import { LEVELS } from "../../lib/levels";
+import { LEVELS, levelLabel } from "../../lib/levels";
 import { OFFENCE_TAGS } from "../../components/NewCase";
 import { AccessPanel, TransferPanel } from "../../components/CrossStation";
 import { SeizedProperty } from "../../components/Custody";
@@ -64,55 +64,56 @@ import {
 } from "../../lib/api";
 import { uploadErrorText } from "../../lib/uploadErrors";
 import { FULL_AADHAAR } from "../../lib/refusals";
+import { loadLanguage, msg, rich, tx } from "../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const UPLOAD_ERRORS: Record<string, string> = {
-  notpdf: "That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx. The content decides, not the extension.",
-  unsupportedimage: "That photo could not be decoded. Export it from the phone as JPEG, then upload that.",
-  unsupportedoffice: "Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF.",
-  toolarge: "That file is over a limit (200 pages, or 80 megapixels for an image) and was not filed.",
-  encrypted: "That PDF is encrypted. It is refused rather than guessed at.",
-  unreadable: "That PDF could not be parsed and was refused.",
-  unsafe: "Active content survived sanitisation, so the file was refused rather than stored.",
-  refused: "Not available to you.",
-  session: "Your session has ended. Choose an identity.",
-  unreachable: "The API did not respond.",
-  input: "That request looked wrong. Nothing was stored.",
-  rate: "Too many requests in a short time. Wait a moment and try again.",
-  alreadyopen: "Nothing to declare — this identity can already open this case.",
-  notsealed: "This case is not sealed, so there is no seal to declare an exception to.",
-  alreadydisposed: "That version was already disposed. Nothing was changed.",
-  notanchored: "That version has no anchor yet, so it cannot be disposed.",
-  incomplete: "The checklist blocks that move: a required document is missing. Nothing changed.",
-  badmove: "That move is not permitted from the case's current stage. Nothing changed.",
-  viewingas: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
-  postmaynot: "Your post does not do that in this case. Nothing changed.",
+  notpdf: msg("That file type cannot be filed. Accepted: PDF, images (PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF), text files (TXT, XML, CSV, JSON, HTML) and Word .docx. The content decides, not the extension."),
+  unsupportedimage: msg("That photo could not be decoded. Export it from the phone as JPEG, then upload that."),
+  unsupportedoffice: msg("Only Word .docx is read. Save .doc, spreadsheets and presentations as PDF, then upload the PDF."),
+  toolarge: msg("That file is over a limit (200 pages, or 80 megapixels for an image) and was not filed."),
+  encrypted: msg("That PDF is encrypted. It is refused rather than guessed at."),
+  unreadable: msg("That PDF could not be parsed and was refused."),
+  unsafe: msg("Active content survived sanitisation, so the file was refused rather than stored."),
+  refused: msg("Not available to you."),
+  session: msg("Your session has ended. Choose an identity."),
+  unreachable: msg("The API did not respond."),
+  input: msg("That request looked wrong. Nothing was stored."),
+  rate: msg("Too many requests in a short time. Wait a moment and try again."),
+  alreadyopen: msg("Nothing to declare — this identity can already open this case."),
+  notsealed: msg("This case is not sealed, so there is no seal to declare an exception to."),
+  alreadydisposed: msg("That version was already disposed. Nothing was changed."),
+  notanchored: msg("That version has no anchor yet, so it cannot be disposed."),
+  incomplete: msg("The checklist blocks that move: a required document is missing. Nothing changed."),
+  badmove: msg("That move is not permitted from the case's current stage. Nothing changed."),
+  viewingas: msg("You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes."),
+  postmaynot: msg("Your post does not do that in this case. Nothing changed."),
   fullaadhaar: FULL_AADHAAR,
-  nobundle: "Tick at least one document to send.",
-  rankbelowassist: "Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed.",
-  rankbelow: "An IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Take officers below that rank off the case first, or choose an Inspector. Nothing changed.",
-  person: "Say who the person is in the case and their name. Of an Aadhaar number, only the last four digits.",
-  seizure: "Say what the object is (at least 3 characters) and the date it was seized.",
-  masked: "Open the protected identity first, with a reason. Nothing changed.",
-  reason: "Write the reason, at least 20 characters. Nothing changed.",
-  transferpending: "A request to move this case is already waiting. Withdraw it first. Nothing changed.",
-  transferdone: "That request was already answered or withdrawn. This is how it stands now.",
-  alreadyassisting: "That officer is already assisting on this case. Nothing changed.",
-  notyourself: "You cannot give access to yourself. Nothing changed.",
-  samestation: "That officer is at this case's own station: put them on the case under Officers instead. Nothing changed.",
-  otherorganization: "That person is not in the police. Prosecutors, courts and laboratories need an administrator's grant. Nothing changed.",
-  wouldnotopen: "That would not open the case for them: their post cannot hold this kind of access, or they reach it already. Nothing changed.",
-  notastation: "A case moves to a police station, not to a division or zone. Nothing changed.",
-  alreadythere: "The case is already at that station. Nothing changed.",
-  confirmclose: "Closing is permanent. Tick the confirmation to close the case. Nothing changed.",
+  nobundle: msg("Tick at least one document to send."),
+  rankbelowassist: msg("Only an Inspector or above may be brought in to work an IT Act case (IT Act 2000, s.78). Choose another officer. Nothing changed."),
+  rankbelow: msg("An IT Act case is investigated by an Inspector or above (IT Act 2000, s.78). Take officers below that rank off the case first, or choose an Inspector. Nothing changed."),
+  person: msg("Say who the person is in the case and their name. Of an Aadhaar number, only the last four digits."),
+  seizure: msg("Say what the object is (at least 3 characters) and the date it was seized."),
+  masked: msg("Open the protected identity first, with a reason. Nothing changed."),
+  reason: msg("Write the reason, at least 20 characters. Nothing changed."),
+  transferpending: msg("A request to move this case is already waiting. Withdraw it first. Nothing changed."),
+  transferdone: msg("That request was already answered or withdrawn. This is how it stands now."),
+  alreadyassisting: msg("That officer is already assisting on this case. Nothing changed."),
+  notyourself: msg("You cannot give access to yourself. Nothing changed."),
+  samestation: msg("That officer is at this case's own station: put them on the case under Officers instead. Nothing changed."),
+  otherorganization: msg("That person is not in the police. Prosecutors, courts and laboratories need an administrator's grant. Nothing changed."),
+  wouldnotopen: msg("That would not open the case for them: their post cannot hold this kind of access, or they reach it already. Nothing changed."),
+  notastation: msg("A case moves to a police station, not to a division or zone. Nothing changed."),
+  alreadythere: msg("The case is already at that station. Nothing changed."),
+  confirmclose: msg("Closing is permanent. Tick the confirmation to close the case. Nothing changed."),
 };
 
 const DONE_CROSS: Record<string, string> = {
-  transfer: "Asked. The other station's SHO has been told; the case stays here until they accept.",
-  "transfer-cancel": "Request withdrawn. The case stays here.",
-  "access-give": "Access given. They have been told, and it ends by itself.",
-  "access-end": "Access ended. It stops on their next request.",
+  transfer: msg("Asked. The other station's SHO has been told; the case stays here until they accept."),
+  "transfer-cancel": msg("Request withdrawn. The case stays here."),
+  "access-give": msg("Access given. They have been told, and it ends by itself."),
+  "access-end": msg("Access ended. It stops on their next request."),
 };
 
 function grouped(rows: Activity[]) {
@@ -168,7 +169,7 @@ function TileHead({
 function StageRail({ state, lang }: { state: string; lang: Language }) {
   const index = STATES.findIndex((s) => s.key === state);
   return (
-    <ol className="flex flex-wrap items-center gap-1.5" aria-label={`Stage: ${stateLabel(state)}`}>
+    <ol className="flex flex-wrap items-center gap-1.5" aria-label={tx("Stage: {0}", stateLabel(state, lang))}>
       {STATES.map((s, i) => {
         const done = i < index;
         const here = i === index;
@@ -219,6 +220,7 @@ export default async function CasePage({
   params: Promise<{ caseId: string }>;
   searchParams: Promise<{ error?: string; moved?: string; created?: string; filed?: string; done?: string; transferred?: string; give?: string; who?: string }>;
 }) {
+  await loadLanguage();
   const { caseId } = await params;
   const { error, moved, created, filed, done, transferred, give, who } = await searchParams;
   const subject = await currentSubject();
@@ -255,21 +257,20 @@ export default async function CasePage({
     if (subject && !(await apiAnswers())) {
       return (
         <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
-          <PageHeader title="The server did not answer" crumbs={[{ label: "Case files", href: "/" }]} />
+          <PageHeader title={tx("The server did not answer")} crumbs={[{ label: tx("Case files"), href: "/" }]} />
           <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-            <Empty title="Nothing could be loaded">Reload in a moment. This says nothing about whether the case exists.</Empty>
+            <Empty title={tx("Nothing could be loaded")}>{tx("Reload in a moment. This says nothing about whether the case exists.")}</Empty>
           </div>
         </Shell>
       );
     }
     return (
       <Shell subject={subject} returnTo={`/cases/${caseId}`} active="cases">
-        <PageHeader title="Not available" crumbs={[{ label: "Case files", href: "/" }, { label: "Unavailable" }]} />
+        <PageHeader title={tx("Not available")} crumbs={[{ label: tx("Case files"), href: "/" }, { label: tx("Unavailable") }]} />
         <div className="mx-auto max-w-[88rem] space-y-4 px-6 py-6 lg:px-10">
-          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : "The request was refused.")} />}
-          <Empty title="There is no case here for this identity">
-            It does not exist, or you may not open it — and this screen deliberately cannot
-            tell you which. Saying "not permitted" would confirm the case exists.
+          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : tx("The request was refused."))} />}
+          <Empty title={tx("There is no case here for this identity")}>
+            {tx("It does not exist, or you may not open it — and this screen deliberately cannot tell you which. Saying \"not permitted\" would confirm the case exists.")}
           </Empty>
 
           {/* **Break-glass is offered here, and offered unconditionally.**
@@ -287,15 +288,11 @@ export default async function CasePage({
           <details className="surface overflow-hidden border-l-4 border-l-rose-300">
             <summary className="flex cursor-pointer items-center gap-3 px-5 py-3.5 text-sm font-semibold text-ink-800">
               <span aria-hidden className="tile-alerts h-8 w-8"><IconLock className="h-4 w-4" /></span>
-              Declare break-glass on a sealed case
+              {tx("Declare break-glass on a sealed case")}
             </summary>
             <div className="space-y-3 border-t border-paper-200 px-5 py-4">
               <p className="text-xs leading-relaxed text-ink-600">
-                If you are designated on this case, it is sealed, and your clearance does
-                not reach a seal, you may declare a bounded exception. It costs a written
-                justification, it expires on its own, it cannot be revoked or extended,
-                and it is recorded against your name on the audit chain. If any of those
-                conditions does not hold, this is refused with the same answer as above.
+                {tx("If you are designated on this case, it is sealed, and your clearance does not reach a seal, you may declare a bounded exception. It costs a written justification, it expires on its own, it cannot be revoked or extended, and it is recorded against your name on the audit chain. If any of those conditions does not hold, this is refused with the same answer as above.")}
               </p>
               <form method="post" action="/actions/govern" className="space-y-2">
                 <input type="hidden" name="intent" value="break-glass" />
@@ -306,16 +303,16 @@ export default async function CasePage({
                   required
                   minLength={40}
                   rows={3}
-                  placeholder="Written reason, at least 40 characters. Stored off the audit chain."
+                  placeholder={tx("Written reason, at least 40 characters. Stored off the audit chain.")}
                   className="field text-xs"
-                  aria-label="Written justification for breaking a seal"
+                  aria-label={tx("Written justification for breaking a seal")}
                 />
                 <div className="flex items-center gap-3">
                   <label className="text-[0.75rem] font-semibold text-ink-600">
-                    Minutes
+                    {tx("Minutes")}
                     <input type="number" name="minutes" defaultValue={60} min={5} max={480} className="field mt-1 w-24" />
                   </label>
-                  <button type="submit" className="btn-quiet mt-5">Declare exception</button>
+                  <button type="submit" className="btn-quiet mt-5">{tx("Declare exception")}</button>
                 </div>
               </form>
             </div>
@@ -433,7 +430,7 @@ export default async function CasePage({
       voice={{
         briefing,
         commands: displayDocs.slice(0, 3).map((d, i) => ({
-          phrase: i === 0 ? "open the document" : `open document ${i + 1}`,
+          phrase: i === 0 ? tx("open the document") : tx("open document {0}", i + 1),
           href: `/documents/${d.id}`,
           label: `Open ${d.title}`,
         })),
@@ -441,7 +438,7 @@ export default async function CasePage({
     >
       <PageHeader
         crumbs={[{ label: t("Case files", "मुक़दमा पंजिका", "गुन्हे नोंदवही"), href: "/" }, { label: displayRef }]}
-        eyebrow={stateLabel(record.state)}
+        eyebrow={stateLabel(record.state, lang)}
         title={
           <div className="flex flex-wrap items-center gap-3.5">
             <span aria-hidden className="tile-cases h-12 w-12 rounded-2xl shadow-card ring-1 ring-ink-200/70">
@@ -457,19 +454,20 @@ export default async function CasePage({
             {summary?.station && (
               <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-ink-600 shadow-card ring-1 ring-paper-300/80">
                 <span aria-hidden className="dot bg-ink-600" />
-                {summary.station} station{summary.division ? ` · ${summary.division}` : ""}
+                {rich("{0} station{1}", summary.station, summary.division ? ` · ${summary.division}` : "")}
               </p>
             )}
             <StageRail state={record.state} lang={lang} />
+            {""}
             <TrustStrip
               disclosure={summary?.disclosure}
-              sealed={record.access_class === "sealed"}
+              sealed={record.access_class === "sealed"} lang={lang}
             />
           </div>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {record.access_class === "sealed" ? <SealedTag /> : null}
+            {record.access_class === "sealed" ? <SealedTag lang={lang} /> : null}
             <a
               href={`/cases/${caseId}/integrity`}
               className="btn-primary flex items-center gap-1.5 py-1.5 px-3 text-[0.8125rem] font-semibold"
@@ -561,33 +559,32 @@ export default async function CasePage({
 
       <div className="mx-auto grid max-w-[88rem] gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-10">
         <section className="min-w-0 space-y-4">
-          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : "The request was refused.")} />}
+          {error && <Notice tone="danger" title={UPLOAD_ERRORS[error] ?? (error === "form_limit" ? pick(uploadErrorText(error), lang) : tx("The request was refused."))} />}
           {created && (
-            <Notice tone="verified" title="Case registered">
-              Add its first document below. Its registration is on the case's audit chain.
+            <Notice tone="verified" title={tx("Case registered")}>
+              {tx("Add its first document below. Its registration is on the case's audit chain.")}
             </Notice>
           )}
           {filed && (
-            <Notice tone="verified" title={`Filed, at ${LEVELS[Number(filed)]?.en ?? "a higher level"}`}>
-              Stored and queued. Your post reads up to {LEVELS[summary?.max_level ?? 1].en}, so this
-              document is not listed for you; the investigating officer and the station house officer see it.
+            <Notice tone="verified" title={tx("Filed, at {0}", LEVELS[Number(filed)] ? levelLabel(Number(filed), lang) : tx("a higher level"))}>
+              {rich("Stored and queued. Your post reads up to {0}, so this document is not listed for you; the investigating officer and the station house officer see it.", levelLabel(summary?.max_level ?? 1, lang))}
             </Notice>
           )}
           {transferred && (
-            <Notice tone="verified" title="Case accepted. It belongs to your station now">
-              The sending station's designations have ended. Put an officer on it under Officers.
+            <Notice tone="verified" title={tx("Case accepted. It belongs to your station now")}>
+              {tx("The sending station's designations have ended. Put an officer on it under Officers.")}
             </Notice>
           )}
-          {done && DONE_CROSS[done] && <Notice tone="verified" title={DONE_CROSS[done]} />}
+          {done && DONE_CROSS[done] && <Notice tone="verified" title={tx(DONE_CROSS[done])} />}
           {moved && (
-            <Notice tone="verified" title={`Moved to ${stateLabel(moved)}`}>
-              The change is on the case's audit chain, attributed to you.
+            <Notice tone="verified" title={tx("Moved to {0}", stateLabel(moved, lang))}>
+              {tx("The change is on the case's audit chain, attributed to you.")}
             </Notice>
           )}
 
           {brief && <CaseBrief brief={brief} lang={lang} />}
 
-          <nav className="jump-nav" aria-label="On this page">
+          <nav className="jump-nav" aria-label={tx("On this page")}>
             <a href="#documents">{t("Documents", "दस्तावेज़ पंजिका", "दस्तऐवज नोंदवही")}</a>
             {people && <a href="#people">{t("People", "लोग", "व्यक्ती")}</a>}
             <a href="#custody">{t("Custody", "साक्ष्य अभिरक्षा", "पुरावा ताबा")}</a>
@@ -617,8 +614,8 @@ export default async function CasePage({
           {documents.length === 0 ? (
             <Empty title={original ? t("No documents yet", "अभी कोई दस्तावेज़ नहीं", "अद्याप कोणताही दस्तऐवज नाही") : t("No documents you may receive", "कोई दस्तावेज़ उपलब्ध नहीं", "कोणताही दस्तऐवज उपलब्ध नाही")}>
               {original
-                ? "Nothing has been filed in this case yet. Add the first document below."
-                : "No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed."}
+                ? tx("Nothing has been filed in this case yet. Add the first document below.")
+                : tx("No redacted derivative has been produced in this case, so there is nothing a grant can reach. The originals are not offered, and their existence is not confirmed.")}
             </Empty>
           ) : (
             <div className="panel border-t-4 border-t-sky-300/80">
@@ -656,7 +653,7 @@ export default async function CasePage({
                                 <span className="flex items-center gap-2 whitespace-nowrap text-[0.75rem] text-ink-500">
                                   {typeLabel}
                                   {d.level != null && (
-                                    <span className={d.level >= 3 ? "chip-danger" : d.level === 2 ? "chip-caution" : "chip-draft"} title={LEVELS[d.level].en}>L{d.level}</span>
+                                    <span className={d.level >= 3 ? "chip-danger" : d.level === 2 ? "chip-caution" : "chip-draft"} title={levelLabel(d.level, lang)}>L{d.level}</span>
                                   )}
                                   <span className="text-ink-300">·</span>
                                   <code className="font-mono text-ink-400">
@@ -683,7 +680,7 @@ export default async function CasePage({
                               )}
                               {d.review_state === "accepted" && <span className="chip-verified">{t("Reviewed", "समीक्षित", "पुनरावलोकन झाले")}</span>}
                               {(d.drafts_awaiting ?? 0) > 0 && (
-                                <span className="chip-caution">{d.drafts_awaiting} to review</span>
+                                <span className="chip-caution">{rich("{0} to review", d.drafts_awaiting)}</span>
                               )}
                               {(derivatives > 0 || isDerivativeOnly) && (
                                 <span className="chip-signal">
@@ -761,11 +758,11 @@ export default async function CasePage({
                     <li key={a.seq} className="relative flex items-start justify-between gap-4 py-2.5 pl-6">
                       <span aria-hidden className="absolute left-0 top-[0.95rem] h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
                       <span className="min-w-0 text-sm">
-                        <span className="font-semibold text-ink-800">{a.actor ?? "System"}</span>
+                        <span className="font-semibold text-ink-800">{a.actor ?? tx("System")}</span>
                         <span className="text-ink-600"> {actionLabel(a.action, lang)}</span>
                         {a.count > 1 && <span className="text-ink-400"> · ×{a.count}</span>}
                       </span>
-                      <span className="shrink-0 font-mono text-[0.72rem] text-ink-400">{when(a.at)} · #{a.seq}</span>
+                      <span className="shrink-0 font-mono text-[0.72rem] text-ink-400">{when(a.at, lang)} · #{a.seq}</span>
                     </li>
                   ))}
                 </ol>
@@ -807,7 +804,7 @@ export default async function CasePage({
                           <input type="hidden" name="case_id" value={caseId} />
                           <input type="hidden" name="user_id" value={o.user_id} />
                           <input type="hidden" name="next" value={`/cases/${caseId}`} />
-                          <button type="submit" className="btn-quiet px-2 py-1 text-[0.75rem]" aria-label={`Take ${o.display_name} off this case`}>
+                          <button type="submit" className="btn-quiet px-2 py-1 text-[0.75rem]" aria-label={tx("Take {0} off this case", o.display_name)}>
                             {t("Take off", "हटाएँ", "काढून टाका")}
                           </button>
                         </form>
@@ -817,8 +814,7 @@ export default async function CasePage({
                 )}
                 {officers.requires && (
                   <p className="border-t border-paper-200 pt-3 text-[0.75rem] leading-snug text-ink-500">
-                    This case is investigated by an officer of {officers.requires.rank} rank or above
-                    ({officers.requires.source}); only they are offered here.
+                    {rich("This case is investigated by an officer of {0} rank or above ({1}); only they are offered here.", officers.requires.rank, officers.requires.source)}
                   </p>
                 )}
                 {officers.available.length > 0 ? (
@@ -928,8 +924,7 @@ export default async function CasePage({
                 {/* The checklist is a versioned policy file in this repository, not a
                     statute; stage names are placeholders pending a source (ADR 0008). */}
                 <p className="text-[0.75rem] leading-snug text-ink-400">
-                  Each move is checked against <span className="mono">{stageMoves.policy}</span> and
-                  recorded on the audit chain. Stage names are generic placeholders, not statutory ones.
+                  {rich("Each move is checked against {0} and recorded on the audit chain. Stage names are generic placeholders, not statutory ones.", <span className="mono">{stageMoves.policy}</span>)}
                 </p>
               </div>
             </section>
@@ -954,12 +949,10 @@ export default async function CasePage({
                 {completeness.deadlines.length > 0 && (
                   <div className="mb-4 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-[0.8125rem]">
                     <p className="font-semibold text-accent-900">
-                      {completeness.deadlines.length} configured deadline
-                      {completeness.deadlines.length === 1 ? "" : "s"}
+                      {rich("{0} configured deadline{1}", completeness.deadlines.length, completeness.deadlines.length === 1 ? "" : "s")}
                     </p>
                     <p className="mt-1 text-[0.75rem] leading-relaxed text-accent-700">
-                      Each carries a citation in the policy file; none is asserted here
-                      without one.
+                      {tx("Each carries a citation in the policy file; none is asserted here without one.")}
                     </p>
                   </div>
                 )}
@@ -970,7 +963,7 @@ export default async function CasePage({
                   </span>
                   <span className="text-xs text-ink-500">
                     {t("expected before ", "अपेक्षित पूर्व ", "अपेक्षित, या टप्प्यापूर्वी: ")}
-                    <strong>{stateLabel(completeness.target_state)}</strong>
+                    <strong>{stateLabel(completeness.target_state, lang)}</strong>
                   </span>
                 </div>
                 <div
@@ -979,7 +972,7 @@ export default async function CasePage({
                   aria-valuenow={completeness.percent ?? 0}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label="Case file completeness"
+                  aria-label={tx("Case file completeness")}
                 >
                   <div
                     className={`h-full rounded-full transition-all ${
@@ -1065,7 +1058,7 @@ export default async function CasePage({
                         <span className="block text-[0.75rem] text-ink-500">
                           {/* "mandatory" read as a legal mandate; the flag is the policy
                               file's `blocking`, and that is all it means. */}
-                          {s.present} of {s.required} {t("present", "उपस्थित", "उपलब्ध")} · {s.blocking ? t("blocking", "अवरोधक", "अडथळा आणणारे") : t("advisory", "परामर्शक", "सल्लावजा")}
+                          {rich("{0} of {1} {2} · {3}", s.present, s.required, t("present", "उपस्थित", "उपलब्ध"), s.blocking ? t("blocking", "अवरोधक", "अडथळा आणणारे") : t("advisory", "परामर्शक", "सल्लावजा"))}
                         </span>
                       </div>
                     </li>
@@ -1122,14 +1115,14 @@ export default async function CasePage({
                 ) : summary?.route === "prosecution" ? (
                   <span className="chip-verified"><span className="dot bg-verified-500" /> {t("Prosecution, after the chargesheet", "आरोप पत्र के बाद अभियोजन", "दोषारोपपत्रानंतर अभियोजन")}</span>
                 ) : summary?.route === "exploring" ? (
-                  <span className="chip-caution">Administrator exploring</span>
+                  <span className="chip-caution">{tx("Administrator exploring")}</span>
                 ) : (
                   <span className="chip-signal"><span className="dot bg-signal-500" /> {t("Purpose-limited grant", "प्रयोजन-सीमित स्वीकृति", "उद्देश-मर्यादित परवानगी")}</span>
                 )}
               </Row>
               {summary?.purpose && <Row label={t("Purpose", "प्रयोजन", "उद्देश")}>{summary.purpose}</Row>}
               {summary?.grant_expires_at && (
-                <Row label={t("Grant expires", "स्वीकृति समाप्ति", "परवानगीची मुदत संपते")}>{relative(summary.grant_expires_at)}</Row>
+                <Row label={t("Grant expires", "स्वीकृति समाप्ति", "परवानगीची मुदत संपते")}>{relative(summary.grant_expires_at, lang)}</Row>
               )}
               <Row label={t("You receive", "दस्तावेज़ प्रकटीकरण", "तुम्हाला मिळते")}>
                 {original ? t("Originals", "मूल दस्तावेज़", "मूळ दस्तऐवज") : t("Redacted derivatives", "संपादित प्रति", "काळेकरण केलेल्या प्रती")}
@@ -1143,11 +1136,11 @@ export default async function CasePage({
                 </Row>
               )}
               <Row label={t("Clearance valid", "प्रमाणीकरण वैधता", "मंजुरीची वैधता")}>
-                {summary?.clearance_valid_to ? relative(summary.clearance_valid_to) : t("No expiry", "स्थायी", "मुदत नाही")}
+                {summary?.clearance_valid_to ? relative(summary.clearance_valid_to, lang) : t("No expiry", "स्थायी", "मुदत नाही")}
               </Row>
               <Row label={t("Decided by", "निर्णय नीति", "निर्णय देणारे धोरण")}>
                 <span className="mono text-[0.75rem] text-ink-600">{summary?.policy}</span>
-                <span className="block mono text-[0.75rem] font-normal text-ink-400">rule {summary?.rule}</span>
+                <span className="block mono text-[0.75rem] font-normal text-ink-400">{rich("rule {0}", summary?.rule)}</span>
               </Row>
             </dl>
             <p className="border-t border-paper-200 bg-paper-100 px-5 py-3 text-[0.75rem] leading-relaxed text-ink-500">
@@ -1169,13 +1162,10 @@ export default async function CasePage({
             <div className="panel border-l-4 border-l-rose-300">
               <div className="flex items-center gap-3 border-b border-paper-300/70 px-5 py-3.5">
                 <span aria-hidden className="tile-alerts h-9 w-9 shadow-sm"><IconLock className="h-4 w-4" /></span>
-                <h2 className="panel-title">Sealed record</h2>
+                <h2 className="panel-title">{tx("Sealed record")}</h2>
               </div>
               <p className="px-5 py-4 text-xs leading-relaxed text-ink-600">
-                You are reading this case, so no exception is needed. Break-glass exists
-                for a designated officer whose clearance does not reach a seal: it is
-                bounded, it costs a written justification, and it is recorded against
-                their name. It is never a second key, and a grant can never declare it.
+                {tx("You are reading this case, so no exception is needed. Break-glass exists for a designated officer whose clearance does not reach a seal: it is bounded, it costs a written justification, and it is recorded against their name. It is never a second key, and a grant can never declare it.")}
               </p>
             </div>
           )}
@@ -1196,17 +1186,15 @@ export default async function CasePage({
                   </label>
                 ))}
                 <p className="leading-snug text-ink-500">
-                  Any but IT Act raises every document in the case to L3, protected identity. It cannot be taken back here.
+                  {tx("Any but IT Act raises every document in the case to L3, protected identity. It cannot be taken back here.")}
                 </p>
                 <button type="submit" className="btn-quiet w-full text-xs">{t("Record", "दर्ज करें", "नोंदवा")}</button>
               </form>
             </details>
           )}
 
-          <TechnicalDetails summary="How access is decided">
-            Opening a page watermarks it with your name and appends a view to the hash-chained
-            audit trail. Policy {summary?.policy}, rule {summary?.rule}. Re-evaluated on every
-            request.
+          <TechnicalDetails summary={tx("How access is decided")}>
+            {rich("Opening a page watermarks it with your name and appends a view to the hash-chained audit trail. Policy {0}, rule {1}. Re-evaluated on every request.", summary?.policy, summary?.rule)}
           </TechnicalDetails>
         </aside>
       </div>

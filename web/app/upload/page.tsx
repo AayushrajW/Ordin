@@ -14,6 +14,7 @@ import {
 
 import { CASE_REGISTRATION_ERRORS } from "../lib/caseErrors";
 import { Notice } from "../components/ui";
+import { loadLanguage, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function UploadPage({
 }: {
   searchParams: Promise<{ case_id?: string; uploaded?: string; error?: string }>;
 }) {
+  await loadLanguage();
   const { case_id: requestedCaseId, error } = await searchParams;
   const subject = await currentSubject();
   if (!subject) {
@@ -82,7 +84,7 @@ export default async function UploadPage({
           { label: t("Upload evidence", "साक्ष्य अपलोड", "पुरावा अपलोड") },
         ]}
         eyebrow={t("Evidence intake", "साक्ष्य अंतर्ग्रहण", "पुरावा स्वीकृती")}
-        title={only ? t("", "साक्ष्य अपलोड", "पुरावा अपलोड") : <>Upload <span className="em">evidence</span></>}
+        title={only ? t("", "साक्ष्य अपलोड", "पुरावा अपलोड") : <>{rich("Upload {0}", <span className="em">{tx("evidence")}</span>)}</>}
         hindi={isPaired(lang) ? (r === "mr" ? "पुरावा स्वीकृती" : "साक्ष्य अंतर्ग्रहण") : undefined}
         meta={t(
           "Each file is kept as it arrives, checked by content, hashed, and queued for anchoring.",

@@ -14,10 +14,12 @@ import { Empty } from "../components/ui";
 import { currentSubject, get, type LawAct, type LawHit } from "../lib/api";
 import { parseLanguage, pick, regional, regionalText } from "../lib/i18n";
 import WhichText from "./WhichText";
+import { loadLanguage, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 export default async function LawPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await loadLanguage();
   const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const { q } = await searchParams;
   const subject = await currentSubject();
@@ -42,7 +44,7 @@ export default async function LawPage({ searchParams }: { searchParams: Promise<
       <PageHeader
         crumbs={[{ label: t("Law library", "विधि पुस्तकालय", "कायदा ग्रंथालय") }]}
         eyebrow={t("Reference", "संदर्भ", "संदर्भ")}
-        title={<>What the <span className="em">law</span> says</>}
+        title={<>{rich("What the {0} says", <span className="em">{tx("law")}</span>)}</>}
         hindi={regionalText({ en: "Law library", hi: "विधि पुस्तकालय", mr: "कायदा ग्रंथालय" }, regional(lang) ?? "hi")}
         meta={t(
           "The three criminal laws of 2023, section by section, as printed in the Gazette.",

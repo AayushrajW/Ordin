@@ -35,6 +35,7 @@ import {
   IconEye,
   IconClock,
 } from "./icons";
+import { tx } from "../lib/tr";
 
 type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana" | "lab" | "court" | "audit" | "law";
 
@@ -45,7 +46,7 @@ export function initials(name: string): string {
 
 export function ClearancePips({ level, dark = false }: { level: number; dark?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`clearance ${level} of 3`}>
+    <span className="inline-flex items-center gap-0.5" aria-label={tx("clearance {0} of 3", level)}>
       {[1, 2, 3].map((n) => (
         <span
           key={n}
@@ -292,10 +293,10 @@ export default async function Shell({
         <div className="flex h-16 items-center gap-3 px-4 lg:px-6">
           {/* On a phone the sections live behind this menu. */}
           <details className="relative md:hidden">
-            <summary className="topbar-link cursor-pointer" aria-label="Menu">
+            <summary className="topbar-link cursor-pointer" aria-label={tx("Menu")}>
               <span aria-hidden className="text-lg leading-none">☰</span>
             </summary>
-            <nav className="absolute left-0 z-40 mt-2 w-72 space-y-0.5 rounded-xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift" aria-label="Primary">
+            <nav className="absolute left-0 z-40 mt-2 w-72 space-y-0.5 rounded-xl border border-paper-300 bg-white p-2 text-ink-900 shadow-lift" aria-label={tx("Primary")}>
               <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
               {subject ? (
                 <form method="post" action="/actions/session" className="mt-2 border-t border-paper-300 px-3 pt-2">
@@ -306,7 +307,7 @@ export default async function Shell({
                   </button>
                 </form>
               ) : (
-                <a href="/login" className="nav-item">Sign in</a>
+                <a href="/login" className="nav-item">{tx("Sign in")}</a>
               )}
             </nav>
           </details>
@@ -339,7 +340,7 @@ export default async function Shell({
 
           <div className="ml-auto flex items-center gap-1">
             {subject && (
-              <a href="/alerts" className="topbar-link relative" aria-label={`${r ? tr("सूचनाएँ", "सूचना") : "Alerts"}${unseen ? `, ${unseen} new` : ""}`}>
+              <a href="/alerts" className="topbar-link relative" aria-label={`${r ? tr("सूचनाएँ", "सूचना") : "Alerts"}${unseen ? tx(", {0} new", unseen) : ""}`}>
                 <IconClock className="h-[1.1rem] w-[1.1rem]" />
                 <span className="hidden lg:inline">{r ? tr("सूचनाएँ", "सूचना") : "Alerts"}</span>
                 {unseen > 0 && (
@@ -413,7 +414,7 @@ export default async function Shell({
 
       <div className="md:grid md:grid-cols-[16.5rem_minmax(0,1fr)]">
         <aside className="sidebar hidden md:block">
-          <nav className="sticky top-[6.1rem] max-h-[calc(100vh-6.1rem)] space-y-0.5 overflow-y-auto px-3 py-4" aria-label="Primary">
+          <nav className="sticky top-[6.1rem] max-h-[calc(100vh-6.1rem)] space-y-0.5 overflow-y-auto px-3 py-4" aria-label={tx("Primary")}>
             <WorkspaceNav active={active} isAdmin={Boolean(subject?.is_administrative)} isReviewer={Boolean(subject?.is_reviewer)} canUpload={Boolean(subject?.capabilities?.includes("document.upload"))} keeper={Boolean(subject?.capabilities?.includes("custody.keep"))} examiner={Boolean(subject?.capabilities?.includes("custody.examine"))} court={Boolean(subject?.capabilities?.includes("case.bundle.read"))} auditor={Boolean(subject?.capabilities?.includes("audit.read"))} exploring={Boolean(subject?.exploring)} unseen={unseen} lang={lang} />
           </nav>
         </aside>
@@ -434,10 +435,10 @@ export default async function Shell({
         }
         commands={[
           ...(voice?.commands ?? []),
-          { phrase: "case files", aliases: ["go to cases", "open cases"], href: "/", label: "Case files" },
-          { phrase: "sentinel", aliases: ["security", "run sentinel"], href: "/sentinel", label: "Sentinel" },
-          { phrase: "system health", aliases: ["health"], href: "/health", label: "System health" },
-          { phrase: "stop", aliases: ["quiet", "be quiet"], cancel: true, label: "Stop speaking" },
+          { phrase: "case files", aliases: ["go to cases", "open cases"], href: "/", label: tx("Case files") },
+          { phrase: "sentinel", aliases: ["security", "run sentinel"], href: "/sentinel", label: tx("Sentinel") },
+          { phrase: "system health", aliases: ["health"], href: "/health", label: tx("System health") },
+          { phrase: "stop", aliases: ["quiet", "be quiet"], cancel: true, label: tx("Stop speaking") },
         ]}
       />
     </div>
@@ -470,7 +471,7 @@ export async function PageHeader({
       <div aria-hidden className="pointer-events-none absolute -left-16 top-8 h-56 w-56 rounded-full bg-sky-200/20 blur-3xl" />
       <div className="relative mx-auto max-w-[88rem] px-6 py-7 lg:px-10">
         {crumbs && (
-          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-[0.8rem] text-ink-500">
+          <nav aria-label={tx("Breadcrumb")} className="mb-2 flex items-center gap-1.5 text-[0.8rem] text-ink-500">
             {crumbs.map((c, i) => (
               <span key={i} className="flex items-center gap-1.5">
                 {c.href ? (

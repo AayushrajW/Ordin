@@ -8,21 +8,26 @@ import "@fontsource-variable/fraunces/index.css";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import "./globals.css";
 import { htmlLang, parseLanguage } from "./lib/i18n";
-export const metadata: Metadata = {
-  title: "Ordin · Evidence registry",
-  description: "Case-centric evidence intelligence for Indian police, prosecution, forensic laboratories and courts",
-};
+import { txIn } from "./lib/tr";
+import { LanguageProvider } from "./lib/trClient";
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
+  return {
+    title: txIn("Ordin · Evidence registry", lang),
+    description: txIn("Case-centric evidence intelligence for Indian police, prosecution, forensic laboratories and courts", lang),
+  };
+}
 
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   // The page's language follows the reader's choice (ADR 0045): "mr" for Marathi alone,
   // "hi" for Hindi alone, otherwise English (regional lines beneath carry their own lang).
-  const jar = await cookies();
+  const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   return (
-    <html lang={htmlLang(parseLanguage(jar.get("ordin_lang")?.value))}>
+    <html lang={htmlLang(lang)}>
       <body className="min-h-screen bg-paper font-sans text-ink-900 antialiased">
-        {children}
+        <LanguageProvider lang={lang}>{children}</LanguageProvider>
       </body>
     </html>
   );

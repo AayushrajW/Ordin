@@ -6,6 +6,7 @@ import { IconUser } from "./icons";
 import type { CasePeople } from "../lib/api";
 import { pick, type Language } from "../lib/i18n";
 import { PERSON_ROLE, personRoleLabel } from "../lib/labels";
+import { rich } from "../lib/tr";
 
 const field = "field mt-1 text-xs";
 const caption = "block text-xs font-semibold text-ink-700";
@@ -39,7 +40,7 @@ export function PeoplePanel({ caseId, people, lang }: { caseId: string; people: 
               <p className="text-sm font-semibold text-ink-900">{p.display_name ?? t("Name protected", "नाम संरक्षित", "नाव संरक्षित")}</p>
               <p className="text-[0.75rem] text-ink-500">
                 {personRoleLabel(p.role, lang)}
-                {p.aadhaar_last4 && <> · Aadhaar <span className="mono">XXXX XXXX {p.aadhaar_last4}</span></>}
+                {p.aadhaar_last4 && <>{" "}{rich("· Aadhaar {0}", <span className="mono">XXXX XXXX {p.aadhaar_last4}</span>)}</>}
                 {p.ncrb_reference && <> · NCRB <span className="mono">{p.ncrb_reference}</span></>}
                 {p.external_reference && <> · <span className="mono">{p.external_reference}</span></>}
               </p>

@@ -14,6 +14,7 @@
  *   copy       English prose held in a map, a list or a variable, wherever it is used
  *   no-lang    a shared label or piece asked for without the reader's language
  *   half       a translation whose Hindi or Marathi arm is missing or still English
+ *   catalogue  words handed to tx(), rich() or msg() that lib/catalogue.json does not hold
  *   code       a raw API code shown with its underscores taken out
  *
  * What counts as translated: an object with Hindi and Marathi beside its English
@@ -56,6 +57,8 @@ const ALLOW = [
     why: "a code in words: labels.ts apiSentence() turns it into the reader's language" },
   { file: "lib/api.ts", text: /^(First Information Report|Statement|Forensic report|Charge sheet|Court order|Case diary|Call detail records|Other)$/,
     why: "DOC_CLASSES mirrors the API's list; screens show lib/docClass docClassLabel()" },
+  { file: "settings/page.tsx", text: "choice.about.en",
+    why: "each language choice describes itself in all three, so anyone can find their own" },
   { file: "lib/i18n.ts", text: "English",
     why: "a language is listed under its own name, whatever the reader's language" },
 ];
@@ -72,7 +75,7 @@ const NEEDS_LANG = {
 };
 /** Shared pieces that say something of their own. */
 const NEEDS_LANG_PROP = new Set(["StateRail", "SealedTag", "TrustStrip", "Confidence", "NoPages", "NoPagesHere", "NewCase",
-  "EvidenceUploader", "ProcessingPanel", "PeoplePanel", "RoleFields", "Movements", "Whereabouts", "NextMovement"]);
+  "EvidenceUploader", "ProcessingPanel", "PeoplePanel"]);
 
 const VISIBLE = new Set([
   "placeholder", "title", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "alt",
@@ -80,7 +83,7 @@ const VISIBLE = new Set([
   "description", "note", "message", "sub", "body", "lead", "confirm", "content", "word", "detail",
 ]);
 /** Attributes and properties whose strings are never read by a person. */
-const SILENT = /^(className|class|href|src|key|id|name|type|value|action|method|tone|tile|icon|returnTo|next|rel|target|role|lang|style|d|viewBox|fill|stroke\w*|transform|inputMode|pattern|accept|autoComplete|encType|htmlFor|htmlLang|color|card|chip|edge|ring|dot|bar|bg|tone\w*|border|href\w*|field|kind|method|headers|cache|credentials|permissions|runtime|dynamic|source|provider|styles?|variant|size|form|data-\w+|cache-control|content-type|aria-(live|hidden|current|labelledby|describedby|controls|expanded|haspopup|atomic|pressed|busy|valuenow|valuemin|valuemax|invalid|orientation|modal|selected))$/;
+const SILENT = /^(className|class|href|src|key|id|name|type|value|action|method|tone|tile|icon|returnTo|next|rel|target|role|lang|style|d|viewBox|fill|stroke\w*|transform|inputMode|pattern|accept|phrase|aliases|autoComplete|encType|htmlFor|htmlLang|color|card|chip|edge|ring|dot|bar|bg|tone\w*|border|href\w*|field|kind|method|headers|cache|credentials|permissions|runtime|dynamic|source|provider|styles?|variant|size|form|data-\w+|cache-control|content-type|aria-(live|hidden|current|labelledby|describedby|controls|expanded|haspopup|atomic|pressed|busy|valuenow|valuemin|valuemax|invalid|orientation|modal|selected))$/;
 const ENGLISH_KEYS = new Set(["en", "label", "word", "title", "short", "name", "heading"]);
 
 function loadTypescript() {
@@ -100,6 +103,11 @@ function loadTypescript() {
 }
 const ts = loadTypescript();
 const K = ts.SyntaxKind;
+
+/** What lib/tr.tsx and lib/trClient.tsx can look up: English -> [Hindi, Marathi]. */
+const CATALOGUE = Object.fromEntries(["catalogue.json", "catalogue.client.json"].map((f) =>
+  [f, JSON.parse(fs.readFileSync(path.join(APP, "lib", f), "utf8"))]));
+const LOOKED_UP = new Set(["tx", "rich", "msg", "txIn"]);
 
 const DEVANAGARI = /[\u0900-\u097F]/;
 const ENTITY = /&[a-zA-Z#0-9]+;/g;
@@ -167,7 +175,7 @@ function check(file) {
     const clean = text.replace(/\s+/g, " ").trim();
     const allowed = ALLOW.find((a) => a.file === rel && (typeof a.text === "string" ? a.text === clean : a.text.test(clean)));
     if (allowed) { allowed.used = true; return; }
-    if (!found.has(at)) found.set(at, { line: tree.getLineAndCharacterOfPosition(at).line + 1, kind, text: clean });
+    if (!found.has(at)) found.set(at, { at, line: tree.getLineAndCharacterOfPosition(at).line + 1, kind, text: clean });
   };
 
   /** Follow an expression to the strings it can put on the screen. */
@@ -244,7 +252,22 @@ function check(file) {
     }
   }
 
+  /** tx("..."), rich("..."), msg("..."): the words must be in the catalogue of their side. */
+  const held = CATALOGUE[/^\s*["']use client["']/m.test(source.slice(0, 400)) ? "catalogue.client.json" : "catalogue.json"];
+  function lookedUp(node) {
+    const whole = (n) => {
+      if (isText(n)) {
+        const entry = ts.isStringLiteralLike(n) ? held[n.text] : null;
+        if (english(wordsOf(n)).length && !(entry && entry[0] && entry[1])) report(n, "catalogue", wordsOf(n));
+      } else if (ts.isBinaryExpression(n)) { whole(n.left); whole(n.right); }
+      else if (ts.isConditionalExpression(n)) { whole(n.whenTrue); whole(n.whenFalse); }
+    };
+    whole(node.arguments[0]);
+    node.arguments.slice(1).forEach((a) => { rendered(a, "string"); walk(a); });
+  }
+
   function walk(node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && LOOKED_UP.has(node.expression.text) && node.arguments.length) return lookedUp(node);
     if (ts.isJsxText(node)) {
       if (english(node.text).length) {
         // Anchored at the first word rather than the line break before it.
@@ -252,7 +275,7 @@ function check(file) {
         const at = node.getStart(tree) + Math.max(0, node.text.search(/\S/));
         const allowed = ALLOW.find((a) => a.file === rel && (typeof a.text === "string" ? a.text === text : a.text.test(text)));
         if (allowed) allowed.used = true;
-        else found.set(at, { line: tree.getLineAndCharacterOfPosition(at).line + 1, kind: "text", text });
+        else found.set(at, { at, line: tree.getLineAndCharacterOfPosition(at).line + 1, kind: "text", text });
       }
       return;
     }
@@ -327,9 +350,14 @@ function filesUnder(target) {
   return /\.tsx?$/.test(target) && !target.endsWith(".d.ts") ? [target] : [];
 }
 
-const asked = process.argv.slice(2);
+const json = process.argv.includes("--json");
+const asked = process.argv.slice(2).filter((a) => a !== "--json");
 const files = asked.length ? asked.flatMap((a) => filesUnder(path.resolve(a))) : filesUnder(APP);
 const all = files.flatMap(check);
+if (json) {
+  console.log(JSON.stringify(all));
+  process.exit(0);
+}
 for (const f of all) console.log(`web/app/${f.rel}:${f.line}  [${f.kind}]  ${f.text.length > 160 ? `${f.text.slice(0, 157)}...` : f.text}`);
 
 const checked = new Set(files.map((f) => path.relative(APP, f).split(path.sep).join("/")));

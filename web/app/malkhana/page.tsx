@@ -11,21 +11,23 @@ import { IconBox, IconCheck, IconClock, IconArrowRight, IconLock } from "../comp
 import { AreaTitle, Empty, Notice, Stat } from "../components/ui";
 import { currentSubject, get, type CustodyItem, type Destination } from "../lib/api";
 import { FULL_AADHAAR } from "../lib/refusals";
+import { loadLanguage, msg, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  input: "Something needed was missing: a register number on receipt, whether the seal was intact, the room it is put in, to whom it went, or the order it rests on.",
-  badmove: "That movement is not possible from where the item now stands, or the destination is not a laboratory or court.",
-  registertaken: "That register number is already given to another item at this station.",
-  refused: "Not recorded.",
+  input: msg("Something needed was missing: a register number on receipt, whether the seal was intact, the room it is put in, to whom it went, or the order it rests on."),
+  badmove: msg("That movement is not possible from where the item now stands, or the destination is not a laboratory or court."),
+  registertaken: msg("That register number is already given to another item at this station."),
+  refused: msg("Not recorded."),
   fullaadhaar: FULL_AADHAAR,
-  unreachable: "The server did not answer. Nothing was recorded.",
+  unreachable: msg("The server did not answer. Nothing was recorded."),
 };
 
 const ORDER: CustodyItem["state"][] = ["awaiting", "out", "in_custody", "released", "destroyed"];
 
 export default async function MalkhanaPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; station?: string; find?: string }> }) {
+  await loadLanguage();
   const subject = await currentSubject();
   if (!subject) redirect("/login?next=/malkhana");
   const { error, show, station, find } = await searchParams;
@@ -38,9 +40,9 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
   if (!register) {
     return (
       <Shell subject={subject} returnTo="/malkhana" active="malkhana">
-        <PageHeader title={<AreaTitle tile="tile-malkhana" icon={<IconBox className="h-6 w-6" />}>Malkhana</AreaTitle>} crumbs={[{ label: "Malkhana" }]} />
+        <PageHeader title={<AreaTitle tile="tile-malkhana" icon={<IconBox className="h-6 w-6" />}>{tx("Malkhana")}</AreaTitle>} crumbs={[{ label: tx("Malkhana") }]} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-          <Empty title="Not for this post" icon={<IconBox className="h-5 w-5" />}>The Malkhana register is kept by the station&apos;s Malkhana in-charge.</Empty>
+          <Empty title={tx("Not for this post")} icon={<IconBox className="h-5 w-5" />}>{tx("The Malkhana register is kept by the station's Malkhana in-charge.")}</Empty>
         </div>
       </Shell>
     );
@@ -58,31 +60,31 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
   return (
     <Shell subject={subject} returnTo="/malkhana" active="malkhana">
       <PageHeader
-        eyebrow="Case property"
+        eyebrow={tx("Case property")}
         title={
           <AreaTitle tile="tile-malkhana" icon={<IconBox className="h-6 w-6" />}>
-            Malkhana{register.station ? <> · <span className="em">{register.station}</span></> : ""}
+            {rich("Malkhana{0}", register.station ? <> · <span className="em">{register.station}</span></> : "")}
           </AreaTitle>
         }
-        crumbs={[{ label: "Malkhana" }]}
-        meta="Every object this station keeps, its seal, and each hand it has passed through. Entries are never changed: a mistake is answered by the next movement."
+        crumbs={[{ label: tx("Malkhana") }]}
+        meta={tx("Every object this station keeps, its seal, and each hand it has passed through. Entries are never changed: a mistake is answered by the next movement.")}
       />
       <div className="mx-auto max-w-[88rem] space-y-5 px-6 py-6 lg:px-10">
-        {error && <Notice tone="danger" title="Not recorded">{ERRORS[error] ?? ERRORS.refused}</Notice>}
+        {error && <Notice tone="danger" title={tx("Not recorded")}>{tx(ERRORS[error] ?? ERRORS.refused)}</Notice>}
         {register.exploring && (
           <form method="get" action="/malkhana" className="flex flex-wrap items-end gap-2">
-            <Notice tone="caution" title="Exploring: any station's register">Development only; a deployment refuses explore mode.</Notice>
+            <Notice tone="caution" title={tx("Exploring: any station's register")}>{tx("Development only; a deployment refuses explore mode.")}</Notice>
             <select name="station" defaultValue={register.station_id} className="field w-auto">
               {register.stations.map((s) => <option key={s.jurisdiction_id} value={s.jurisdiction_id}>{s.name}</option>)}
             </select>
-            <button type="submit" className="btn-quiet">Show</button>
+            <button type="submit" className="btn-quiet">{tx("Show")}</button>
           </form>
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["awaiting", "in_custody", "out", "released"] as const).map((s) => (
             <Stat
               key={s}
-              label={STATE_LABEL[s].en}
+              label={tx(STATE_LABEL[s].en)}
               value={s === "released" ? count("released") + count("destroyed") : count(s)}
               tile={{ awaiting: "tile bg-caution-100 text-caution-700", in_custody: "tile-malkhana", out: "tile bg-signal-100 text-signal-700", released: "tile-assurance" }[s]}
               icon={{
@@ -95,18 +97,18 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="eyebrow">{number ? `Register number ${find}` : closed ? "Every item in the register" : "Items held or in motion"}</p>
+          <p className="eyebrow">{number ? tx("Register number {0}", find) : closed ? tx("Every item in the register") : tx("Items held or in motion")}</p>
           <form method="get" action="/malkhana" role="search" className="flex items-center gap-2">
             <input name="find" defaultValue={find ?? ""} maxLength={40} autoComplete="off" className="field w-56 text-xs"
-                   aria-label="Find an item by its register number" placeholder="Scan a label, or type its number" />
-            <button type="submit" className="btn-quiet">Find</button>
+                   aria-label={tx("Find an item by its register number")} placeholder={tx("Scan a label, or type its number")} />
+            <button type="submit" className="btn-quiet">{tx("Find")}</button>
           </form>
           <a href={closed ? "/malkhana" : "/malkhana?show=all"} className="btn-quiet">
-            {closed ? "Hide released and destroyed" : "Show released and destroyed"}
+            {closed ? tx("Hide released and destroyed") : tx("Show released and destroyed")}
           </a>
         </div>
         {items.length === 0 ? (
-          <Empty title={number ? "No item has that register number here" : "Nothing here"} icon={<IconBox className="h-5 w-5" />}>{number ? "The number is looked for in this station's register only. " : ""}When an officer records a seized object in one of this station&apos;s cases, it appears here to be received.</Empty>
+          <Empty title={number ? tx("No item has that register number here") : tx("Nothing here")} icon={<IconBox className="h-5 w-5" />}>{rich("{0}When an officer records a seized object in one of this station's cases, it appears here to be received.", number ? `${tx("The number is looked for in this station's register only.")} ` : "")}</Empty>
         ) : (
           <ul className="space-y-4">
             {items.map((item) => (
@@ -118,21 +120,18 @@ export default async function MalkhanaPage({ searchParams }: { searchParams: Pro
                     <div className="min-w-0">
                       <p className="section-title">{item.description}</p>
                       <p className="mono mt-0.5 text-ink-500">
-                        {item.case_reference}
-                        {item.register_no ? ` · register ${item.register_no}` : ""}
-                        {item.seal_no ? ` · seal ${item.seal_no}` : ""}
-                        {item.quantity ? ` · qty ${item.quantity}` : ""} · seized {item.seized_on}
+                        {rich("{0}{1}{2}{3} · seized {4}", item.case_reference, item.register_no ? ` ${tx("· register {0}", item.register_no)}` : "", item.seal_no ? ` ${tx("· seal {0}", item.seal_no)}` : "", item.quantity ? ` ${tx("· qty {0}", item.quantity)}` : "", item.seized_on)}
                       </p>
                     </div>
                   </div>
-                  <span className={`${STATE_LABEL[item.state].tone}`}>{STATE_LABEL[item.state].en}</span>
+                  <span className={`${STATE_LABEL[item.state].tone}`}>{tx(STATE_LABEL[item.state].en)}</span>
                 </div>
                 <Whereabouts item={item} />
                 <div className="rounded-xl bg-paper-100 px-4 py-3">
                   <Movements item={item} />
                 </div>
                 {item.register_no && item.state !== "released" && item.state !== "destroyed" && !register.exploring && (
-                  <a href={`/malkhana/label/${item.item_id}`} className="inline-block text-xs font-semibold text-accent-700 underline-offset-2 hover:underline">Print a label</a>
+                  <a href={`/malkhana/label/${item.item_id}`} className="inline-block text-xs font-semibold text-accent-700 underline-offset-2 hover:underline">{tx("Print a label")}</a>
                 )}
                 <NextMovement item={item} destinations={destinations} />
               </li>

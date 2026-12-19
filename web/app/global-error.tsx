@@ -1,5 +1,8 @@
 "use client";
 
+import { parseLanguage } from "./lib/i18n";
+import { sayIn } from "./lib/trClient";
+
 /**
  * The last boundary: a failure in the root layout itself, which `error.tsx` sits inside
  * and therefore cannot catch.
@@ -21,6 +24,9 @@ export default function GlobalError({
 }) {
   // The palette of tailwind.config.ts, inlined: ivory canvas, midnight indigo type,
   // a saffron action (white on accent-600 meets AA).
+  // The layout is what failed, so nothing above this can say which language was chosen.
+  const chosen = typeof document === "undefined" ? null : /(?:^|; )ordin_lang=([^;]*)/.exec(document.cookie)?.[1];
+  const tx = (en: string, ...parts: unknown[]) => sayIn(parseLanguage(chosen), en, parts);
   return (
     <html lang="en">
       <body
@@ -65,7 +71,7 @@ export default function GlobalError({
                 color: "#C94D10",
               }}
             >
-              Application error
+              {tx("Application error")}
             </p>
             <h1
               style={{
@@ -77,11 +83,10 @@ export default function GlobalError({
                 letterSpacing: "-0.02em",
               }}
             >
-              Ordin could not start this page
+              {tx("Ordin could not start this page")}
             </h1>
             <p style={{ marginTop: "0.9rem", fontSize: "0.875rem", lineHeight: 1.6, color: "#4E5480" }}>
-              The application shell itself failed. Nothing was written and no record was
-              changed. The cause is in the server log.
+              {tx("The application shell itself failed. Nothing was written and no record was changed. The cause is in the server log.")}
             </p>
             {error.digest && (
               <p
@@ -97,7 +102,7 @@ export default function GlobalError({
                   textAlign: "left",
                 }}
               >
-                reference {error.digest}
+                {tx("reference {0}", error.digest)}
               </p>
             )}
             <button
@@ -116,7 +121,7 @@ export default function GlobalError({
                 fontWeight: 600,
               }}
             >
-              Try again
+              {tx("Try again")}
             </button>
           </div>
         </main>

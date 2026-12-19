@@ -8,6 +8,7 @@
 import { cookies } from "next/headers";
 
 import { parseLanguage, pick } from "../../../lib/i18n";
+import { txIn } from "../../../lib/tr";
 
 const API_ORIGIN = process.env.ORDIN_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,19 +42,20 @@ export async function GET(
     } catch {
       detail = "";
     }
+    const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
     const reason = detail.startsWith("not_exportable:DISPOSED")
-      ? "This version was disposed. Its bytes are not retained, so there is nothing to export. The anchor and the disposal record remain."
+      ? txIn("This version was disposed. Its bytes are not retained, so there is nothing to export. The anchor and the disposal record remain.", lang)
       : detail.startsWith("not_exportable:MISMATCH") || detail === "integrity_mismatch"
-      ? "This document does not match its anchored digest and was NOT exported. An altered document is never handed over as evidence."
+      ? txIn("This document does not match its anchored digest and was NOT exported. An altered document is never handed over as evidence.", lang)
       : detail.startsWith("not_exportable:PENDING")
-      ? "This version is not anchored yet. Export is available once its anchor is written."
+      ? txIn("This version is not anchored yet. Export is available once its anchor is written.", lang)
       : detail.startsWith("not_exportable:")
-      ? "This version could not be verified, so it was not exported."
+      ? txIn("This version could not be verified, so it was not exported.", lang)
       : detail === "kept_not_read"
       ? READ_INSTEAD
       : upstream.status === 404
-      ? "Not available to you."
-      : "The export was refused.";
+      ? txIn("Not available to you.", lang)
+      : txIn("The export was refused.", lang);
     return new Response(reason, {
       status: upstream.status,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },

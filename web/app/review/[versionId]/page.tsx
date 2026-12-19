@@ -18,25 +18,26 @@ import { docClassLabel } from "../../lib/docClass";
 import { parseLanguage } from "../../lib/i18n";
 import { authStatus, currentSubject, get, type ReviewDetail } from "../../lib/api";
 import { FULL_AADHAAR } from "../../lib/refusals";
+import { loadLanguage, msg, rich, tx } from "../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
-  four_eyes: "You filed this document, so someone else must review it.",
-  reason_required: "Say why - a doubtful or rejected review needs a reason of at least ten characters.",
-  accepted_with_open_checks: "Accepting means every check holds. Tick them all, or mark it doubtful and say what is missing.",
-  unknown_decision: "Choose accepted, doubtful or rejected.",
-  session: "Your session has ended. Sign in again.",
-  unreachable: "The API did not respond. Nothing was recorded.",
-  refused: "That was refused. Nothing was recorded.",
+  four_eyes: msg("You filed this document, so someone else must review it."),
+  reason_required: msg("Say why - a doubtful or rejected review needs a reason of at least ten characters."),
+  accepted_with_open_checks: msg("Accepting means every check holds. Tick them all, or mark it doubtful and say what is missing."),
+  unknown_decision: msg("Choose accepted, doubtful or rejected."),
+  session: msg("Your session has ended. Sign in again."),
+  unreachable: msg("The API did not respond. Nothing was recorded."),
+  refused: msg("That was refused. Nothing was recorded."),
   fullaadhaar: FULL_AADHAAR,
 };
 
 const STATE: Record<string, { label: string; tone: string }> = {
-  pending: { label: "Not yet reviewed", tone: "chip-draft" },
-  accepted: { label: "Accepted", tone: "chip-verified" },
-  doubtful: { label: "Doubtful", tone: "chip-caution" },
-  rejected: { label: "Rejected", tone: "chip-danger" },
+  pending: { label: msg("Not yet reviewed"), tone: "chip-draft" },
+  accepted: { label: msg("Accepted"), tone: "chip-verified" },
+  doubtful: { label: msg("Doubtful"), tone: "chip-caution" },
+  rejected: { label: msg("Rejected"), tone: "chip-danger" },
 };
 
 const INTEGRITY_TONE: Record<string, string> = {
@@ -54,6 +55,7 @@ export default async function ReviewDocumentPage({
   params: Promise<{ versionId: string }>;
   searchParams: Promise<{ page?: string; error?: string }>;
 }) {
+  await loadLanguage();
   const { versionId } = await params;
   const { page: rawPage, error } = await searchParams;
   const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
@@ -67,10 +69,10 @@ export default async function ReviewDocumentPage({
   if (!detail) {
     return (
       <Shell subject={subject} returnTo="/review" active="review">
-        <PageHeader crumbs={[{ label: "Review", href: "/review" }, { label: "Unavailable" }]} title="Not available" />
+        <PageHeader crumbs={[{ label: tx("Review"), href: "/review" }, { label: tx("Unavailable") }]} title={tx("Not available")} />
         <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
-          <Empty title="There is no document here for you to review">
-            It does not exist, or it is not open to you for review - deliberately indistinguishable.
+          <Empty title={tx("There is no document here for you to review")}>
+            {tx("It does not exist, or it is not open to you for review - deliberately indistinguishable.")}
           </Empty>
         </div>
       </Shell>
@@ -84,8 +86,8 @@ export default async function ReviewDocumentPage({
   return (
     <Shell subject={subject} returnTo={`/review/${versionId}`} active="review">
       <PageHeader
-        crumbs={[{ label: "Review", href: "/review" }, { label: detail.case_reference }, { label: detail.title }]}
-        eyebrow={`${docClassLabel(detail, "en")} · version ${detail.version_no}`}
+        crumbs={[{ label: tx("Review"), href: "/review" }, { label: detail.case_reference }, { label: detail.title }]}
+        eyebrow={tx("{0} · version {1}", docClassLabel(detail, "en"), detail.version_no)}
         title={
           <span className="flex items-center gap-3.5">
             <span aria-hidden className="tile-review h-12 w-12 shrink-0 rounded-2xl shadow-card ring-1 ring-violet-200/70"><IconEye className="h-6 w-6" /></span>
@@ -99,7 +101,7 @@ export default async function ReviewDocumentPage({
               <IconChain className="h-3 w-3" /> {detail.integrity.state}
             </span>
             <span className="text-[0.8125rem] text-ink-500">
-              via {detail.route === "designation" ? "your designation on the case" : "your reviewer post"}
+              {rich("via {0}", detail.route === "designation" ? tx("your designation on the case") : tx("your reviewer post"))}
             </span>
           </span>
         }
@@ -115,28 +117,28 @@ export default async function ReviewDocumentPage({
                 <IconDoc className="h-3.5 w-3.5 text-sky-700" /> {detail.case_reference}
               </span>
               <span className="rounded-full bg-white/90 px-3 py-1 text-[0.75rem] font-semibold text-ink-700 shadow-card ring-1 ring-paper-300/70">
-                Page {pageNo + 1} / {Math.max(detail.page_count, 1)}
+                {rich("Page {0} / {1}", pageNo + 1, Math.max(detail.page_count, 1))}
               </span>
             </div>
             <div className="relative overflow-hidden rounded-lg border border-paper-300 bg-white shadow-page ring-1 ring-black/5">
               {blocked ? (
                 <div className="grid aspect-[595/842] place-items-center bg-danger-50 text-danger-700">
                   <p className="flex max-w-sm flex-col items-center gap-3 px-6 text-center text-sm font-semibold">
-                    <span aria-hidden className="tile-alerts h-14 w-14 rounded-2xl"><IconX className="h-7 w-7" /></span> Page withheld - {detail.integrity.detail}
+                    <span aria-hidden className="tile-alerts h-14 w-14 rounded-2xl"><IconX className="h-7 w-7" /></span>{" "}{rich("Page withheld - {0}", detail.integrity.detail)}
                   </p>
                 </div>
               ) : detail.page_count === 0 ? (
                 <NoPagesHere lang={lang} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/review-scan/${versionId}?page=${pageNo}`} alt={`Page ${pageNo + 1} of ${detail.title}`} className="block w-full" />
+                <img src={`/review-scan/${versionId}?page=${pageNo}`} alt={tx("Page {0} of {1}", pageNo + 1, detail.title)} className="block w-full" />
               )}
             </div>
             {detail.page_count > 1 && (
-              <nav className="mt-4 flex items-center justify-between rounded-full bg-white/80 px-2 py-1.5 text-[0.8125rem] text-ink-600 shadow-card ring-1 ring-paper-300/70" aria-label="Pages">
-                {pageNo > 0 ? <a href={`?page=${pageNo - 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">Previous</a> : <span />}
-                <span>Page {pageNo + 1} of {detail.page_count}</span>
-                {pageNo < detail.page_count - 1 ? <a href={`?page=${pageNo + 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">Next</a> : <span />}
+              <nav className="mt-4 flex items-center justify-between rounded-full bg-white/80 px-2 py-1.5 text-[0.8125rem] text-ink-600 shadow-card ring-1 ring-paper-300/70" aria-label={tx("Pages")}>
+                {pageNo > 0 ? <a href={`?page=${pageNo - 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">{tx("Previous")}</a> : <span />}
+                <span>{rich("Page {0} of {1}", pageNo + 1, detail.page_count)}</span>
+                {pageNo < detail.page_count - 1 ? <a href={`?page=${pageNo + 1}`} className="btn-quiet px-3 py-1 text-[0.8125rem]">{tx("Next")}</a> : <span />}
               </nav>
             )}
           </div>
@@ -144,23 +146,23 @@ export default async function ReviewDocumentPage({
 
         {/* ---- what the reviewer weighs, and the decision ---- */}
         <aside className="space-y-4">
-          {error && <Notice tone="danger" title={ERRORS[error] ?? ERRORS.refused} />}
+          {error && <Notice tone="danger" title={tx(ERRORS[error] ?? ERRORS.refused)} />}
 
           <section className="panel">
             <div className="panel-head justify-start">
               <span aria-hidden className="tile-documents h-9 w-9 shadow-sm"><IconDoc className="h-4 w-4" /></span>
-              <h2 className="panel-title">Provenance</h2>
+              <h2 className="panel-title">{tx("Provenance")}</h2>
             </div>
             <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 px-5 py-4 text-[0.8125rem]">
-              <dt className="text-ink-500">Case</dt><dd className="font-mono text-ink-900">{detail.case_reference}</dd>
-              <dt className="text-ink-500">Filed by</dt><dd className="text-ink-900">{detail.uploaded_by.join(", ") || "-"}</dd>
-              <dt className="text-ink-500">Filed</dt><dd className="text-ink-900">{when(detail.uploaded_at)} ({relative(detail.uploaded_at)})</dd>
+              <dt className="text-ink-500">{tx("Case")}</dt><dd className="font-mono text-ink-900">{detail.case_reference}</dd>
+              <dt className="text-ink-500">{tx("Filed by")}</dt><dd className="text-ink-900">{detail.uploaded_by.join(", ") || "-"}</dd>
+              <dt className="text-ink-500">{tx("Filed")}</dt><dd className="text-ink-900">{when(detail.uploaded_at, lang)} ({relative(detail.uploaded_at, lang)})</dd>
               <dt className="text-ink-500">SHA-256</dt><dd className="break-all font-mono text-[0.75rem] text-ink-700">{detail.sha256}</dd>
-              <dt className="text-ink-500">SHA3-512</dt>
-              <dd className="break-all font-mono text-[0.75rem] text-ink-700">{detail.sha3_512 ?? "not recorded (filed before it was)"}</dd>
-              <dt className="text-ink-500">Integrity</dt><dd className="text-ink-900">{detail.integrity.detail}</dd>
-              <dt className="text-ink-500">Signature</dt>
-              <dd className="text-ink-900">{detail.signature ? `${detail.signature} (this deployment's key)` : "not yet signed"}</dd>
+              <dt className="text-ink-500">{tx("SHA3-512")}</dt>
+              <dd className="break-all font-mono text-[0.75rem] text-ink-700">{detail.sha3_512 ?? tx("not recorded (filed before it was)")}</dd>
+              <dt className="text-ink-500">{tx("Integrity")}</dt><dd className="text-ink-900">{detail.integrity.detail}</dd>
+              <dt className="text-ink-500">{tx("Signature")}</dt>
+              <dd className="text-ink-900">{detail.signature ? tx("{0} (this deployment's key)", detail.signature) : tx("not yet signed")}</dd>
             </dl>
           </section>
 
@@ -168,11 +170,11 @@ export default async function ReviewDocumentPage({
             <form method="post" action="/actions/review" className="panel border-t-4 border-t-violet-300/80">
               <div className="panel-head justify-start">
                 <span aria-hidden className="tile-review h-9 w-9 shadow-sm"><IconChecklist className="h-4 w-4" /></span>
-                <h2 className="panel-title">Your decision</h2>
+                <h2 className="panel-title">{tx("Your decision")}</h2>
               </div>
               <input type="hidden" name="version_id" value={versionId} />
               <fieldset className="space-y-2 px-5 pt-4">
-                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">Checklist</legend>
+                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">{tx("Checklist")}</legend>
                 {Object.entries(detail.checklist).map(([key, label]) => (
                   <label key={key} className="flex items-start gap-2.5 rounded-xl bg-paper-100 px-3 py-2 text-[0.8125rem] text-ink-700 ring-1 ring-inset ring-paper-300/60 has-[:checked]:bg-violet-50 has-[:checked]:ring-violet-200">
                     <input type="checkbox" name={`check_${key}`} className="mt-0.5" />
@@ -181,13 +183,13 @@ export default async function ReviewDocumentPage({
                 ))}
               </fieldset>
               <fieldset className="grid grid-cols-3 gap-2 px-5 pt-4">
-                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">Decision</legend>
+                <legend className="mb-1 text-[0.8125rem] font-semibold text-ink-700">{tx("Decision")}</legend>
                 {[
-                  { v: "accepted", l: "Accept", icon: <IconCheck className="h-3.5 w-3.5" />,
+                  { v: "accepted", l: tx("Accept"), icon: <IconCheck className="h-3.5 w-3.5" />,
                     on: "hover:border-verified-300 has-[:checked]:border-verified-600 has-[:checked]:bg-verified-50 has-[:checked]:text-verified-700 has-[:checked]:ring-verified-600" },
-                  { v: "doubtful", l: "Doubtful", icon: <IconAlert className="h-3.5 w-3.5" />,
+                  { v: "doubtful", l: tx("Doubtful"), icon: <IconAlert className="h-3.5 w-3.5" />,
                     on: "hover:border-caution-300 has-[:checked]:border-caution-600 has-[:checked]:bg-caution-50 has-[:checked]:text-caution-700 has-[:checked]:ring-caution-600" },
-                  { v: "rejected", l: "Reject", icon: <IconX className="h-3.5 w-3.5" />,
+                  { v: "rejected", l: tx("Reject"), icon: <IconX className="h-3.5 w-3.5" />,
                     on: "hover:border-danger-300 has-[:checked]:border-danger-600 has-[:checked]:bg-danger-50 has-[:checked]:text-danger-700 has-[:checked]:ring-danger-600" },
                 ].map((d) => (
                   <label key={d.v} className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-paper-300 bg-white px-2 py-2.5 text-[0.8125rem] font-semibold text-ink-700 shadow-card transition has-[:checked]:ring-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-400 ${d.on}`}>
@@ -197,21 +199,20 @@ export default async function ReviewDocumentPage({
                 ))}
               </fieldset>
               <label className="block px-5 pt-4 text-[0.8125rem] font-semibold text-ink-700">
-                Reason <span className="font-normal text-ink-500">(required for doubtful or rejected)</span>
+                {rich("Reason {0}", <span className="font-normal text-ink-500">{tx("(required for doubtful or rejected)")}</span>)}
                 <textarea name="reason" rows={3} maxLength={2000} className="field mt-1 text-sm"
-                          placeholder="What you saw, and what would settle it" />
+                          placeholder={tx("What you saw, and what would settle it")} />
               </label>
               <div className="px-5 pb-4 pt-3">
-                <button type="submit" className="btn-primary w-full">Record decision</button>
+                <button type="submit" className="btn-primary w-full">{tx("Record decision")}</button>
                 <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-500">
-                  Recorded under your name on the review history and the case&rsquo;s audit chain. It cannot be
-                  edited; a later review can supersede it.
+                  {tx("Recorded under your name on the review history and the case’s audit chain. It cannot be edited; a later review can supersede it.")}
                 </p>
               </div>
             </form>
           ) : (
-            <Notice tone="signal" title="You filed this document">
-              Someone else must review it - nobody reviews what they uploaded.
+            <Notice tone="signal" title={tx("You filed this document")}>
+              {tx("Someone else must review it - nobody reviews what they uploaded.")}
             </Notice>
           )}
 
@@ -219,21 +220,21 @@ export default async function ReviewDocumentPage({
             <div className="panel-head">
               <h2 className="panel-title flex items-center gap-3">
                 <span aria-hidden className="tile-assurance h-9 w-9 shadow-sm"><IconClock className="h-4 w-4" /></span>
-                History
+                {tx("History")}
               </h2>
-              <span className="text-[0.8125rem] text-ink-500">{detail.history.length} {detail.history.length === 1 ? "decision" : "decisions"}</span>
+              <span className="text-[0.8125rem] text-ink-500">{detail.history.length} {detail.history.length === 1 ? tx("decision") : tx("decisions")}</span>
             </div>
             {detail.history.length === 0 ? (
-              <p className="px-5 py-4 text-[0.8125rem] text-ink-500">No one has reviewed this document yet.</p>
+              <p className="px-5 py-4 text-[0.8125rem] text-ink-500">{tx("No one has reviewed this document yet.")}</p>
             ) : (
               <ol className="divide-y divide-paper-200">
                 {detail.history.map((h, i) => (
                   <li key={i} className={`border-l-4 px-5 py-3 text-[0.8125rem] ${h.decision === "accepted" ? "border-l-verified-400" : h.decision === "rejected" ? "border-l-danger-400" : h.decision === "doubtful" ? "border-l-caution-400" : "border-l-paper-300"}`}>
                     <p className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink-900">{h.reviewer}</span>
-                      <span className={STATE[h.decision]?.tone ?? "chip-draft"}>{STATE[h.decision]?.label ?? h.decision}</span>
+                      <span className={STATE[h.decision]?.tone ?? "chip-draft"}>{tx(STATE[h.decision]?.label ?? h.decision)}</span>
                     </p>
-                    <p className="mt-0.5 text-ink-500">{when(h.reviewed_at)} · {h.route === "designation" ? "designated officer" : "reviewer post"}</p>
+                    <p className="mt-0.5 text-ink-500">{when(h.reviewed_at, lang)} · {h.route === "designation" ? tx("designated officer") : tx("reviewer post")}</p>
                     {h.reason && <p className="mt-1.5 rounded-lg bg-paper-100 px-3 py-2 leading-relaxed text-ink-700">{h.reason}</p>}
                   </li>
                 ))}
@@ -243,7 +244,7 @@ export default async function ReviewDocumentPage({
 
           <p className="flex items-start gap-2 px-1 text-[0.75rem] leading-relaxed text-ink-500">
             <IconLock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            You see this page through review only. Each view is watermarked with your name and recorded.
+            {tx("You see this page through review only. Each view is watermarked with your name and recorded.")}
           </p>
         </aside>
       </div>

@@ -14,6 +14,7 @@ import { IconArrowRight, IconBox, IconChain, IconChecklist, IconDoc, IconSearch,
 import { Empty, Notice, stateLabel, when } from "../../../components/ui";
 import { currentSubject, get, type CaseAnswer, type CaseRecord } from "../../../lib/api";
 import { parseLanguage, pick, regional, regionalText, type Language } from "../../../lib/i18n";
+import { language, loadLanguage, rich, tx } from "../../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ const questions = (t: T) => [
 export default async function AskPage({ params, searchParams }: {
   params: Promise<{ caseId: string }>; searchParams: Promise<{ q?: string }>;
 }) {
+  await loadLanguage();
   const lang: Language = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const { caseId } = await params;
   const { q } = await searchParams;
@@ -53,7 +55,7 @@ export default async function AskPage({ params, searchParams }: {
           { label: t("Ask", "पूछें", "विचारा") },
         ]}
         eyebrow={record.reference}
-        title={<>Ask about this <span className="em">case</span></>}
+        title={<>{rich("Ask about this {0}", <span className="em">{tx("case")}</span>)}</>}
         hindi={regionalText({ en: "Ask about this case", hi: "इस मामले के बारे में पूछें", mr: "या प्रकरणाबद्दल विचारा" }, regional(lang) ?? "hi")}
         meta={t(
           "Answers are read from the case's own records. Nothing is generated, and nothing is sent outside Ordin.",
@@ -147,7 +149,7 @@ function Who({ answer, t }: { answer: CaseAnswer; t: T }) {
       {answer.officers.map((o) => (
         <li key={`${o.display_name}-${o.since}`} className="surface px-5 py-4">
           <p className="font-semibold text-ink-900">{o.display_name}</p>
-          <p className="text-[0.8125rem] text-ink-500">{o.title} · {t("since", "से", "पासून")} {when(o.since)}</p>
+          <p className="text-[0.8125rem] text-ink-500">{o.title} · {t("since", "से", "पासून")} {when(o.since, language())}</p>
         </li>
       ))}
     </ul>
@@ -164,7 +166,7 @@ function Missing({ answer, t, caseId }: { answer: CaseAnswer; t: T; caseId: stri
         const of = s.satisfied + s.missing.length;
         return (
           <section key={s.target_state} className="surface space-y-3 px-5 py-4">
-            <h2 className="section-title">{t("Before", "इससे पहले", "यापूर्वी")}: {stateLabel(s.target_state)}</h2>
+            <h2 className="section-title">{t("Before", "इससे पहले", "यापूर्वी")}: {stateLabel(s.target_state, language())}</h2>
             {/* The percentage, and what it is a percentage of. */}
             <p className="text-sm text-ink-700">
               {s.percent !== null && <strong className="num">{s.percent}%</strong>}{" "}
@@ -211,7 +213,7 @@ function Where({ answer, t, caseId }: { answer: CaseAnswer; t: T; caseId: string
                 {i.register_no && `${t("register", "पंजी", "नोंद")} ${i.register_no}`}
               </span>
             </span>
-            <span className={STATE_LABEL[i.state].tone}>{STATE_LABEL[i.state].en}</span>
+            <span className={STATE_LABEL[i.state].tone}>{tx(STATE_LABEL[i.state].en)}</span>
           </Link>
         </li>
       ))}

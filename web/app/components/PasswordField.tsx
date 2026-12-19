@@ -14,6 +14,7 @@
  * the value is never read, stored or echoed anywhere by this component.
  */
 import { useEffect, useId, useState } from "react";
+import { useTr } from "../lib/trClient";
 
 export default function PasswordField({
   name = "password",
@@ -30,6 +31,7 @@ export default function PasswordField({
   hint?: string;
   required?: boolean;
 }) {
+  const { tx, rich, lang } = useTr();
   const [revealed, setRevealed] = useState(false);
   const [mounted, setMounted] = useState(false);
   const id = useId();
@@ -56,13 +58,13 @@ export default function PasswordField({
             type="button"
             onClick={() => setRevealed((v) => !v)}
             aria-pressed={revealed}
-            aria-label={revealed ? "Hide password" : "Show password"}
+            aria-label={revealed ? tx("Hide password") : tx("Show password")}
             className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2.5 py-1
                        text-[0.7rem] font-semibold uppercase tracking-[0.08em]
                        text-ink-400 transition hover:bg-paper-200 hover:text-ink-700
                        focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
           >
-            {revealed ? "Hide" : "Show"}
+            {revealed ? tx("Hide") : tx("Show")}
           </button>
         )}
       </span>

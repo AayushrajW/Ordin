@@ -22,6 +22,7 @@ import { Empty, Notice, SealedTag, StateRail, TechnicalDetails } from "../compon
 import { currentSubject, get, type SearchResults } from "../lib/api";
 import { cookies } from "next/headers";
 import { parseLanguage, regional, regionalText } from "../lib/i18n";
+import { language, loadLanguage, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
+  await loadLanguage();
   // The regional subtitle in the reader's language (ADR 0045); Hindi for an English reader, as before.
   const headerRegional = regional(parseLanguage((await cookies()).get("ordin_lang")?.value)) ?? "hi";
   const { q } = await searchParams;
@@ -67,11 +69,11 @@ export default async function SearchPage({
   const found = (results?.cases.length ?? 0) + (results?.documents.length ?? 0);
 
   const SAMPLE_QUERIES = [
-    { label: "complaint", desc: "First Information Reports" },
-    { label: "seizure", desc: "Seizure & recovery memos" },
-    { label: "forensic", desc: "Chemical / Medical / FSL report" },
-    { label: "statement", desc: "Witness or victim statement" },
-    { label: "charge sheet", desc: "Final police report" },
+    { label: "complaint", desc: tx("First Information Reports") },
+    { label: "seizure", desc: tx("Seizure & recovery memos") },
+    { label: "forensic", desc: tx("Chemical / Medical / FSL report") },
+    { label: "statement", desc: tx("Witness or victim statement") },
+    { label: tx("charge sheet"), desc: tx("Final police report") },
   ];
 
   return (
@@ -114,18 +116,18 @@ export default async function SearchPage({
       }}
     >
       <PageHeader
-        crumbs={[{ label: "Search" }]}
-        eyebrow="Search"
-        title={<>Find a case, or a word in a <span className="em">document</span></>}
+        crumbs={[{ label: tx("Search") }]}
+        eyebrow={tx("Search")}
+        title={<>{rich("Find a case, or a word in a {0}", <span className="em">{tx("document")}</span>)}</>}
         hindi={regionalText({ en: "Search", hi: "खोज", mr: "शोध" }, headerRegional)}
-        meta="Case references and document text. What you cannot open is not in the results, the counts or the snippets."
+        meta={tx("Case references and document text. What you cannot open is not in the results, the counts or the snippets.")}
       />
 
       <div className="mx-auto max-w-[88rem] px-6 py-6 lg:px-10">
         <div className="hero-ink rounded-3xl p-5 shadow-glow sm:p-7">
           <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
           <p className="relative mb-3 font-mono text-[0.7rem] font-medium uppercase tracking-eyebrow text-accent-300">
-            Cases and document text
+            {tx("Cases and document text")}
           </p>
         <form method="get" action="/search" className="relative flex items-center gap-3 rounded-2xl bg-white py-2 pl-5 pr-2 shadow-lift ring-1 ring-white/20 focus-within:ring-4 focus-within:ring-accent-300/40">
           <span className="tile-search h-10 w-10"><IconSearch className="h-5 w-5" /></span>
@@ -136,19 +138,19 @@ export default async function SearchPage({
             autoFocus
             minLength={2}
             maxLength={128}
-            placeholder="A case reference, or a word from a document"
-            aria-label="Search cases and documents"
+            placeholder={tx("A case reference, or a word from a document")}
+            aria-label={tx("Search cases and documents")}
             className="w-full bg-transparent py-2 text-[1.05rem] text-ink-900 outline-none placeholder:text-ink-400"
           />
           <button type="submit" className="btn-primary shrink-0 px-6 py-3">
-            Search
+            {tx("Search")}
           </button>
         </form>
 
         {/* Operational query suggestions */}
         <div className="relative mt-4 flex flex-wrap items-center gap-2 text-[0.8125rem]">
           <span className="text-[0.8125rem] font-semibold text-ink-200">
-            Suggested searches:
+            {tx("Suggested searches:")}
           </span>
           {SAMPLE_QUERIES.map((sq) => (
             <Link
@@ -169,7 +171,7 @@ export default async function SearchPage({
 
         {results?.note && (
           <div className="mt-4">
-            <Notice tone="caution" title="Some of your cases were not searched">
+            <Notice tone="caution" title={tx("Some of your cases were not searched")}>
               {results.note}
             </Notice>
           </div>
@@ -177,19 +179,16 @@ export default async function SearchPage({
 
         {term.length >= 2 && results && found === 0 && (
           <div className="mt-6">
-            <Empty title={`Nothing within your reach matches “${term}”`}>
-              That is the complete answer for this identity. A case you may not open is
-              not in these results, and this screen cannot tell you whether one exists —
-              saying so would be the leak the search filter exists to prevent.
+            <Empty title={tx("Nothing within your reach matches “{0}”", term)}>
+              {tx("That is the complete answer for this identity. A case you may not open is not in these results, and this screen cannot tell you whether one exists — saying so would be the leak the search filter exists to prevent.")}
             </Empty>
           </div>
         )}
 
         {term.length < 2 && (
           <div className="mt-6">
-            <Empty title="Type at least two characters">
-              Searching for one letter would return most of the corpus. Type a case
-              reference, or a word from a document you are designated to read. Click any suggested term above to search.
+            <Empty title={tx("Type at least two characters")}>
+              {tx("Searching for one letter would return most of the corpus. Type a case reference, or a word from a document you are designated to read. Click any suggested term above to search.")}
             </Empty>
           </div>
         )}
@@ -199,9 +198,9 @@ export default async function SearchPage({
             <div className="flex items-center justify-between border-b border-paper-200 pb-3">
               <h2 className="section-title flex items-center gap-3">
                 <span className="tile-cases h-9 w-9"><IconCases className="h-4 w-4" /></span>
-                Cases · {results!.cases.length}
+                {rich("Cases · {0}", results!.cases.length)}
               </h2>
-              <span className="text-[0.8125rem] text-ink-500">Reachable under caller&apos;s authorization</span>
+              <span className="text-[0.8125rem] text-ink-500">{tx("Reachable under caller's authorization")}</span>
             </div>
             <ul className="mt-3 space-y-2">
               {results!.cases.map((c) => {
@@ -229,8 +228,9 @@ export default async function SearchPage({
                               the route from the summary. */}
                         </div>
                         <div className="mt-1.5 flex items-center gap-2">
-                          <StateRail state={c.state} />
-                          {c.is_sealed && <SealedTag />}
+                          {""}
+                          <StateRail state={c.state} lang={language()} />
+                          {c.is_sealed && <SealedTag lang={language()} />}
                         </div>
                       </div>
                       <IconArrowRight className="h-4 w-4 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-accent-500" />
@@ -248,14 +248,14 @@ export default async function SearchPage({
               <div className="flex items-center gap-3">
                 <span className="tile-documents h-9 w-9"><IconDoc className="h-4 w-4" /></span>
                 <div>
-                <h2 className="section-title">Documents · {results!.documents.length}</h2>
+                <h2 className="section-title">{rich("Documents · {0}", results!.documents.length)}</h2>
                 <p className="mt-0.5 text-[0.8125rem] text-ink-500">
-                  Matched in the OCR text of an original you are designated on.
+                  {tx("Matched in the OCR text of an original you are designated on.")}
                 </p>
                 </div>
               </div>
               <span className="chip-verified">
-                Original Reader • Full OCR Search
+                {tx("Original Reader • Full OCR Search")}
               </span>
             </div>
             <ul className="mt-3 space-y-2">
@@ -274,7 +274,7 @@ export default async function SearchPage({
                         </span>
                       </div>
                       <span className="rounded bg-paper-100 px-2 py-0.5 text-[0.75rem] text-ink-600 ring-1 ring-inset ring-paper-200">
-                        Version {d.version_id.slice(0, 8)}
+                        {rich("Version {0}", d.version_id.slice(0, 8))}
                       </span>
                     </div>
                     {d.snippet && <Snippet text={d.snippet} />}
@@ -285,13 +285,13 @@ export default async function SearchPage({
           </section>
         )}
 
-        <TechnicalDetails summary="How search is authorised (Invariant 1 & Threat VIC-01)">
+        <TechnicalDetails summary={tx("How search is authorised (Invariant 1 & Threat VIC-01)")}>
           <div className="space-y-2 text-[0.8125rem] leading-relaxed text-ink-600">
             <p>
-              <strong>Invariant 1:</strong> The authorization predicate is compiled directly into the SQL WHERE clause before query execution, never filtered in memory afterwards. Result counts and pagination cannot leak the existence of unauthorized records.
+              {rich("{0} The authorization predicate is compiled directly into the SQL WHERE clause before query execution, never filtered in memory afterwards. Result counts and pagination cannot leak the existence of unauthorized records.", <strong>{tx("Invariant 1:")}</strong>)}
             </p>
             <p>
-              <strong>Threat VIC-01:</strong> Original OCR text constitutes raw evidentiary material. Grantees with derivative access receive redacted visual derivatives lacking an OCR text layer; their searches safely yield zero document snippets rather than leaking redacted text through search indices.
+              {rich("{0} Original OCR text constitutes raw evidentiary material. Grantees with derivative access receive redacted visual derivatives lacking an OCR text layer; their searches safely yield zero document snippets rather than leaking redacted text through search indices.", <strong>{tx("Threat VIC-01:")}</strong>)}
             </p>
           </div>
         </TechnicalDetails>

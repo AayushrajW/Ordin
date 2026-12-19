@@ -1,3 +1,4 @@
+import { tx } from "./lib/tr";
 /**
  * Shown while a server component is still fetching.
  *
@@ -33,7 +34,7 @@ export default function Loading() {
         <style>{'.loading-skeleton{display:none!important}div[hidden][id^="S:"]{display:block!important}'}</style>
       </noscript>
       <span role="status" className="sr-only">
-        Loading
+        {tx("Loading")}
       </span>
 
       <div className="hero-ink h-14">

@@ -19,13 +19,14 @@ import { AuthCard, AuthShell, BrandPanel } from "../components/RecoveryForms";
 import { IconArrowRight, IconUser } from "../components/icons";
 import { MIN_PASSWORD } from "../lib/constants";
 import { parseLanguage, regional, regionalText } from "../lib/i18n";
+import { loadLanguage, msg, rich, tx } from "../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
-  rejected: "That address cannot be registered.",
-  weak: `That password is too short — use at least ${MIN_PASSWORD} characters.`,
-  unreachable: "The server is not reachable. Nothing was sent.",
+  rejected: msg("That address cannot be registered."),
+  weak: msg("That password is too short — use at least {0} characters."),
+  unreachable: msg("The server is not reachable. Nothing was sent."),
 };
 
 export default async function SignupPage({
@@ -33,6 +34,7 @@ export default async function SignupPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  await loadLanguage();
   const { error } = await searchParams;
   const jar = await cookies();
   const r = regional(parseLanguage(jar.get("ordin_lang")?.value));
@@ -43,34 +45,32 @@ export default async function SignupPage({
         <BrandPanel
           headline={
             <>
-              Access comes from <span className="em text-accent-300">the post you hold.</span>
+              {rich("Access comes from {0}", <span className="em text-accent-300">{tx("the post you hold.")}</span>)}
             </>
           }
-          lead="An account on its own opens nothing. An administrator places it on a post, and the post decides which cases it may see."
+          lead={tx("An account on its own opens nothing. An administrator places it on a post, and the post decides which cases it may see.")}
         >
           {r && <p lang={r} className="hi mt-3 text-base text-ink-200">{regionalText({ en: "Evidence record", hi: "साक्ष्य अभिलेख", mr: "पुरावा अभिलेख" }, r)}</p>}
         </BrandPanel>
       }
     >
       <AuthCard
-        eyebrow="New account"
-        title="Request an account"
+        eyebrow={tx("New account")}
+        title={tx("Request an account")}
         tile="tile-upload"
         icon={<IconUser className="h-5 w-5" />}
         intro={
           <>
             {r && <p lang={r} className="hi mt-1 text-sm text-ink-500">{regionalText({ en: "Account request", hi: "खाता अनुरोध", mr: "खात्यासाठी विनंती" }, r)}</p>}
             <p className="mt-3 rounded-2xl border-l-4 border-ink-700 bg-ink-100/60 px-4 py-3 text-[0.85rem] leading-relaxed text-ink-700">
-              This creates an account and nothing else. It holds no post, so it can open no
-              case until an administrator places it. You cannot choose your own organization
-              or clearance here — that is the point.
+              {tx("This creates an account and nothing else. It holds no post, so it can open no case until an administrator places it. You cannot choose your own organization or clearance here — that is the point.")}
             </p>
           </>
         }
       >
         {error && (
           <p role="alert" className="rounded-xl border-l-4 border-danger-500 bg-danger-50 px-4 py-3 text-[0.8125rem] leading-relaxed text-danger-700">
-            {MESSAGES[error] ?? MESSAGES.rejected}
+            {tx(MESSAGES[error] ?? MESSAGES.rejected, MIN_PASSWORD)}
           </p>
         )}
 
@@ -78,7 +78,7 @@ export default async function SignupPage({
           <input type="hidden" name="mode" value="signup" />
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-ink-700">
-              Name
+              {tx("Name")}
             </span>
             <input
               type="text"
@@ -91,7 +91,7 @@ export default async function SignupPage({
           </label>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-ink-700">
-              Email
+              {tx("Email")}
             </span>
             <input
               type="email"
@@ -104,19 +104,18 @@ export default async function SignupPage({
           <PasswordField
             autoComplete="new-password"
             minLength={MIN_PASSWORD}
-            hint={`At least ${MIN_PASSWORD} characters. Length is the only rule — required symbols and capitals are known to produce predictable passwords.`}
+            hint={tx("At least {0} characters. Length is the only rule — required symbols and capitals are known to produce predictable passwords.", MIN_PASSWORD)}
           />
           <button type="submit" className="btn-primary w-full justify-center py-3 text-[0.95rem]">
-            Request an account
+            {tx("Request an account")}
             <IconArrowRight className="h-4 w-4" />
           </button>
         </form>
 
         <p className="rounded-2xl bg-paper-200/70 px-4 py-3.5 text-[0.8125rem] text-ink-500">
-          Already have one?{" "}
-          <Link href="/login" className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700">
-            Sign in
-          </Link>
+          {rich("Already have one? {0}", <Link href="/login" className="font-semibold text-ink-900 underline underline-offset-2 hover:text-accent-700">
+            {tx("Sign in")}
+          </Link>)}
         </p>
       </AuthCard>
     </AuthShell>

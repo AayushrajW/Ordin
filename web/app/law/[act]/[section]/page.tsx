@@ -7,6 +7,7 @@ import Shell, { PageHeader } from "../../../components/Shell";
 import { currentSubject, get, type LawSection } from "../../../lib/api";
 import { parseLanguage, pick } from "../../../lib/i18n";
 import WhichText from "../../WhichText";
+import { loadLanguage, rich } from "../../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ function indent(p: string): string {
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ act: string; section: string }> }) {
+  await loadLanguage();
   const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const { act: code, section: number } = await params;
   const subject = await currentSubject();
@@ -38,7 +40,7 @@ export default async function SectionPage({ params }: { params: Promise<{ act: s
         crumbs={[{ label: t("Law library", "विधि पुस्तकालय", "कायदा ग्रंथालय"), href: "/law" }, { label: s.act.code, href: at }, { label: String(s.number) }]}
         eyebrow={`${s.act.code} · ${t("Section", "धारा", "कलम")} ${s.number}`}
         title={<span lang="en">{s.title}</span>}
-        meta={<span lang="en">{s.act.title} · Chapter {s.chapter}, {s.chapter_title}</span>}
+        meta={<span lang="en">{rich("{0} · Chapter {1}, {2}", s.act.title, s.chapter, s.chapter_title)}</span>}
       />
       <div className="mx-auto max-w-[60rem] space-y-6 px-6 py-6 lg:px-10">
         <WhichText act={s.act} lang={lang} />

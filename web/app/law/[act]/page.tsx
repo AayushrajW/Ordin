@@ -7,10 +7,12 @@ import Shell, { PageHeader } from "../../components/Shell";
 import { currentSubject, get, type LawContents } from "../../lib/api";
 import { parseLanguage, pick } from "../../lib/i18n";
 import WhichText from "../WhichText";
+import { loadLanguage, rich } from "../../lib/tr";
 
 export const dynamic = "force-dynamic";
 
 export default async function ActPage({ params }: { params: Promise<{ act: string }> }) {
+  await loadLanguage();
   const lang = parseLanguage((await cookies()).get("ordin_lang")?.value);
   const { act: code } = await params;
   const subject = await currentSubject();
@@ -38,7 +40,7 @@ export default async function ActPage({ params }: { params: Promise<{ act: strin
         {chapters.map((c) => (
           <section key={c.chapter} className="panel" lang="en">
             <div className="panel-head">
-              <h2 className="panel-title">Chapter {c.chapter}<span className="ml-2 font-sans text-[0.8rem] font-medium text-ink-500">{c.title}</span></h2>
+              <h2 className="panel-title">{rich("Chapter {0}{1}", c.chapter, <span className="ml-2 font-sans text-[0.8rem] font-medium text-ink-500">{c.title}</span>)}</h2>
             </div>
             <ol className="grid gap-x-8 px-5 py-3 md:grid-cols-2">
               {c.sections.map((s) => (

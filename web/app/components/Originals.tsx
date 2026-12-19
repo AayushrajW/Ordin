@@ -113,7 +113,7 @@ function Row({ title, state = null, digest = null, seq, at, size, note, lang }: 
   size?: string | null; note?: string; lang: Language;
 }) {
   const t = words(lang);
-  const facts = [size, seq != null ? `${t("Anchor row", "एंकर पंक्ति", "अँकर ओळ")} #${seq}` : null, at ? when(at) : null].filter(Boolean);
+  const facts = [size, seq != null ? `${t("Anchor row", "एंकर पंक्ति", "अँकर ओळ")} #${seq}` : null, at ? when(at, lang) : null].filter(Boolean);
   return (
     <div className="py-3">
       <dt className="flex items-center justify-between gap-2 text-[0.8125rem] font-semibold text-ink-900">

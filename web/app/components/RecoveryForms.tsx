@@ -11,15 +11,16 @@ import type { ReactNode } from "react";
 
 import { IconChain, IconEye, IconLock, IconRedact, Seal } from "./icons";
 import PasswordField from "./PasswordField";
+import { msg, rich, tx } from "../lib/tr";
 
 export const RECOVERY_ERRORS: Record<string, string> = {
-  current_password_wrong: "Your current password was not right. Nothing changed.",
-  password_unchanged: "The new password must differ from the current one.",
-  weak: "That password is too short - at least 12 characters. Length is the only rule.",
-  mismatch: "The two new passwords do not match.",
-  unreachable: "The server did not respond. Nothing changed.",
-  invalid: "That reset link has expired or was already used. Ask for a new one.",
-  refused: "That was refused. Nothing changed.",
+  current_password_wrong: msg("Your current password was not right. Nothing changed."),
+  password_unchanged: msg("The new password must differ from the current one."),
+  weak: msg("That password is too short - at least 12 characters. Length is the only rule."),
+  mismatch: msg("The two new passwords do not match."),
+  unreachable: msg("The server did not respond. Nothing changed."),
+  invalid: msg("That reset link has expired or was already used. Ask for a new one."),
+  refused: msg("That was refused. Nothing changed."),
 };
 
 export function ChangePasswordForm({ next, temporary = false }: { next: string; temporary?: boolean }) {
@@ -27,17 +28,17 @@ export function ChangePasswordForm({ next, temporary = false }: { next: string; 
     <form method="post" action="/actions/account" className="space-y-4">
       <input type="hidden" name="intent" value="password" />
       <input type="hidden" name="next" value={next} />
-      <PasswordField name="current_password" label={temporary ? "Temporary password" : "Current password"}
+      <PasswordField name="current_password" label={temporary ? tx("Temporary password") : tx("Current password")}
                      autoComplete="current-password" />
-      <PasswordField name="new_password" label="New password" autoComplete="new-password" minLength={12}
-                     hint="At least 12 characters. A long phrase is easier to remember and harder to guess." />
-      <PasswordField name="confirm_password" label="New password again" autoComplete="new-password" minLength={12} />
+      <PasswordField name="new_password" label={tx("New password")} autoComplete="new-password" minLength={12}
+                     hint={tx("At least 12 characters. A long phrase is easier to remember and harder to guess.")} />
+      <PasswordField name="confirm_password" label={tx("New password again")} autoComplete="new-password" minLength={12} />
       <button type="submit" className="btn-primary w-full justify-center py-3">
-        {temporary ? "Set my password" : "Change password"}
+        {temporary ? tx("Set my password") : tx("Change password")}
       </button>
       <p className="flex items-start gap-2 text-[0.75rem] leading-snug text-ink-500">
         <IconLock className="mt-px h-3.5 w-3.5 shrink-0 text-ink-400" />
-        Changing it signs out every other device using this account.
+        {tx("Changing it signs out every other device using this account.")}
       </p>
     </form>
   );
@@ -48,10 +49,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form method="post" action="/actions/account" className="space-y-4">
       <input type="hidden" name="intent" value="reset" />
       <input type="hidden" name="token" value={token} />
-      <PasswordField name="new_password" label="New password" autoComplete="new-password" minLength={12}
-                     hint="At least 12 characters." />
-      <PasswordField name="confirm_password" label="New password again" autoComplete="new-password" minLength={12} />
-      <button type="submit" className="btn-primary w-full justify-center py-3">Set new password</button>
+      <PasswordField name="new_password" label={tx("New password")} autoComplete="new-password" minLength={12}
+                     hint={tx("At least 12 characters.")} />
+      <PasswordField name="confirm_password" label={tx("New password again")} autoComplete="new-password" minLength={12} />
+      <button type="submit" className="btn-primary w-full justify-center py-3">{tx("Set new password")}</button>
     </form>
   );
 }
@@ -72,35 +73,35 @@ export const BRAND_POINTS: BrandPoint[] = [
   {
     tile: "tile-cases",
     icon: <IconLock className="h-[18px] w-[18px]" />,
-    title: "Access follows the posting",
-    body: "Who may open a case is re-decided on every request, from the post you hold.",
+    title: msg("Access follows the posting"),
+    body: msg("Who may open a case is re-decided on every request, from the post you hold."),
   },
   {
     tile: "tile-audit",
     icon: <IconChain className="h-[18px] w-[18px]" />,
-    title: "A hash-chained audit trail",
-    body: "Uploads, page views and field commits append rows that commit to the one before.",
+    title: msg("A hash-chained audit trail"),
+    body: msg("Uploads, page views and field commits append rows that commit to the one before."),
   },
   {
     tile: "tile-documents",
     icon: <IconRedact className="h-[18px] w-[18px]" />,
-    title: "Redaction that removes",
-    body: "Regions are burned into the page and the text layer stripped - never a blur.",
+    title: msg("Redaction that removes"),
+    body: msg("Regions are burned into the page and the text layer stripped - never a blur."),
   },
   {
     tile: "tile-lab",
     icon: <IconEye className="h-[18px] w-[18px]" />,
-    title: "Runs on one machine",
-    body: "No external network calls by default, no cloud account and no paid API.",
+    title: msg("Runs on one machine"),
+    body: msg("No external network calls by default, no cloud account and no paid API."),
   },
 ];
 
 // True facts of the build, not usage figures: five integrity states (CLAUDE.md
 // invariant 5), four document levels L0-L3, four containers.
 const BUILD_FACTS: { value: string; label: string }[] = [
-  { value: "5", label: "integrity states" },
-  { value: "L0–L3", label: "document levels" },
-  { value: "4", label: "containers, offline" },
+  { value: "5", label: msg("integrity states") },
+  { value: "L0–L3", label: msg("document levels") },
+  { value: "4", label: msg("containers, offline") },
 ];
 
 function Wordmark({ compact = false, href }: { compact?: boolean; href?: string }) {
@@ -115,7 +116,7 @@ function Wordmark({ compact = false, href }: { compact?: boolean; href?: string 
           Ordin
         </span>
         <span className="mt-1 block font-mono text-[0.64rem] font-medium uppercase tracking-eyebrow text-accent-200">
-          Evidence registry
+          {tx("Evidence registry")}
         </span>
       </span>
     </Tag>
@@ -128,7 +129,7 @@ function AboutLink() {
       href="/welcome"
       className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[0.78rem] font-medium text-white transition hover:border-white/30 hover:bg-white/10"
     >
-      About Ordin <span aria-hidden>&rarr;</span>
+      {rich("About Ordin {0}", <span aria-hidden>&rarr;</span>)}
     </a>
   );
 }
@@ -182,14 +183,14 @@ export function BrandPanel({
           <Headline className="mt-6 font-display text-[2.75rem] font-medium leading-[1.06] tracking-[-0.02em] text-white xl:text-[3.1rem]">
             {headline ?? (
               <>
-                The case record, <span className="em text-accent-300">and whether it still verifies.</span>
+                {rich("The case record, {0}", <span className="em text-accent-300">{tx("and whether it still verifies.")}</span>)}
               </>
             )}
           </Headline>
           {children}
           <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-ink-200">
             {lead ??
-              "A case record that keeps each document's digest, re-decides who may see it on every request, and reports what still matches — or plainly what does not."}
+              tx("A case record that keeps each document's digest, re-decides who may see it on every request, and reports what still matches — or plainly what does not.")}
           </p>
 
           <ul className={`mt-10 grid gap-3 ${pointsCompact ? "sm:grid-cols-2" : ""}`}>
@@ -200,8 +201,8 @@ export function BrandPanel({
               >
                 <span className={`${p.tile} h-10 w-10`}>{p.icon}</span>
                 <span className="min-w-0">
-                  <span className="block text-[0.9rem] font-semibold text-white">{p.title}</span>
-                  <span className="mt-1 block text-[0.8rem] leading-relaxed text-ink-200">{p.body}</span>
+                  <span className="block text-[0.9rem] font-semibold text-white">{tx(p.title)}</span>
+                  <span className="mt-1 block text-[0.8rem] leading-relaxed text-ink-200">{tx(p.body)}</span>
                 </span>
               </li>
             ))}
@@ -212,9 +213,9 @@ export function BrandPanel({
           <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
             {BUILD_FACTS.map((f) => (
               <div key={f.label} className="px-5 py-4">
-                <dt className="sr-only">{f.label}</dt>
+                <dt className="sr-only">{tx(f.label)}</dt>
                 <dd className="font-display text-[1.6rem] font-medium leading-none text-white">{f.value}</dd>
-                <dd className="mt-1.5 font-mono text-[0.64rem] uppercase tracking-[0.12em] text-ink-200">{f.label}</dd>
+                <dd className="mt-1.5 font-mono text-[0.64rem] uppercase tracking-[0.12em] text-ink-200">{tx(f.label)}</dd>
               </div>
             ))}
           </dl>

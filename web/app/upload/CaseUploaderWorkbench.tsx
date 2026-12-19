@@ -155,7 +155,7 @@ export default function CaseUploaderWorkbench({ cases, documentsMap, defaultCase
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-sm font-semibold text-ink-900">{c.reference}</span>
                     <span className="mt-0.5 block text-[0.8125rem] text-ink-500">
-                      {stateLabel(c.state)} · {docCount} {t(docCount === 1 ? "document" : "documents", "दस्तावेज़", "दस्तऐवज")}
+                      {stateLabel(c.state, lang)} · {docCount} {t(docCount === 1 ? "document" : "documents", "दस्तावेज़", "दस्तऐवज")}
                     </span>
                   </span>
                   <span

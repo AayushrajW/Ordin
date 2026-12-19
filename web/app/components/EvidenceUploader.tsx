@@ -21,6 +21,7 @@ import {
 import { sizeLabel } from "../lib/size";
 import { uploadErrorText } from "../lib/uploadErrors";
 import { browserTransport, call, canDigest, digest, sleeper } from "../lib/uploadTransport";
+import { useTr } from "../lib/trClient";
 
 interface EvidenceUploaderProps {
   caseId: string;
@@ -109,6 +110,7 @@ function whatHappens(file: File): Text {
 const percentOf = (sent: number, size: number) => Math.min(99, Math.floor((sent / Math.max(1, size)) * 100));
 
 export default function EvidenceUploader({ caseId, lang = "en", onBusyChange, showHeader = true }: EvidenceUploaderProps) {
+  const { tx, rich } = useTr();
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   // The option's index, not its value: several options share a class, and a select
@@ -589,7 +591,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onBusyChange, sh
           ) : (
             <div className="needs-script relative">
               <p className="font-display text-[1.35rem] font-semibold tracking-tight text-ink-900">
-                {only ? t("", "फ़ाइल यहाँ छोड़ें, या चुनें", "फाइल येथे सोडा, किंवा निवडा") : <>Drop a file here, or <span className="em">browse</span></>}
+                {only ? t("", "फ़ाइल यहाँ छोड़ें, या चुनें", "फाइल येथे सोडा, किंवा निवडा") : <>{rich("Drop a file here, or {0}", <span className="em">{tx("browse")}</span>)}</>}
               </p>
               <p className="mt-1.5 text-[0.875rem] text-ink-500">
                 {t("PDF, photo or scan, text file, Word .docx, video or audio", "पीडीएफ़, फ़ोटो या स्कैन, टेक्स्ट फ़ाइल, Word .docx, वीडियो या ऑडियो", "पीडीएफ, फोटो किंवा स्कॅन, टेक्स्ट फाइल, Word .docx, व्हिडिओ किंवा ऑडिओ")}
