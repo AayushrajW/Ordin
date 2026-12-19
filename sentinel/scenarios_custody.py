@@ -39,9 +39,9 @@ async def the_keeper_reads_no_case(ctx) -> str:
         register = (await ctx.client.get("/malkhana")).json()["items"]
         row = next(r for r in register if r["item_id"] == item)
         allowed = {"item_id", "case_reference", "register_no", "description", "quantity", "seal_no",
-                   "seized_on", "recorded_by", "recorded_at", "state", "movements"}
+                   "seized_on", "recorded_by", "recorded_at", "state", "movements", "place"}
         assert set(row) <= allowed, f"the register carried {set(row) - allowed}"
-        moved = {"kind", "party", "reference", "seal_intact", "remark", "at", "by"}
+        moved = {"kind", "party", "reference", "seal_intact", "remark", "at", "by", "place"}
         assert row["movements"] and all(set(m) <= moved for m in row["movements"]), "a movement carried more"
         for path in (f"/cases/{case_id}", f"/cases/{case_id}/documents", f"/cases/{case_id}/custody",
                      f"/cases/{case_id}/summary"):
