@@ -5,6 +5,7 @@
  */
 import type { Integrity, Version } from "../lib/api";
 import { isRegionalOnly, pick, regional, regionalText, type Language, type Text } from "../lib/i18n";
+import { VERIFICATION, notReadReason } from "../lib/labels";
 import { sizeLabel } from "../lib/size";
 import { IconClock, IconDoc, IconLock } from "./icons";
 import { when } from "./ui";
@@ -16,46 +17,13 @@ const words = (lang: Language) => {
 
 type State = Integrity["state"];
 const STATE: Record<State, { chip: string; text: Text }> = {
-  VERIFIED: { chip: "chip-verified", text: { en: "Verified", hi: "सत्यापित", mr: "सत्यापित" } },
-  PENDING: { chip: "chip-signal", text: { en: "Awaiting anchor", hi: "एंकर लंबित", mr: "अँकर प्रलंबित" } },
-  MISMATCH: { chip: "chip-danger", text: { en: "Mismatch", hi: "मेल नहीं खाता", mr: "जुळत नाही" } },
-  DISPOSED_ANCHOR_ONLY: { chip: "chip-draft", text: { en: "Disposed, anchor only", hi: "निस्तारित, केवल एंकर", mr: "निकाली, फक्त अँकर" } },
-  UNAVAILABLE: { chip: "chip-caution", text: { en: "Unavailable", hi: "उपलब्ध नहीं", mr: "उपलब्ध नाही" } },
+  VERIFIED: { chip: "chip-verified", text: VERIFICATION.VERIFIED },
+  PENDING: { chip: "chip-signal", text: VERIFICATION.PENDING },
+  MISMATCH: { chip: "chip-danger", text: VERIFICATION.MISMATCH },
+  DISPOSED_ANCHOR_ONLY: { chip: "chip-draft", text: VERIFICATION.DISPOSED_ANCHOR_ONLY },
+  UNAVAILABLE: { chip: "chip-caution", text: VERIFICATION.UNAVAILABLE },
 };
 
-/** Why there is nothing to read, for each reason the API gives. */
-const NOT_READ: Record<string, Text> = {
-  audio_video: {
-    en: "Video and audio are not read by this system. Download the original to play it.",
-    hi: "यह प्रणाली वीडियो व ऑडियो नहीं पढ़ती। चलाने के लिए मूल फ़ाइल डाउनलोड करें।",
-    mr: "ही प्रणाली व्हिडिओ व ऑडिओ वाचत नाही. पाहण्यासाठी किंवा ऐकण्यासाठी मूळ फाइल डाउनलोड करा.",
-  },
-  over_parse_limit: {
-    en: "It is larger than this system reads: 50 MB for a PDF, 25 MB for an image, text file or Word document.",
-    hi: "यह प्रणाली की पढ़ने की सीमा से बड़ी है: पीडीएफ़ हेतु 50 एमबी; चित्र, टेक्स्ट या Word हेतु 25 एमबी।",
-    mr: "ही प्रणालीच्या वाचन मर्यादेपेक्षा मोठी आहे: पीडीएफसाठी 50 एमबी; चित्र, टेक्स्ट किंवा Word साठी 25 एमबी.",
-  },
-  reading_stopped: {
-    en: "Reading it kept failing, so it was stopped.",
-    hi: "इसे पढ़ना बार-बार विफल हुआ, इसलिए रोक दिया गया।",
-    mr: "ती वाचणे वारंवार अयशस्वी झाले, म्हणून थांबवले.",
-  },
-  encrypted_pdf: {
-    en: "The PDF needs a password to open.",
-    hi: "यह पीडीएफ़ खोलने के लिए पासवर्ड चाहिए।",
-    mr: "ही पीडीएफ उघडण्यासाठी पासवर्ड लागतो.",
-  },
-  exceeds_page_limit: {
-    en: "It has more than the 200 pages this system reads.",
-    hi: "इसमें 200 से अधिक पृष्ठ हैं, जो प्रणाली की पढ़ने की सीमा है।",
-    mr: "यात 200 पेक्षा जास्त पाने आहेत; प्रणाली तेवढीच वाचते.",
-  },
-};
-const OTHER_REASON: Text = {
-  en: "A safe copy to read could not be made from it.",
-  hi: "इससे पढ़ने योग्य सुरक्षित प्रति नहीं बनाई जा सकी।",
-  mr: "तिच्यापासून वाचण्यायोग्य सुरक्षित प्रत तयार करता आली नाही.",
-};
 /** For a screen the API does not tell the reason to (review, court). */
 const UNTOLD: Text = {
   en: "This file has no pages to show here: it is kept as it arrived, or its reading copy is still being prepared.",
@@ -80,7 +48,6 @@ export function NoPages({ state, reason, lang = "en", children }: {
 }) {
   const t = words(lang);
   const pending = state === "pending";
-  const why = (reason && NOT_READ[reason]) || OTHER_REASON;
   return (
     <div className="grid min-h-[24rem] place-items-center bg-paper-100 px-6 py-12 text-center">
       <div className="max-w-md">
@@ -92,7 +59,7 @@ export function NoPages({ state, reason, lang = "en", children }: {
             ? pick({ en: "Kept. A copy to read is being prepared", hi: "रखी गई। पढ़ने की प्रति तैयार हो रही है", mr: "जतन केली. वाचनाची प्रत तयार होत आहे" }, lang)
             : pick({ en: "Kept exactly as it arrived, not read", hi: "ज्यों की त्यों रखी गई, पढ़ी नहीं गई", mr: "जशी आली तशी जतन केली, वाचली नाही" }, lang)}
         </p>
-        {!pending && <p className="mt-2 text-sm leading-relaxed text-ink-700">{t(why.en, why.hi, why.mr ?? why.hi)}</p>}
+        {!pending && <p className="mt-2 text-sm leading-relaxed text-ink-700">{notReadReason(reason, lang)}</p>}
         <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-500">
           {pending
             ? t("The pages appear here by themselves.", "पृष्ठ यहाँ स्वयं दिखेंगे।", "पाने येथे आपोआप दिसतील.")

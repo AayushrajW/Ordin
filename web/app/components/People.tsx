@@ -5,17 +5,10 @@
 import { IconUser } from "./icons";
 import type { CasePeople } from "../lib/api";
 import { pick, type Language } from "../lib/i18n";
+import { PERSON_ROLE, personRoleLabel } from "../lib/labels";
 
 const field = "field mt-1 text-xs";
 const caption = "block text-xs font-semibold text-ink-700";
-
-export const PERSON_ROLE: Record<string, { en: string; hi: string; mr: string }> = {
-  accused: { en: "Accused", hi: "आरोपी", mr: "आरोपी" },
-  victim: { en: "Victim", hi: "पीड़ित", mr: "पीडित" },
-  witness: { en: "Witness", hi: "गवाह", mr: "साक्षीदार" },
-  complainant: { en: "Complainant", hi: "शिकायतकर्ता", mr: "तक्रारदार" },
-  other: { en: "Other", hi: "अन्य", mr: "इतर" },
-};
 
 export function PeoplePanel({ caseId, people, lang }: { caseId: string; people: CasePeople; lang: Language }) {
   const t = (en: string, hi: string, mr: string) => pick({ en, hi, mr }, lang);
@@ -45,7 +38,7 @@ export function PeoplePanel({ caseId, people, lang }: { caseId: string; people: 
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ink-900">{p.display_name ?? t("Name protected", "नाम संरक्षित", "नाव संरक्षित")}</p>
               <p className="text-[0.75rem] text-ink-500">
-                {pick(PERSON_ROLE[p.role] ?? PERSON_ROLE.other, lang)}
+                {personRoleLabel(p.role, lang)}
                 {p.aadhaar_last4 && <> · Aadhaar <span className="mono">XXXX XXXX {p.aadhaar_last4}</span></>}
                 {p.ncrb_reference && <> · NCRB <span className="mono">{p.ncrb_reference}</span></>}
                 {p.external_reference && <> · <span className="mono">{p.external_reference}</span></>}

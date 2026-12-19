@@ -8,7 +8,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { STATE_LABEL, placeText } from "../../../components/Custody";
-import { PERSON_ROLE } from "../../../components/People";
+import { PERSON_ROLE } from "../../../lib/labels";
 import Shell, { PageHeader } from "../../../components/Shell";
 import { IconArrowRight, IconBox, IconChain, IconChecklist, IconDoc, IconSearch, IconUser } from "../../../components/icons";
 import { Empty, Notice, stateLabel, when } from "../../../components/ui";

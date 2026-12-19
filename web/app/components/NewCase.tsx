@@ -6,15 +6,10 @@
  * so an officer with no case had no way to make the first one.
  */
 import { isRegionalOnly, regional, type Language } from "../lib/i18n";
+import { OFFENCE_TAGS } from "../lib/labels";
 import { IconCases } from "./icons";
 
-export const OFFENCE_TAGS = [
-  { value: "pocso", en: "POCSO", hi: "पॉक्सो", mr: "पॉक्सो", protects: true },
-  { value: "sexual_offence", en: "Sexual offence", hi: "यौन अपराध", mr: "लैंगिक गुन्हा", protects: true },
-  { value: "juvenile", en: "Juvenile involved", hi: "किशोर संलिप्त", mr: "अल्पवयीन व्यक्तीचा सहभाग", protects: true },
-  { value: "informant", en: "Protected informant", hi: "संरक्षित सूचनादाता", mr: "संरक्षित खबरी", protects: true },
-  { value: "it_act", en: "IT Act", hi: "आईटी अधिनियम", mr: "आयटी कायदा", protects: false },
-] as const;
+export { OFFENCE_TAGS };
 
 export default function NewCase({ lang = "en", next = "/" }: { lang?: Language; next?: string }) {
   // English for English and paired readers, as before; the regional language alone otherwise.

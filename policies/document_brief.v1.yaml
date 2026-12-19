@@ -1,0 +1,26 @@
+# What is usually found on each class of document (ADR 0053).
+#
+# THIS IS CONFIGURATION, NOT LAW. It says which labelled values this deployment usually
+# finds on a form of each class, so a reader is told which of them were not found. It is
+# not a statement that a document must hold them, and nothing is refused because of it. An
+# agency edits this file for its own forms.
+#
+# Only keys domain/extraction.py really produces may appear: the loader refuses any other,
+# because a key nothing can find would be "not found" on every document for ever.
+# `statutory_reference` stands for the numbered statutory_reference_1, _2 and so on. A list
+# inside a list means any one of them is enough.
+
+policy_id: ordin.document_brief
+version: 1
+maturity: mvp
+production_adapter: a field list maintained by the agency, per form
+
+usually_found:
+  fir: [case_reference, complainant_name, date_of_incident, date_of_report, officer_name, statutory_reference]
+  statement: [case_reference, [complainant_name, victim_name, witness_name], officer_name]
+  forensic_report: [case_reference, date_of_report]
+  charge_sheet: [case_reference, date_of_filing, officer_name, statutory_reference]
+  court_order: [case_reference]
+  case_diary: []
+  cdr: []
+  other: []

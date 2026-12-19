@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { IconUpload, IconDoc, IconCheck, IconLock, IconClock, IconAlert } from "./icons";
-import { LEVELS } from "../lib/levels";
+import { LEVELS, levelHint, levelLabel } from "../lib/levels";
 import { docClassLabel } from "../lib/docClass";
 import { isRegionalOnly, pick, regional, regionalText, type Language, type Text } from "../lib/i18n";
 import {
@@ -510,7 +510,7 @@ export default function EvidenceUploader({ caseId, lang = "en", onBusyChange, sh
               <select name="level" value={level} onChange={(e) => setLevel(e.target.value)} disabled={uploading} className="field w-full font-medium">
                 <option value="">{t("Automatic, from the class and the case", "प्रकार के अनुसार स्वतः", "प्रकार व प्रकरणानुसार आपोआप")}</option>
                 {LEVELS.map((l, i) => (
-                  <option key={l.en} value={i}>{r && only ? regionalText(l, r) : `${l.en} - ${l.hint}`}</option>
+                  <option key={l.en} value={i}>{levelLabel(i, lang)} - {levelHint(i, lang)}</option>
                 ))}
               </select>
             </label>

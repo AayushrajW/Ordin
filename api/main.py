@@ -32,6 +32,7 @@ from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
 from api.identity import router as identity_router
 from api.people import router as people_router
+from api.brief import router as brief_router
 from api.postings import router as postings_router
 from api.transfers import router as transfers_router
 from api.custody import router as custody_router
@@ -117,6 +118,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
     app.state.completeness = load_completeness_policy(policies / "completeness.v1.yaml")
+    # Which values a document of each class usually holds (ADR 0053). Configuration, not law.
+    from api.documents import DOC_CLASSES
+    from domain.brief import load_brief_policy
+
+    app.state.document_brief = load_brief_policy(
+        latest_policy_path(policies, "document_brief"), classes=DOC_CLASSES)
     # The law library (phase E3). A file with a missing section stops the process: an
     # incomplete Act shown as a whole one is worse than no library.
     from domain.law import LawLibrary
@@ -199,6 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(custody_router)
     app.include_router(ask_router)
     app.include_router(people_router)
+    app.include_router(brief_router)
     app.include_router(bundles_router)
     app.include_router(audit_router)
     app.include_router(ocr_training_router)

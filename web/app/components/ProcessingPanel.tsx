@@ -12,20 +12,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import type { VersionProgress } from "../lib/api";
-import { isRegionalOnly, pick, regional, regionalText, type Language, type Text } from "../lib/i18n";
+import { isRegionalOnly, pick, regional, regionalText, type Language } from "../lib/i18n";
+import { stageLabel } from "../lib/labels";
 import { call } from "../lib/uploadTransport";
 import { IconClock } from "./icons";
 
 const EVERY_MS = 2000;
-
-const STAGES: { key: VersionProgress["stage"]; text: Text }[] = [
-  { key: "queued", text: { en: "Waiting its turn", hi: "अपनी बारी की प्रतीक्षा में", mr: "आपल्या पाळीच्या प्रतीक्षेत" } },
-  { key: "working_copy", text: { en: "Making a safe copy to read", hi: "पढ़ने हेतु सुरक्षित प्रति बनाई जा रही है", mr: "वाचनासाठी सुरक्षित प्रत तयार होत आहे" } },
-  { key: "ocr", text: { en: "Reading the pages", hi: "पृष्ठ पढ़े जा रहे हैं", mr: "पाने वाचली जात आहेत" } },
-  { key: "extract", text: { en: "Finding the details to check", hi: "जाँच योग्य विवरण खोजे जा रहे हैं", mr: "तपासण्याचे तपशील शोधले जात आहेत" } },
-  { key: "sign", text: { en: "Signing the record", hi: "अभिलेख पर हस्ताक्षर हो रहे हैं", mr: "अभिलेखावर स्वाक्षरी होत आहे" } },
-  { key: "anchor", text: { en: "Anchoring the digest", hi: "डाइजेस्ट एंकर हो रहा है", mr: "डायजेस्ट अँकर होत आहे" } },
-];
 
 const ended = (p: VersionProgress) => p.status === "done" || p.status === "failed";
 
@@ -83,7 +75,6 @@ export default function ProcessingPanel({ versionId, initial, lang = "en" }: {
   // Over: the refreshed page shows the results, or why it stopped, in this panel's place.
   if (ended(now)) return null;
 
-  const at = STAGES.findIndex((s) => s.key === now.stage);
   const minutes = now.seconds_left === null ? null : Math.ceil(now.seconds_left / 60);
   return (
     <section className="panel border-l-4 border-l-accent-400" aria-labelledby="processing-heading">
@@ -99,7 +90,7 @@ export default function ProcessingPanel({ versionId, initial, lang = "en" }: {
         <p className="text-[0.9rem] font-semibold text-ink-900" aria-live="polite">
           {now.status === "interrupted"
             ? t("The work stopped part-way. It starts again by itself.", "काम बीच में रुक गया। वह स्वयं फिर आरंभ होगा।", "काम मध्येच थांबले. ते आपोआप पुन्हा सुरू होईल.")
-            : pick(STAGES[Math.max(0, at)].text, lang)}
+            : stageLabel(now.stage, lang)}
         </p>
         {now.pages_total !== null && now.pages_done !== null && (
           <>

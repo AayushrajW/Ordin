@@ -2,38 +2,22 @@
  * Small presentational pieces shared by the screens. Server components, no state.
  */
 import { IconAlert, IconCheck, IconClock, IconDoc, IconLock, IconX } from "./icons";
-import { isRegionalOnly, regional, type Language } from "../lib/i18n";
+import { isRegionalOnly, pick, regional, type Language } from "../lib/i18n";
+import { STATES, stateLabel, verificationLabel } from "../lib/labels";
 
-/** Generic procedural stages — placeholders pending a statutory citation (ADR 0008). */
-export const STATES = [
-  { key: "registered", label: "Registered" },
-  { key: "under_investigation", label: "Investigation" },
-  { key: "filed", label: "Filed" },
-  { key: "in_trial", label: "Trial" },
-  { key: "closed", label: "Closed" },
-] as const;
+// The labels and the dates live in lib/ so a plain module can use them too; the screens
+// that already import them from here keep working.
+export { STATES, stateLabel } from "../lib/labels";
+export { relative, when } from "../lib/dates";
 
-// Plain Hindi for the same generic placeholder stages - ordinary words, not statutory
-// terms, because the stages themselves are placeholders (ADR 0008).
-// Marathi likewise, ordinary words (ADR 0045; docs/I18N-REVIEW.md).
-const STATE_REGIONAL: Record<"hi" | "mr", Record<string, string>> = {
-  hi: { registered: "पंजीकृत", under_investigation: "विवेचना", filed: "दाखिल", in_trial: "विचारण", closed: "बंद" },
-  mr: { registered: "नोंदवलेले", under_investigation: "तपास", filed: "दाखल", in_trial: "खटला", closed: "बंद" },
-};
-
-/** The stage in the reader's language: regional only where they chose a regional language alone. */
-export function stateLabel(key: string, lang: Language = "en"): string {
-  const r = regional(lang);
-  if (r && isRegionalOnly(lang) && STATE_REGIONAL[r][key]) return STATE_REGIONAL[r][key];
-  return STATES.find((s) => s.key === key)?.label ?? key.replace(/_/g, " ");
-}
-
-export function StateRail({ state, compact = false }: { state: string; compact?: boolean }) {
+export function StateRail({ state, compact = false, lang = "en" }: { state: string; compact?: boolean; lang?: Language }) {
   const index = STATES.findIndex((s) => s.key === state);
   return (
     <ol
       className={`flex flex-wrap items-center ${compact ? "gap-1" : "gap-3"}`}
-      aria-label={`Stage: ${stateLabel(state)}`}
+      aria-label={pick({
+        en: `Stage: ${stateLabel(state, "en")}`, hi: `चरण: ${stateLabel(state, "hi")}`, mr: `टप्पा: ${stateLabel(state, "mr")}`,
+      }, lang)}
     >
       {STATES.map((s, i) => {
         const done = i < index;
@@ -51,7 +35,7 @@ export function StateRail({ state, compact = false }: { state: string; compact?:
                   here ? "text-ink-900" : done ? "text-ink-600" : "text-ink-400"
                 }`}
               >
-                {s.label}
+                {stateLabel(s.key, lang)}
               </span>
             )}
           </li>
@@ -61,30 +45,12 @@ export function StateRail({ state, compact = false }: { state: string; compact?:
   );
 }
 
-export function SealedTag() {
+export function SealedTag({ lang = "en" }: { lang?: Language }) {
   return (
     <span className="chip-danger">
-      <IconLock className="h-3 w-3" /> Sealed
+      <IconLock className="h-3 w-3" /> {pick({ en: "Sealed", hi: "सीलबंद", mr: "सीलबंद" }, lang)}
     </span>
   );
-}
-
-export function relative(iso: string | null, now = Date.now()): string {
-  if (!iso) return "";
-  const ms = new Date(iso).getTime() - now;
-  const future = ms > 0;
-  const mins = Math.round(Math.abs(ms) / 60000);
-  const text =
-    mins < 1 ? "moments" : mins < 60 ? `${mins} min` : mins < 60 * 48 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} days`;
-  return future ? `in ${text}` : `${text} ago`;
-}
-
-/** India Standard Time: what the clock on a station wall says. The API stores UTC. */
-export function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
-    timeZone: "Asia/Kolkata",
-  }) + " IST";
 }
 
 export function Stat({
@@ -181,13 +147,14 @@ export function Bi({ en, hi, mr, lang = "en", className = "" }: { en: string; hi
 
 /** Collapse architecture copy so the workflow is what the screenshot shows. */
 export function TechnicalDetails({
-  summary = "Technical details",
+  summary,
   children,
-}: { summary?: string; children: React.ReactNode }) {
+  lang = "en",
+}: { summary?: string; children: React.ReactNode; lang?: Language }) {
   return (
     <details className="surface-quiet px-4 py-3">
       <summary className="cursor-pointer text-[0.8125rem] font-semibold text-ink-700">
-        {summary}
+        {summary ?? pick({ en: "Technical details", hi: "तकनीकी विवरण", mr: "तांत्रिक तपशील" }, lang)}
       </summary>
       <div className="mt-2 text-[0.8125rem] leading-relaxed text-ink-600">{children}</div>
     </details>
@@ -200,26 +167,29 @@ export function TrustStrip({
   disclosure,
   sealed,
   disposed,
+  lang = "en",
 }: {
   integrity?: "VERIFIED" | "MISMATCH" | "DISPOSED_ANCHOR_ONLY" | "PENDING" | "UNAVAILABLE" | null;
   disclosure?: "original" | "redacted" | "masked" | "none" | null;
   sealed?: boolean;
   disposed?: boolean;
+  lang?: Language;
 }) {
+  const t = (en: string, hi: string, mr: string) => pick({ en, hi, mr }, lang);
   const ok = integrity === "VERIFIED";
   return (
-    <div className="trust-strip" role="group" aria-label="Record state">
-      {ok && <span className="chip-verified"><IconCheck className="h-3 w-3" /> Verified</span>}
-      {integrity === "PENDING" && <span className="chip-signal"><IconClock className="h-3 w-3" /> Pending anchor</span>}
-      {integrity === "MISMATCH" && <span className="chip-danger"><IconX className="h-3 w-3" /> Integrity exception</span>}
+    <div className="trust-strip" role="group" aria-label={t("Record state", "अभिलेख की स्थिति", "अभिलेखाची स्थिती")}>
+      {ok && <span className="chip-verified"><IconCheck className="h-3 w-3" /> {verificationLabel("VERIFIED", lang)}</span>}
+      {integrity === "PENDING" && <span className="chip-signal"><IconClock className="h-3 w-3" /> {t("Pending anchor", "एंकर होना बाकी", "अँकर होणे बाकी")}</span>}
+      {integrity === "MISMATCH" && <span className="chip-danger"><IconX className="h-3 w-3" /> {t("Integrity exception", "अखंडता में गड़बड़ी", "अखंडतेत बिघाड")}</span>}
       {integrity === "DISPOSED_ANCHOR_ONLY" || disposed ? (
-        <span className="chip-draft"><IconLock className="h-3 w-3" /> Disposed · anchor only</span>
+        <span className="chip-draft"><IconLock className="h-3 w-3" /> {t("Disposed · anchor only", "निपटान हो चुका, केवल एंकर बाकी", "विल्हेवाट लावली, फक्त अँकर शिल्लक")}</span>
       ) : null}
 
-      {disclosure === "original" && <span className="chip-draft">Originals</span>}
-      {disclosure === "masked" && <span className="chip-danger"><IconLock className="h-3 w-3" /> Protected identity</span>}
-      {disclosure === "redacted" && <span className="chip-signal"><IconLock className="h-3 w-3" /> Derivatives only</span>}
-      {sealed && <span className="chip-danger"><IconLock className="h-3 w-3" /> Restricted</span>}
+      {disclosure === "original" && <span className="chip-draft">{t("Originals", "मूल दस्तावेज़", "मूळ दस्तऐवज")}</span>}
+      {disclosure === "masked" && <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Protected identity", "संरक्षित पहचान", "संरक्षित ओळख")}</span>}
+      {disclosure === "redacted" && <span className="chip-signal"><IconLock className="h-3 w-3" /> {t("Derivatives only", "केवल गोपित प्रतियाँ", "फक्त काळेकरण केलेल्या प्रती")}</span>}
+      {sealed && <span className="chip-danger"><IconLock className="h-3 w-3" /> {t("Restricted", "सीमित", "मर्यादित")}</span>}
     </div>
   );
 }
@@ -244,14 +214,15 @@ export function Empty({ title, icon, children }: { title: string; icon?: React.R
 }
 
 /** A thin confidence bar. Tone follows the threshold the consistency engine uses. */
-export function Confidence({ value, label = "OCR" }: { value: number | null; label?: string }) {
+export function Confidence({ value, label = "OCR", lang = "en" }: { value: number | null; label?: string; lang?: Language }) {
+  const t = (en: string, hi: string, mr: string) => pick({ en, hi, mr }, lang);
   if (value === null) {
-    return <span className="text-[0.75rem] text-ink-500">{label} n/a</span>;
+    return <span className="text-[0.75rem] text-ink-500">{t(`${label} n/a`, `${label} उपलब्ध नहीं`, `${label} उपलब्ध नाही`)}</span>;
   }
   const pct = Math.round(value * 100);
   const tone = value >= 0.9 ? "bg-verified-500" : value >= 0.8 ? "bg-caution-400" : "bg-danger-500";
   return (
-    <span className="inline-flex items-center gap-2" title={`${label} confidence ${pct}%`}>
+    <span className="inline-flex items-center gap-2" title={t(`${label} confidence ${pct}%`, `${label} का भरोसा ${pct}%`, `${label} ची खात्री ${pct}%`)}>
       <span className="h-1 w-14 overflow-hidden rounded-full bg-paper-200">
         <span className={`block h-full ${tone}`} style={{ width: `${pct}%` }} />
       </span>

@@ -41,7 +41,7 @@ export const UPLOAD_ERROR_TEXT: Record<string, Text> = {
   },
   exceeds_size_limit: {
     en: "The file is too large to be prepared for reading.",
-    hi: "फ़ाइल पढ़ने हेतु तैयार करने के लिए बहुत बड़ी है।",
+    hi: "फ़ाइल इतनी बड़ी है कि उसे पढ़ने के लिए तैयार नहीं किया जा सकता।",
     mr: "वाचनासाठी तयार करण्यास फाइल खूप मोठी आहे.",
   },
   encrypted_pdf: {
@@ -59,30 +59,35 @@ export const UPLOAD_ERROR_TEXT: Record<string, Text> = {
     hi: "फ़ाइल में सक्रिय सामग्री है जो हटाई नहीं जा सकी, इसलिए अस्वीकार की गई।",
     mr: "फाइलमधील सक्रिय मजकूर काढता आला नाही, म्हणून ती नाकारली.",
   },
+  parser_stopped: {
+    en: "The file could not be prepared for reading: checking it took too long or stopped. Save it again as a PDF, then upload that.",
+    hi: "फ़ाइल पढ़ने के लिए तैयार नहीं हो सकी: उसकी जाँच में बहुत समय लगा या वह रुक गई। उसे फिर से पीडीएफ़ में सहेजकर अपलोड करें।",
+    mr: "फाइल वाचनासाठी तयार करता आली नाही: तिच्या तपासणीला खूप वेळ लागला किंवा ती थांबली. ती पुन्हा पीडीएफ म्हणून जतन करून अपलोड करा.",
+  },
   empty_upload: { en: "The file is empty.", hi: "फ़ाइल खाली है।", mr: "फाइल रिकामी आहे." },
   input: {
     en: "That request looked wrong. Check the case and the file, then try again.",
-    hi: "अनुरोध ठीक नहीं था। मुक़दमा व फ़ाइल जाँचकर फिर प्रयास करें।",
+    hi: "अनुरोध ठीक नहीं था। मामला व फ़ाइल जाँचकर फिर प्रयास करें।",
     mr: "विनंती योग्य नव्हती. प्रकरण व फाइल तपासून पुन्हा प्रयत्न करा.",
   },
   not_found: {
     en: "This case is not open to you for filing. Clearance does not open a case: your post, or a designation on it, does.",
-    hi: "यह मुक़दमा दाखिल करने हेतु आपके लिए खुला नहीं है। मुक़दमा आपके पद या उस पर नामांकन से खुलता है।",
+    hi: "इस मामले में दस्तावेज़ दाखिल करना आपके लिए खुला नहीं है। मामला आपके पद या उस पर नामांकन से खुलता है।",
     mr: "हे प्रकरण दाखल करण्यासाठी तुम्हाला खुले नाही. प्रकरण तुमच्या पदामुळे किंवा त्यावरील नेमणुकीमुळे उघडते.",
   },
   post_may_not: {
     en: "Your post reads this case and does not file into it. A writer, investigating officer or station house officer does.",
-    hi: "आपका पद यह मुक़दमा पढ़ता है, इसमें दाखिल नहीं करता। लेखक, विवेचक या थाना प्रभारी करते हैं।",
+    hi: "आपका पद यह मामला पढ़ता है, इसमें दाखिल नहीं करता। लेखक, जाँच अधिकारी या थाना प्रभारी करते हैं।",
     mr: "तुमचे पद हे प्रकरण वाचते, त्यात दाखल करत नाही. लेखनिक, तपास अधिकारी किंवा ठाणे प्रभारी अधिकारी दाखल करतात.",
   },
   viewing_as_read_only: {
     en: "You are viewing as someone else, which is read-only. Stop viewing (the banner at the top) to make changes.",
-    hi: "आप किसी और के रूप में देख रहे हैं, जो केवल पठन है। बदलाव के लिए ऊपर की पट्टी से वह बंद करें।",
+    hi: "आप किसी और के रूप में देख रहे हैं, जिसमें केवल पढ़ा जा सकता है। बदलाव के लिए ऊपर की पट्टी से इसे बंद करें।",
     mr: "तुम्ही दुसऱ्या व्यक्तीच्या नजरेतून पाहत आहात; हे केवळ वाचनासाठी आहे. बदल करण्यासाठी वरील पट्टीतून ते थांबवा.",
   },
   session: {
     en: "Your session has ended. Sign in again, then choose the same file here: the upload continues from where it stopped.",
-    hi: "आपका सत्र समाप्त हो गया है। फिर साइन इन करें और यहाँ वही फ़ाइल चुनें: अपलोड वहीं से आगे बढ़ेगा।",
+    hi: "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें और यहाँ वही फ़ाइल चुनें: अपलोड वहीं से आगे बढ़ेगा।",
     mr: "तुमचे सत्र संपले आहे. पुन्हा साइन इन करा आणि येथे तीच फाइल निवडा: अपलोड थांबले तेथून पुढे सुरू होईल.",
   },
   rate: {

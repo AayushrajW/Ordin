@@ -55,7 +55,7 @@ import {
   type Version,
   type VersionProgress,
 } from "../../lib/api";
-import { LEVELS } from "../../lib/levels";
+import { LEVELS, levelHint, levelLabel } from "../../lib/levels";
 import UnmaskForm from "../../components/UnmaskForm";
 import AutoRefresh from "../../components/AutoRefresh";
 import ProcessingPanel from "../../components/ProcessingPanel";
@@ -1424,7 +1424,7 @@ export default async function DocumentPage({
                       <option value="" disabled>Choose</option>
                       {LEVELS.map((l, i) =>
                         i !== document.level && may.has(i > (document.level ?? 0) ? "document.level.raise" : "document.level.lower") ? (
-                          <option key={l.en} value={i}>{l.en} - {l.hint}</option>
+                          <option key={l.en} value={i}>{levelLabel(i, lang)} - {levelHint(i, lang)}</option>
                         ) : null,
                       )}
                     </select>
