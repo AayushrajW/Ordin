@@ -43,6 +43,17 @@ not yet verified against India Code or the Gazette, it is marked so, and never g
   bytes stream in.
 - **Original vault.** The upload is stored bit-for-bit, never opened by a parser, never
   re-compressed. Its hash is what a s.63(4) certificate discloses.
+- **Vault format (decided 2026-12-19; no new cryptography).** `infra/crypto.seal` encrypts
+  a file in one AES-GCM call, held whole in memory: wrong at 2 GB. The vault instead
+  stores fixed-size chunks, **each sealed with the existing envelope**, plus a manifest
+  (ordered chunk digests, size, whole-file SHA-256). A missing, swapped or truncated chunk
+  fails the manifest; verification streams the chunks and recomputes the whole-file digest.
+- **What changes about hashing.** Today `source_sha256` (the bytes as they arrived) is
+  recorded but those bytes are not kept; the sanitised file is what is stored and anchored.
+  E1 keeps both: the original in the vault, the working copy as now, each with its digest.
+- **The 25 MB limit lives in five places**, which must move together: `infra/intake.py`,
+  `api/documents.py`, `api/custody.py`, the two web upload actions, and the uploader's
+  text. The limit stays 25 MB for what is *parsed*; only the vault takes 2 GB.
 - **Working copy.** A separate copy is made for OCR and preview: the sanitised PDF for
   documents, a representative frame or page for images, and none for video or audio.
   Video and audio are kept, hashed and anchored, with metadata and no OCR.

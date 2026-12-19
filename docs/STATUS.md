@@ -18,6 +18,24 @@ Then open **http://127.0.0.1:3001** and pick a specimen identity.
 
 ## Current slice
 
+**The production administrator, and the open questions closed** (ADR 0047, 0048, 0049;
+migrations 0030-0031; `policies/admin.v3.yaml`, `capabilities.v9.yaml`). 2026-12-19:
+
+- **Administrator** (`docs/PLAN-PRODUCTION-ADMIN.md`): acts only in its own area; never on
+  its own account; every act cites an office order (append-only register); two people for an
+  administrative placement and for a disposal; a third for any act on another
+  administrator's account. Sentinel ADMIN-SCOPE-01, ADMIN-2P-01. Locked out? `tasks.py admin`.
+- **Upgrading an installation that predates MUM-CP:** run
+  `scripts/lift_admins_to_root.py` once after `tasks.py start`. Migration 0030 runs before
+  the structure step adds the top, so it lifts administrators only as far as their region.
+- Audit rows take the **database clock** (ADR 0048). Redacted copies are **never processed**
+  (ADR 0047). Sanitising runs in its **own process**, so a long file no longer stalls the api.
+- Spoken briefings in Hindi and Marathi, on-device voices only.
+- `.dockerignore` added: the web build was sending over 1 GB of local node_modules and .next.
+
+**Next: phase E1** of `docs/PLAN-EVIDENCE-PLATFORM.md` (E1-E8, approved 2026-12-19): the
+original vault, resumable uploads to 2 GB, live progress.
+
 **Marathi: interface, OCR and a fine-tuning path** (`docs/PLAN-MARATHI.md`, ADR 0045,
 ADR 0046, migration 0029, `policies/capabilities.v8.yaml`). 2026-12-18, the builder's
 decisions: five interface choices (English, हिंदी, मराठी, English + हिंदी, English +
@@ -49,8 +67,7 @@ decisions: five interface choices (English, हिंदी, मराठी, En
     only.
   - A label with no value took the next line as its value.
   - The voice assistant uses on-device voices only.
-- **Not done yet:** spoken briefings are still English for every reader. Each page writes
-  its briefing in English, so speaking Marathi needs every briefing translated.
+- Spoken briefings followed on 2026-12-19 (above).
 
 **Interface redesign, and the hackathon framing removed** (`docs/PLAN-REDESIGN.md`).
 2026-12-17: a calm institutional look - navy top bar with search, alerts, language and the
@@ -67,7 +84,7 @@ screens; CLAUDE.md's hackathon-era hard limits are dropped at the builder's requ
   laboratory, court and audit pages.
 - "View as" (explore mode only, `/admin/people`): exactly a person's screens, read-only,
   with every row written meanwhile naming the administrator; a banner and a Stop button.
-- Next: the production administrator model (builder: later).
+- The production administrator model followed on 2026-12-19 (above).
 
 **Slice 14 is complete: P8 is built** (ADR 0042, migration 0027, `policies/offence_rules.v1.yaml`,
 `api/audit.py`, `infra/mail.py`, `tests/test_offence_and_audit.py`, Sentinel ITACT-01, AUD-01,

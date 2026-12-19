@@ -100,8 +100,10 @@ identity/post x organization x jurisdiction x case designation
   a court reads only the frozen bundles sent to it. Neither of the last two has a case
   route at all. What a case is can require a rank (`policies/offence_rules`, `docs/adr/0042`):
   an IT Act case is investigated by an Inspector or above (IT Act 2000 s.78). The auditor
-  reads the access logs of its area and no case; the administrator may dispose of a version
-  chosen by class and number, never by title. What each kind of post may do is
+  reads the access logs of its area and no case. The administrator (`docs/adr/0049`) acts only
+  in its own area and never on itself, cites an office order for every act, and needs a second
+  administrator to dispose of a version (chosen by class and number, never by title) or to make
+  an administrator. What each kind of post may do is
   `policies/capabilities`, never a conditional.
 - **Levels sit on the document**, L0 open to L3 protected identity
   (`policies/classification`), filtered inside every query like the case itself. L3 is
