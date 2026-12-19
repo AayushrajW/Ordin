@@ -25,7 +25,7 @@ import {
   IconCases,
   IconChevron,
   IconLogout,
-  IconPulse,
+  IconPulse, IconScale,
   IconSearch,
   IconSettings,
   IconUpload,
@@ -36,7 +36,7 @@ import {
   IconClock,
 } from "./icons";
 
-type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana" | "lab" | "court" | "audit";
+type Nav = "cases" | "upload" | "search" | "review" | "sentinel" | "health" | "admin" | "settings" | "alerts" | "malkhana" | "lab" | "court" | "audit" | "law";
 
 export function initials(name: string): string {
   const parts = name.replace(/^(SI|SHO|PP|DSP|ASI|Dr|Ms|Mr)\s+/i, "").split(/\s+/);
@@ -93,6 +93,7 @@ const UPLOAD_SUB: Text = { en: "Upload evidence", hi: "साक्ष्य अ
 const SEARCH: Text = { en: "Search", hi: "साक्ष्य अन्वेषण व खोज", mr: "पुरावा शोध" };
 const REVIEW: Text = { en: "Review", hi: "प्रामाणिकता समीक्षा", mr: "अस्सलतेचे पुनरावलोकन" };
 const ALERTS: Text = { en: "Alerts", hi: "सूचनाएँ", mr: "सूचना" };
+const LAW: Text = { en: "Law library", hi: "विधि पुस्तकालय", mr: "कायदा ग्रंथालय" };
 const SENTINEL: Text = { en: "Sentinel", hi: "प्रहरी सुरक्षा", mr: "प्रहरी सुरक्षा" };
 const HEALTH: Text = { en: "System health", hi: "प्रणाली स्वास्थ्य", mr: "प्रणाली स्थिती" };
 const ADMIN: Text = { en: "Administration", hi: "प्रशासन व नियंत्रण", mr: "प्रशासन" };
@@ -201,6 +202,15 @@ function WorkspaceNav({ active, isAdmin: administrative, isReviewer = false, can
         sub={sub(ALERTS)}
         icon={<IconClock />}
         active={active === "alerts"}
+        lang={lang}
+      />
+      {/* Public law, the same for every post (phase E3). */}
+      <NavLink
+        href="/law" tone="court"
+        label={label(LAW)}
+        sub={sub(LAW)}
+        icon={<IconScale />}
+        active={active === "law"}
         lang={lang}
       />
       <p className="nav-group">

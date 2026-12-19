@@ -747,3 +747,12 @@ export async function authStatus(): Promise<AuthStatus | null> {
 export async function apiOrigin(): Promise<string> {
   return API_ORIGIN;
 }
+
+/** The law library (phase E3). `includes_amendments` is false for every act: say so on screen. */
+export type LawAct = {
+  code: string; title: string; act_no: string; section_count: number;
+  source: string; source_url: string; text_as_of: string; includes_amendments: boolean;
+};
+export type LawContents = { act: LawAct; chapters: { chapter: string; title: string; sections: { number: number; title: string }[] }[] };
+export type LawSection = { act: LawAct; number: number; title: string; chapter: string; chapter_title: string; paragraphs: string[] };
+export type LawHit = { code: string; number: number; title: string; snippet: string };

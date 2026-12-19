@@ -34,6 +34,7 @@ from api.transfers import router as transfers_router
 from api.custody import router as custody_router
 from api.bundles import router as bundles_router
 from api.audit import router as audit_router
+from api.law import router as law_router  # noqa: E402
 from api.ocr_training import router as ocr_training_router  # noqa: E402
 from api.reviews import router as reviews_router
 from api.passkeys import router as passkeys_router
@@ -112,6 +113,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
     app.state.completeness = load_completeness_policy(policies / "completeness.v1.yaml")
+    # The law library (phase E3). A file with a missing section stops the process: an
+    # incomplete Act shown as a whole one is worse than no library.
+    from domain.law import LawLibrary
+
+    app.state.law = LawLibrary.load(policies.parent / "config" / "law")
     # What the worker signs with, held here to publish its public key and to verify
     # stored signatures (slice 12, A2). The HMAC stand-in is kept for signatures made
     # before a signing key existed, which only it can check.
@@ -184,6 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(bundles_router)
     app.include_router(audit_router)
     app.include_router(ocr_training_router)
+    app.include_router(law_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
 
