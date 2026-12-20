@@ -1,0 +1,49 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "16 January 2026"
+    },
+    {
+      "bbox": [
+        126.57,
+        152.0,
+        182.7,
+        165.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Prakash Iyer"
+    },
+    {
+      "bbox": [
+        136.58,
+        170.0,
+        243.3,
+        183.0
+      ],
+      "label": "witness_address",
+      "page": 0,
+      "value": "22 Canal Street, Colaba"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nWitness Statement\nColaba Police Station\nReference: MUM-COL/2026/0001\nDate Of Incident: 16 January 2026\nWitness Name: Prakash Iyer\nWitness Address: 22 Canal Street, Colaba\nThe witness states that he was closing his shop at the time.\nHe observed a person waiting near the bus stand for some minutes.\nHe did not see the person's face clearly.\nHe is willing to attend if required.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0001",
+  "slug": "witness-0003",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Witness Statement"
+}

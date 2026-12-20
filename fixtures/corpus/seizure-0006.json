@@ -1,0 +1,49 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "24 January 2026"
+    },
+    {
+      "bbox": [
+        120.46,
+        152.0,
+        184.38,
+        165.0
+      ],
+      "label": "officer_name",
+      "page": 0,
+      "value": "SI Kavya Raut"
+    },
+    {
+      "bbox": [
+        126.57,
+        170.0,
+        182.7,
+        183.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Prakash Iyer"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nSeizure Memo\nColaba Police Station\nReference: MUM-COL/2026/0001\nDate Of Incident: 24 January 2026\nOfficer Name: SI Kavya Raut\nWitness Name: Prakash Iyer\nOne mobile handset was taken into custody at the place of report.\nThe item was sealed in the presence of the witness named above.\nA copy of this memo was handed to the complainant.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0001",
+  "slug": "seizure-0006",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Seizure Memo"
+}

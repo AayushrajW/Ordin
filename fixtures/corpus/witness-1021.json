@@ -1,0 +1,29 @@
+{
+  "degradation": {
+    "dpi": 120,
+    "not_modelled": [
+      "compression artefacts",
+      "uneven illumination",
+      "fold lines",
+      "handwriting",
+      "camera perspective"
+    ],
+    "skew_degrees": 0.8,
+    "speckles": 900,
+    "text_layer": false
+  },
+  "degraded": true,
+  "identifying_fields": [],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nWitness Statement\nCuffe Parade Police Station\nReference: MUM-CFP/2026/1021\nDate Of Incident: 16 January 2026\nWitness Name: Rehana Wagh\nWitness Address: 17 Banyan Cross, Cuffe\nThe witness states that he was closing his shop at the time.\nHe observed a person waiting near the bus stand for some minutes.\nHe did not see the person's face clearly.\nHe is willing to attend if required.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/1021",
+  "slug": "witness-1021",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "Witness Statement"
+}

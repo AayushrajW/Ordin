@@ -1,0 +1,38 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "27 January 2026"
+    },
+    {
+      "bbox": [
+        120.46,
+        152.0,
+        199.37,
+        165.0
+      ],
+      "label": "officer_name",
+      "page": 0,
+      "value": "SHO Rahul Desai"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nCase Transfer Note\nCuffe Parade Police Station\nReference: MUM-CFP/2026/0002\nDate Of Incident: 27 January 2026\nOfficer Name: SHO Rahul Desai\nThis case is transferred to the North station for further handling,\nthe place of occurrence falling within that jurisdiction.\nAll documents on record are forwarded with this note.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/0002",
+  "slug": "transfer-0007",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "Case Transfer Note"
+}

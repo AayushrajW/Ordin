@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        113.2,
+        132.0,
+        196.56,
+        149.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 February 2026"
+    },
+    {
+      "bbox": [
+        118.72,
+        150.0,
+        189.36,
+        167.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Rukmini Wagh"
+    },
+    {
+      "bbox": [
+        122.8,
+        168.0,
+        233.28,
+        185.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "92 Banyan Cross, Cuffe"
+    }
+  ],
+  "language": "mar",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nतक्रार अभिलेख\nCuffe Parade Police Station\nगु.र.नं.: MUM-CFP/2026/1035\nघटनेचा दिनांक: 12 February 2026\nतक्रारदाराचे नाव: Rukmini Wagh\nतक्रारदाराचा पत्ता: 92 Banyan Cross, Cuffe\nतक्रारदार पोलीस ठाण्यात हजर झाल्या आणि पुढील जबाब दिला.\nत्यांनी सांगितले की बाजारातून परत येताना एका व्यक्तीने पाठलाग केला.\nत्यांनी त्याच दिवशी याची माहिती दिली.\nठाणे अंमलदाराने जबाब नोंदवला.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/1035",
+  "slug": "complaint-1035",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "तक्रार अभिलेख"
+}

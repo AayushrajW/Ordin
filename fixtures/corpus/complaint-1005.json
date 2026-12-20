@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "14 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        197.71,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Nafisa Patil"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        278.31,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "19 Banyan Cross, Kalimath"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09126563621"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nKalimath Road Police Station\nReference: KMR-E/2026/1005\nDate Of Incident: 14 January 2026\nComplainant Name: Nafisa Patil\nComplainant Address: 19 Banyan Cross, Kalimath\nComplainant Phone: 09126563621\nThe complainant reported repeated unwanted contact by telephone\nover a period of several weeks.\nCall records were produced and retained with this file.\nThe complainant declined immediate medical examination.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "KMR-E/2026/1005",
+  "slug": "complaint-1005",
+  "specimen": true,
+  "station": "Kalimath Road Police Station",
+  "title": "Complaint Record"
+}

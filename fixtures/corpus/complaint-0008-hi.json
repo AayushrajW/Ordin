@@ -1,0 +1,49 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        138.68,
+        134.0,
+        212.48,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "30 January 2026"
+    },
+    {
+      "bbox": [
+        152.56,
+        150.0,
+        193.2,
+        167.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "मीरा जोशी"
+    },
+    {
+      "bbox": [
+        162.16,
+        168.0,
+        280.56,
+        185.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "११ गुलमोहर मार्ग, व्रनासपुर उत्तर"
+    }
+  ],
+  "language": "hin",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nशिकायत अभिलेख\nकोलाबा पुलिस थाना\nReference: MUM-COL/2026/0008\nDate Of Incident: 30 January 2026\nComplainant Name: मीरा जोशी\nComplainant Address: ११ गुलमोहर मार्ग, व्रनासपुर उत्तर\nशिकायतकर्ता थाने पर उपस्थित हुईं और निम्नलिखित कथन दिया।\nउन्होंने बताया कि बाजार से लौटते समय एक व्यक्ति ने पीछा किया।\nउन्होंने उसी दिन इसकी सूचना दी।\nड्यूटी अधिकारी ने कथन अभिलिखित किया।\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0008",
+  "slug": "complaint-0008-hi",
+  "specimen": true,
+  "station": "कोलाबा पुलिस थाना",
+  "title": "शिकायत अभिलेख"
+}

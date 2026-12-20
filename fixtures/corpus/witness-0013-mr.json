@@ -1,0 +1,38 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        113.2,
+        132.0,
+        196.56,
+        149.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "14 February 2026"
+    },
+    {
+      "bbox": [
+        117.76,
+        150.0,
+        158.16,
+        167.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "गणेश शिंदे"
+    }
+  ],
+  "language": "mar",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nसाक्षीदाराचा जबाब\nकुलाबा पोलीस ठाणे\nगु.र.नं.: MUM-COL/2026/0012\nघटनेचा दिनांक: 14 February 2026\nसाक्षीदाराचे नाव: गणेश शिंदे\nसाक्षीदाराने सांगितले की तो त्या वेळी आपल्या दुकानात होता.\nत्याने एका व्यक्तीला काही वेळ थांबलेले पाहिले.\nगरज पडल्यास तो हजर राहण्यास तयार आहे.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0012",
+  "slug": "witness-0013-mr",
+  "specimen": true,
+  "station": "कुलाबा पोलीस ठाणे",
+  "title": "साक्षीदाराचा जबाब"
+}

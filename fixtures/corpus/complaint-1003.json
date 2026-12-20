@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "14 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        211.61,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Anjali Gokhale"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        288.88,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "88 Fig Tree Lane, Sundarhalli"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09829488324"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nSundarhalli Police Station\nReference: SDH-W/2026/1003\nDate Of Incident: 14 January 2026\nComplainant Name: Anjali Gokhale\nComplainant Address: 88 Fig Tree Lane, Sundarhalli\nComplainant Phone: 09829488324\nThe complainant reported repeated unwanted contact by telephone\nover a period of several weeks.\nCall records were produced and retained with this file.\nThe complainant declined immediate medical examination.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1003",
+  "slug": "complaint-1003",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "Complaint Record"
+}

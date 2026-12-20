@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        113.2,
+        132.0,
+        196.56,
+        149.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 February 2026"
+    },
+    {
+      "bbox": [
+        118.72,
+        150.0,
+        224.64,
+        167.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Rehana Nandgaonkar"
+    },
+    {
+      "bbox": [
+        122.8,
+        168.0,
+        261.36,
+        185.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "26 Banyan Cross, Sundarhalli"
+    }
+  ],
+  "language": "mar",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nतक्रार अभिलेख\nSundarhalli Police Station\nगु.र.नं.: SDH-W/2026/1013\nघटनेचा दिनांक: 12 February 2026\nतक्रारदाराचे नाव: Rehana Nandgaonkar\nतक्रारदाराचा पत्ता: 26 Banyan Cross, Sundarhalli\nतक्रारदार पोलीस ठाण्यात हजर झाल्या आणि पुढील जबाब दिला.\nत्यांनी सांगितले की बाजारातून परत येताना एका व्यक्तीने पाठलाग केला.\nत्यांनी त्याच दिवशी याची माहिती दिली.\nठाणे अंमलदाराने जबाब नोंदवला.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1013",
+  "slug": "complaint-1013",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "तक्रार अभिलेख"
+}

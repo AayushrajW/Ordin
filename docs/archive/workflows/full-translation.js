@@ -1,0 +1,58 @@
+export const meta = {
+  name: 'full-translation',
+  description: 'Translate every screen into Hindi and Marathi, with a checker that finds untranslated text',
+  phases: [
+    { title: 'Foundation', detail: 'shared labels + a checker that finds untranslated text' },
+    { title: 'Translate', detail: 'one agent per group of screens' },
+    { title: 'Language review', detail: 'a second reader per group corrects Hindi and Marathi' },
+    { title: 'Finish', detail: 'completeness critic closes what is left' },
+  ],
+}
+const S = 'C:/Users/admin/AppData/Local/Temp/claude/s/891763849690/scratchpad'
+const N = S + '/next'
+const COMMON = `
+WORKING COPY: ${N} (a git worktree, branch evidence-platform). Work ONLY there, with absolute paths. The shell resets to "D:/Ordin Build", which another job is editing: never write there, never run git there. Do not commit, do not switch branches, do not run docker/compose, never print or read .env. Other agents edit other files in the same copy at the same time: touch only the files you are given (Edit in place, never rewrite a whole file you did not create).
+Project rules are in ${N}/CLAUDE.md and they bind you: no statute names typed into screen copy (tests/test_honest_copy.py), no invented statistics or compliance claims, no new dependency.
+TYPE-CHECK: cd "D:/Ordin Build/web" && npx tsc -p "${S}/tsconfig.next.json"
+TESTS WITHOUT A DATABASE: cd "${N}" && PYTHONPATH="${N}" PYTHONIOENCODING=utf-8 "D:/Ordin Build/.venv/Scripts/python.exe" -m pytest -q -p no:cacheprovider --noconftest <files>
+Docker is off: nothing that needs the database can run. Run targeted tests only, never the whole suite.
+`
+const TR = `
+HOW SCREENS SPEAK: lib/i18n.ts. Five choices (en, hi, mr, en-hi, en-mr). A page reads the cookie: const lang = parseLanguage((await cookies()).get("ordin_lang")?.value) and uses pick({ en, hi, mr }, lang), usually through const t = (en, hi, mr) => pick({ en, hi, mr }, lang). See ${N}/web/app/law/page.tsx, web/app/cases/[caseId]/ask/page.tsx and web/app/components/People.tsx for the pattern. Server components pass lang to child components; client components take lang as a prop. Never compare lang by hand.
+WHAT MUST BE TRANSLATED: every string a person can see or a screen reader can say: headings, buttons, labels, placeholders, hints, empty states, error maps, confirmations, table headers, status chips, aria-label, title, alt, select options, <title> metadata, and English sentences the API returns (map the code to text on the web side; never machine-substitute). WHAT STAYS: names, references, digests, ids, the word Ordin, OCR text, quoted law text (lang="en").
+QUALITY: plain modern Hindi and Marathi as police officers in Mumbai use them, not heavy Sanskritised words and not word-for-word. Natural whole sentences. Numbers and dates must read correctly in each language. Consistent terms: case = मामला / प्रकरण; document = दस्तावेज़ / दस्तऐवज; officer = अधिकारी / अधिकारी; evidence = साक्ष्य / पुरावा; upload = अपलोड; station = थाना / पोलीस ठाणे; seized = जब्त / जप्त; seal = सील; review = समीक्षा / पुनरावलोकन; court = न्यायालय; laboratory = प्रयोगशाला / प्रयोगशाळा. The English stays as it is unless it is wrong. Do not weaken or drop a warning or a condition.
+LAYOUT: Devanagari runs longer; do not add fixed widths. In paired mode (en-hi) text joins both, so for a long paragraph use the established approach in the file.`
+const GROUPS = [
+  { key: 'document', files: 'documents/[documentId]/page.tsx (1495 lines), review/[versionId]/page.tsx, review/page.tsx, components/UnmaskForm.tsx, components/ProcessingPanel.tsx, components/Originals.tsx' },
+  { key: 'case', files: 'cases/[caseId]/page.tsx (1210 lines), cases/[caseId]/diary/page.tsx, cases/[caseId]/integrity/page.tsx, components/DiaryEditor.tsx, components/CrossStation.tsx, components/CourtBundle.tsx, components/NewCase.tsx' },
+  { key: 'custody', files: 'components/Custody.tsx, malkhana/page.tsx, malkhana/label/[itemId]/page.tsx and PrintButton.tsx, lab/page.tsx, court/page.tsx, audit/page.tsx, search/page.tsx, upload/page.tsx, upload/CaseUploaderWorkbench.tsx, components/EvidenceUploader.tsx' },
+  { key: 'admin', files: 'admin/page.tsx (1148 lines), admin/people/page.tsx, admin/disposal/page.tsx, every other file under admin/, components/RoleFields.tsx, components/ViewAsBanner.tsx, sentinel/page.tsx, health/page.tsx' },
+  { key: 'account', files: 'settings/page.tsx, login/page.tsx, login/verify/page.tsx, signup/page.tsx, forgot/page.tsx, reset/page.tsx, account/password/page.tsx, awaiting-placement/page.tsx, specimen/page.tsx, components/PasskeyButtons.tsx, components/PasswordField.tsx, components/RecoveryForms.tsx' },
+  { key: 'front', files: 'page.tsx (home), components/DashboardView.tsx, alerts/page.tsx, welcome/page.tsx, components/landing/*, components/Shell.tsx, components/VoiceAssistant.tsx, layout.tsx, loading.tsx, error.tsx, global-error.tsx, not-found.tsx, and any .tsx under web/app that no other group lists: ask and law pages included' },
+]
+const DONE = { type: 'object', properties: { summary: { type: 'string' }, filesChanged: { type: 'array', items: { type: 'string' } }, notDone: { type: 'array', items: { type: 'string' } } }, required: ['summary', 'filesChanged', 'notDone'] }
+const FINDINGS = { type: 'object', properties: { findings: { type: 'array', items: { type: 'object', properties: { file: { type: 'string' }, summary: { type: 'string' }, scenario: { type: 'string' }, fix: { type: 'string' } }, required: ['file', 'summary', 'scenario', 'fix'] } } }, required: ['findings'] }
+
+const translation = (async () => {
+  const base = await agent(`${COMMON}${TR}
+An earlier run of this same task was cut off part-way; its work is uncommitted in the copy (git -C diff and untracked files: scripts/untranslated.mjs, tests/test_every_screen_is_translated.py, web/app/lib/labels.ts, web/app/lib/dates.ts and edits under web/app). Read it, keep what is good, finish the rest. The files api/brief.py, domain/brief.py, policies/document_brief.v1.yaml, tests/test_brief*.py, sentinel/scenarios_brief.py, web/app/components/CaseBrief.tsx and web/app/lib/briefTypes.ts belong to someone else: do not edit them.\nTASK: the foundation for translating every screen. Six agents follow you, one per group of screens, so finish the shared parts they will all use.
+1) A CHECKER. Write web-side script ${N}/scripts/untranslated.mjs using the TypeScript compiler API (require it from "D:/Ordin Build/web/node_modules/typescript" when the copy has no node_modules, otherwise web/node_modules) that parses every .tsx and label-bearing .ts under web/app and lists visible English that is not translated: JSX text, visible attributes (placeholder, title, aria-label, alt, label, meta, eyebrow, and string props of Shell/PageHeader/Notice/Empty/Stat etc.), and strings in conditional expressions or maps that end up rendered. Text inside pick()/t()/regionalText/Bi/{en,hi,mr} objects counts as translated. Print file:line and the text, accept file arguments, exit 1 when any. Support an allow marker for text that must stay English (ids, product name, quoted law): a small list in the script with a reason each, kept honest. Then ${N}/tests/test_every_screen_is_translated.py which runs it (skip if node is missing) with nothing running. It will fail until the six agents finish; that is expected.
+2) SHARED LABELS: make these trilingual and convert their callers' imports only where the signature changes: components/ui.tsx (STATES, stateLabel, relative, when, every sentence in it), lib/actions.ts, lib/docClass.ts, lib/levels.ts, lib/refusals.ts, lib/uploadErrors.ts, offence tags, custody states, checklist labels from policies/completeness.v1.yaml, post titles and ranks and capability abouts from policies/capabilities.v10.yaml, field keys from domain/extraction.py, verification states, processing reasons. Put new maps in web/app/lib/labels.ts with functions that take lang and fall back to the given English for an unknown value. Prefer ADDING an optional lang parameter defaulting to "en" over changing signatures, so nothing breaks while the others work; then list in your summary the exact function names and signatures the six agents must use.
+3) Dates: one helper that formats a date/time in the reader's language in Asia/Kolkata with Latin digits.
+Do not translate the screens themselves. Finish with a clean type-check and passing test_i18n_marathi.py and test_honest_copy.py.`, { label: 'build:shared-labels', phase: 'Foundation', schema: DONE })
+  return await pipeline(GROUPS,
+    g => agent(`${COMMON}${TR}
+TASK: make every screen in your group fully Hindi and fully Marathi. Your files, under ${N}/web/app/: ${g.files}
+The shared labels, date helper and checker already exist. Their author's report: ${JSON.stringify(base)}
+Work file by file, reading each whole file. Use the shared labels rather than your own copies. If a shared component you do not own needs a lang prop it lacks, report it in notDone. When done: "node ${N}/scripts/untranslated.mjs <your files>" must list nothing, the type-check must have no error in your files, and tests/test_i18n_marathi.py, tests/test_honest_copy.py and tests/test_voice_briefings.py must pass for them. Behaviour, security text, form fields, names and values must not change: only the words.`, { label: `translate:${g.key}`, phase: 'Translate', schema: DONE }),
+    (r, g) => agent(`${COMMON}${TR}
+You are a careful bilingual editor, native in Hindi and in Marathi, who did not write this. Review and correct IN PLACE the Hindi and the Marathi in these files under ${N}/web/app/: ${g.files}
+Use "git -C ${N} diff" on them to see what changed. For every string check: meaning equals the English including every condition, warning and number; natural grammar, gender and case; Marathi is really Marathi, not Hindi words or grammar; terms match the glossary and are the same across files; nothing over-formal an officer would not say; nothing left in English that should not be; no lost interpolation or markup; the right language is shown for each choice. Also look for logic changed by accident while translating, and undo it. Then re-run the checker on these files, the type-check, and tests/test_i18n_marathi.py and tests/test_honest_copy.py. Translator's report: ${JSON.stringify(r)}`, { label: `review:${g.key}`, phase: 'Language review', schema: DONE }))
+})()
+
+const screens = await translation
+phase('Finish')
+const last = await agent(`${COMMON}${TR}
+Everyone else has finished in ${N}. Close what is left. Reports: ${JSON.stringify({ screens }).slice(0, 60000)}
+1) Run node scripts/untranslated.mjs over everything and fix whatever it lists, in any file, except CaseBrief/DocumentBrief/briefTypes, which belong to someone else. 2) Hunt for what the checker cannot see: English sentences the API returns that a screen prints raw (grep api/ for note, message, label, detail texts and see which pages render them), <title> metadata, client-side error strings, confirm() text, and enum values printed raw; translate them on the web side. 3) Resolve each notDone item that is a real gap. 4) Regenerate docs/I18N-REVIEW.md with scripts/i18n_review.py. 5) Type-check clean, and run every database-free test that reads the web source (test_every_screen_is_translated, test_i18n_marathi, test_honest_copy, test_voice_briefings, test_web_uploads, test_seal_label). Report honestly what remains.`, { label: 'finish', phase: 'Finish', schema: DONE })
+return { screens, last }

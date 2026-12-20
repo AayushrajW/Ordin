@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "18 January 2026"
+    },
+    {
+      "bbox": [
+        126.57,
+        152.0,
+        191.04,
+        165.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Farida Sayyed"
+    },
+    {
+      "bbox": [
+        128.81,
+        170.0,
+        189.97,
+        183.0
+      ],
+      "label": "witness_phone",
+      "page": 0,
+      "value": "09817771848"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nWitness Statement\nColaba Police Station\nReference: MUM-COL/2026/1019\nDate Of Incident: 18 January 2026\nWitness Name: Farida Sayyed\nWitness Phone: 09817771848\nThe witness states she was travelling on the same route.\nShe recalls the complainant appearing distressed.\nShe offered assistance and accompanied her to the station.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/1019",
+  "slug": "witness-1019",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Witness Statement"
+}

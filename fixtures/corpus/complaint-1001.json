@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "14 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        202.7,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Rukmini Iyer"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        292.22,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "77 Station Approach, Kalimath"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09941140765"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nKalimath Road Police Station\nReference: KMR-E/2026/1001\nDate Of Incident: 14 January 2026\nComplainant Name: Rukmini Iyer\nComplainant Address: 77 Station Approach, Kalimath\nComplainant Phone: 09941140765\nThe complainant reported repeated unwanted contact by telephone\nover a period of several weeks.\nCall records were produced and retained with this file.\nThe complainant declined immediate medical examination.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "KMR-E/2026/1001",
+  "slug": "complaint-1001",
+  "specimen": true,
+  "station": "Kalimath Road Police Station",
+  "title": "Complaint Record"
+}

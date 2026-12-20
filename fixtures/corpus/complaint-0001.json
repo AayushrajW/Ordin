@@ -1,0 +1,60 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        204.94,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Anjali Bhosle"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        271.65,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "14 Marigold Lane, Colaba"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        204.98,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "0900000101"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nColaba Police Station\nReference: MUM-COL/2026/0001\nDate Of Incident: 12 January 2026\nComplainant Name: Anjali Bhosle\nComplainant Address: 14 Marigold Lane, Colaba\nComplainant Phone: 0900000101\nThe complainant attended the station and stated the following.\nOn the evening in question she was followed from the bus stand\nto her residence by a person she did not recognise.\nShe reported the matter the same night.\nThe duty officer recorded the statement and issued a receipt.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0001",
+  "slug": "complaint-0001",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Complaint Record"
+}

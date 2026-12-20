@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        138.68,
+        134.0,
+        212.48,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "30 January 2026"
+    },
+    {
+      "bbox": [
+        152.56,
+        152.0,
+        202.56,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Gauri Raut"
+    },
+    {
+      "bbox": [
+        162.4,
+        170.0,
+        302.16,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "85 Marigold Lane, Sundarhalli"
+    }
+  ],
+  "language": "hin",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nशिकायत अभिलेख\nSundarhalli Police Station\nReference: SDH-W/2026/1014\nDate Of Incident: 30 January 2026\nComplainant Name: Gauri Raut\nComplainant Address: 85 Marigold Lane, Sundarhalli\nशिकायतकर्ता थाने पर उपस्थित हुईं और निम्नलिखित कथन दिया।\nउन्होंने बताया कि बाजार से लौटते समय एक व्यक्ति ने पीछा किया।\nउन्होंने उसी दिन इसकी सूचना दी।\nड्यूटी अधिकारी ने कथन अभिलिखित किया।\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1014",
+  "slug": "complaint-1014",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "शिकायत अभिलेख"
+}

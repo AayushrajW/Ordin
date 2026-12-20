@@ -1,0 +1,39 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        138.68,
+        134.0,
+        219.07,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "02 February 2026"
+    },
+    {
+      "bbox": [
+        129.23,
+        152.0,
+        208.09,
+        165.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Ismat Fernandes"
+    }
+  ],
+  "language": "hin",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nसाक्षी कथन\nKalimath Road Police Station\nReference: KMR-E/2026/1011\nDate Of Incident: 02 February 2026\nWitness Name: Ismat Fernandes\nसाक्षी ने बताया कि वह उस समय अपनी दुकान पर था।\nउसने एक व्यक्ति को कुछ देर प्रतीक्षा करते देखा।\nवह आवश्यकता होने पर उपस्थित होने को तैयार है।\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "KMR-E/2026/1011",
+  "slug": "witness-1011",
+  "specimen": true,
+  "station": "Kalimath Road Police Station",
+  "title": "साक्षी कथन"
+}

@@ -1,0 +1,49 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "21 January 2026"
+    },
+    {
+      "bbox": [
+        118.23,
+        152.0,
+        169.37,
+        165.0
+      ],
+      "label": "victim_name",
+      "page": 0,
+      "value": "Sunita Kale"
+    },
+    {
+      "bbox": [
+        128.24,
+        170.0,
+        238.85,
+        183.0
+      ],
+      "label": "victim_address",
+      "page": 0,
+      "value": "3 Peepal Colony, Colaba"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nMedical Examination Record\nMumbai Civic Hospital\nReference: MUM-COL/2026/0003\nDate Of Incident: 21 January 2026\nVictim Name: Sunita Kale\nVictim Address: 3 Peepal Colony, Colaba\nExamination conducted on referral from the investigating officer.\nConsent was recorded before examination.\nFindings have been sealed and forwarded separately.\nThis record contains no clinical detail.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0003",
+  "slug": "medical-0005",
+  "specimen": true,
+  "station": "Mumbai Civic Hospital",
+  "title": "Medical Examination Record"
+}

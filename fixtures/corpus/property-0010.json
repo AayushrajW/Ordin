@@ -1,0 +1,38 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        212.75,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "09 February 2026"
+    },
+    {
+      "bbox": [
+        120.46,
+        152.0,
+        184.38,
+        165.0
+      ],
+      "label": "officer_name",
+      "page": 0,
+      "value": "SI Kavya Raut"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nProperty Register Extract\nColaba Police Station\nReference: MUM-COL/2026/0001\nDate Of Incident: 09 February 2026\nOfficer Name: SI Kavya Raut\nExtract from the station property register for the item seized.\nThe entry number and date of deposit are recorded against the item.\nNo movement of the item has been recorded since deposit.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0001",
+  "slug": "property-0010",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Property Register Extract"
+}

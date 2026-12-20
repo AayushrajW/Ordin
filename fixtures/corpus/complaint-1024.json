@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        217.18,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Bhavna Sayyed"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        273.31,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "4 Marigold Lane, Kalimath"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09648024772"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nKalimath Road Police Station\nReference: KMR-E/2026/1024\nDate Of Incident: 12 January 2026\nComplainant Name: Bhavna Sayyed\nComplainant Address: 4 Marigold Lane, Kalimath\nComplainant Phone: 09648024772\nThe complainant attended the station and stated the following.\nOn the evening in question she was followed from the bus stand\nto her residence by a person she did not recognise.\nShe reported the matter the same night.\nThe duty officer recorded the statement and issued a receipt.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "KMR-E/2026/1024",
+  "slug": "complaint-1024",
+  "specimen": true,
+  "station": "Kalimath Road Police Station",
+  "title": "Complaint Record"
+}

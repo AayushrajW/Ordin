@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "16 January 2026"
+    },
+    {
+      "bbox": [
+        126.57,
+        152.0,
+        194.93,
+        165.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Zainab Qureshi"
+    },
+    {
+      "bbox": [
+        136.58,
+        170.0,
+        246.07,
+        183.0
+      ],
+      "label": "witness_address",
+      "page": 0,
+      "value": "80 Kumbhar Wadi, Cuffe"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nWitness Statement\nCuffe Parade Police Station\nReference: MUM-CFP/2026/1026\nDate Of Incident: 16 January 2026\nWitness Name: Zainab Qureshi\nWitness Address: 80 Kumbhar Wadi, Cuffe\nThe witness states that he was closing his shop at the time.\nHe observed a person waiting near the bus stand for some minutes.\nHe did not see the person's face clearly.\nHe is willing to attend if required.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/1026",
+  "slug": "witness-1026",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "Witness Statement"
+}

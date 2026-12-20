@@ -1,0 +1,60 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        212.75,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "05 February 2026"
+    },
+    {
+      "bbox": [
+        118.23,
+        152.0,
+        204.91,
+        165.0
+      ],
+      "label": "victim_name",
+      "page": 0,
+      "value": "Rukmini Deshmukh"
+    },
+    {
+      "bbox": [
+        120.47,
+        170.0,
+        176.07,
+        183.0
+      ],
+      "label": "victim_phone",
+      "page": 0,
+      "value": "0900000111"
+    },
+    {
+      "bbox": [
+        128.24,
+        188.0,
+        242.18,
+        201.0
+      ],
+      "label": "victim_address",
+      "page": 0,
+      "value": "27 Banyan Cross, Colaba"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nVictim Statement\nColaba Police Station\nReference: MUM-COL/2026/0001\nDate Of Incident: 05 February 2026\nVictim Name: Rukmini Deshmukh\nVictim Phone: 0900000111\nVictim Address: 27 Banyan Cross, Colaba\nThe statement of Ms Rukmini Deshmukh was recorded at her request.\nMs Deshmukh stated that she had been followed on three occasions.\nShe asked to be contacted only on 0900000111, not at 27 Banyan Cross.\nRukmini identified the vehicle as a grey two-wheeler.\nThe statement was read over to her and she agreed it was correct.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/0001",
+  "slug": "statement-0011",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Victim Statement"
+}

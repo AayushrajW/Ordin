@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "24 January 2026"
+    },
+    {
+      "bbox": [
+        120.46,
+        152.0,
+        178.8,
+        165.0
+      ],
+      "label": "officer_name",
+      "page": 0,
+      "value": "Rukmini Patil"
+    },
+    {
+      "bbox": [
+        126.57,
+        170.0,
+        184.91,
+        183.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Rukmini Patil"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nSeizure Memo\nSundarhalli Police Station\nReference: SDH-W/2026/1015\nDate Of Incident: 24 January 2026\nOfficer Name: Rukmini Patil\nWitness Name: Rukmini Patil\nOne mobile handset was taken into custody at the place of report.\nThe item was sealed in the presence of the witness named above.\nA copy of this memo was handed to the complainant.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1015",
+  "slug": "seizure-1015",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "Seizure Memo"
+}

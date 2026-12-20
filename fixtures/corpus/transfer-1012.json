@@ -1,0 +1,29 @@
+{
+  "degradation": {
+    "dpi": 120,
+    "not_modelled": [
+      "compression artefacts",
+      "uneven illumination",
+      "fold lines",
+      "handwriting",
+      "camera perspective"
+    ],
+    "skew_degrees": 0.8,
+    "speckles": 900,
+    "text_layer": false
+  },
+  "degraded": true,
+  "identifying_fields": [],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nCase Transfer Note\nSundarhalli Police Station\nReference: SDH-W/2026/1012\nDate Of Incident: 27 January 2026\nOfficer Name: Zainab Deshmukh\nThis case is transferred to the North station for further handling,\nthe place of occurrence falling within that jurisdiction.\nAll documents on record are forwarded with this note.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1012",
+  "slug": "transfer-1012",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "Case Transfer Note"
+}

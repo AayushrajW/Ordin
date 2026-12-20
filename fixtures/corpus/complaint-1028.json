@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        199.94,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Zainab Patil"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        289.99,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "92 Marigold Lane, Sundarhalli"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09238662776"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nSundarhalli Police Station\nReference: SDH-W/2026/1028\nDate Of Incident: 12 January 2026\nComplainant Name: Zainab Patil\nComplainant Address: 92 Marigold Lane, Sundarhalli\nComplainant Phone: 09238662776\nThe complainant attended the station and stated the following.\nOn the evening in question she was followed from the bus stand\nto her residence by a person she did not recognise.\nShe reported the matter the same night.\nThe duty officer recorded the statement and issued a receipt.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "SDH-W/2026/1028",
+  "slug": "complaint-1028",
+  "specimen": true,
+  "station": "Sundarhalli Police Station",
+  "title": "Complaint Record"
+}

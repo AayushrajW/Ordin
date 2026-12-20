@@ -1,0 +1,50 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "24 January 2026"
+    },
+    {
+      "bbox": [
+        120.46,
+        152.0,
+        207.72,
+        165.0
+      ],
+      "label": "officer_name",
+      "page": 0,
+      "value": "Anjali Nandgaonkar"
+    },
+    {
+      "bbox": [
+        126.57,
+        170.0,
+        213.83,
+        183.0
+      ],
+      "label": "witness_name",
+      "page": 0,
+      "value": "Anjali Nandgaonkar"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nSeizure Memo\nCuffe Parade Police Station\nReference: MUM-CFP/2026/1020\nDate Of Incident: 24 January 2026\nOfficer Name: Anjali Nandgaonkar\nWitness Name: Anjali Nandgaonkar\nOne mobile handset was taken into custody at the place of report.\nThe item was sealed in the presence of the witness named above.\nA copy of this memo was handed to the complainant.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/1020",
+  "slug": "seizure-1020",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "Seizure Memo"
+}

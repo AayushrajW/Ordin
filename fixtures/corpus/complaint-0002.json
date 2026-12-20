@@ -1,0 +1,60 @@
+{
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "14 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        208.83,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Farida Sheikh"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        298.88,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "8 Tamarind Road, Cuffe Parade"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        204.98,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "0900000102"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nCuffe Parade Police Station\nReference: MUM-CFP/2026/0002\nDate Of Incident: 14 January 2026\nComplainant Name: Farida Sheikh\nComplainant Address: 8 Tamarind Road, Cuffe Parade\nComplainant Phone: 0900000102\nThe complainant reported repeated unwanted contact by telephone\nover a period of several weeks.\nCall records were produced and retained with this file.\nThe complainant declined immediate medical examination.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-CFP/2026/0002",
+  "slug": "complaint-0002",
+  "specimen": true,
+  "station": "Cuffe Parade Police Station",
+  "title": "Complaint Record"
+}

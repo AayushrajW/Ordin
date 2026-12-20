@@ -1,0 +1,61 @@
+{
+  "degraded": false,
+  "identifying_fields": [
+    {
+      "bbox": [
+        133.82,
+        134.0,
+        208.31,
+        147.0
+      ],
+      "label": "date_of_incident",
+      "page": 0,
+      "value": "12 January 2026"
+    },
+    {
+      "bbox": [
+        147.14,
+        152.0,
+        193.82,
+        165.0
+      ],
+      "label": "complainant_name",
+      "page": 0,
+      "value": "Anjali Patil"
+    },
+    {
+      "bbox": [
+        157.15,
+        170.0,
+        277.2,
+        183.0
+      ],
+      "label": "complainant_address",
+      "page": 0,
+      "value": "75 Tamarind Road, Colaba"
+    },
+    {
+      "bbox": [
+        149.38,
+        188.0,
+        210.54,
+        201.0
+      ],
+      "label": "complainant_phone",
+      "page": 0,
+      "value": "09755126092"
+    }
+  ],
+  "language": "eng",
+  "pages": [
+    {
+      "number": 0,
+      "text": "SPECIMEN - NOT A REAL RECORD\nComplaint Record\nColaba Police Station\nReference: MUM-COL/2026/1018\nDate Of Incident: 12 January 2026\nComplainant Name: Anjali Patil\nComplainant Address: 75 Tamarind Road, Colaba\nComplainant Phone: 09755126092\nThe complainant attended the station and stated the following.\nOn the evening in question she was followed from the bus stand\nto her residence by a person she did not recognise.\nShe reported the matter the same night.\nThe duty officer recorded the statement and issued a receipt.\nSPECIMEN - NOT A REAL RECORD"
+    }
+  ],
+  "reference": "MUM-COL/2026/1018",
+  "slug": "complaint-1018",
+  "specimen": true,
+  "station": "Colaba Police Station",
+  "title": "Complaint Record"
+}
