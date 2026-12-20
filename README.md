@@ -44,6 +44,7 @@ Needs [Docker](https://docs.docker.com/get-docker/) and Python 3.11.
 python tasks.py setup     # venv, dependencies, .env with a fresh master key, fixtures
 python tasks.py start     # the working system: all four containers, in the background
 python tasks.py doctor    # says what is still missing, and what to do about it
+python tasks.py sample    # instead of start, on an empty Ordin: practice people, cases and documents (sample/)
 ```
 
 `start` deletes nothing and is safe to run again. It migrates, applies

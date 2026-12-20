@@ -959,6 +959,28 @@ def cmd_showcase() -> int:
     return run([PY, "showcase.py", api], check=False).returncode
 
 
+def cmd_sample() -> int:
+    """The sample installation, then `start`: practice people, cases and documents, all
+    invented (ADR 0058). For a machine whose Ordin is still empty; one that holds a case is
+    refused and left exactly as it was."""
+    import sample
+
+    run(["docker", "compose", "up", "-d", "postgres"])
+    wait_for_postgres()
+    reason = sample.why_not()
+    if reason:
+        print(f"  refusing: {reason}. Nothing was changed.")
+        return 2
+    run(["docker", "compose", "stop", "api", "worker"], check=False)  # they hold the tables open
+    if sample.load() != 0:
+        return 1
+    code = cmd_start()
+    if code == 0 and not settings().ordin_admin_explore:
+        print("  to step into the practice roles: set ORDIN_ADMIN_EXPLORE=true in .env, then run"
+              " `python tasks.py start` again")
+    return code
+
+
 def cmd_start() -> int:
     """A working system: all four containers, your structure, your administrator.
 
@@ -1192,6 +1214,7 @@ COMMANDS = {
     "doctor": cmd_doctor,
     "start": cmd_start,
     "showcase": cmd_showcase,
+    "sample": cmd_sample,
     "up": cmd_up,
     "down": cmd_down,
     "fresh": cmd_fresh,

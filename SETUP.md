@@ -88,6 +88,11 @@ four containers in the background. It deletes nothing and is safe to run again.
 Open **http://localhost:3001** and sign in as the administrator. (Use `localhost`, not
 `127.0.0.1`: browsers allow fingerprint sign-in only on a name, never a bare IP.)
 
+**To see it with something in it,** run `python tasks.py sample` instead, while Ordin is still empty. It
+loads practice people, cases and documents, all invented, then starts Ordin. Put your administrator in
+`.env` first (step 4), and `ORDIN_ADMIN_EXPLORE=true` to step into the practice roles. See
+[sample/README.md](sample/README.md).
+
 ## 7. First use
 
 1. **An officer requests an account** at `/signup` (name, email, password).
