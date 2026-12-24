@@ -79,6 +79,34 @@ directly, and Docker Desktop stopped. The smaller files were repacked locally fr
   trying things here, Q2_K with Docker shut is usable, at about a minute an answer. For officers,
   a GPU server is still the plan.
 
+### Scored on Ordin's practice documents, 2026-12-25
+
+Seven documents from `fixtures/corpus`, each with an answer file of its facts: English, Hindi and
+Marathi complaints, witness statements and a seizure memo. The model was asked for a two-sentence
+summary and the facts as JSON; each fact is right only if it matches the document's own words.
+Docker was shut.
+
+- **Ending its answers.** The model does not end its turn after answering: it writes `---` and
+  repeats itself. Declaring its end-of-turn token (26) to llama.cpp did not change that. **Stopping at
+  `\n---` does:** every answer ended cleanly after the fix.
+- **Facts:**
+
+| Packing | English (10 facts) | Hindi and Marathi (10 facts) | Per document |
+|---|---|---|---|
+| Q2_K, 12.2 GB | 9 | 4 | about 30 s |
+| Q3_K_S, 14.3 GB | **10** | 4 | about 33 s |
+| Q3_K_S, told to keep the document's script | - | **9** | about 37 s |
+
+- **What went wrong.** Without the instruction, Devanagari names came back in English letters
+  ("Meera Joshi" for मीरा जोशी), and twice a year was garbled ("2526", "226"). One village name was
+  changed (वरुणगाव to "Varunagar"). With the instruction, Q3_K_S copied names and addresses in
+  Devanagari; one Marathi name still came back in English letters. Q2_K followed the instruction but
+  its formatting broke.
+- **Verdict:** Q3_K_S, told to keep the script, is the one to build on, at about half a minute per
+  short document on this PC with Docker shut. **A wrong year in a seizure memo is exactly why every
+  value it gives stays a draft until an officer confirms it** (invariant 9). Seven short documents
+  are not a measurement of accuracy; a larger test set comes before anything is built on it.
+
 ## Training
 
 - Facts are looked up for each question, not trained in. A model trained on cases can repeat
