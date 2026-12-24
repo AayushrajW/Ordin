@@ -164,3 +164,52 @@ def test_no_detail_string_could_carry_document_content():
         detail = verify_version(f).detail
         assert len(detail) < 120
         assert DIGEST_A not in detail and DIGEST_B not in detail
+
+
+# --- E4 rows 5 and 8 (ADR 0060): the record and its anchor are compared first ---------
+
+from domain.integrity import OriginalFacts, verify_original  # noqa: E402
+
+
+def test_a_record_that_disagrees_with_its_anchor_is_a_mismatch_even_with_no_bytes_to_read():
+    """Editing the digest on the row sent the check to an address with nothing there, and that
+    read UNAVAILABLE. The record disagreeing with its anchor is the finding, whatever the bytes."""
+    result = verify_version(facts(recorded_sha256=DIGEST_B, live_sha256=None))
+    assert result.state is VerificationState.MISMATCH
+
+
+def test_a_disposed_version_whose_record_disagrees_with_its_anchor_is_not_lawfully_disposed():
+    result = verify_version(facts(lifecycle_state="disposed", disposition_recorded=True,
+                                  recorded_sha256=DIGEST_B, live_sha256=None))
+    assert result.state is VerificationState.MISMATCH
+
+
+def test_an_anchor_the_version_recorded_and_that_is_gone_is_a_mismatch_not_pending():
+    for state, disposed in (("active", False), ("disposed", True)):
+        result = verify_version(facts(lifecycle_state=state, disposition_recorded=disposed,
+                                      anchor=None, anchored_seq=41))
+        assert result.state is VerificationState.MISMATCH, state
+        assert "41" in result.detail
+
+
+def test_an_anchor_replaced_by_another_row_is_a_mismatch():
+    result = verify_version(facts(anchor=AnchorFacts(content_sha256=DIGEST_A, seq=90), anchored_seq=41))
+    assert result.state is VerificationState.MISMATCH
+
+
+def test_a_version_never_anchored_is_still_pending_and_one_anchored_where_recorded_verifies():
+    assert verify_version(facts(anchor=None, anchored_seq=None)).state is VerificationState.PENDING
+    assert verify_version(facts(anchor=AnchorFacts(content_sha256=DIGEST_A, seq=41),
+                                anchored_seq=41)).state is VerificationState.VERIFIED
+
+
+def test_the_originals_missing_anchor_comes_before_its_unreadable_file():
+    """Its anchor is written after the working copy's, so it is the first to go in a truncation."""
+    gone = OriginalFacts(recorded_sha256=DIGEST_A, anchor=None, live_sha256=None, anchored_seq=42)
+    assert verify_original("v1", gone).state is VerificationState.MISMATCH
+    assert verify_version(facts(original=gone)).state is VerificationState.MISMATCH
+    assert verify_version(facts(lifecycle_state="disposed", disposition_recorded=True, live_sha256=None,
+                                original=gone)).state is VerificationState.MISMATCH
+    fine = OriginalFacts(recorded_sha256=DIGEST_A, anchor=AnchorFacts(DIGEST_A, seq=42), live_sha256=DIGEST_A,
+                         anchored_seq=42)
+    assert verify_version(facts(original=fine)).state is VerificationState.VERIFIED

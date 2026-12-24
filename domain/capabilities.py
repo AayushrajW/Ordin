@@ -32,11 +32,15 @@ CAPABILITIES = frozenset({
     "document.dispose.by_order",
     # v10 (ADR 0052): record a person on a case, or withdraw the record.
     "case.people",
+    # v11 (ADR 0060): approve or decline a records officer's proposal to dispose of a version.
+    "document.dispose.approve",
 })
 # What explore mode (development only) withholds from the administrator although it hands
 # out every other capability: acts the two-person rule guards. In explore mode the case
 # route reaches every case, so `document.dispose` there would be a disposal by one person.
-EXPLORE_WITHHELD = frozenset({"document.dispose"})
+# `document.dispose.approve` likewise: an exploring administrator would be the second person
+# for every disposal in the system (ADR 0060).
+EXPLORE_WITHHELD = frozenset({"document.dispose", "document.dispose.approve"})
 POST_KINDS = frozenset({
     "io", "writer", "sho", "malkhana", "sdpo", "sp", "dig", "fsl", "prosecutor", "court",
     "unit_admin", "auditor", "reviewer", "records_officer",

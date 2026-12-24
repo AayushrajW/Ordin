@@ -174,6 +174,8 @@ class AuditAction(StrEnum):
     PROPOSAL_MADE = "proposal_made"
     PROPOSAL_APPROVED = "proposal_approved"
     PROPOSAL_WITHDRAWN = "proposal_withdrawn"
+    # ADR 0060: the SHO declined a records officer's disposal proposal.
+    PROPOSAL_DECLINED = "proposal_declined"
     # E1 (ADR 0050): a large upload begun, given up or left to expire (its completion is
     # `document_uploaded`), and an original handed over as it arrived. Ids only.
     UPLOAD_STARTED = "upload_started"

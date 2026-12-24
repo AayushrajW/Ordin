@@ -302,7 +302,8 @@ export type AlertNotice = {
   id: string;
   kind: "identity_unmasked" | "seal_broken" | "diary_submitted" | "diary_returned" | "diary_locked"
     | "transfer_requested" | "transfer_accepted" | "transfer_declined" | "transfer_cancelled" | "access_given"
-    | "custody_awaited" | "prosecution_opened" | "lab_dispatched" | "bundle_received";
+    | "custody_awaited" | "prosecution_opened" | "lab_dispatched" | "bundle_received"
+    | "disposal_proposed" | "disposal_decided";
   at: string;
   seen: boolean;
   actor: string;
@@ -813,6 +814,16 @@ export type LawContents = { act: LawAct; chapters: { chapter: string; title: str
 export type LawSection = {
   act: LawAct; number: string; title: string; chapter: string; chapter_title: string; paragraphs: string[];
   footnotes: string[]; pdf_match: boolean; previous: string | null; next: string | null;
+};
+/** A disposal proposal waiting for the station's SHO (ADR 0060). */
+export type DisposalPending = {
+  proposal_id: string; basis: string; order_reference: string; proposed_by: string;
+  proposed_at: string; expires_at: string; may_decide: boolean; may_withdraw: boolean;
+};
+export type DisposalWaiting = {
+  proposal_id: string; version_id: string; document_id: string; title: string; version_no: number;
+  case_id: string; case_reference: string; basis: string; order_reference: string; proposed_by: string;
+  proposed_at: string; expires_at: string; may_decide: boolean; own: boolean;
 };
 /** A draft of Part A of the evidence certificate for one version (api/originals.py). Unsigned. */
 export type CertificateDraft = {

@@ -1661,6 +1661,9 @@ DISPOSAL_BASES = (
 
 class DisposeRequest(BaseModel):
     basis: str = Field(description="One of " + ", ".join(DISPOSAL_BASES))
+    # The order behind it (ADR 0060), 3-80 characters: a court order's number, or the office
+    # order under which the record is destroyed. Kept on the proposal, recorded on approval.
+    order_reference: str = Field(default="", max_length=200)
 
     @field_validator("basis")
     @classmethod
@@ -1686,43 +1689,52 @@ DISPOSAL_NOTE_UNDISCLOSED = (
 )
 
 
-async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: str, basis: str,
-                          now: datetime) -> tuple[str, str | None, int]:
+async def disposal_blocked(conn, version_id: str) -> str | None:
+    """Why this version cannot be disposed of now, as an API detail, or None.
+
+    Asked when a disposal is proposed and again when it is carried out: a locked diary entry,
+    a version already disposed, or one never anchored."""
+    # The text of a locked diary entry lives in the diary too, where nothing may
+    # change it. Destroying only this copy and recording a disposal would be untrue.
+    if (await conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM diary_version WHERE document_version_id = :v)"),
+                           {"v": version_id})).scalar_one():
+        return "locked_diary_entry"
+    row = (await conn.execute(sa.text(
+        "SELECT dv.lifecycle_state, "
+        "       EXISTS (SELECT 1 FROM anchor_record a WHERE a.version_id = dv.id AND a.action <> 'anchor_original') "
+        "         AS anchored, "
+        "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) AS already "
+        "FROM document_version dv WHERE dv.id = :v"), {"v": version_id})).mappings().one()
+    if row["already"] or row["lifecycle_state"] == "disposed":
+        # Idempotent in effect but reported honestly: a second disposal is not a
+        # second lawful act, and silently succeeding would put a second row on
+        # the chain for something that did not happen.
+        return "already_disposed"
+    if not row["anchored"]:
+        return "not_anchored"
+    return None
+
+
+async def record_disposal(conn, *, actor_id: str, case_id: str, version_id: str, basis: str,
+                          now: datetime, disposed_by: str, approved_by: str | None,
+                          proposal_id: str | None = None) -> tuple[str, str | None, int]:
     """The disposal itself, in the caller's transaction, for a caller that has ALREADY
     decided the subject may dispose of this version: the records officer's route and the
     administrator's (api/admin.py). Returns (the working copy's digest, the original's if one
     is kept, versions sharing either in this case); after commit the caller destroys what
     no other live version needs (`infra.vault.destroy_unshared`). The
     checks - not a locked diary entry, not already disposed, anchored first - live here,
-    so neither route can skip them."""
-    # The text of a locked diary entry lives in the diary too, where nothing may
-    # change it. Destroying only this copy and recording a disposal would be untrue.
-    if (await conn.execute(sa.text("SELECT EXISTS (SELECT 1 FROM diary_version WHERE document_version_id = :v)"),
-                           {"v": version_id})).scalar_one():
-        raise HTTPException(status_code=409, detail="locked_diary_entry")
+    so neither route can skip them.
 
-    row = (
-        await conn.execute(
-            sa.text(
-                "SELECT dv.sha256, dv.vault_sha256, dv.lifecycle_state, "
-                "       a.content_sha256 IS NOT NULL AS anchored, "
-                "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) "
-                "         AS already "
-                "FROM document_version dv "
-                "LEFT JOIN anchor_record a ON a.version_id = dv.id AND a.action <> 'anchor_original' "
-                "WHERE dv.id = :v"
-            ),
-            {"v": version_id},
-        )
-    ).mappings().one()
-
-    if row["already"] or row["lifecycle_state"] == "disposed":
-        # Idempotent in effect but reported honestly: a second disposal is not a
-        # second lawful act, and silently succeeding would put a second row on
-        # the chain for something that did not happen.
-        raise HTTPException(status_code=409, detail="already_disposed")
-    if not row["anchored"]:
-        raise HTTPException(status_code=409, detail="not_anchored")
+    `disposed_by` proposed it and `approved_by` is the second person (ADR 0049, ADR 0060); the
+    database refuses one person in both. `actor_id` is who carried it out, for the chain."""
+    blocked = await disposal_blocked(conn, version_id)
+    if blocked:
+        raise HTTPException(status_code=409, detail=blocked)
+    # Locked against a second disposal racing this one.
+    row = (await conn.execute(sa.text(
+        "SELECT sha256, vault_sha256 FROM document_version WHERE id = :v FOR UPDATE"),
+        {"v": version_id})).mappings().one()
 
     sha256 = row["sha256"]
     await conn.execute(
@@ -1733,11 +1745,11 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
     )
     await conn.execute(
         sa.text(
-            "INSERT INTO disposition (id, version_id, disposed_at, disposed_by, basis) "
-            "VALUES (:i, :v, :t, :u, :b)"
+            "INSERT INTO disposition (id, version_id, disposed_at, disposed_by, approved_by, proposal_id, basis) "
+            "VALUES (:i, :v, :t, :u, :a, :p, :b)"
         ),
         {"i": str(uuid.uuid4()), "v": version_id, "t": now,
-         "u": subject.user_id, "b": basis},
+         "u": disposed_by, "a": approved_by, "p": proposal_id, "b": basis},
     )
     # AR-13's first half. The search index is a functional GIN over ocr_text
     # (migration 0010), so deleting the row removes the document from search too.
@@ -1772,7 +1784,7 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
     await append_audit(
         conn,
         case_id=case_id,
-        actor_id=subject.user_id,
+        actor_id=actor_id,
         action=AuditAction.DISPOSAL_RECORDED,
         object_type="version",
         object_id=version_id,
@@ -1785,7 +1797,7 @@ async def record_disposal(conn, *, subject: Subject, case_id: str, version_id: s
     return sha256, row["vault_sha256"], shared_here
 
 
-@router.post("/versions/{version_id}/dispose", status_code=200)
+@router.post("/versions/{version_id}/dispose", status_code=202)
 async def dispose_version(
     version_id: str,
     body: DisposeRequest,
@@ -1793,88 +1805,14 @@ async def dispose_version(
     subject: Subject = Depends(require_subject),
     policy: Policy = Depends(get_policy),
 ):
-    """Lawfully destroy a version's bytes, keeping the anchor and the record of why.
+    """**Propose** the lawful destruction of a version's bytes (ADR 0060). Nothing is destroyed
+    here: the SHO of the case's station approves or declines (`api/disposals.py`).
 
-    This is the writer `DISPOSAL_RECORDED` never had, and the reason
-    `DISPOSED_ANCHOR_ONLY` was a state nothing in the running system could reach. An
-    integrity model with an unreachable state is a model with an untested branch in
-    the one place that matters.
-
-    **Anchored first, or not at all.** A version with no anchor cannot be disposed
-    (409 `not_anchored`). Destroying bytes you were never able to attest to leaves
-    `verify()` returning UNAVAILABLE for ever - an absence nobody can explain - and
-    "we destroyed it lawfully" is a claim that needs the anchor to be worth anything.
-
-    **The derived text goes with it.** Threat AR-13 says disposal does not reach
-    derived text, and a disposal that left the OCR of a destroyed document sitting in
-    `ocr_text` - searchable - would be a disposal in name only. The words, the word
-    boxes and the extracted fields are deleted in the same transaction.
-
-    **The original goes too.** The file as it arrived is kept in the vault (ADR 0050), and
-    a disposal that left it there would be one in name only.
-
-    **The bytes go only if nothing else needs them.** The store is content-addressed,
-    so one file can back several versions. The address is deleted only when no
-    surviving version references it; otherwise the row is disposed and the file stays,
-    which is correct and is why `verify()` checks disposal *before* the bytes.
-
-    The honest claim is bounded: **the stored original is destroyed.** Write-ahead
-    logs, snapshots and any backup taken before now are out of reach of this code, and
-    saying "the document is destroyed" would be a claim this build cannot support
-    (AR-13). Disposal is also unilateral - two-person approval was cut (AR-15) - so it
-    rests on attribution, which is why the audit row is written in the same
-    transaction as the deletion.
+    What a disposal does, once approved, is `record_disposal`: the bytes, the original and the
+    derived text go; the anchor and the record of why stay, so the version verifies as
+    disposed rather than missing. It needs an anchor first, and an order reference always.
+    Until 2026-12-24 one records officer did this alone (AR-15); experiment E4 named it.
     """
-    now = datetime.now(timezone.utc)
-    engine = request.app.state.engine
-    blobs = request.app.state.blobs
+    from api.disposals import propose_disposal
 
-    async with engine.begin() as conn:
-        _, case_id, disclosure = await _resolve_version(
-            conn, policy, subject, version_id, now
-        )
-        # Destroying a document you are only permitted to see redacted is not a thing
-        # to allow, for the same reason attesting to one is not (ADR 0014).
-        _require_original(disclosure)
-        # Only a records officer's post holds this (policies/capabilities): everyone else
-        # replaces a document with a new version and never removes one.
-        await require_capability(conn, subject, "document.dispose", resource_id=case_id)
-
-        sha256, vault_sha256, shared_here = await record_disposal(
-            conn, subject=subject, case_id=case_id, version_id=version_id, basis=body.basis, now=now)
-
-    from infra.vault import destroy_unshared
-
-    bytes_destroyed = await destroy_unshared(engine, blobs, vault_of(request), sha256=sha256,
-                                             vault_sha256=vault_sha256)
-
-    log.info(
-        "version disposed",
-        extra={"version_id": version_id, "case_id": case_id, "basis": body.basis,
-               "bytes_destroyed": bytes_destroyed},
-    )
-    # **Never a false destruction notice, and never an oracle.** The first version
-    # of this response said "the stored original is destroyed" unconditionally, on
-    # the exact path where the bytes had been KEPT. Its fix reported every retention
-    # - `bytes_destroyed: false, shared_address_retained: true` - which turned
-    # disposal into a way to learn whether a file you hold exists in a case you
-    # cannot see: upload it to your own case, dispose it, read the answer. That
-    # count had no authorization predicate (invariant 1).
-    #
-    # So the answer is definite only where it discloses nothing: a sharer in THIS
-    # case. Otherwise it is the same whether the bytes were deleted or kept for
-    # another case, and it says so rather than guessing. The log keeps the real
-    # outcome for the operator.
-    if shared_here:
-        reported: bool | None = False
-        note = DISPOSAL_NOTE_RETAINED_HERE
-    else:
-        reported = None
-        note = DISPOSAL_NOTE_UNDISCLOSED
-    return {
-        "version_id": version_id,
-        "lifecycle_state": "disposed",
-        "basis": body.basis,
-        "bytes_destroyed": reported,
-        "note": note,
-    }
+    return await propose_disposal(request, subject, policy, version_id, body)

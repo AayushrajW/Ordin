@@ -391,6 +391,7 @@ const VERIFICATION_DETAIL = textMap([
   { en: "anchored, but the stored bytes could not be read", hi: "एंकर हो चुका है, पर रखी गई फ़ाइल पढ़ी नहीं जा सकी", mr: "अँकर झाले आहे, पण साठवलेली फाइल वाचता आली नाही" },
   { en: "stored bytes do not match the anchored digest", hi: "रखी गई फ़ाइल एंकर किए गए डाइजेस्ट से मेल नहीं खाती", mr: "साठवलेली फाइल अँकर केलेल्या डायजेस्टशी जुळत नाही" },
   { en: "version record does not match the anchored digest", hi: "संस्करण का अभिलेख एंकर किए गए डाइजेस्ट से मेल नहीं खाता", mr: "आवृत्तीची नोंद अँकर केलेल्या डायजेस्टशी जुळत नाही" },
+  { en: "disposed, but the version record does not match the anchored digest", hi: "निपटान हुआ, पर संस्करण का अभिलेख एंकर किए गए डाइजेस्ट से मेल नहीं खाता", mr: "विल्हेवाट लावली, पण आवृत्तीची नोंद अँकर केलेल्या डायजेस्टशी जुळत नाही" },
   { en: "stored bytes match SHA-256 but not the recorded SHA3-512 digest", hi: "रखी गई फ़ाइल SHA-256 से मेल खाती है, पर दर्ज SHA3-512 डाइजेस्ट से नहीं", mr: "साठवलेली फाइल SHA-256 शी जुळते, पण नोंदवलेल्या SHA3-512 डायजेस्टशी नाही" },
   { en: "stored bytes match the anchored digest", hi: "रखी गई फ़ाइल एंकर किए गए डाइजेस्ट से मेल खाती है", mr: "साठवलेली फाइल अँकर केलेल्या डायजेस्टशी जुळते" },
   { en: "filed before original files were kept: only the working copy is held", hi: "मूल फ़ाइलें रखना शुरू होने से पहले दाखिल: केवल पढ़ने की प्रति रखी है", mr: "मूळ फाइल जतन करणे सुरू होण्यापूर्वी दाखल: फक्त वाचनाची प्रत ठेवली आहे" },
@@ -404,6 +405,15 @@ const DISPOSED_DETAIL: T = {
 export function verificationDetail(detail: string | null | undefined, lang: Language = "en"): string {
   // The API's sentence for a disposal opens with a legal judgement this screen does not repeat.
   if (detail?.endsWith(DISPOSED_DETAIL.en)) return pick(DISPOSED_DETAIL, lang);
+  // An anchor the version recorded, now missing or replaced (ADR 0060). The numbers are row numbers.
+  const lost = /^(original: )?the anchor recorded at row (\d+) (?:is missing|was replaced by row (\d+))$/.exec(detail ?? "");
+  if (lost) {
+    const [, original, row, other] = lost;
+    const whose = original ? pick({ en: "The original's ", hi: "मूल फ़ाइल का ", mr: "मूळ फाइलचा " }, lang) : "";
+    return whose + (other
+      ? pick({ en: `anchor recorded at row ${row} was replaced by row ${other}`, hi: `पंक्ति ${row} पर दर्ज एंकर को पंक्ति ${other} से बदला गया`, mr: `ओळ ${row} वर नोंदवलेला अँकर ओळ ${other} ने बदलला गेला` }, lang)
+      : pick({ en: `anchor recorded at row ${row} is missing`, hi: `पंक्ति ${row} पर दर्ज एंकर गायब है`, mr: `ओळ ${row} वर नोंदवलेला अँकर गहाळ आहे` }, lang));
+  }
   return byText(VERIFICATION_DETAIL, detail, lang);
 }
 

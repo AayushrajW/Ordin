@@ -1726,7 +1726,11 @@ async def admin_dispose(version_id: uuid.UUID, body: AdminDisposeRequestWithOrde
             "SELECT lifecycle_state FROM document_version WHERE id = :v"), {"v": version_id})).scalar_one()
         if state == "disposed":
             raise HTTPException(status_code=409, detail="already_disposed")
-        if await pending_proposal_for(conn, kind="disposal", key="version_id", value=str(version_id)):
+        if await pending_proposal_for(conn, kind="disposal", key="version_id", value=str(version_id)) or (
+                await conn.execute(sa.text(
+                    "SELECT 1 FROM disposal_proposal WHERE version_id = CAST(:v AS uuid) AND status = 'pending' "
+                    "AND expires_at > now()"), {"v": str(version_id)})).first():
+            # One proposal at a time, whichever route made it (ADR 0060).
             raise HTTPException(status_code=409, detail="proposal_pending")
         proposal = await create_proposal(
             conn, kind="disposal", reference=reference, proposed_by=subject.user_id,
@@ -1912,8 +1916,9 @@ async def approve_proposal(proposal_id: uuid.UUID, request: Request, subject: Su
             case_id, place = found
             await require_capability(conn, subject, "document.dispose.by_order", resource_id=case_id)
             sha256, vault_sha256, _ = await record_disposal(
-                conn, subject=subject, case_id=case_id, version_id=payload["version_id"],
-                basis=payload["basis"], now=datetime.now(timezone.utc))
+                conn, actor_id=subject.user_id, case_id=case_id, version_id=payload["version_id"],
+                basis=payload["basis"], now=datetime.now(timezone.utc),
+                disposed_by=proposer, approved_by=subject.user_id)
             await record_order(conn, kind="disposal", reference=row["order_reference"],
                                object_type="document_version", object_id=payload["version_id"],
                                issued_by=subject.user_id, jurisdiction_ids={place})

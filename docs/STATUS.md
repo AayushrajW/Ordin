@@ -54,9 +54,14 @@ slides in `docs/report/`; the synthetic corpus and `docs/archive/` in git; a pub
 installation, `python tasks.py sample` (ADR 0058); the certificate draft on a screen (ADR 0059,
 `/certificate/{version}`).
 
-**Next:** translation of documents (E4). Open: the three integrity weaknesses of experiment E4
-(row-digest edits read UNAVAILABLE, truncated anchors read PENDING, one-person disposal) need a
-plan approved first, as they touch the ledger. The AI model download waits for the builder's yes.
+**2026-12-24, ADR 0060** (migrations 0037-0038, `policies/disposal.v1.yaml`, `capabilities.v11`):
+E4's three fixable weaknesses are closed. A digest edit and a lost anchor read MISMATCH; the
+application's role cannot rewrite a version; disposal on the case route is proposed by the records
+officer with an order and approved by the station's SHO. `db/privileges.json` is re-applied on every
+start, because a restore had widened the app role's permissions on the live database.
+
+**Next:** measure the downloaded Sarvam 30B (`var/ai/`, not in git) on this PC, then translation of
+documents (E4).
 
 **Marathi: interface, OCR and a fine-tuning path** (`docs/PLAN-MARATHI.md`, ADR 0045,
 ADR 0046, migration 0029, `policies/capabilities.v8.yaml`). 2026-12-18, the builder's

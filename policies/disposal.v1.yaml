@@ -1,0 +1,47 @@
+# Who may approve or decline a records officer's proposal to dispose of a version (ADR 0060).
+#
+# The SHO of the station the case belongs to - by the post's station reach, not by any route
+# that opened the case. An SHO who only assists on the case, or who reaches it from another
+# station, does not approve. The proposer never approves their own proposal; the API and a
+# check constraint refuse that by account and by the human acting, so it is not a rule here.
+policy_id: ordin.disposal
+version: 1
+maturity: mvp
+production_adapter: OPA
+
+description: >
+  The SHO of the case's own station, active and in clearance, may decide a disposal proposal.
+  Nobody else may, and an administrator never may, exploring or not.
+
+rules:
+  - id: administrative-post
+    effect: deny
+    when:
+      - post_is_administrative
+
+  - id: inactive-subject
+    effect: deny
+    when:
+      - not subject_is_active
+
+  - id: lapsed-clearance
+    effect: deny
+    when:
+      - not clearance_current
+
+  - id: sealed-without-clearance
+    effect: deny
+    when:
+      - case_is_sealed
+      - not clearance_permits_sealed
+
+  - id: station-sho
+    effect: allow
+    when:
+      - post_may_approve_disposal
+      - post_reads_station
+      - same_organization
+      - same_jurisdiction
+
+  - id: default-deny
+    effect: deny

@@ -36,6 +36,9 @@ class AnchorFacts:
 
     content_sha256: str
     metadata_sha256: str | None = None
+    # The anchor's row in the chain. Compared with the row the version recorded when it was
+    # anchored (ADR 0060): a different row is an anchor that was replaced.
+    seq: int | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class OriginalFacts:
     recorded_sha256: str
     anchor: AnchorFacts | None
     live_sha256: str | None
+    anchored_seq: int | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +69,9 @@ class VersionFacts:
     # None on a version filed before originals were kept, and on a redacted derivative.
     # That is not a missing file: nothing was promised, so nothing can be absent.
     original: OriginalFacts | None = None
+    # The anchor row recorded on the version when it was anchored (ADR 0060). None means it
+    # never was, so a missing anchor is still only PENDING.
+    anchored_seq: int | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +80,21 @@ class Verification:
     version_id: str
     detail: str
     """A short, enumerated-ish explanation. Never a driver message, never content."""
+
+
+def _anchor_gone(anchor: AnchorFacts | None, anchored_seq: int | None) -> str | None:
+    """Why the anchor the version recorded is not the one there now, or None.
+
+    A version that recorded its anchor and has none was anchored and lost it: deleting the
+    newest anchors leaves a valid shorter chain, and without this it read PENDING (E4, row 8).
+    """
+    if anchored_seq is None:
+        return None
+    if anchor is None:
+        return f"the anchor recorded at row {anchored_seq} is missing"
+    if anchor.seq is not None and anchor.seq != anchored_seq:
+        return f"the anchor recorded at row {anchored_seq} was replaced by row {anchor.seq}"
+    return None
 
 
 def verify_original(version_id: str, facts: OriginalFacts) -> Verification:
@@ -85,6 +107,9 @@ def verify_original(version_id: str, facts: OriginalFacts) -> Verification:
     def verdict(state: VerificationState, detail: str) -> Verification:
         return Verification(state, version_id, detail)
 
+    gone = _anchor_gone(facts.anchor, facts.anchored_seq)
+    if gone:
+        return verdict(VerificationState.MISMATCH, f"original: {gone}")
     if facts.live_sha256 is not None and facts.live_sha256 != facts.recorded_sha256:
         return verdict(VerificationState.MISMATCH, "the original file does not match its recorded digest")
     if facts.anchor is not None and facts.anchor.content_sha256 != facts.recorded_sha256:
@@ -104,6 +129,11 @@ _WORST_FIRST = (VerificationState.MISMATCH, VerificationState.UNAVAILABLE,
 def verify_version(facts: VersionFacts) -> Verification:
     """Decide the state, over the working copy and the original both."""
     working = _verify_working_copy(facts)
+    if facts.original is not None and facts.lifecycle_state == "disposed":
+        # No bytes to compare, but its anchor must still be the one it recorded.
+        gone = _anchor_gone(facts.original.anchor, facts.original.anchored_seq)
+        if gone and working.state is not VerificationState.MISMATCH:
+            return Verification(VerificationState.MISMATCH, facts.version_id, f"original: {gone}")
     if facts.original is None or working.state is VerificationState.DISPOSED_ANCHOR_ONLY \
             or facts.lifecycle_state == "disposed":
         return working
@@ -119,10 +149,24 @@ def _verify_working_copy(facts: VersionFacts) -> Verification:
     the exact error invariant 5 names.
 
     Absence of an anchor is checked before absence of bytes, because a document
-    mid-pipeline has a digest and no anchor, and that is normal (ADR 0010).
+    mid-pipeline has a digest and no anchor, and that is normal (ADR 0010) - unless the
+    version recorded the anchor it was given, in which case the anchor was lost (ADR 0060).
+
+    **The record is compared with its anchor before the bytes are looked for** (ADR 0060). A
+    digest edited on the row sends the check to an address with nothing there; that read
+    UNAVAILABLE, and the finding is that the record no longer agrees with its anchor (E4, row 5).
     """
+    gone = _anchor_gone(facts.anchor, facts.anchored_seq)
+    if gone:
+        return Verification(VerificationState.MISMATCH, facts.version_id, gone)
+    record_disagrees = (facts.anchor is not None
+                        and facts.recorded_sha256 != facts.anchor.content_sha256)
+
     # 1. Lawfully disposed. The anchor and the disposition record are what survive.
     if facts.lifecycle_state == "disposed":
+        if record_disagrees:
+            return Verification(VerificationState.MISMATCH, facts.version_id,
+                                "disposed, but the version record does not match the anchored digest")
         if facts.anchor is None or not facts.disposition_recorded:
             # Disposed with no anchor or no disposition record is not a lawful
             # disposal we can attest to - it is an absence we cannot explain.
@@ -145,7 +189,15 @@ def _verify_working_copy(facts: VersionFacts) -> Verification:
             "digest recorded; anchor not yet written",
         )
 
-    # 3. Anchored, but the bytes are not there to compare.
+    # 3. The record against its anchor, before the bytes.
+    if record_disagrees:
+        return Verification(
+            VerificationState.MISMATCH,
+            facts.version_id,
+            "version record does not match the anchored digest",
+        )
+
+    # 4. Anchored, but the bytes are not there to compare.
     if facts.live_sha256 is None:
         return Verification(
             VerificationState.UNAVAILABLE,
@@ -153,22 +205,14 @@ def _verify_working_copy(facts: VersionFacts) -> Verification:
             "anchored, but the stored bytes could not be read",
         )
 
-    # 4. The comparison itself. Both digests must agree: the anchor against the
-    #    bytes, and the version row against the anchor. A version row that disagrees
-    #    with its own anchor is a divergence even if the bytes match one of them.
+    # 5. The comparison itself: the bytes against the anchor.
     if facts.live_sha256 != facts.anchor.content_sha256:
         return Verification(
             VerificationState.MISMATCH,
             facts.version_id,
             "stored bytes do not match the anchored digest",
         )
-    if facts.recorded_sha256 != facts.anchor.content_sha256:
-        return Verification(
-            VerificationState.MISMATCH,
-            facts.version_id,
-            "version record does not match the anchored digest",
-        )
-    # 5. The second digest, where one is on record. Bytes must match both.
+    # 6. The second digest, where one is on record. Bytes must match both.
     if facts.recorded_sha3_512 is not None and facts.live_sha3_512 != facts.recorded_sha3_512:
         return Verification(
             VerificationState.MISMATCH,

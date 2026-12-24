@@ -235,6 +235,7 @@ SQL_REGISTRY = {
     "post_is_reviewer": _post_is_reviewer,
     "post_may_be_designated": _constant(lambda s: s.can("case.designated")),
     "post_reads_station": _constant(lambda s: s.can("case.read.station")),
+    "post_may_approve_disposal": _constant(lambda s: s.can("document.dispose.approve")),
     "post_reads_jurisdiction": _constant(lambda s: s.can("case.read.jurisdiction")),
     "post_may_hold_grant": _constant(lambda s: s.can("case.granted")),
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,

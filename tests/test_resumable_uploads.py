@@ -8,7 +8,6 @@ import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -93,14 +92,29 @@ class World:
                 return
         raise AssertionError("the queue never empties")
 
+    async def dispose(self, version, basis="court_order"):
+        """As it is done now (ADR 0060): the records officer proposes, the station's SHO approves."""
+        await self.sign_in("records")
+        proposed = await self.client.post(f"/versions/{version}/dispose",
+                                          json={"basis": basis, "order_reference": "CRT/ORD/12/2026"})
+        if proposed.status_code != 202:
+            return proposed
+        await self.sign_in("sho")
+        return await self.client.post(f"/disposals/{proposed.json()['proposal_id']}/approve")
+
     async def sql(self, statement, **params):
         async with self.engine.begin() as conn:
             result = await conn.execute(sa.text(statement), params)
             return result.mappings().all() if result.returns_rows else None
 
-    async def as_owner(self, *statements):
+    async def as_owner(self, *statements, guard: bool = True):
+        """As the owner role. `guard=False` switches the version guard (migration 0037) off for
+        this transaction, as only a superuser can: for a test that builds a state the
+        application could not, such as a version filed before originals were kept."""
         owner = create_async_engine(self.app.state.settings.owner_dsn)
         async with owner.begin() as conn:
+            if not guard:
+                await conn.execute(sa.text("SET LOCAL session_replication_role = replica"))
             for statement in statements:
                 await conn.execute(sa.text(statement))
         await owner.dispose()
@@ -557,8 +571,7 @@ async def test_a_worker_that_dies_reading_leaves_no_copy_the_record_does_not_nam
     assert (await world.client.post(f"/versions/{version}/reprocess")).status_code == 200
     await world.work()
     assert (await world.get(f"/versions/{version}/integrity")).json()["state"] == "VERIFIED"
-    await world.sign_in("records")
-    gone = await world.client.post(f"/versions/{version}/dispose", json={"basis": "court_order"})
+    gone = await world.dispose(version)
     assert gone.status_code == 200, gone.text
     assert not held() and not world.vault.exists(sha(PDF))
 
@@ -615,9 +628,10 @@ async def test_a_version_filed_before_originals_were_kept_says_so_and_still_veri
     filed = await world.file(PDF)
     await world.work()
     await world.as_owner(
-        "UPDATE document_version SET vault_sha256 = NULL, original_size = NULL, original_kind = NULL",
+        "UPDATE document_version SET vault_sha256 = NULL, original_size = NULL, original_kind = NULL, "
+        "original_anchored_seq = NULL",
         f"UPDATE anchor_record SET version_id = gen_random_uuid() WHERE version_id = '{filed['version_id']}' "
-        "AND action = 'anchor_original'")
+        "AND action = 'anchor_original'", guard=False)
     url = f"/versions/{filed['version_id']}"
     verdict = (await world.get(f"{url}/integrity")).json()
     assert verdict["state"] == "VERIFIED" and "before original files were kept" in verdict["detail"]
@@ -681,8 +695,7 @@ async def test_disposal_destroys_the_original_unless_another_live_version_needs_
         second = (await pipeline.ingest(conn, case_id=other, filename="b.mp4", data=VIDEO))[1]
     await world.work()
 
-    await world.sign_in("records")
-    gone = await world.client.post(f"/versions/{first}/dispose", json={"basis": "court_order"})
+    gone = await world.dispose(first)
     assert gone.status_code == 200, gone.text
     assert world.vault.digest_of_stored(sha(VIDEO)) == sha(VIDEO), "another case's original was destroyed"
     verdict = (await world.get(f"/versions/{first}/integrity")).json()
@@ -691,7 +704,7 @@ async def test_disposal_destroys_the_original_unless_another_live_version_needs_
 
     async with world.engine.begin() as conn:
         working, original, _ = await record_disposal(
-            conn, subject=SimpleNamespace(user_id=world.ids["records"]), case_id=other, version_id=second,
+            conn, actor_id=world.ids["sho"], disposed_by=world.ids["records"], approved_by=world.ids["sho"], case_id=other, version_id=second,
             basis="court_order", now=datetime.now(timezone.utc))
     assert await destroy_unshared(world.engine, world.blobs, world.vault, sha256=working, vault_sha256=original)
     assert not world.vault.exists(sha(VIDEO))
@@ -716,7 +729,7 @@ async def test_a_check_overtaken_by_a_disposal_says_disposed_and_never_altered(w
     async def dispose():
         async with world.engine.begin() as conn:
             working, original, _ = await record_disposal(
-                conn, subject=SimpleNamespace(user_id=world.ids["records"]), case_id=world.ids["case"],
+                conn, actor_id=world.ids["sho"], disposed_by=world.ids["records"], approved_by=world.ids["sho"], case_id=world.ids["case"],
                 version_id=version, basis="court_order", now=datetime.now(timezone.utc))
         await destroy_unshared(world.engine, world.blobs, world.vault, sha256=working, vault_sha256=original)
 
@@ -740,7 +753,7 @@ async def test_a_disposal_that_stopped_before_the_files_went_is_finished(world):
     upload = await world.send(MEDIA["mp4"] + abandoned)
     await world.work()
     async with world.engine.begin() as conn:
-        await record_disposal(conn, subject=SimpleNamespace(user_id=world.ids["records"]),
+        await record_disposal(conn, actor_id=world.ids["sho"], disposed_by=world.ids["records"], approved_by=world.ids["sho"],
                               case_id=world.ids["case"], version_id=version, basis="court_order",
                               now=datetime.now(timezone.utc))
     # A cancellation that stopped in the same place.

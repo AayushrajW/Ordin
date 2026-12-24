@@ -33,7 +33,8 @@ async def test_no_draft_for_an_original_that_no_longer_matches(world):
 async def test_no_draft_without_the_original(world):
     filed = await world.file(PDF)
     await world.work()
-    await world.as_owner("UPDATE document_version SET vault_sha256 = NULL, original_size = NULL, original_kind = NULL")
+    await world.as_owner("UPDATE document_version SET vault_sha256 = NULL, original_size = NULL, original_kind = NULL, "
+                         "original_anchored_seq = NULL", guard=False)
     assert answer(await world.get(f"/versions/{filed['version_id']}/certificate")) == (409, "cannot_certify:original_not_held")
 
 

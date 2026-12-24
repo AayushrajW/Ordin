@@ -44,6 +44,7 @@ import {
   currentSubject,
   get,
   type Activity,
+  type DisposalPending,
   type DocumentRecord,
   type ExtractedField,
   type Integrity,
@@ -98,8 +99,23 @@ const ERRORS: Record<string, string> = {
   belowfloor: msg("This kind of document, in this case, cannot be held at that level. Nothing was changed."),
   levelsame: msg("The document is already at that level."),
   confirm: msg("The confirmation did not match the version. Nothing was destroyed."),
+  orderreference: msg("Give the order reference, 3 to 80 characters. Nothing was proposed."),
+  orderreferencerequired: msg("Give the order reference, 3 to 80 characters. Nothing was proposed."),
+  proposalpending: msg("A disposal of this version is already waiting for a decision. Nothing was changed."),
+  proposalexpired: msg("That proposal waited more than seven days and has expired. Nothing was destroyed."),
+  proposallapsed: msg("The case has moved, or the proposer no longer holds the post, so the proposal has lapsed. Nothing was destroyed."),
+  proposaldone: msg("That proposal was already decided or withdrawn. Nothing was changed."),
+  secondperson: msg("The person who proposed a disposal cannot also approve it. Nothing was destroyed."),
+  notyours: msg("Only the person who proposed it can withdraw it. Nothing was changed."),
   notanchored:
     msg("This version has no anchor yet, so it cannot be disposed. Destroying bytes that were never attested to leaves an absence nobody can explain."),
+};
+
+const BASIS_LABEL: Record<string, string> = {
+  erroneous_upload: msg("Erroneous upload"),
+  superseded_original: msg("Superseded original"),
+  court_order: msg("Court order"),
+  retention_expiry: msg("Retention expiry (no retention schedule is configured in this build)"),
 };
 
 const humanKey = (key: string) => fieldLabel(key, language());
@@ -601,11 +617,11 @@ export default async function DocumentPage({
   searchParams,
 }: {
   params: Promise<{ documentId: string }>;
-  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; reprocessing?: string; redacted?: string; compare?: string; disposed?: string; page?: string; check?: string }>;
+  searchParams: Promise<{ field?: string; error?: string; version?: string; mode?: string; uploaded?: string; duplicate?: string; reprocessing?: string; redacted?: string; compare?: string; disposed?: string; disposal?: string; page?: string; check?: string }>;
 }) {
   await loadLanguage();
   const { documentId } = await params;
-  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, page: wantedPage, check } = await searchParams;
+  const { field: selectedId, error, version: wantedVersion, mode: rawMode, uploaded, duplicate, reprocessing, redacted, compare: compareId, disposed, disposal, page: wantedPage, check } = await searchParams;
   const subject = await currentSubject();
   const jar = await cookies();
   const lang = parseLanguage(jar.get("ordin_lang")?.value);
@@ -732,7 +748,7 @@ export default async function DocumentPage({
   // a browser with scripting off, where a late card would never be put in place.
   const verdict = get<Integrity>(`/versions/${version.id}/integrity`);
   const verdictLater = !check && version.lifecycle_state !== "disposed" && (version.original_size ?? 0) > CHECK_WITH_PAGE_BYTES;
-  const [fields, ocr, integrity, activity, processing, progress, brief] = await Promise.all([
+  const [fields, ocr, integrity, activity, processing, progress, brief, proposal] = await Promise.all([
     get<ExtractedField[]>(`/versions/${version.id}/fields`).then((f) => f ?? []),
     get<OcrText>(`/versions/${version.id}/text`),
     verdictLater ? Promise.resolve(null) : verdict,
@@ -740,6 +756,8 @@ export default async function DocumentPage({
     original && !version.is_derivative ? get<Processing>(`/versions/${version.id}/processing`) : Promise.resolve(null),
     version.is_derivative ? Promise.resolve(null) : get<VersionProgress>(`/versions/${version.id}/progress`),
     original && !version.is_derivative ? get<DocumentBriefData>(`/versions/${version.id}/brief`) : Promise.resolve(null),
+    original && version.lifecycle_state !== "disposed"
+      ? get<DisposalPending | null>(`/versions/${version.id}/disposal-proposal`) : Promise.resolve(null),
   ]);
   const working = progress !== null && progress.status !== "done" && progress.status !== "failed";
   // The stage that stopped the pipeline, if it ran out of attempts.
@@ -1018,6 +1036,13 @@ export default async function DocumentPage({
                 : disposed === "retained"
                 ? tx("The derived text is removed. The stored bytes were retained because another version in this case uses the same content.")
                 : tx("The derived text is removed. The stored bytes are destroyed unless another record holds the same content; this page does not say which, because that would disclose records you may not see.")}{" "}{tx("Integrity on this version is DISPOSED_ANCHOR_ONLY — that is not a mismatch.")}
+            </Notice>
+          )}
+          {disposal && (
+            <Notice tone="verified" title={disposal === "proposed" ? tx("Disposal proposed") : disposal === "declined" ? tx("Disposal declined") : tx("Proposal withdrawn")}>
+              {disposal === "proposed"
+                ? tx("Nothing is destroyed yet. The SHO of the case's station has been told, and decides.")
+                : tx("Nothing was destroyed, and the proposer has been told.")}
             </Notice>
           )}
           {integrity?.state === "MISMATCH" && (
@@ -1418,7 +1443,51 @@ export default async function DocumentPage({
                 </form>
               </details>
             )}
-            {may.has("document.dispose") && !document.diary_entry && !version.is_derivative && version.lifecycle_state !== "disposed" && (
+            {proposal && (
+              <div className="surface-quiet border-l-4 border-l-danger-300 px-5 py-4 md:col-span-2 2xl:col-span-1">
+                <p className="flex items-center gap-2.5 text-[0.875rem] font-semibold text-danger-700">
+                  <span aria-hidden className="tile-alerts h-8 w-8"><IconAlert className="h-4 w-4" /></span>
+                  {tx("Disposal waiting for a decision")}
+                </p>
+                <dl className="mt-3 space-y-1 text-[0.8125rem] text-ink-600">
+                  <div><dt className="inline font-semibold">{tx("Proposed by")}:</dt> <dd className="inline">{proposal.proposed_by}, {when(proposal.proposed_at, lang)}</dd></div>
+                  <div><dt className="inline font-semibold">{tx("Basis")}:</dt> <dd className="inline">{tx(BASIS_LABEL[proposal.basis] ?? "Other")}</dd></div>
+                  <div><dt className="inline font-semibold">{tx("Order")}:</dt> <dd className="mono inline">{proposal.order_reference}</dd></div>
+                  <div><dt className="inline font-semibold">{tx("Expires")}:</dt> <dd className="inline">{when(proposal.expires_at, lang)}</dd></div>
+                </dl>
+                {proposal.may_decide && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <form method="post" action="/actions/govern">
+                      <input type="hidden" name="intent" value="disposal-approve" />
+                      <input type="hidden" name="proposal_id" value={proposal.proposal_id} />
+                      <input type="hidden" name="version_id" value={version.id} />
+                      <input type="hidden" name="next" value={here} />
+                      <button type="submit" className="btn-danger">{rich("Approve: destroy v{0}", version.version_no)}</button>
+                    </form>
+                    <form method="post" action="/actions/govern">
+                      <input type="hidden" name="intent" value="disposal-decline" />
+                      <input type="hidden" name="proposal_id" value={proposal.proposal_id} />
+                      <input type="hidden" name="version_id" value={version.id} />
+                      <input type="hidden" name="next" value={here} />
+                      <button type="submit" className="btn-quiet">{tx("Decline")}</button>
+                    </form>
+                  </div>
+                )}
+                {proposal.may_withdraw && (
+                  <form method="post" action="/actions/govern" className="mt-3">
+                    <input type="hidden" name="intent" value="disposal-withdraw" />
+                    <input type="hidden" name="proposal_id" value={proposal.proposal_id} />
+                    <input type="hidden" name="version_id" value={version.id} />
+                    <input type="hidden" name="next" value={here} />
+                    <button type="submit" className="btn-quiet">{tx("Withdraw the proposal")}</button>
+                  </form>
+                )}
+                {!proposal.may_decide && !proposal.may_withdraw && (
+                  <p className="mt-3 text-[0.75rem] text-ink-500">{tx("The SHO of the case's station decides.")}</p>
+                )}
+              </div>
+            )}
+            {!proposal && may.has("document.dispose") && !document.diary_entry && !version.is_derivative && version.lifecycle_state !== "disposed" && (
               <details className="surface-quiet border-l-4 border-l-danger-300 px-5 py-4 md:col-span-2 2xl:col-span-1">
                 <summary className="flex cursor-pointer items-center gap-2.5 text-[0.875rem] font-semibold text-danger-700">
                   <span aria-hidden className="tile-alerts h-8 w-8"><IconAlert className="h-4 w-4" /></span>
@@ -1426,7 +1495,7 @@ export default async function DocumentPage({
                 </summary>
                 <form method="post" action="/actions/govern" className="mt-3 space-y-2">
                   <p className="text-[0.8125rem] leading-relaxed text-ink-500">
-                    {rich("Destroys the stored bytes (kept only if another version shares them) and the derived text of {0}, after the anchor exists. {1} The digest, the anchor and this disposal record survive, so the version will verify as disposed rather than as missing. Unilateral in this build: there is no second officer to approve it.", <span className="mono font-semibold">v{version.version_no}</span>, <strong>{tx("This cannot be undone.")}</strong>)}
+                    {rich("Proposes destroying the stored bytes (kept only if another version shares them) and the derived text of {0}. Nothing happens until the SHO of the case's station approves. {1} The digest, the anchor and the disposal record survive, so the version will verify as disposed rather than as missing.", <span className="mono font-semibold">v{version.version_no}</span>, <strong>{tx("Once approved, it cannot be undone.")}</strong>)}
                   </p>
                   <input type="hidden" name="intent" value="dispose" />
                   <input type="hidden" name="version_id" value={version.id} />
@@ -1444,6 +1513,11 @@ export default async function DocumentPage({
                     </select>
                   </label>
                   <label className="block text-[0.8125rem] font-semibold text-ink-600">
+                    {tx("Order reference")}
+                    <input type="text" name="order_reference" required minLength={3} maxLength={80} autoComplete="off"
+                      placeholder={tx("e.g. the court order's number")} className="field mt-1 text-sm" />
+                  </label>
+                  <label className="block text-[0.8125rem] font-semibold text-ink-600">
                     {rich("Type {0} to confirm", <span className="mono">v{version.version_no}</span>)}
                     <input
                       type="text"
@@ -1457,7 +1531,7 @@ export default async function DocumentPage({
                     />
                   </label>
                   <button type="submit" className="btn-danger w-full">
-                    {rich("Destroy v{0} permanently", version.version_no)}
+                    {rich("Propose destroying v{0}", version.version_no)}
                   </button>
                 </form>
               </details>

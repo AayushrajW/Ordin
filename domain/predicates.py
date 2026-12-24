@@ -110,6 +110,10 @@ def _post_reads_station(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.can("case.read.station")
 
 
+def _post_may_approve_disposal(s: Subject, c: CaseFacts, at: datetime) -> bool:
+    return s.can("document.dispose.approve")
+
+
 def _post_reads_jurisdiction(s: Subject, c: CaseFacts, at: datetime) -> bool:
     return s.can("case.read.jurisdiction")
 
@@ -216,6 +220,7 @@ REGISTRY: dict[str, Predicate] = {
     "post_is_reviewer": _post_is_reviewer,
     "post_may_be_designated": _post_may_be_designated,
     "post_reads_station": _post_reads_station,
+    "post_may_approve_disposal": _post_may_approve_disposal,
     "post_reads_jurisdiction": _post_reads_jurisdiction,
     "post_may_hold_grant": _post_may_hold_grant,
     "case_beneath_jurisdiction": _case_beneath_jurisdiction,

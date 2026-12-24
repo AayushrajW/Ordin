@@ -93,7 +93,8 @@ async def api(live_settings, tmp_path):
         "sha256": result.content_sha256,
     }
     async with engine.connect() as conn:
-        for fragment, key in (("SI Kavya", "officer"), ("PP Arjun", "grantee"), ("RO Nisha", "records")):
+        for fragment, key in (("SI Kavya", "officer"), ("PP Arjun", "grantee"), ("RO Nisha", "records"),
+                              ("SHO Rahul", "sho")):
             ids[key] = str(
                 (
                     await conn.execute(
@@ -115,9 +116,14 @@ async def sign_in(client, user_id: str) -> None:
 
 
 async def dispose(client, ids, path: str, body: dict):
-    """Dispose as the records officer - nobody else may - then hand back to the officer."""
+    """Dispose as it is done now (ADR 0060): the records officer proposes, with an order, and
+    the station's SHO approves. A refused proposal is returned as it is; then hand back to the
+    officer."""
     await sign_in(client, ids["records"])
-    response = await client.post(path, json=body)
+    response = await client.post(path, json={"order_reference": "CRT/ORD/12/2026", **body})
+    if response.status_code == 202:
+        await sign_in(client, ids["sho"])
+        response = await client.post(f"/disposals/{response.json()['proposal_id']}/approve")
     await sign_in(client, ids["officer"])
     return response
 
@@ -391,13 +397,15 @@ async def test_disposal_is_recorded_with_its_basis_and_on_the_chain(api):
             await conn.execute(
                 sa.text(
                     "SELECT action, object_type, object_id FROM audit_event "
-                    "ORDER BY seq DESC LIMIT 1"
+                    "WHERE action = 'disposal_recorded' ORDER BY seq DESC LIMIT 1"
                 )
             )
         ).mappings().one()
 
     assert record["basis"] == "erroneous_upload"
     assert str(record["disposed_by"]) == ids["records"]
+    # ADR 0060: the second person is on the record beside the first.
+    assert str(record["approved_by"]) == ids["sho"]
     assert audit["action"] == "disposal_recorded"
     assert audit["object_id"] == ids["version"]
 

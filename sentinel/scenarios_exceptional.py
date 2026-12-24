@@ -292,7 +292,13 @@ async def disposal_is_not_tampering(ctx) -> str:
     refused = await ctx.client.post(path_to, json={"basis": "retention_expiry"})
     assert refused.status_code == 403, f"an investigating officer may dispose: {refused.status_code}"
     await _sign_in(ctx, "records")
-    disposed = await ctx.client.post(path_to, json={"basis": "retention_expiry"})
+    proposed = await ctx.client.post(path_to, json={"basis": "retention_expiry", "order_reference": "SNT/ORD/1"})
+    assert proposed.status_code == 202, f"proposal refused: {proposed.text}"
+    # ADR 0060: one person never disposes. The records officer cannot approve their own.
+    own = await ctx.client.post(f"/disposals/{proposed.json()['proposal_id']}/approve")
+    assert own.status_code == 403, f"the proposer approved their own disposal: {own.status_code}"
+    await _sign_in(ctx, "cleared")  # the SHO of the case's station
+    disposed = await ctx.client.post(f"/disposals/{proposed.json()['proposal_id']}/approve")
     assert disposed.status_code == 200, f"disposal refused: {disposed.text}"
 
     verdict = (await ctx.client.get(f"/versions/{version_id}/integrity")).json()

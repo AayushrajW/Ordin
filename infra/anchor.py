@@ -139,13 +139,14 @@ class LocalAnchorStore:
         existing = (
             await conn.execute(
                 sa.text(
-                    "SELECT row_hash FROM anchor_record WHERE version_id = :v AND action = :a"
+                    "SELECT seq, row_hash FROM anchor_record WHERE version_id = :v AND action = :a"
                 ),
                 {"v": version_id, "a": action},
             )
-        ).scalar_one_or_none()
+        ).one_or_none()
         if existing:
-            return existing
+            await self._record_on_version(conn, version_id=version_id, action=action, seq=existing.seq)
+            return existing.row_hash
 
         row = AnchorRow(
             case_id=str(case_id),
@@ -159,13 +160,13 @@ class LocalAnchorStore:
         prev = await self.head_hash(conn)
         row_hash = compute_anchor_hash(prev, row)
 
-        await conn.execute(
+        seq = (await conn.execute(
             sa.text(
                 "INSERT INTO anchor_record "
                 "(case_id, document_id, version_id, content_sha256, actor_id, action, "
                 " utc_ts, prev_row_hash, row_hash) "
                 "VALUES (:case_id, :document_id, :version_id, :content_sha256, :actor_id, "
-                "        :action, :utc_ts, :prev, :row_hash)"
+                "        :action, :utc_ts, :prev, :row_hash) RETURNING seq"
             ),
             {
                 "case_id": row.case_id,
@@ -178,8 +179,23 @@ class LocalAnchorStore:
                 "prev": prev,
                 "row_hash": row_hash,
             },
-        )
+        )).scalar_one()
+        await self._record_on_version(conn, version_id=version_id, action=action, seq=seq)
         return row_hash
+
+    @staticmethod
+    async def _record_on_version(conn, *, version_id: str, action: str, seq: int) -> None:
+        """The version remembers its anchor row, in the anchor's own transaction (ADR 0060).
+
+        Without it, deleting the newest anchors left a version that looked as though it had
+        never been anchored, and it read PENDING. Set once; a retry that finds it set changes
+        nothing. The database refuses a row that is not this version's anchor.
+        """
+        column = "original_anchored_seq" if action == ANCHOR_ORIGINAL else "anchored_seq"
+        await conn.execute(
+            sa.text(f"UPDATE document_version SET {column} = :s WHERE id = :v AND {column} IS NULL"),
+            {"s": seq, "v": version_id},
+        )
 
     async def for_version(self, conn, version_id: str, *, action: str = ANCHOR) -> dict | None:
         row = (

@@ -244,7 +244,9 @@ def cmd_doctor() -> int:
 
 def cmd_migrate() -> int:
     run([PY, "-m", "alembic", "upgrade", "head"])
-    return 0
+    # The application's permissions, exactly as db/privileges.json says, whatever a restore or
+    # a sample load left behind (ADR 0060). Refuses to report success on any difference.
+    return run([PY, "-m", "infra.privileges", "apply"], check=False).returncode
 
 
 def render_env(example: str, master_key: str, signing_key: str = "",
@@ -997,7 +999,9 @@ def cmd_start() -> int:
     if database_revision() is not None and not check_database_identity():
         print("    refusing to start against a database this checkout did not migrate")
         return 2
-    cmd_migrate()
+    if cmd_migrate() != 0:
+        print("  the application's database permissions could not be set; nothing else was started")
+        return 1
     if run([PY, "-m", "infra.structure", str(ROOT / "config" / "structure.yaml")],
            check=False).returncode != 0:
         return 1

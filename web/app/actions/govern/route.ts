@@ -74,8 +74,16 @@ export async function POST(request: Request) {
     if (typeof confirm !== "string" || !/^v\d+$/.test(confirm.trim())) {
       return back(target, "confirm");
     }
+    // The order behind it (ADR 0060). Checked again by the API; here only its length.
+    const order = String(form.get("order_reference") ?? "").trim();
+    if (order.length < 3 || order.length > 80) return back(target, "orderreference");
     path = `/versions/${versionId}/dispose`;
-    body = JSON.stringify({ basis });
+    body = JSON.stringify({ basis, order_reference: order });
+  } else if (intent === "disposal-approve" || intent === "disposal-decline" || intent === "disposal-withdraw") {
+    // The second person's decision (ADR 0060). The API decides who may; this only routes it.
+    const proposalId = form.get("proposal_id");
+    if (typeof proposalId !== "string" || !UUID.test(proposalId)) return back(target, "input");
+    path = `/disposals/${proposalId}/${intent.slice("disposal-".length)}`;
   } else if (intent === "create-case") {
     // The organization and station are not sent: the API takes them from the post the
     // officer holds, so nobody can file a case into another station.
@@ -279,6 +287,10 @@ export async function POST(request: Request) {
     if (detail === "clearance_sufficient") return back(target, "alreadyopen");
     if (detail === "case_not_sealed") return back(target, "notsealed");
     if (detail === "already_disposed") return back(target, "alreadydisposed");
+    if (detail === "proposal_pending") return back(target, "proposalpending");
+    if (detail === "proposal_expired") return back(target, "proposalexpired");
+    if (detail === "proposal_lapsed") return back(target, "proposallapsed");
+    if (detail === "proposal_not_pending") return back(target, "proposaldone");
     if (detail === "transfer_pending") return back(target, "transferpending");
     if (detail.startsWith("transfer_") || detail === "case_moved_meanwhile") return back(target, "transferdone");
     if (detail === "already_assisting") return back(target, "alreadyassisting");
@@ -289,18 +301,30 @@ export async function POST(request: Request) {
   }
   if (upstream.status === 403) {
     const detail = ((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail;
-    return back(target, detail === "identity_masked" ? "masked" : detail === "viewing_as_read_only" ? "viewingas" : "postmaynot");
+    return back(target, detail === "identity_masked" ? "masked" : detail === "viewing_as_read_only" ? "viewingas"
+      : detail === "second_person_required" ? "secondperson" : detail === "not_your_proposal" ? "notyours" : "postmaynot");
   }
   if (upstream.status === 400) {
     // Enumerated refusals that say what to do differently; nothing else is read.
     const detail = String(((await upstream.json().catch(() => ({}))) as { detail?: unknown }).detail ?? "");
-    const known = ["not_yourself", "same_station", "other_organization", "would_not_open", "not_a_station", "already_there"];
+    const known = ["not_yourself", "same_station", "other_organization", "would_not_open", "not_a_station", "already_there",
+      "order_reference_required"];
     return back(target, known.includes(detail) ? detail.replace(/_/g, "") : "refused");
   }
   if (upstream.status === 404) return back(target, "refused");
   if (upstream.status === 422) return back(target, await typedRefusal(upstream, "input"));
   if (!upstream.ok) return back(target, "refused");
   if (intent === "dispose") {
+    // A proposal now (ADR 0060): nothing is destroyed until the station's SHO approves.
+    const base = target.split("?")[0];
+    return back(`${base}?version=${String(form.get("version_id"))}&disposal=proposed`);
+  }
+  if (intent === "disposal-decline" || intent === "disposal-withdraw") {
+    const base = target.split("?")[0];
+    const versionId = form.get("version_id");
+    return back(`${base}?${typeof versionId === "string" && UUID.test(versionId) ? `version=${versionId}&` : ""}disposal=${intent === "disposal-decline" ? "declined" : "withdrawn"}`);
+  }
+  if (intent === "disposal-approve") {
     const base = target.split("?")[0];
     const versionId = form.get("version_id");
     // **Say what happened to the bytes, not what usually happens.** The API keeps

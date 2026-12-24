@@ -32,6 +32,7 @@ async def version_record(conn, version_id: str) -> dict:
         "SELECT dv.id, dv.document_id, dv.version_no, dv.sha256, dv.sha3_512, dv.lifecycle_state, "
         "       dv.working_copy, dv.not_read_reason, dv.vault_sha256, dv.original_size, dv.original_kind, "
         "       dv.derived_from_version_id IS NOT NULL AS is_derivative, d.title, d.case_id, "
+        "       dv.anchored_seq, dv.original_anchored_seq, "
         "       a.content_sha256 AS anchored, a.seq, a.utc_ts AS anchored_at, "
         "       o.content_sha256 AS original_anchored, o.seq AS original_seq, o.utc_ts AS original_anchored_at, "
         "       EXISTS (SELECT 1 FROM disposition x WHERE x.version_id = dv.id) AS disposed "
@@ -51,8 +52,9 @@ class Checked:
 def _original_facts(row: dict, live: tuple | None) -> OriginalFacts:
     return OriginalFacts(
         recorded_sha256=row["vault_sha256"],
-        anchor=AnchorFacts(row["original_anchored"]) if row["original_anchored"] else None,
-        live_sha256=live[0] if live else None)
+        anchor=AnchorFacts(row["original_anchored"], seq=row["original_seq"]) if row["original_anchored"] else None,
+        live_sha256=live[0] if live else None,
+        anchored_seq=row["original_anchored_seq"])
 
 
 async def _disposed_meanwhile(engine, row: dict) -> dict | None:
@@ -113,7 +115,8 @@ async def _check(row: dict, blobs, vault) -> Checked:
         version_id=str(row["id"]),
         lifecycle_state=row["lifecycle_state"],
         recorded_sha256=row["sha256"],
-        anchor=AnchorFacts(row["anchored"]) if row["anchored"] else None,
+        anchor=AnchorFacts(row["anchored"], seq=row["seq"]) if row["anchored"] else None,
+        anchored_seq=row["anchored_seq"],
         live_sha256=working_live[0] if working_live else None,
         disposition_recorded=bool(row["disposed"]),
         recorded_sha3_512=row["sha3_512"],

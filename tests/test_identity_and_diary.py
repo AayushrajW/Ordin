@@ -625,7 +625,8 @@ async def test_a_correction_does_not_outlast_the_window_it_was_begun_in(world, l
 async def test_a_locked_entry_is_not_disposed_of_by_its_copy(world):  # noqa: F811
     v = await locked(world)
     version = (await (await world.as_("io")).get(f"/documents/{v['document_id']}")).json()["versions"][0]["id"]
-    refused = await (await world.as_("records")).post(f"/versions/{version}/dispose", json={"basis": "erroneous_upload"})
+    refused = await (await world.as_("records")).post(f"/versions/{version}/dispose",
+                                                       json={"basis": "erroneous_upload", "order_reference": "ORD/1/2026"})
     assert (refused.status_code, refused.json()["detail"]) == (409, "locked_diary_entry")
 
 

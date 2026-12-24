@@ -13,6 +13,7 @@ const LABELS: Record<string, { en: string; hi: string; mr: string }> = {
   upload_cancelled: { en: "gave up an upload", hi: "ने अपलोड रद्द किया", mr: "यांनी अपलोड रद्द केले" },
   upload_expired: { en: "did not finish an upload in time", hi: "ने अपलोड समय पर पूरा नहीं किया", mr: "यांनी अपलोड वेळेत पूर्ण केले नाही" },
   original_downloaded: { en: "downloaded the original file", hi: "ने मूल फ़ाइल डाउनलोड की", mr: "यांनी मूळ फाइल डाउनलोड केली" },
+  proposal_declined: { en: "declined a proposal", hi: "ने एक प्रस्ताव अस्वीकार किया", mr: "यांनी एक प्रस्ताव नाकारला" },
   certificate_drafted: { en: "drafted the electronic-record certificate", hi: "ने इलेक्ट्रॉनिक अभिलेख प्रमाणपत्र का प्रारूप बनाया", mr: "यांनी इलेक्ट्रॉनिक अभिलेख प्रमाणपत्राचा मसुदा केला" },
   version_created: { en: "produced a redacted copy", hi: "ने गोपित प्रति बनाई", mr: "यांनी काळेकरण केलेली प्रत तयार केली" },
   document_viewed: { en: "viewed a page", hi: "ने पृष्ठ देखा", mr: "यांनी पृष्ठ पाहिले" },
@@ -47,7 +48,7 @@ const LABELS: Record<string, { en: string; hi: string; mr: string }> = {
   ocr_training_requested: { en: "asked for the OCR training set", hi: "ने OCR प्रशिक्षण संग्रह बनाने का अनुरोध किया", mr: "यांनी OCR प्रशिक्षण संच तयार करण्याची विनंती केली" },
   ocr_training_built: { en: "built the OCR training set", hi: "ने OCR प्रशिक्षण संग्रह बनाया", mr: "यांनी OCR प्रशिक्षण संच तयार केला" },
   ocr_training_purged: { en: "deleted the OCR training set", hi: "ने OCR प्रशिक्षण संग्रह मिटाया", mr: "यांनी OCR प्रशिक्षण संच काढून टाकला" },
-  proposal_made: { en: "sent an act for a second administrator's approval", hi: "ने एक कार्य दूसरे प्रशासक की मंज़ूरी के लिए भेजा", mr: "यांनी एक कार्यवाही दुसऱ्या प्रशासकाच्या मंजुरीसाठी पाठवली" },
+  proposal_made: { en: "sent an act for a second person's approval", hi: "ने एक कार्य दूसरे व्यक्ति की मंज़ूरी के लिए भेजा", mr: "यांनी एक कार्यवाही दुसऱ्या व्यक्तीच्या मंजुरीसाठी पाठवली" },
   proposal_approved: { en: "approved another administrator's proposal", hi: "ने दूसरे प्रशासक का प्रस्ताव मंज़ूर किया", mr: "यांनी दुसऱ्या प्रशासकाचा प्रस्ताव मंजूर केला" },
   proposal_withdrawn: { en: "withdrew a proposal", hi: "ने प्रस्ताव वापस लिया", mr: "यांनी प्रस्ताव मागे घेतला" },
 };

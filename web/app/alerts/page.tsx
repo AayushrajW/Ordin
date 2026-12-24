@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import Shell, { PageHeader } from "../components/Shell";
 import { IconAlert, IconArrowRight, IconCases, IconEye, IconLock, IconPen } from "../components/icons";
 import { Empty, Notice, when } from "../components/ui";
-import { currentSubject, get, type AlertNotice, type IncomingTransfer } from "../lib/api";
+import { currentSubject, get, type AlertNotice, type DisposalWaiting, type IncomingTransfer } from "../lib/api";
 import { docClassLabel } from "../lib/docClass";
 import { isRegionalOnly, parseLanguage, pick, regional } from "../lib/i18n";
 import { loadLanguage, msg, rich, tx, language } from "../lib/tr";
@@ -30,6 +30,8 @@ const WHAT: Record<AlertNotice["kind"], { en: string; hi: string; mr: string; se
   prosecution_opened: { en: "filed the chargesheet; the case is open to your office for prosecution", hi: "ने आरोप पत्र दाखिल किया; अभियोजन हेतु मुक़दमा आपके कार्यालय को खुला", mr: "यांनी दोषारोपपत्र दाखल केले; खटला चालवण्यासाठी प्रकरण तुमच्या कार्यालयाला खुले झाले", serious: false },
   lab_dispatched: { en: "sent an item to your laboratory", hi: "ने आपकी प्रयोगशाला को वस्तु भेजी", mr: "यांनी तुमच्या प्रयोगशाळेला एक वस्तू पाठवली", serious: false },
   bundle_received: { en: "sent your court a case bundle", hi: "ने आपके न्यायालय को मुक़दमे का बंडल भेजा", mr: "यांनी तुमच्या न्यायालयाला प्रकरणाचा संच पाठवला", serious: false },
+  disposal_proposed: { en: "proposed disposing of a document; it waits for your decision", hi: "ने एक दस्तावेज़ के निपटान का प्रस्ताव दिया; आपके निर्णय की प्रतीक्षा है", mr: "यांनी एका दस्तऐवजाच्या विल्हेवाटीचा प्रस्ताव दिला; तुमच्या निर्णयाची प्रतीक्षा आहे", serious: true },
+  disposal_decided: { en: "decided your disposal proposal", hi: "ने आपके निपटान प्रस्ताव पर निर्णय लिया", mr: "यांनी तुमच्या विल्हेवाट प्रस्तावावर निर्णय घेतला", serious: false },
   custody_awaited: { en: "recorded a seized object for the Malkhana to receive", hi: "ने मालखाने हेतु ज़ब्त वस्तु दर्ज की", mr: "यांनी मालखान्यात जमा करण्यासाठी जप्त मुद्देमाल नोंदवला", serious: false },
 };
 
@@ -67,6 +69,9 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   const t = (en: string, hi: string, mr: string) => pick({ en, hi, mr }, only);
   const notices = await get<AlertNotice[]>("/notices");
   const incoming = subject.capabilities?.includes("case.transfer") ? await get<IncomingTransfer[]>("/transfers/incoming") : null;
+  // Disposals waiting on the reader: to decide (the station's SHO) or their own (ADR 0060).
+  const disposals = subject.capabilities?.some((c) => c === "document.dispose.approve" || c === "document.dispose")
+    ? (await get<DisposalWaiting[]>("/disposals/pending")) ?? [] : [];
   const unseen = (notices ?? []).filter((n) => !n.seen).length;
 
   return (
@@ -118,6 +123,29 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                     </form>
                   </div>
                   <p className="mt-2 text-[0.8125rem] text-ink-500">{t("Accepting makes it your station's case. You can open it then, not before.", "स्वीकार करने पर ही मुक़दमा खुलेगा।", "स्वीकारल्यावर ते तुमच्या ठाण्याचे प्रकरण होते. तेव्हाच ते उघडता येईल, आधी नाही.")}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {disposals.length > 0 && (
+          <section aria-labelledby="disposals-heading">
+            <h2 id="disposals-heading" className="section-title mb-4 flex items-center gap-3 text-lg">
+              <span className="tile-alerts h-9 w-9"><IconAlert className="h-4 w-4" /></span>
+              {t("Disposals waiting for a decision", "निर्णय की प्रतीक्षा में निपटान", "निर्णयाच्या प्रतीक्षेत विल्हेवाट")}
+            </h2>
+            <ul className="space-y-3">
+              {disposals.map((d) => (
+                <li key={d.proposal_id} className="panel border-l-4 border-l-danger-500 px-6 py-5">
+                  <p className="text-[0.9375rem] text-ink-800">
+                    <span className="font-mono font-semibold">{d.case_reference}</span> · <span lang="en">{d.title}</span> · v{d.version_no}
+                  </p>
+                  <p className="mt-0.5 text-[0.8125rem] text-ink-500">
+                    {d.proposed_by} · {when(d.proposed_at, lang)} · {t("Order", "आदेश", "आदेश")} <span className="mono">{d.order_reference}</span>
+                  </p>
+                  <a href={`/documents/${d.document_id}?version=${d.version_id}`} className="btn-quiet mt-3 inline-flex rounded-full px-3.5 py-1.5 text-[0.8125rem]">
+                    {d.may_decide ? t("Open and decide", "खोलें और निर्णय करें", "उघडा आणि निर्णय घ्या") : t("Open", "खोलें", "उघडा")}
+                  </a>
                 </li>
               ))}
             </ul>

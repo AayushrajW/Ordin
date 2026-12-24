@@ -27,6 +27,7 @@ from api.export import router as export_router
 from api.health import build_report
 from api.logging import CorrelationIdMiddleware, configure_logging
 from api.originals import router as originals_router
+from api.disposals import router as disposals_router
 from api.search import router as search_router
 from api.sentinel_routes import router as sentinel_router
 from api.diary import router as diary_router
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Who may review documents for authenticity (slice 12) - a separate question from
     # who may read a case, so a reviewer post gains no case read from it.
     app.state.review_policy = load_policy(latest_policy_path(policies, "review"))
+    app.state.disposal_policy = load_policy(latest_policy_path(policies, "disposal"))
     # Procedural configuration rather than authorization, but loaded the same way
     # and for the same reason: a malformed file stops the process instead of
     # quietly reporting every case complete.
@@ -213,6 +215,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(law_router)
     app.include_router(passkeys_router)
     app.include_router(account_router)
+    app.include_router(disposals_router)
 
     @app.get("/health")
     async def health() -> JSONResponse:

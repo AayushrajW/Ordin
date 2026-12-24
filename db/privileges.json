@@ -1,0 +1,612 @@
+{
+ "access_grant": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "administrative_order": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "administrative_proposal": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "decided_at": [
+    "UPDATE"
+   ],
+   "decided_by": [
+    "UPDATE"
+   ],
+   "status": [
+    "UPDATE"
+   ]
+  }
+ },
+ "alembic_version": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "anchor_record": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "anchor_record_seq_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "app_user": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "audit_checkpoint": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "audit_checkpoint_seq_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "audit_event": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "audit_event_seq_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "auth_challenge": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "break_glass_access": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "case_assignment": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "case_record": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "case_transfer": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "decided_at": [
+    "UPDATE"
+   ],
+   "decided_by": [
+    "UPDATE"
+   ],
+   "remark": [
+    "UPDATE"
+   ],
+   "state": [
+    "UPDATE"
+   ]
+  }
+ },
+ "court_bundle": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "revoked_at": [
+    "UPDATE"
+   ],
+   "revoked_by": [
+    "UPDATE"
+   ]
+  }
+ },
+ "court_bundle_version": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "custody_item": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "register_no": [
+    "UPDATE"
+   ]
+  }
+ },
+ "custody_movement": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "diary_entry": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "diary_version": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE"
+  ],
+  "columns": {}
+ },
+ "disposal_proposal": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "decided_at": [
+    "UPDATE"
+   ],
+   "decided_by": [
+    "UPDATE"
+   ],
+   "decided_by_actor": [
+    "UPDATE"
+   ],
+   "status": [
+    "UPDATE"
+   ]
+  }
+ },
+ "disposition": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "document": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "document_level_change": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "document_review": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "document_version": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "access_class": [
+    "UPDATE"
+   ],
+   "anchored_seq": [
+    "UPDATE"
+   ],
+   "lifecycle_state": [
+    "UPDATE"
+   ],
+   "not_read_reason": [
+    "UPDATE"
+   ],
+   "original_anchored_seq": [
+    "UPDATE"
+   ],
+   "sha256": [
+    "UPDATE"
+   ],
+   "sha3_512": [
+    "UPDATE"
+   ],
+   "working_copy": [
+    "UPDATE"
+   ]
+  }
+ },
+ "export_record": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "extracted_field": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "identity_unmask": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "jurisdiction": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "notice": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "emailed_at": [
+    "UPDATE"
+   ],
+   "seen_at": [
+    "UPDATE"
+   ],
+   "seen_by": [
+    "UPDATE"
+   ]
+  }
+ },
+ "ocr_text": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "ocr_training_build": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "error_type": [
+    "UPDATE"
+   ],
+   "finished_at": [
+    "UPDATE"
+   ],
+   "samples_added": [
+    "UPDATE"
+   ],
+   "skipped": [
+    "UPDATE"
+   ],
+   "status": [
+    "UPDATE"
+   ]
+  }
+ },
+ "ocr_training_sample": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "purged_at": [
+    "UPDATE"
+   ]
+  }
+ },
+ "ocr_word": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "ocr_word_id_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "organization": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "party": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "withdrawn_at": [
+    "UPDATE"
+   ],
+   "withdrawn_by": [
+    "UPDATE"
+   ]
+  }
+ },
+ "passkey_credential": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "password_reset": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "policy_decision": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "policy_decision_seq_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "post": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "processing_job": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "recovery_code": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "redaction_manifest": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "redaction_region": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
+ "redaction_region_id_seq": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "USAGE"
+  ],
+  "columns": {}
+ },
+ "system_heartbeat": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "upload_chunk": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "DELETE"
+  ],
+  "columns": {}
+ },
+ "upload_session": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {
+   "content_sha256": [
+    "UPDATE"
+   ],
+   "duplicate": [
+    "UPDATE"
+   ],
+   "filename": [
+    "UPDATE"
+   ],
+   "finished_at": [
+    "UPDATE"
+   ],
+   "refusal": [
+    "UPDATE"
+   ],
+   "status": [
+    "UPDATE"
+   ],
+   "version_id": [
+    "UPDATE"
+   ]
+  }
+ },
+ "version_progress": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT",
+   "UPDATE"
+  ],
+  "columns": {}
+ },
+ "version_signature": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ }
+}
