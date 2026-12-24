@@ -8,7 +8,7 @@ requires-python = ">=3.11,<3.12"
 # 3.13; running a different interpreter natively than the one that ships is the
 # dev/demo divergence the two-path acceptance test exists to catch.
 dependencies = [
-    "fastapi>=0.115,<0.116",
+    "fastapi>=0.168,<0.169",
     "uvicorn[standard]>=0.32,<0.33",
     "sqlalchemy[asyncio]>=2.0,<2.1",
     "asyncpg>=0.30,<0.31",
@@ -52,7 +52,7 @@ dependencies = [
     #                 the same standard. Hand-rolling anything here is forbidden.
     #   production  : unchanged. The part that changes is where the MASTER key lives -
     #                 `EnvironmentMasterKey` declares maturity mvp and names a KMS.
-    "cryptography>=43,<47",
+    "cryptography>=51,<52",
     # Pillow + pi-heif. Decoding phone photos: iPhone HEIC/HEIF and WhatsApp WebP
     # (infra/intake.png_from_photo). Asked for by the builder on 2026-12-14.
     #   purpose     : decode HEIC/HEIF/WebP to pixels, upright, before filing as PDF
@@ -64,7 +64,7 @@ dependencies = [
     #   alternative : refusing HEIC and asking officers to export JPEG (the previous
     #                 behaviour); ImageMagick, far heavier
     #   production  : unchanged
-    "pillow>=11,<13",
+    "pillow>=13,<14",
     "pi-heif>=0.18,<2",
     # webauthn (py_webauthn, Duo Labs). Passkeys - fingerprint/face sign-in and an
     # optional second step (ADR 0036). Asked for by the builder on 2026-12-14. Verifies
@@ -82,6 +82,9 @@ dependencies = [
 dev = [
     "pytest>=8.3,<9.0",
     "pytest-asyncio>=0.24,<0.25",
+    # SECURITY-CHECKLIST item 3: `python tasks.py audit` checks every locked package against the
+    # public advisory databases. A development tool; never in an image.
+    "pip-audit>=2.7,<3",
 ]
 
 [tool.pytest.ini_options]

@@ -961,6 +961,24 @@ def cmd_showcase() -> int:
     return run([PY, "showcase.py", api], check=False).returncode
 
 
+def cmd_audit() -> int:
+    """Check every package the images use against the public advisory databases (SECURITY-CHECKLIST
+    item 3): the Python lock with pip-audit, the web app with npm audit. Development only, and it
+    asks the internet, which nothing in Ordin itself does (invariant 11). Prints what it finds;
+    fails if anything is found."""
+    python = run([PY, "-m", "pip_audit", "-r", str(ROOT / "requirements.lock"), "--require-hashes",
+                  "--disable-pip", "--progress-spinner", "off"], check=False).returncode
+    npm = shutil.which("npm") or shutil.which("npm.cmd")
+    if npm:
+        print(f"  $ npm audit --omit=dev  (in web/)")
+    web = subprocess.run([npm, "audit", "--omit=dev"], cwd=ROOT / "web").returncode if npm else 1
+    if not npm:
+        print("  npm not found: the web packages were not checked")
+    print(f"  python packages: {'no known vulnerabilities' if python == 0 else 'see above'}")
+    print(f"  web packages   : {'no known vulnerabilities' if web == 0 else 'see above'}")
+    return 0 if python == 0 and web == 0 else 1
+
+
 def cmd_sample() -> int:
     """The sample installation, then `start`: practice people, cases and documents, all
     invented (ADR 0058). For a machine whose Ordin is still empty; one that holds a case is
@@ -1061,13 +1079,15 @@ def cmd_verify_audit() -> int:
         engine = create_async_engine(settings.owner_dsn)
         try:
             async with engine.connect() as conn:
-                return await load_and_verify(conn, public)
+                return await load_and_verify(conn, public, tsa_ca_file=settings.ordin_tsa_ca_file)
         finally:
             await engine.dispose()
 
     report = asyncio.run(run())
     print(f"  checkpoints checked : {report.checked}")
     print(f"  verified through    : audit row {report.verified_through}")
+    print(f"  outside witness     : {report.stamped} checkpoint(s) time-stamped, through audit row "
+          f"{report.witnessed_through}" if report.stamped else "  outside witness     : none (ORDIN_TSA_URL is not set)")
     for problem in report.problems:
         print(f"  ! {problem}")
     return 0 if not report.problems else 1
@@ -1219,6 +1239,7 @@ COMMANDS = {
     "start": cmd_start,
     "showcase": cmd_showcase,
     "sample": cmd_sample,
+    "audit": cmd_audit,
     "up": cmd_up,
     "down": cmd_down,
     "fresh": cmd_fresh,

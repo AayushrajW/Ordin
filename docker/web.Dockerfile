@@ -11,14 +11,16 @@
 # variable, so `tasks.py verify-compose` asserts it.
 
 # --- dependencies ------------------------------------------------------------
-FROM node:22-alpine AS deps
+# Pinned by digest (SECURITY-CHECKLIST item 3): a tag can be moved to other bytes; a digest
+# cannot. To update: `docker buildx imagetools inspect <image:tag>`, then rebuild and run the suite.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS deps
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 # --- build -------------------------------------------------------------------
-FROM node:22-alpine AS builder
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -26,7 +28,7 @@ COPY web/ ./
 RUN npm run build
 
 # --- runtime -----------------------------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runner
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_ENV=production \
     PORT=3000

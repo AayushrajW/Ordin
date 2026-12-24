@@ -45,7 +45,7 @@ if [ -f "${SRC}/blobs.tar.gz" ]; then
     docker run --rm \
         -v "${BLOB_VOLUME}:/blobs" \
         -v "${SRC}:/in:ro" \
-        alpine:3 \
+        alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc \
         sh -c 'rm -rf /blobs/* && tar xzf /in/blobs.tar.gz -C /blobs'
 else
     echo "  blobs: no blobs.tar.gz in this backup — documents will verify UNAVAILABLE"

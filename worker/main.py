@@ -174,6 +174,7 @@ async def run() -> int:
                         await conn.commit()
                     if point is not None:
                         log.info("audit checkpoint signed", extra={"seq": point.seq})
+                    await _witness_tick(engine, settings)
                 except Exception as exc:  # noqa: BLE001
                     # Type only, never the message. A parser error can carry a
                     # fragment of the document (invariant 12, threat CD-01).
@@ -224,6 +225,24 @@ def _ocr_engine(settings, TesseractOcr):
         return TesseractOcr(languages=languages)
     log.info("ocr using a fine-tuned model", extra={"model_id": tag})
     return TesseractOcr(languages=languages, tessdata_dir=str(marker.parent), model_tag=str(tag))
+
+
+async def _witness_tick(engine, settings) -> None:
+    """Send the newest unstamped checkpoints to the outside time-stamping authority (ADR 0061).
+
+    Only when `ORDIN_TSA_URL` is set. Its own step, after the checkpoint is committed: an outage
+    leaves the checkpoints waiting and valid, and the next tick tries again."""
+    if not settings.ordin_tsa_url:
+        return
+    from infra.timestamps import Rfc3161Witness, TimestampFailed, stamp_pending
+
+    try:
+        async with engine.begin() as conn:
+            done = await stamp_pending(conn, Rfc3161Witness(settings.ordin_tsa_url))
+        if done:
+            log.info("checkpoints time-stamped", extra={"count": done})
+    except TimestampFailed as exc:
+        log.warning("time-stamp not obtained", extra={"error_type": type(exc).__name__})
 
 
 async def _ocr_training_tick(engine, pipeline, settings, actor_id) -> None:

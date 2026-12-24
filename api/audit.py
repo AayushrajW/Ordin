@@ -48,6 +48,39 @@ def _filters(case_reference: str | None, action: str | None, since: datetime | N
     return "".join(f" AND {c}" for c in clauses), params
 
 
+
+async def _witness(conn, settings, points) -> dict:
+    """The outside witness (ADR 0061): which authority, how far its stamps reach, and whether every
+    stored stamp still names its checkpoint. The newest stamp's signature is checked when the
+    authority's certificate is configured; the others by digest, which is what a rewrite breaks."""
+    from urllib.parse import urlparse
+
+    from infra.checkpoints import checkpoint_payload
+    from infra.timestamps import check_stamp
+
+    rows = (await conn.execute(sa.text(
+        "SELECT seq, token, gen_time FROM checkpoint_timestamp ORDER BY seq"))).mappings().all()
+    by_seq = {p.seq: p for p in points}
+    problem, signature = False, None
+    for i, row in enumerate(rows):
+        point = by_seq.get(row["seq"])
+        if point is None:
+            problem = bool(points)  # unsigned here: nothing to compare against, not a finding
+            continue
+        newest = i == len(rows) - 1
+        checked = check_stamp(row["seq"], checkpoint_payload(seq=point.seq, row_hash=point.row_hash,
+                                                             signed_at=point.signed_at, key_id=point.key_id),
+                              bytes(row["token"]), settings.ordin_tsa_ca_file if newest else "")
+        problem = problem or not checked.ok
+        if newest:
+            signature = checked.signature_checked
+    last = rows[-1] if rows else None
+    return {"configured": bool(settings.ordin_tsa_url),
+            "authority": urlparse(settings.ordin_tsa_url).hostname if settings.ordin_tsa_url else None,
+            "stamped": len(rows), "through_seq": last["seq"] if last else None,
+            "last_at": last["gen_time"].isoformat() if last else None,
+            "signature_checked": signature, "problem": problem}
+
 @router.get("/audit")
 async def audit_log(
     request: Request,
@@ -107,9 +140,14 @@ async def audit_log(
             chain = "intact" if not report.problems else "altered"
         else:
             chain = "unsigned"
+            points = []
+        witness = await _witness(conn, request.app.state.settings, points)
+        if witness["problem"]:
+            chain = "altered"
 
     return {
         "chain": chain,
+        "witness": {k: v for k, v in witness.items() if k != "problem"},
         "total_events": total,
         "total_decisions": total_decisions,
         "events": [{"seq": r["seq"], "at": r["utc_ts"].isoformat(), "action": r["action"],

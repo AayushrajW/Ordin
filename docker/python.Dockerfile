@@ -16,7 +16,9 @@
 # Base is pinned to 3.11 to match the native dev interpreter (ADR 0007). Pinning by
 # digest rather than tag is recorded as accepted risk AR-10.
 
-FROM python:3.11-slim AS base
+# Pinned by digest (SECURITY-CHECKLIST item 3): a tag can be moved to other bytes; a digest
+# cannot. To update: `docker buildx imagetools inspect <image:tag>`, then rebuild and run the suite.
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d AS base
 
 # Non-root. The worker is the process that parses attacker-supplied documents through
 # memory-unsafe C parsers (threat DOC-10); running it as root with a writable mount is

@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     ordin_smtp_user: str = ""
     ordin_smtp_password: SecretStr = SecretStr("")
     ordin_smtp_starttls: bool = True
+    # An outside witness (ADR 0061): an RFC 3161 time-stamping authority's address. Empty means
+    # no stamps and no call at all - the default, so nothing leaves the machine (invariant 11).
+    # The CA file is the authority's root certificate, to check the signature on its stamps.
+    ordin_tsa_url: str = ""
+    ordin_tsa_ca_file: str = ""
     # Record SHA3-512 beside SHA-256 on new versions (slice 12, A1). A deployment
     # choice, on by default; SHA-256 - the anchored digest - is never optional.
     ordin_second_digest: bool = True

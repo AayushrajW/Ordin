@@ -16,6 +16,9 @@ export const dynamic = "force-dynamic";
 
 type AuditLog = {
   chain: "intact" | "altered" | "unsigned";
+  /** The outside witness (ADR 0061). */
+  witness?: { configured: boolean; authority: string | null; stamped: number; through_seq: number | null;
+    last_at: string | null; signature_checked: boolean | null };
   total_events: number;
   total_decisions: number;
   events: { seq: number; at: string; action: string; object_type: string; case_reference: string;
@@ -85,6 +88,17 @@ export default async function AuditPage({ searchParams }: {
           <p className="flex items-center gap-2 text-[0.8125rem] text-ink-500">
             <span className={`dot ${log.chain === "intact" ? "bg-verified-500" : "bg-caution-500"}`} />
             {rich("Chain: {0}.", log.chain === "intact" ? tx("every signed checkpoint verifies") : tx("no signing key on this machine, so checkpoints are not signed"))}
+          </p>
+        )}
+        {log.witness && (
+          <p className="flex items-center gap-2 text-[0.8125rem] text-ink-500">
+            <span className={`dot ${log.witness.stamped ? "bg-verified-500" : "bg-caution-500"}`} />
+            {!log.witness.configured && !log.witness.stamped
+              ? tx("Outside witness: off. No time-stamping authority is set, so the history is witnessed by this server alone.")
+              : log.witness.stamped
+              ? rich("Outside witness: {0} has time-stamped the chain through checkpoint {1}, last on {2}.", <strong>{log.witness.authority ?? tx("a time-stamping authority")}</strong>, <span className="mono">{log.witness.through_seq}</span>, log.witness.last_at ? when(log.witness.last_at, language()) : "")
+              : tx("Outside witness: set, waiting for the first time-stamp.")}
+            {log.witness.stamped > 0 && log.witness.signature_checked === false && <> {tx("Its signature is not checked here: the authority's certificate is not configured.")}</>}
           </p>
         )}
         <form method="get" action="/audit" className="surface flex flex-wrap items-end gap-3 px-5 py-4">

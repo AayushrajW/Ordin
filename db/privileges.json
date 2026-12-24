@@ -162,6 +162,14 @@
    ]
   }
  },
+ "checkpoint_timestamp": {
+  "kind": "table",
+  "grant": [
+   "SELECT",
+   "INSERT"
+  ],
+  "columns": {}
+ },
  "court_bundle": {
   "kind": "table",
   "grant": [

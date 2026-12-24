@@ -129,7 +129,7 @@ def load() -> int:
     documents = recode(BLOBS.read_bytes(), lambda plain: seal(plain, master))
     # Documents first, as in scripts/restore.sh: an interruption then leaves bytes nothing
     # refers to, never a record of evidence that is not there.
-    subprocess.run(["docker", "run", "--rm", "-i", "-v", f"{volume}:/blobs", "alpine:3",
+    subprocess.run(["docker", "run", "--rm", "-i", "-v", f"{volume}:/blobs", "alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc",
                     "tar", "xzf", "-", "-C", "/blobs"], input=documents, check=True)
     _psql(owner, database, b"BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public;\n"
           + DATABASE.read_bytes() + b"\nCOMMIT;\n")

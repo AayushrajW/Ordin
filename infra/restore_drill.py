@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import timezone
 from pathlib import Path
 
-IMAGE = "postgres:16-alpine"
+IMAGE = "postgres:16-alpine@sha256:3c5c8892d184f738f4fe282d14ddaa613a38f00f4189d2d94725ebe6f2909ddb"  # the same image as docker-compose.yml
 OWNER = "ordin_owner"
 DATABASE = "ordin"
 

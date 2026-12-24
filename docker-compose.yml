@@ -29,7 +29,8 @@ name: ordin-build
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # Pinned by digest (SECURITY-CHECKLIST item 3): the exact image this installation was tested on.
+    image: postgres:16-alpine@sha256:3c5c8892d184f738f4fe282d14ddaa613a38f00f4189d2d94725ebe6f2909ddb
     container_name: ordin-build-postgres
     restart: unless-stopped
     environment:
@@ -89,6 +90,9 @@ services:
       # Ed25519 signing key (slice 12). Empty falls back to the declared HMAC stand-in
       # in development; the production overlay requires it.
       ORDIN_SIGNING_KEY: ${ORDIN_SIGNING_KEY:-}
+      # An outside witness (ADR 0061): empty means no time-stamps and no outside call.
+      ORDIN_TSA_URL: ${ORDIN_TSA_URL:-}
+      ORDIN_TSA_CA_FILE: ${ORDIN_TSA_CA_FILE:-}
       ORDIN_SECOND_DIGEST: ${ORDIN_SECOND_DIGEST:-true}
       # Large originals (ADR 0050). The parse limit was measured against the worker's
       # 512m: raise mem_limit with it, never alone.

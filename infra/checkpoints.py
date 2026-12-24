@@ -36,6 +36,11 @@ class CheckpointReport:
     checked: int = 0
     verified_through: int | None = None
     problems: list[str] = field(default_factory=list)
+    # The outside witness (ADR 0061): checkpoints stamped by a TSA, those whose stamp's signature
+    # was checked against the configured authority, and the newest stamped one.
+    stamped: int = 0
+    stamp_signatures_checked: int = 0
+    witnessed_through: int | None = None
 
 
 def checkpoint_payload(*, seq: int, row_hash: str, signed_at: str, key_id: str) -> bytes:
@@ -119,20 +124,22 @@ def main() -> int:
         engine = create_async_engine(settings.owner_dsn)
         try:
             async with engine.connect() as conn:
-                return await load_and_verify(conn, LocalEd25519Signer(key).public_key_b64)
+                return await load_and_verify(conn, LocalEd25519Signer(key).public_key_b64,
+                                             tsa_ca_file=settings.ordin_tsa_ca_file)
         finally:
             await engine.dispose()
 
     report = asyncio.run(run())
     print(f"  checkpoints checked : {report.checked}")
     print(f"  verified through    : audit row {report.verified_through}")
+    print(f"  outside witness     : {report.stamped} stamped, through audit row {report.witnessed_through}")
     for problem in report.problems:
         print(f"  ! {problem}")
     print("  INTACT" if not report.problems else "  HISTORY WAS ALTERED")
     return 0 if not report.problems else 1
 
 
-async def load_and_verify(conn, public_key_b64: str) -> CheckpointReport:
+async def load_and_verify(conn, public_key_b64: str, *, tsa_ca_file: str = "") -> CheckpointReport:
     chain = {r[0]: r[1] for r in (await conn.execute(sa.text("SELECT seq, row_hash FROM audit_event"))).all()}
     points = [
         Checkpoint(seq=r["seq"], row_hash=r["row_hash"], signed_at=r["signed_at"], key_id=r["key_id"],
@@ -140,7 +147,26 @@ async def load_and_verify(conn, public_key_b64: str) -> CheckpointReport:
         for r in (await conn.execute(sa.text(
             "SELECT seq, row_hash, signed_at, key_id, signature FROM audit_checkpoint"))).mappings().all()
     ]
-    return verify_checkpoints(chain, points, public_key_b64)
+    report = verify_checkpoints(chain, points, public_key_b64)
+    from infra.timestamps import check_stamp
+
+    by_seq = {p.seq: p for p in points}
+    for seq, token in (await conn.execute(sa.text(
+            "SELECT seq, token FROM checkpoint_timestamp ORDER BY seq"))).all():
+        point = by_seq.get(seq)
+        if point is None:
+            report.problems.append(f"a time-stamp names checkpoint {seq}, which no longer exists")
+            continue
+        stamped = check_stamp(seq, checkpoint_payload(seq=point.seq, row_hash=point.row_hash,
+                                                      signed_at=point.signed_at, key_id=point.key_id),
+                              bytes(token), tsa_ca_file)
+        report.stamped += 1
+        report.stamp_signatures_checked += stamped.signature_checked
+        if stamped.ok:
+            report.witnessed_through = seq
+        else:
+            report.problems.append(stamped.problem)
+    return report
 
 
 if __name__ == "__main__":

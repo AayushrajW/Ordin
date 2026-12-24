@@ -55,7 +55,7 @@ if docker volume inspect "$BLOB_VOLUME" >/dev/null 2>&1; then
     docker run --rm \
         -v "${BLOB_VOLUME}:/blobs:ro" \
         -v "${OUT}:/out" \
-        alpine:3 \
+        alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc \
         tar czf /out/blobs.tar.gz -C /blobs .
 else
     echo "  blobs: volume ${BLOB_VOLUME} does not exist (dev loop keeps them on the host)"
