@@ -49,7 +49,14 @@ migrations 0030-0031; `policies/admin.v3.yaml`, `capabilities.v9.yaml`). 2026-12
   `scripts/untranslated.mjs` fails a test on any English left. Not yet read by a fluent officer.
 - Images build from `requirements.lock`, by hash (`scripts/lock_dependencies.py`).
 
-**Next:** the s.63(4) certificate draft on a screen (E5), then translation of documents (E4).
+**Since (2026-12-20 to 12-24):** 29 more Acts from India Code (ADR 0057); the project report and
+slides in `docs/report/`; the synthetic corpus and `docs/archive/` in git; a public sample
+installation, `python tasks.py sample` (ADR 0058); the certificate draft on a screen (ADR 0059,
+`/certificate/{version}`).
+
+**Next:** translation of documents (E4). Open: the three integrity weaknesses of experiment E4
+(row-digest edits read UNAVAILABLE, truncated anchors read PENDING, one-person disposal) need a
+plan approved first, as they touch the ledger. The AI model download waits for the builder's yes.
 
 **Marathi: interface, OCR and a fine-tuning path** (`docs/PLAN-MARATHI.md`, ADR 0045,
 ADR 0046, migration 0029, `policies/capabilities.v8.yaml`). 2026-12-18, the builder's

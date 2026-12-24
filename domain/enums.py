@@ -180,6 +180,9 @@ class AuditAction(StrEnum):
     UPLOAD_CANCELLED = "upload_cancelled"
     UPLOAD_EXPIRED = "upload_expired"
     ORIGINAL_DOWNLOADED = "original_downloaded"
+    # E5: a draft of the BSA s.63(4) certificate, Part A, was made for a version. Nothing in it
+    # is signed; the row records that the digest was handed to someone to certify.
+    CERTIFICATE_DRAFTED = "certificate_drafted"
     # ADR 0052: a person recorded on a case, or that record withdrawn. The row carries an
     # id; the name stays in `party`.
     PERSON_RECORDED = "person_recorded"

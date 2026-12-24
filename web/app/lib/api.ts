@@ -637,6 +637,19 @@ export async function get<T>(path: string): Promise<T | null> {
   }
 }
 
+/** A read that may be refused for a reason the screen explains. Only `true` crosses: no API text. */
+export async function getOrConflict<T>(path: string, conflict: string): Promise<{ body: T | null; conflict: boolean }> {
+  try {
+    const response = await fetch(`${API_ORIGIN}${path}`, { headers: await sessionHeader(), cache: "no-store" });
+    if (response.ok) return { body: (await response.json()) as T, conflict: false };
+    if (response.status !== 409) return { body: null, conflict: false };
+    const detail = ((await response.json()) as { detail?: unknown }).detail;
+    return { body: null, conflict: typeof detail === "string" && detail.startsWith(conflict) };
+  } catch {
+    return { body: null, conflict: false };
+  }
+}
+
 /**
  * Refusals a screen may name specifically. A 400, 403 or 409 whose `detail` is one of these strings
  * is carried as that constant; any other body is dropped. Matching against a fixed list
@@ -800,6 +813,11 @@ export type LawContents = { act: LawAct; chapters: { chapter: string; title: str
 export type LawSection = {
   act: LawAct; number: string; title: string; chapter: string; chapter_title: string; paragraphs: string[];
   footnotes: string[]; pdf_match: boolean; previous: string | null; next: string | null;
+};
+/** A draft of Part A of the evidence certificate for one version (api/originals.py). Unsigned. */
+export type CertificateDraft = {
+  part: "A"; lines: string[]; algorithm: string; signed: false; act_title: string; source: string; source_url: string;
+  hash_report: { case_reference: string; document_class: string; version_no: number; original_sha256: string; size_bytes: number; received_at: string }[];
 };
 export type LawHit = { code: string; number: string; title: string; snippet: string };
 

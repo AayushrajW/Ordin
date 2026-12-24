@@ -13,6 +13,7 @@ const LABELS: Record<string, { en: string; hi: string; mr: string }> = {
   upload_cancelled: { en: "gave up an upload", hi: "ने अपलोड रद्द किया", mr: "यांनी अपलोड रद्द केले" },
   upload_expired: { en: "did not finish an upload in time", hi: "ने अपलोड समय पर पूरा नहीं किया", mr: "यांनी अपलोड वेळेत पूर्ण केले नाही" },
   original_downloaded: { en: "downloaded the original file", hi: "ने मूल फ़ाइल डाउनलोड की", mr: "यांनी मूळ फाइल डाउनलोड केली" },
+  certificate_drafted: { en: "drafted the electronic-record certificate", hi: "ने इलेक्ट्रॉनिक अभिलेख प्रमाणपत्र का प्रारूप बनाया", mr: "यांनी इलेक्ट्रॉनिक अभिलेख प्रमाणपत्राचा मसुदा केला" },
   version_created: { en: "produced a redacted copy", hi: "ने गोपित प्रति बनाई", mr: "यांनी काळेकरण केलेली प्रत तयार केली" },
   document_viewed: { en: "viewed a page", hi: "ने पृष्ठ देखा", mr: "यांनी पृष्ठ पाहिले" },
   document_exported: { en: "exported a copy", hi: "ने प्रति निर्यात की", mr: "यांनी प्रत निर्यात केली" },

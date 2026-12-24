@@ -140,6 +140,7 @@ const ACTIONS: Record<string, { label: string; icon: React.ReactNode }> = {
   version_created: { label: msg("produced a redacted derivative"), icon: <IconRedact className="h-3.5 w-3.5" /> },
   document_exported: { label: msg("exported a copy"), icon: <IconEye className="h-3.5 w-3.5" /> },
   original_downloaded: { label: msg("downloaded the original file"), icon: <IconDoc className="h-3.5 w-3.5" /> },
+  certificate_drafted: { label: msg("drafted the electronic-record certificate"), icon: <IconDoc className="h-3.5 w-3.5" /> },
   // Not "lawful": a disposal is one officer choosing a basis from a list, checked
   // against nothing. Lawfulness is a legal finding, like admissibility.
   disposal_recorded: { label: msg("recorded a disposal"), icon: <IconLock className="h-3.5 w-3.5" /> },

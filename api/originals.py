@@ -18,6 +18,7 @@ from api.documents import (
     reading_of,
     vault_of,
 )
+from domain.certificate import CannotCertify, CertifiedRecord, draft_part_a
 from domain.enums import AuditAction, JobStatus, WorkingCopy
 from domain.integrity import VerificationState
 from domain.policy import Policy
@@ -80,6 +81,81 @@ async def download_original(version_id: str, request: Request, subject: Subject 
         "X-Ordin-SHA256": row["vault_sha256"],
         "Cache-Control": "no-store, private",
     })
+
+
+class CertificateRecordOut(BaseModel):
+    case_reference: str
+    document_class: str
+    version_no: int
+    original_sha256: str
+    size_bytes: int
+    received_at: datetime
+
+
+class CertificateDraftOut(BaseModel):
+    """Part A of the Schedule's form with the digest filled in, and nothing else."""
+    part: str
+    lines: list[str]
+    algorithm: str
+    hash_report: list[CertificateRecordOut]
+    signed: bool
+    act_title: str
+    source: str
+    source_url: str
+
+
+@router.get("/versions/{version_id}/certificate")
+async def certificate_draft(version_id: str, request: Request, subject: Subject = Depends(require_subject),
+                            policy: Policy = Depends(get_policy)) -> CertificateDraftOut:
+    """A draft of Part A of the BSA s.63(4) certificate for one version (E5).
+
+    For readers of originals, as the original itself is: the digest is of the file as it
+    arrived. **The original is re-read in full first**, and nothing is drafted unless it
+    verifies now. Recorded in the audit chain. Ordin states the digest and its algorithm
+    only; every statement about the device, its control and its working is left for the
+    person who signs (domain/certificate.py).
+    """
+    vault = vault_of(request)
+    now = datetime.now(timezone.utc)
+    engine = request.app.state.engine
+    form = request.app.state.law.act("BSA").certificate[0]
+    async with engine.connect() as conn:
+        _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
+        _require_original(disclosure)
+        row = await version_record(conn, version_id)
+        facts = (await conn.execute(sa.text(
+            "SELECT c.reference, d.doc_class, dv.version_no, dv.original_size, dv.created_at "
+            "FROM document_version dv JOIN document d ON d.id = dv.document_id "
+            "JOIN case_record c ON c.id = d.case_id WHERE dv.id = :v"), {"v": version_id})).mappings().one()
+        await conn.commit()
+    if row["lifecycle_state"] == "disposed":
+        raise HTTPException(status_code=409, detail=f"cannot_certify:{VerificationState.DISPOSED_ANCHOR_ONLY.value}")
+    if row["vault_sha256"] is None:
+        raise HTTPException(status_code=409, detail="cannot_certify:original_not_held")
+    verdict = await check_original(row, vault, engine)
+    record = CertifiedRecord(
+        case_reference=facts["reference"], document_class=facts["doc_class"], version_no=facts["version_no"],
+        original_sha256=row["vault_sha256"], size_bytes=facts["original_size"] or 0,
+        received_at=facts["created_at"], state=verdict.state)
+    try:
+        draft = draft_part_a(form, [record])
+    except CannotCertify as refused:
+        raise HTTPException(status_code=409, detail=f"cannot_certify:{refused.reason}") from None
+
+    async with engine.begin() as conn:
+        # Asked again: re-reading a large original takes seconds, and access can end in them.
+        _, case_id, disclosure = await _resolve_version(conn, policy, subject, version_id, now)
+        _require_original(disclosure)
+        await append_audit(conn, case_id=case_id, actor_id=subject.user_id, action=AuditAction.CERTIFICATE_DRAFTED,
+                           object_type="document_version", object_id=version_id)
+    bsa = request.app.state.law.act("BSA")
+    return CertificateDraftOut(
+        part="A", lines=list(draft.lines), algorithm=draft.algorithm, signed=draft.signed,
+        act_title=bsa.title, source=bsa.source, source_url=bsa.source_url,
+        hash_report=[CertificateRecordOut(
+            case_reference=r.case_reference, document_class=r.document_class, version_no=r.version_no,
+            original_sha256=r.original_sha256, size_bytes=r.size_bytes, received_at=r.received_at)
+            for r in draft.hash_report])
 
 
 class ProgressOut(BaseModel):

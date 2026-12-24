@@ -104,6 +104,9 @@ export function DownloadOriginal({ version, integrity, allowed, lang = "en" }: {
           "पाठवणाऱ्याची स्वतःची फाइल. तिच्यातून काहीही काढलेले नाही आणि तिचे मालवेअर स्कॅन झालेले नाही. डाउनलोडची नोंद होते.",
         )}
       </p>
+      <a href={`/certificate/${version.id}`} className="mt-3 inline-flex text-[0.8125rem] font-semibold text-ink-700 underline-offset-4 hover:text-accent-700 hover:underline">
+        {pick({ en: "Draft the electronic-record certificate (Part A)", hi: "इलेक्ट्रॉनिक अभिलेख प्रमाणपत्र का प्रारूप (भाग A)", mr: "इलेक्ट्रॉनिक अभिलेख प्रमाणपत्राचा मसुदा (भाग A)" }, lang)}
+      </a>
     </div>
   );
 }
