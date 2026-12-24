@@ -52,6 +52,33 @@ than the memory, so part of it is read from the disk as it runs.
 usable for officers here. It belongs on a server with a GPU. A small model is only for testing on
 this PC. Nothing is built on it yet; every output would still be a draft (invariant 9).
 
+### Measured again, 2026-12-25: Docker shut, the model's own prompt format, smaller packings
+
+The first test used a guessed prompt format and ran beside Docker, which can hold 10 GB. This one
+used the template stored in the model file, with an empty thinking block prefilled so it answers
+directly, and Docker Desktop stopped. The smaller files were repacked locally from the same download
+(`llama-quantize --allow-requantize`), so they lose a little more than a fresh packing would.
+
+| Packing | File | One summary, start to finish | Writing speed |
+|---|---|---|---|
+| Q2_K | 12.2 GB | 76 s English, 50 s Marathi | about 5 tokens/s |
+| Q3_K_S | 14.3 GB | 66 s English, 71 s Marathi | about 4 tokens/s |
+| Q4_K_M (original) | 19.6 GB | 195 s English, 163 s Marathi | about 1.7 tokens/s |
+| Q4_K_M, Docker running (first test) | 19.6 GB | about 12 min | 0.29 tokens/s |
+
+- **Docker's share of the memory was the main cause of the first test's slowness.** With it shut,
+  the original is about 5 times faster; packed small enough to sit in memory, about 15 times faster.
+- **All three sizes keep the facts, with the same slip.** Each calls 4471 the scooter's number,
+  where the text says only its last four digits. The Marathi answers are real Marathi. The 14.3 GB
+  version's third sentence reads as though the thief noted the number. The original left out that
+  the man stole the phone, saying only that he came into the shop.
+- **None of them stops by itself:** they repeat the answer or add an unrequested list. The model's
+  end-of-turn token is not marked as one (llama.cpp warns of this), so the end has to be set by hand.
+  That is a setting, not a quality problem.
+- **This PC cannot run Ordin and the model at once comfortably:** 16 GB is not enough for both. For
+  trying things here, Q2_K with Docker shut is usable, at about a minute an answer. For officers,
+  a GPU server is still the plan.
+
 ## Training
 
 - Facts are looked up for each question, not trained in. A model trained on cases can repeat
