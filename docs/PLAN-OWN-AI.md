@@ -30,6 +30,28 @@ they are amended in the ADR that begins phase 1.
 No source found gives a reliable Marathi comparison, so both are run on our own specimens:
 facts kept, facts invented, quotes correct, Hindi and Marathi quality, speed.
 
+### Measured on this PC, 2026-12-24
+
+Sarvam 30B, Q4_K_M (19.6 GB, six files, fingerprints checked) with llama.cpp b13685 (CPU build),
+on the i5-10210U with 16 GB of RAM, Ordin's containers running, 4 threads. The model is larger
+than the memory, so part of it is read from the disk as it runs.
+
+| | English summary | Marathi summary |
+|---|---|---|
+| Loading | 125 s | 111 s |
+| Reading the prompt (~196 tokens) | 73 s | 57 s |
+| Writing | 0.29 tokens/s | 0.29 tokens/s |
+| One short answer, start to finish | about 12.5 min | about 12 min |
+
+- **English:** three sentences, mostly right. One mistake: it called 4471 the scooter's number,
+  where the text says the last four digits. It then kept writing past the answer.
+- **Marathi:** it repeated the complaint and began a list instead of a summary. The prompt used a
+  guessed chat format, which may explain both of these. The model's own format has not been checked.
+
+**Verdict:** it runs on this PC, but at roughly 12 minutes for a three-sentence answer it is not
+usable for officers here. It belongs on a server with a GPU. A small model is only for testing on
+this PC. Nothing is built on it yet; every output would still be a draft (invariant 9).
+
 ## Training
 
 - Facts are looked up for each question, not trained in. A model trained on cases can repeat
